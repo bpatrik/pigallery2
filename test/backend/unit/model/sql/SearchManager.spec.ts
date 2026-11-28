@@ -1280,14 +1280,18 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     }) as any).timeout(40000);
 
     (it('should tell when a SOME_OF query is too large for the database', async () => {
+      // the MySQL driver fills in the parameters on the client, so MySQL has no parameter limit
+      if (sqlHelper.dbType !== DatabaseType.sqlite) {
+        return;
+      }
       const sm = new SearchManager();
 
-      // flattened, 4 of 30 persons is ~31k person checks with up to 4 SQL parameters each:
-      // above SQLite's 32766 SQL variables and MySQL's 65535 placeholders
+      // flattened, 4 of 25 persons is ~15k person checks with up to 4 SQL parameters each:
+      // above SQLite's 32766 SQL variables
       const query: SomeOfSearchQuery = {
         type: SearchQueryTypes.SOME_OF,
         min: 4,
-        list: Array.from({length: 30}, (_, i) => ({
+        list: Array.from({length: 25}, (_, i) => ({
           type: SearchQueryTypes.person,
           value: 'Person ' + i,
           matchType: TextSearchQueryMatchTypes.exact_match
