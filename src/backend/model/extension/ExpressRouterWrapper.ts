@@ -4,7 +4,7 @@ import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
 import {AuthenticationMWs} from '../../middlewares/user/AuthenticationMWs';
 import {RenderingMWs} from '../../middlewares/RenderingMWs';
 import {ParamsDictionary} from 'express-serve-static-core';
-import {ExtensionRoutePaths, IExtensionRESTApi, IExtensionRESTRoute, IMediaRequestBody} from './IExtension';
+import {ExtensionMediaRoutePaths, ExtensionRoutePaths, IExtensionRESTApi, IExtensionRESTRoute, IMediaRequestBody} from './IExtension';
 import {ILogger} from '../../Logger';
 import {ExtensionManager} from './ExtensionManager';
 import {Utils} from '../../../common/Utils';
@@ -104,6 +104,20 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
   public rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string {
     return this.register(paths,
       ...this.getAuthMWs(minRole),
+      mw);
+  }
+
+  public mediaMiddleware<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string {
+    // fail closed: without a role the route would be public, without the wildcard there is no media to check
+    if (!minRole || !paths.every(p => /\*mediaPath(?![\w$])/.test(p))) {
+      const p = ExtensionManager.EXTENSION_API_PATH + paths.map(p => Utils.concatUrls('/' + this.name + '/' + p)).join(',');
+      this.extLogger.error(`Skipping ${this.func} ${p}: a media route needs a minRole and a *mediaPath wildcard in every path`);
+      return p;
+    }
+    return this.register(paths,
+      ...this.getAuthMWs(minRole),
+      AuthenticationMWs.normalizePathParam('mediaPath'),
+      AuthenticationMWs.authoriseMedia('mediaPath'),
       mw);
   }
 

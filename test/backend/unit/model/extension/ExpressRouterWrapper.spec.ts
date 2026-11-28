@@ -1,11 +1,14 @@
 import {expect} from 'chai';
 import express from 'express';
 import * as http from 'node:http';
+import * as path from 'node:path';
 import {AddressInfo} from 'node:net';
 import {ExpressRouterWrapper} from '../../../../../src/backend/model/extension/ExpressRouterWrapper';
 import {ILogger} from '../../../../../src/backend/Logger';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {TestHelper} from '../../../../TestHelper';
+import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
+import {Config} from '../../../../../src/common/config/private/Config';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
@@ -121,5 +124,112 @@ describe('ExpressRouterWrapper', () => {
 
     expect((await request('GET', '/test-ext/body')).json.result).to.deep.equal({body: {}});
     expect((await request('POST', '/test-ext/body', {a: 'á'})).json.result).to.deep.equal({body: {a: 'á'}});
+  });
+
+  describe('mediaMiddleware', () => {
+    const checked: string[] = [];
+    let allowed: (mediaPath: string) => boolean;
+    interface Managers {
+      UserManager: unknown;
+      SessionManager: unknown;
+      GalleryManager: unknown;
+    }
+    let origManagers: Managers;
+    let origAuthRequired: boolean;
+
+    before(() => {
+      const om = ObjectManagers.getInstance() as unknown as Managers;
+      origManagers = {UserManager: om.UserManager, SessionManager: om.SessionManager, GalleryManager: om.GalleryManager};
+      origAuthRequired = Config.Users.authenticationRequired;
+      Config.Users.authenticationRequired = false;
+      om.UserManager = {getUnAuthenticatedUser: () => ({name: 'guest', role: UserRoles.User})};
+      om.SessionManager = {buildContext: async (user: unknown) => ({user})};
+      om.GalleryManager = {
+        authoriseMedia: async (_ctx: unknown, mediaPath: string) => {
+          checked.push(mediaPath);
+          return allowed(mediaPath);
+        }
+      };
+    });
+
+    after(() => {
+      Object.assign(ObjectManagers.getInstance(), origManagers);
+      Config.Users.authenticationRequired = origAuthRequired;
+    });
+
+    beforeEach(() => {
+      checked.length = 0;
+      allowed = () => true;
+    });
+
+    const send = (req: express.Request, res: express.Response) => {
+      res.json({mediaPath: req.params['mediaPath'], file: req.params['file'] ?? null});
+    };
+
+    it('should run the middleware for a media the user may see', async () => {
+      api.get.mediaMiddleware(['/preview/*mediaPath', '/sub/*mediaPath/:file'], UserRoles.User, send);
+
+      expect((await request('GET', '/test-ext/preview/a/b%2Fc.mp4')).json)
+        .to.deep.equal({mediaPath: path.join('a', 'b', 'c.mp4'), file: null});
+      expect((await request('GET', '/test-ext/sub/%C3%A1/v.mp4/en.vtt')).json)
+        .to.deep.equal({mediaPath: path.join('á', 'v.mp4'), file: 'en.vtt'});
+      expect(checked).to.deep.equal([path.join('a', 'b', 'c.mp4'), path.join('á', 'v.mp4')]);
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('should answer 404 for a media the user may not see', async () => {
+      api.get.mediaMiddleware(['/denied/*mediaPath'], UserRoles.User, send);
+      allowed = () => false;
+
+      const res = await request('GET', '/test-ext/denied/secret/v.mp4');
+      expect(res.status).to.equal(404);
+      expect(res.json).to.equal(null);
+      expect(checked).to.deep.equal([path.join('secret', 'v.mp4')]);
+    });
+
+    it('should not run the middleware for a user below the role', async () => {
+      let ran = false;
+      api.get.mediaMiddleware(['/admin-only/*mediaPath'], UserRoles.Admin, () => {
+        ran = true;
+      });
+
+      expect((await request('GET', '/test-ext/admin-only/v.mp4')).status).to.not.equal(200);
+      expect(ran).to.equal(false);
+      expect(checked).to.deep.equal([]);
+    });
+
+    it('should reject a media path that leaves the gallery folder', async () => {
+      api.get.mediaMiddleware(['/escape/*mediaPath'], UserRoles.User, send);
+
+      expect((await request('GET', '/test-ext/escape/..%2F..%2Fetc%2Fpasswd')).status).to.not.equal(200);
+      expect(checked).to.deep.equal([]);
+    });
+
+    it('should reject a media route without *mediaPath at compile time', () => {
+      // @ts-expect-error no *mediaPath wildcard
+      expect(() => api.get.mediaMiddleware(['/no-media/:id'], UserRoles.User, send)).to.not.throw();
+      // @ts-expect-error Express 4 syntax is still rejected
+      expect(() => api.get.mediaMiddleware(['/old/*mediaPath/:id?'], UserRoles.User, send)).to.not.throw();
+    });
+
+    it('should log and skip a media route without a role or a *mediaPath', async () => {
+      // not literals, so only the runtime check sees them
+      const noWildcard: string[] = ['/no-wildcard/*path'];
+      const oneWithout: string[] = ['/half/*mediaPath', '/half-other/:id'];
+      const publicPaths: string[] = ['/public/*mediaPath'];
+
+      api.get.mediaMiddleware(noWildcard, UserRoles.User, send);
+      api.get.mediaMiddleware(oneWithout, UserRoles.User, send);
+      api.get.mediaMiddleware(publicPaths, null!, send);
+
+      expect(errors).to.have.lengthOf(3);
+      expect(errors[0]).to.contain('/no-wildcard/*path').and.to.contain('*mediaPath');
+      expect(errors[1]).to.contain('/half-other/:id');
+      expect(errors[2]).to.contain('/public/*mediaPath').and.to.contain('minRole');
+      expect((await request('GET', '/test-ext/no-wildcard/v.mp4')).status).to.equal(404);
+      expect((await request('GET', '/test-ext/half/v.mp4')).status).to.equal(404);
+      expect((await request('GET', '/test-ext/public/v.mp4')).status).to.equal(404);
+      expect(checked).to.deep.equal([]);
+    });
   });
 });

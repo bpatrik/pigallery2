@@ -14,6 +14,8 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 ## Under the hood
 
 ## Further changes
+- Extensions can serve something made of a photo or video (e.g. a preview or a converted version) with `RESTApi.<method>.mediaMiddleware`: like the gallery's own media urls, it only answers for a media the user may see (sharing, allowed and denied folders)
+- Extensions can load a script on every page of the app with `ui.addScript`, without editing `Server.customHTMLHead`
 - An empty folder that allows uploads now says so and offers an Upload button (a folder that only holds its `.uploader.pg2conf` showed nothing before)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)
 - New `Server.Log.file` setting: PiGallery2 can also write its log to a file (ISO dates, no colours, rotated at 10 MB), e.g. for Fail2Ban on hosts without journald like Unraid [#519](https://github.com/bpatrik/pigallery2/issues/519)

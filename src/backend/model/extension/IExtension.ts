@@ -148,6 +148,20 @@ export type ExtensionRoutePath<P extends string> =
  */
 export type ExtensionRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionRoutePath<P[K]> };
 
+/**
+ * A path of a media route (see {@link IExtensionRESTRoute.mediaMiddleware}): an {@link ExtensionRoutePath}
+ * with a `*mediaPath` wildcard, e.g. `/preview/*mediaPath` or `/subtitles/*mediaPath/:lang`.
+ */
+export type ExtensionMediaRoutePath<P extends string> =
+  ExtensionRoutePath<P> extends P
+    ? string extends P ? P : P extends `${string}*mediaPath${string}` ? P : 'A media route needs a *mediaPath wildcard'
+    : ExtensionRoutePath<P>;
+
+/**
+ * Checks every path of a media route literal at compile time, see {@link ExtensionMediaRoutePath}.
+ */
+export type ExtensionMediaRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionMediaRoutePath<P[K]> };
+
 export interface IExtensionRESTRoute {
   /**
    * Looks for req.body.media for the media path and calls the callback with that media entry.
@@ -178,6 +192,20 @@ export interface IExtensionRESTRoute {
    * @return newly added REST api path
    */
   rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string;
+
+  /**
+   * Exposes an expressjs (Express 5) middleware for one media file, e.g. to send something made of it
+   * (a preview, a converted version, a sidecar file).
+   * The middleware only runs if the user may see that media: the same check as the gallery's own media urls
+   * (sharing, allow/deny lists). Otherwise the answer is 404, as for a media that does not exist.
+   * In the middleware, `req.params.mediaPath` is the normalized media path (a string), relative to the gallery folder.
+   * @param paths RESTapi paths, relative to the extension base endpoint, each with a `*mediaPath` wildcard,
+   * see {@link ExtensionMediaRoutePath}
+   * @param minRole required, a media route is never public. A route without it is logged and not registered.
+   * @param mw expressjs middleware. `req.body` is `undefined` if the request has no JSON body.
+   * @return newly added REST api path
+   */
+  mediaMiddleware<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string;
 }
 
 export interface IExtensionRESTApi {
@@ -292,6 +320,13 @@ export interface IUIExtension<_C> {
    */
 
   addMediaButton(buttonConfig: IClientMediaButtonConfig, serverSB?: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => Promise<void>): void;
+
+  /**
+   * Loads a script on every page of the app (`<script defer>` in the head), e.g. to add client-side behaviour.
+   * The extension serves the script itself, e.g. with `RESTApi.get.rawMiddleware`.
+   * @param apiPath path of the script, relative to the extension base endpoint (e.g. `/client.js`)
+   */
+  addScript(apiPath: string): void;
 }
 
 export interface IExtensionConfigInit<C> {

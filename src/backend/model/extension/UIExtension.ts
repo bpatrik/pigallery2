@@ -9,8 +9,13 @@ import {Logger} from '../../Logger';
 
 export class UIExtension<C> implements IUIExtension<C> {
   public buttonConfigs: IClientMediaButtonConfig[] = [];
+  public scripts: string[] = [];
 
   constructor(private extensionObject: ExtensionObject<C>) {
+  }
+
+  public addScript(apiPath: string): void {
+    this.scripts.push(apiPath);
   }
 
   public addMediaButton(buttonConfig: IClientMediaButtonConfig, serverSB: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => Promise<void>): void {
