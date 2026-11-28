@@ -30,6 +30,8 @@ export enum ErrorCodes {
   TASK_ERROR = 61,
   JOB_ERROR = 62,
   LocationLookUp_ERROR = 63,
+  // the DB refused the search for its size, mostly a "some of" query with too many items
+  SEARCH_QUERY_TOO_LARGE = 64,
 
   ALBUM_ERROR = 70,
   UPLOAD_ERROR = 80,

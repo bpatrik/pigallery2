@@ -37,6 +37,7 @@ import {SessionUser, SessionContext} from '../../../../../src/backend/model/Sess
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {UserEntity} from '../../../../../src/backend/model/database/enitites/UserEntity';
 import {SharingEntity} from '../../../../../src/backend/model/database/enitites/SharingEntity';
+import {SearchQueryTooLargeException} from '../../../../../src/backend/exceptions/SearchQueryTooLargeException';
 
 const deepEqualInAnyOrder = require('deep-equal-in-any-order');
 const chai = require('chai');
@@ -1276,6 +1277,34 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
         metaFile: [],
         resultOverflow: false
       } as SearchResultDTO));
+    }) as any).timeout(40000);
+
+    (it('should tell when a SOME_OF query is too large for the database', async () => {
+      // the MySQL driver fills in the parameters on the client, so MySQL has no parameter limit
+      if (sqlHelper.dbType !== DatabaseType.sqlite) {
+        return;
+      }
+      const sm = new SearchManager();
+
+      // flattened, 4 of 25 persons is ~15k person checks with up to 4 SQL parameters each:
+      // above SQLite's 32766 SQL variables
+      const query: SomeOfSearchQuery = {
+        type: SearchQueryTypes.SOME_OF,
+        min: 4,
+        list: Array.from({length: 25}, (_, i) => ({
+          type: SearchQueryTypes.person,
+          value: 'Person ' + i,
+          matchType: TextSearchQueryMatchTypes.exact_match
+        } as TextSearch))
+      };
+      let error: unknown = null;
+      try {
+        await sm.search(DBTestHelper.defaultSession, query);
+      } catch (err) {
+        error = err;
+      }
+      expect(error).to.be.instanceOf(SearchQueryTooLargeException);
+      expect((error as Error).message).to.contain('too large');
     }) as any).timeout(40000);
 
     it('search result should return directory', async () => {
