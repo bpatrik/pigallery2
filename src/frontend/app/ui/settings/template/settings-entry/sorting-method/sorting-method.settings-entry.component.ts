@@ -82,8 +82,8 @@ export class SortingMethodSettingsEntryComponent
     this.propagateChange(this.model);
   }
 
-  validate(): ValidationErrors {
-    return this.sortingMethod ? null : {required: true};
+  validate(): ValidationErrors | null {
+    return this.sortingMethod() ? null : {required: true};
   }
 
   private isBidirectionalMethod(value: number | undefined): boolean {
