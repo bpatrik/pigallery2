@@ -371,6 +371,18 @@ describe('PublicRouter', () => {
       }
     });
 
+    it('should load the scripts of the extensions', async () => {
+      const em = ObjectManagers.getInstance().ExtensionManager;
+      (em as any).createUniqueExtensionObject('with-script', 'with-script').ui.addScript('/client.js');
+      try {
+        const res = await (request.execute(server.Server) as SuperAgentStatic).get('/');
+        res.should.have.status(200);
+        expect(res.text).to.contain('<script defer src="pgapi/extension/with-script/client.js"></script>');
+      } finally {
+        delete em.extObjects['with-script'];
+      }
+    });
+
     // #1305: the app shows "Page not found"
     it('should answer an unknown page with the app and 404', async () => {
       for (const url of ['/foo', '/foo/bar', '/' + encodeURIComponent('Árvíztűrő tükörfúrógép'), '/foo?p=x.jpg']) {

@@ -35,6 +35,24 @@ describe('ExtensionManager', () => {
     expect(Object.values(em.extObjects).map((o) => o.folder)).to.deep.equal(['a', 'b', 'c', 'd']);
   });
 
+  it('should send the scripts and media buttons of the extensions to the client', () => {
+    const em = new ExtensionManager();
+    const create = (name: string): IExtensionObject<unknown> => (em as any).createUniqueExtensionObject(name, name);
+    create('scripts').ui.addScript('/client.js');
+    create('scripts').ui.addScript('lib/x.js');
+    create('button').ui.addMediaButton({name: 'b', svgIcon: {viewBox: '0 0 1 1', items: ''}}, undefined);
+    create('nothing');
+
+    expect(em.getUIExtensionConfigs()).to.deep.equal([
+      {mediaButtons: [], extensionBasePath: '/extension/scripts', scripts: ['pgapi/extension/scripts/client.js']},
+      {mediaButtons: [], extensionBasePath: '/extension/scripts_2', scripts: ['pgapi/extension/scripts_2/lib/x.js']},
+      {
+        mediaButtons: [{name: 'b', svgIcon: {viewBox: '0 0 1 1', items: ''}}],
+        extensionBasePath: '/extension/button', scripts: []
+      },
+    ]);
+  });
+
   describe('request-provided extension names', () => {
     const tmpDir = path.join(__dirname, 'tmp_ext');
     const extFolder = path.join(tmpDir, 'extensions');

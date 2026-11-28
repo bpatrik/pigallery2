@@ -284,10 +284,12 @@ export class ExtensionManager implements IObjectManager {
 
   getUIExtensionConfigs(): UIExtensionDTO[] {
     return Object.values(this.extObjects)
-      .filter(obj => !!obj.ui?.buttonConfigs?.length)
+      .filter(obj => !!obj.ui?.buttonConfigs?.length || !!obj.ui?.scripts?.length)
       .map(obj => ({
         mediaButtons: obj.ui.buttonConfigs,
-        extensionBasePath: Utils.concatUrls('/extension', obj.extensionId)
+        extensionBasePath: Utils.concatUrls('/extension', obj.extensionId),
+        // relative, so it works under a url base too
+        scripts: obj.ui.scripts.map(s => Utils.concatUrls(ExtensionManager.EXTENSION_API_PATH, obj.extensionId, s).replace(/^\/+/, ''))
       }));
   }
 

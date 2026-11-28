@@ -173,4 +173,8 @@ export interface IClientMediaButtonConfig {
 export interface UIExtensionDTO {
   extensionBasePath: string;
   mediaButtons: IClientMediaButtonConfig[];
+  /**
+   * Urls of the scripts the extension loads on every page, relative to the base href of the app.
+   */
+  scripts: string[];
 }

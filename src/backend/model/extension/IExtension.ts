@@ -320,6 +320,13 @@ export interface IUIExtension<_C> {
    */
 
   addMediaButton(buttonConfig: IClientMediaButtonConfig, serverSB?: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => Promise<void>): void;
+
+  /**
+   * Loads a script on every page of the app (`<script defer>` in the head), e.g. to add client-side behaviour.
+   * The extension serves the script itself, e.g. with `RESTApi.get.rawMiddleware`.
+   * @param apiPath path of the script, relative to the extension base endpoint (e.g. `/client.js`)
+   */
+  addScript(apiPath: string): void;
 }
 
 export interface IExtensionConfigInit<C> {

@@ -108,7 +108,14 @@ export class PublicRouter {
       const selectedTheme = Config.Gallery.Themes.availableThemes.find(th => th.name === Config.Gallery.Themes.selectedTheme)?.theme || '';
       res.tpl['usedTheme'] = selectedTheme;
 
-      res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      const uiExtensions = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      res.tpl['UIExtensionConfigs'] = uiExtensions;
+      // built here, not looped in index.html: the template linter reads the file as an
+      // Angular template and fails on the braces of an EJS loop
+      res.tpl['extensionScripts'] = uiExtensions
+        .flatMap(ext => ext.scripts)
+        .map(src => `<script defer src="${src.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}"></script>`)
+        .join('\n  ');
       // only admins learn the version; anyone else could look up the known bugs of it
       res.tpl['buildInfo'] = (req.session.context?.user?.role ?? 0) >= UserRoles.Admin ? BuildInfo.get() : null;
 
