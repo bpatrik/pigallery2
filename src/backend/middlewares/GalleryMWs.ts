@@ -16,6 +16,7 @@ import {VideoProcessing} from '../model/fileaccess/fileprocessing/VideoProcessin
 import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,} from '../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 import {LocationLookupException} from '../exceptions/LocationLookupException';
+import {SearchQueryTooLargeException} from '../exceptions/SearchQueryTooLargeException';
 import {ServerTime} from './ServerTimingMWs';
 import {SortByTypes} from '../../common/entities/SortingMethods';
 import {RequestParams} from './RequestParams';
@@ -421,6 +422,9 @@ export class GalleryMWs {
             err
           )
         );
+      }
+      if (err instanceof SearchQueryTooLargeException) {
+        return next(new ErrorDTO(ErrorCodes.SEARCH_QUERY_TOO_LARGE, err.message, err.dbError));
       }
       return next(
         new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error during searching', err)

@@ -5386,7 +5386,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
-          <context context-type="linenumber">209</context>
+          <context context-type="linenumber">211</context>
         </context-group>
         <target>Ukendt serverfejl</target>
       </trans-unit>
@@ -5414,11 +5414,19 @@
         </context-group>
         <target>Kan ikke finde lokation</target>
       </trans-unit>
+      <trans-unit id="6273173724387359563" datatype="html">
+        <source>This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">209</context>
+        </context-group>
+        <target>This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.</target>
+      </trans-unit>
       <trans-unit id="5840392863722695952" datatype="html">
         <source>This search link is broken</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
-          <context context-type="linenumber">229</context>
+          <context context-type="linenumber">231</context>
         </context-group>
         <target>Dette søgelink virker ikke</target>
       </trans-unit>
