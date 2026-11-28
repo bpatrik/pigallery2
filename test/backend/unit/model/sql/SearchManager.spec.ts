@@ -1282,11 +1282,12 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     (it('should tell when a SOME_OF query is too large for the database', async () => {
       const sm = new SearchManager();
 
-      // flattened, 4 of 25 persons is ~15k person checks: above SQLite's 32766 SQL variables
+      // flattened, 4 of 30 persons is ~31k person checks with up to 4 SQL parameters each:
+      // above SQLite's 32766 SQL variables and MySQL's 65535 placeholders
       const query: SomeOfSearchQuery = {
         type: SearchQueryTypes.SOME_OF,
         min: 4,
-        list: Array.from({length: 25}, (_, i) => ({
+        list: Array.from({length: 30}, (_, i) => ({
           type: SearchQueryTypes.person,
           value: 'Person ' + i,
           matchType: TextSearchQueryMatchTypes.exact_match
