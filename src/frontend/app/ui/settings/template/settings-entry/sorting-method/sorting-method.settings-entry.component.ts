@@ -83,7 +83,7 @@ export class SortingMethodSettingsEntryComponent
   }
 
   validate(): ValidationErrors {
-    return {required: true};
+    return this.sortingMethod ? null : {required: true};
   }
 
   private isBidirectionalMethod(value: number | undefined): boolean {
