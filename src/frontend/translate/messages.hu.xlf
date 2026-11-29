@@ -2778,13 +2778,13 @@
         </context-group>
         <target>Diavetítés ismétlése</target>
       </trans-unit>
-      <trans-unit id="4721975384140236719" datatype="html">
-        <source>If enabled, lightbox will start from the first photo when it reached the last one.</source>
+      <trans-unit id="6676494647025538473" datatype="html">
+        <source>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1104</context>
         </context-group>
-        <target>Ha be van kapcsolva, a nézegető az utolsó fotó után újra az elsőtől kezdi.</target>
+        <target>Ha be van kapcsolva, a nézegető az utolsó fotó után újra az elsőtől kezdi, az első fotóról visszalépve pedig az utolsóra ugrik.</target>
       </trans-unit>
       <trans-unit id="8044411854765524879" datatype="html">
         <source>Load full resolution image on zoom.</source>
@@ -5798,14 +5798,6 @@
         </context-group>
         <target>bezárás, gyorsgomb: escape</target>
       </trans-unit>
-      <trans-unit id="4866232808329812257" datatype="html">
-        <source>key: left arrow</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">225</context>
-        </context-group>
-        <target>gyorsgomb: balra nyíl</target>
-      </trans-unit>
       <trans-unit id="2952982394711430494" datatype="html">
         <source>Zoom out, key: '-'</source>
         <context-group purpose="location">
@@ -5854,11 +5846,27 @@
         </context-group>
         <target>gyorsgomb: jobbra nyíl</target>
       </trans-unit>
+      <trans-unit id="2702517015737610993" datatype="html">
+        <source>Jump to the last photo (key: left arrow)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">65</context>
+        </context-group>
+        <target>Ugrás az utolsó fotóra (billentyű: balra nyíl)</target>
+      </trans-unit>
+      <trans-unit id="4866232808329812257" datatype="html">
+        <source>key: left arrow</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">66</context>
+        </context-group>
+        <target>gyorsgomb: balra nyíl</target>
+      </trans-unit>
       <trans-unit id="3125445909703599473" datatype="html">
         <source>This file is not available anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">350</context>
+          <context context-type="linenumber">353</context>
         </context-group>
         <target>Ez a fájl már nem érhető el.</target>
       </trans-unit>
@@ -5866,7 +5874,7 @@
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">425</context>
+          <context context-type="linenumber">428</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.ts</context>
@@ -6218,7 +6226,7 @@
         <source>The photo is not available anymore. Showing the first one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">358</context>
+          <context context-type="linenumber">369</context>
         </context-group>
         <target>Ez a fotó már nem érhető el. Az első fotó látható helyette.</target>
       </trans-unit>

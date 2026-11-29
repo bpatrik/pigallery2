@@ -107,7 +107,19 @@ export class GalleryLightboxComponent implements OnDestroy {
     const photoId = this.photoId();
     return photoId === null ? -1 : this.indexById().get(photoId) ?? -1;
   });
-  readonly hasPrev = computed((): boolean => this.activeIndex() > 0);
+  readonly prevMedia = computed((): MediaDTO | null => {
+    const media = this.media();
+    const index = this.activeIndex();
+    if (!media || index === -1) {
+      return null;
+    }
+    if (index > 0) {
+      return media[index - 1];
+    }
+    // a single photo has nothing to loop to
+    return this.lightboxService.loopSlideshow() && media.length > 1 ? media[media.length - 1] : null;
+  });
+  readonly hasPrev = computed((): boolean => !!this.prevMedia());
   readonly nextMedia = computed((): MediaDTO | null => {
     const media = this.media();
     const index = this.activeIndex();
@@ -124,6 +136,8 @@ export class GalleryLightboxComponent implements OnDestroy {
   readonly navigation = computed(() => ({
     hasPrev: this.hasPrev(),
     hasNext: this.hasNext(),
+    // the first photo with loop on: previous jumps to the last one
+    prevLoops: this.hasPrev() && this.activeIndex() === 0,
     // the last photo with loop on: next starts over from the first one
     nextLoops: this.hasNext() && this.activeIndex() === (this.media()?.length ?? 0) - 1
   }));
@@ -211,15 +225,12 @@ export class GalleryLightboxComponent implements OnDestroy {
   }
 
   public prevImage(): void {
-    if (!this.hasPrev()) {
+    const prev = this.prevMedia();
+    if (!prev) {
       return;
     }
     // going back pauses the slideshow; in the same navigation, so the URL keeps both changes
-    const media = this.media();
-    if (!media) {
-      return;
-    }
-    this.navigateToMedia(media[this.activeIndex() - 1], {[QueryParams.gallery.lightbox.playback]: null});
+    this.navigateToMedia(prev, {[QueryParams.gallery.lightbox.playback]: null});
   }
 
   public hide(): void {

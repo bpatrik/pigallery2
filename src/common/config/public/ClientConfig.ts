@@ -1101,7 +1101,7 @@ export class ClientLightboxConfig {
       name: $localize`Loop Slideshow`,
       priority: ConfigPriority.underTheHood,
     },
-    description: $localize`If enabled, lightbox will start from the first photo when it reached the last one.`
+    description: $localize`If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.`
   })
   loopSlideshow: boolean = true;
 

@@ -51,8 +51,8 @@ test.describe('Lightbox', () => {
 
     // the controls show up once the opening animation ended; a key pressed before that is lost
     await expect(page.locator('app-lightbox-controls #rightArrow')).toBeVisible();
-    // the first photo has no previous one
-    await expect(page.locator('app-lightbox-controls #leftArrow')).toHaveCount(0);
+    // loop is on by default: the first photo's previous button jumps to the last photo, with its own icon
+    await expect(page.locator('app-lightbox-controls #leftArrow ng-icon.restart-icon')).toBeVisible();
 
     await next(page, isMobile);
     await expect(page).toHaveURL(url => url.searchParams.get('p') === second);
