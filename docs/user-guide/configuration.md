@@ -92,7 +92,7 @@ App CLI options:
   --Gallery-Lightbox-captionAlwaysOn                                        If enabled, lightbox will always show caption by default, not only on hover. (default: false)
   --Gallery-Lightbox-facesAlwaysOn                                          If enabled, lightbox will always show faces by default, not only on hover. (default: false)
   --Gallery-Lightbox-loopVideos                                             If enabled, lightbox will loop videos by default. (default: false)
-  --Gallery-Lightbox-loopSlideshow                                          If enabled, lightbox will start from the first photo when it reached the last one. (default: true)
+  --Gallery-Lightbox-loopSlideshow                                          If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one. (default: true)
   --Gallery-Lightbox-loadFullImageOnZoom                                    Enables loading the full resolution image on zoom in the lightbox (preview). (default: true)
   --Gallery-Lightbox-loadFullImageIfPreviewTooSmall                         When enabled, the lightbox will load the full resolution image if all available preview thumbnails are too small for the current view. (default: true)
   --Gallery-Lightbox-Titles-topLeftTitle                                     (default: [6])
@@ -124,7 +124,7 @@ App CLI options:
   --Media-Photo-personThumbnailSize                                         Person (face) thumbnail size. (default: 200)
   --Media-Photo-thumbnailSizes                                              Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels. (default: [320,540,1080,2160])
   --Media-Photo-concurrentThumbnailGenerationsLimit                         By default the app uses the number of cpus -1 concurrent threads to generate thumbnails. Set this number higher than 0 to limit the number of concurrent threads. (default: 0)
-  --Media-Photo-supportedFormats                                            Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats. (default: ["gif","jpeg","jpg","jpe","png","webp","svg","avif","heic","dng","arw","tiff"])
+  --Media-Photo-supportedFormats                                            Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats. (default: ["gif","jpeg","jpg","jpe","png","webp","svg","avif","heic","dng","arw","tiff","jxl"])
   --Media-Photo-useLanczos3                                                 if true, 'lanczos3' will used to scale photos, otherwise faster but lower quality 'nearest'. (default: true)
   --Media-Photo-quality                                                     Between 0-100. (default: 80)
   --Media-Photo-smartSubsample                                              Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp. (default: true)
@@ -285,7 +285,7 @@ Environmental variables:
   Gallery-Lightbox-captionAlwaysOn                                      If enabled, lightbox will always show caption by default, not only on hover. (default: false)
   Gallery-Lightbox-facesAlwaysOn                                        If enabled, lightbox will always show faces by default, not only on hover. (default: false)
   Gallery-Lightbox-loopVideos                                           If enabled, lightbox will loop videos by default. (default: false)
-  Gallery-Lightbox-loopSlideshow                                        If enabled, lightbox will start from the first photo when it reached the last one. (default: true)
+  Gallery-Lightbox-loopSlideshow                                        If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one. (default: true)
   Gallery-Lightbox-loadFullImageOnZoom                                  Enables loading the full resolution image on zoom in the lightbox (preview). (default: true)
   Gallery-Lightbox-loadFullImageIfPreviewTooSmall                       When enabled, the lightbox will load the full resolution image if all available preview thumbnails are too small for the current view. (default: true)
   Gallery-Lightbox-Titles-topLeftTitle                                   (default: [6])
@@ -317,7 +317,7 @@ Environmental variables:
   Media-Photo-personThumbnailSize                                       Person (face) thumbnail size. (default: 200)
   Media-Photo-thumbnailSizes                                            Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels. (default: [320,540,1080,2160])
   Media-Photo-concurrentThumbnailGenerationsLimit                       By default the app uses the number of cpus -1 concurrent threads to generate thumbnails. Set this number higher than 0 to limit the number of concurrent threads. (default: 0)
-  Media-Photo-supportedFormats                                          Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats. (default: ["gif","jpeg","jpg","jpe","png","webp","svg","avif","heic","dng","arw","tiff"])
+  Media-Photo-supportedFormats                                          Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats. (default: ["gif","jpeg","jpg","jpe","png","webp","svg","avif","heic","dng","arw","tiff","jxl"])
   Media-Photo-useLanczos3                                               if true, 'lanczos3' will used to scale photos, otherwise faster but lower quality 'nearest'. (default: true)
   Media-Photo-quality                                                   Between 0-100. (default: 80)
   Media-Photo-smartSubsample                                            Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp. (default: true)
@@ -588,7 +588,7 @@ Environmental variables:
             "facesAlwaysOn": false,
             "//[loopVideos]": "If enabled, lightbox will loop videos by default.",
             "loopVideos": false,
-            "//[loopSlideshow]": "If enabled, lightbox will start from the first photo when it reached the last one.",
+            "//[loopSlideshow]": "If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.",
             "loopSlideshow": true,
             "//[loadFullImageOnZoom]": "Enables loading the full resolution image on zoom in the lightbox (preview).",
             "loadFullImageOnZoom": true,
@@ -724,7 +724,8 @@ Environmental variables:
                 "heic",
                 "dng",
                 "arw",
-                "tiff"
+                "tiff",
+                "jxl"
             ],
             "//[useLanczos3]": "if true, 'lanczos3' will used to scale photos, otherwise faster but lower quality 'nearest'.",
             "useLanczos3": true,

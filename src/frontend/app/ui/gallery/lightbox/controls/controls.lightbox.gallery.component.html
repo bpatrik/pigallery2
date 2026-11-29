@@ -222,9 +222,9 @@
 
           @if (navigation().hasPrev && zoom() === 1) {
             <div role="button" tabindex="-1" [class.dim-controls]="controllersDimmed()" class="navigation-arrow navigation-arrow-left highlight rounded-end"
-              title="key: left arrow" id="leftArrow" i18n-title
+              [title]="prevButton().title" id="leftArrow"
               (click)="previousPhoto.emit()">
-              <ng-icon name="ionChevronBackOutline" />
+              <ng-icon [name]="prevButton().icon" [class.restart-icon]="navigation().prevLoops" />
             </div>
           }
           @if (navigation().hasNext && zoom() === 1) {
