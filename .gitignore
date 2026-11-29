@@ -63,3 +63,4 @@ test2.*
 /playwright/.cache/
 /test/playwright/.auth/
 /test/playwright/screenshots/
+/tmp/
