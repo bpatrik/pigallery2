@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {PersonManager} from '../../../../../src/backend/model/database/PersonManager';
 import {DBTestHelper} from '../../../DBTestHelper';
 import {TestHelper} from '../../../../TestHelper';
-import {PhotoDTO} from '../../../../../src/common/entities/PhotoDTO';
+import {PhotoDTO, PhotoMetadata} from '../../../../../src/common/entities/PhotoDTO';
 import {Utils} from '../../../../../src/common/Utils';
 import {ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 import {VideoDTO} from '../../../../../src/common/entities/VideoDTO';
@@ -498,6 +498,31 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
 
       const faceCount = await pm.countFaces();
       expect(faceCount).to.equal(0);
+    });
+
+  });
+
+  describe('Sample region', () => {
+
+    it('should take the sample from a photo, not from a video, even if the video is rated higher', async () => {
+      const directory = TestHelper.getDirectoryEntry(TestHelper.getDirectoryEntry(), 'sample');
+      const photo = TestHelper.getPhotoEntry(directory);
+      photo.name = 'sample.jpg';
+      photo.metadata.rating = 1;
+      photo.metadata.faces = [{name: 'Video Star', box: {height: 10, width: 10, left: 10, top: 10}}];
+      const video = TestHelper.getVideoEntry(directory);
+      video.name = 'sample.mp4';
+      video.metadata.rating = 5;
+      // a video sidecar can carry face regions too, but a video can't be cut into a face thumbnail
+      (video.metadata as PhotoMetadata).faces = [{name: 'Video Star', box: {height: 10, width: 10, left: 10, top: 10}}];
+      await DBTestHelper.persistTestDir(directory);
+
+      const pm = new PersonManager();
+      await pm.invalidateCache();
+      const person = await pm.get(DBTestHelper.defaultSession, 'Video Star');
+
+      expect(person!.cache.count).to.equal(2);
+      expect(person!.cache.sampleRegion!.media.name).to.equal('sample.jpg');
     });
 
   });

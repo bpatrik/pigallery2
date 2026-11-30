@@ -51,7 +51,7 @@ export interface PackedContentWrapperWithError extends PackedContentWrapper {
 interface PackedFace {
   name: string;
   box?: FaceRegionBox;
-  b?: number[]; // [top, left, height, width]
+  b?: number[]; // [top, left, height, width], empty for a face without a region
 }
 
 interface PackedCameraData {
@@ -96,7 +96,7 @@ interface PackedMetadata {
   caption?: string;
   a?: string;
   faces?: PackedFace[];
-  f?: number[][]; // [...box, name]
+  f?: number[][]; // [...box, name], only [name] for a face without a region
   keywords?: string[];
   k?: number[];
   cameraData?: PackedCameraData;
@@ -563,7 +563,7 @@ export class ContentWrapperUtils {
         // compress faces
         if (metadata.faces) {
           for (const f of metadata.faces) {
-            f.b = [f.box!.top, f.box!.left, f.box!.height, f.box!.width];
+            f.b = f.box ? [f.box.top, f.box.left, f.box.height, f.box.width] : [];
             delete f.box;
           }
         }
@@ -685,15 +685,17 @@ export class ContentWrapperUtils {
 
 
       if (metadata.f) {
-        metadata.faces = metadata.f.map(boxArr => ({
-          box: {
-            top: boxArr[0],
-            left: boxArr[1],
-            height: boxArr[2],
-            width: boxArr[3],
-          },
-          name: cw.map.faces[boxArr[4]]
-        }));
+        metadata.faces = metadata.f.map(boxArr => boxArr.length === 1 ?
+          {name: cw.map.faces[boxArr[0]]} :
+          {
+            box: {
+              top: boxArr[0],
+              left: boxArr[1],
+              height: boxArr[2],
+              width: boxArr[3],
+            },
+            name: cw.map.faces[boxArr[4]]
+          });
         delete metadata.f;
       }
       if (metadata.k) {

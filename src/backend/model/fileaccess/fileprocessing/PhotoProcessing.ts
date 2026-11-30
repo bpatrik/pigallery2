@@ -6,7 +6,7 @@ import {ProjectPath} from '../../../ProjectPath';
 import {Config} from '../../../../common/config/private/Config';
 import {MediaRendererInput, PhotoWorker, SvgRendererInput, ThumbnailSourceType,} from '../PhotoWorker';
 import {ITaskExecuter, TaskExecuter} from '../TaskExecuter';
-import {FaceRegion, PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {FaceRegion, FaceRegionBox, PhotoDTO} from '../../../../common/entities/PhotoDTO';
 import {SupportedFormats} from '../../../../common/SupportedFormats';
 import {PersonEntry} from '../../database/enitites/person/PersonEntry';
 import {SVGIconConfig} from '../../../../common/config/public/ClientConfig';
@@ -62,10 +62,9 @@ export class PhotoProcessing {
     );
     const size: number = Config.Media.Photo.personThumbnailSize;
     const faceRegion = sampleRegion.media.metadata.faces.find(f => f.name === person.name);
-    if (!faceRegion?.box) {
-      throw new Error('No face region for person: ' + person.name);
+    if (!faceRegion) {
+      throw new Error('No face of the person on its sample: ' + person.name);
     }
-    const box = faceRegion.box;
     // generate thumbnail path
     const thPath = PhotoProcessing.generatePersonThumbnailPath(
       mediaPath,
@@ -81,6 +80,28 @@ export class PhotoProcessing {
       // ignoring errors
     }
 
+    // a face without a region (e.g. only a person tag) gets a square of the whole photo
+    const cut = faceRegion.box ? PhotoProcessing.faceCut(photo, faceRegion.box) : undefined;
+
+    // run on other thread
+    const input = {
+      type: ThumbnailSourceType.Photo,
+      mediaPath,
+      size,
+      outPath: thPath,
+      makeSquare: !cut,
+      cut,
+      useLanczos3: Config.Media.Photo.useLanczos3,
+      quality: Config.Media.Photo.quality,
+      smartSubsample: Config.Media.Photo.smartSubsample,
+    } as MediaRendererInput;
+
+    await fsp.mkdir(ProjectPath.FacesFolder, {recursive: true});
+    await PhotoProcessing.taskQue.execute(input);
+    return thPath;
+  }
+
+  private static faceCut(photo: PhotoDTO, box: FaceRegionBox): MediaRendererInput['cut'] {
     const margin = {
       x: Math.round(
         box.width *
@@ -109,23 +130,7 @@ export class PhotoProcessing {
       cut.height,
       photo.metadata.size.height - cut.top
     );
-
-    // run on other thread
-    const input = {
-      type: ThumbnailSourceType.Photo,
-      mediaPath,
-      size,
-      outPath: thPath,
-      makeSquare: false,
-      cut,
-      useLanczos3: Config.Media.Photo.useLanczos3,
-      quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
-    } as MediaRendererInput;
-
-    await fsp.mkdir(ProjectPath.FacesFolder, {recursive: true});
-    await PhotoProcessing.taskQue.execute(input);
-    return thPath;
+    return cut;
   }
 
   public static generateConvertedPath(mediaPath: string, size: number): string {
@@ -146,8 +151,8 @@ export class PhotoProcessing {
     faceRegion: FaceRegion | undefined,
     size: number
   ): string {
-    if (!faceRegion?.box) {
-      throw new Error('No face region to generate a person thumbnail for: ' + mediaPath);
+    if (!faceRegion) {
+      throw new Error('No face to generate a person thumbnail for: ' + mediaPath);
     }
     return path.join(
       ProjectPath.FacesFolder,
@@ -158,9 +163,7 @@ export class PhotoProcessing {
           '_' +
           faceRegion.name +
           '_' +
-          faceRegion.box.left +
-          '_' +
-          faceRegion.box.top
+          (faceRegion.box ? faceRegion.box.left + '_' + faceRegion.box.top : 'whole')
         )
         .digest('hex') +
       '_' +

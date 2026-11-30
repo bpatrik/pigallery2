@@ -8,6 +8,7 @@ import {DirectoryPathDTO} from '../../../common/entities/DirectoryDTO';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
 import {SessionContext} from '../SessionContext';
 import {ProjectionAwareManager} from './ProjectionAwareManager';
+import {PhotoEntity} from './enitites/PhotoEntity';
 
 const LOG_TAG = '[PersonManager]';
 
@@ -212,7 +213,9 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
           .getRepository(PersonJunctionTable)
           .createQueryBuilder('pjt')
           .innerJoin('pjt.media', 'media')
-          .where('pjt.person = :personId', {personId});
+          .where('pjt.person = :personId', {personId})
+          // the face thumbnail is cut out of the sample: only a photo can be cut
+          .andWhere('media.type = :photoType', {photoType: PhotoEntity.name});
 
         // Apply projection query if it exists
         if (session.projectionQuery) {

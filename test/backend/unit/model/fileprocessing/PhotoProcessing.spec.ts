@@ -4,6 +4,9 @@ import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import * as path from 'node:path';
 import {PhotoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/PhotoProcessing';
 import {TestHelper} from '../../../../TestHelper';
+import * as fs from 'node:fs';
+import {FaceRegion} from '../../../../../src/common/entities/PhotoDTO';
+import {PersonEntry} from '../../../../../src/backend/model/database/enitites/person/PersonEntry';
 
 
 describe('PhotoProcessing', () => {
@@ -56,6 +59,55 @@ describe('PhotoProcessing', () => {
       .isValidConvertedPath(PhotoProcessing.generateConvertedPath(photoPath, 30)))
       .to.be.false;
 
+  });
+
+  describe('person thumbnail', () => {
+    const personOn = (face: FaceRegion): PersonEntry => ({
+      name: face.name,
+      cache: {
+        sampleRegion: {
+          media: {
+            name: 'test_png.png',
+            directory: {path: './', name: '.'},
+            metadata: {size: {width: 26, height: 26}, faces: [face]}
+          }
+        }
+      }
+    }) as unknown as PersonEntry;
+
+    beforeEach(() => {
+      TestHelper.resetConfig();
+      fs.rmSync(TestHelper.TMP_DIR, {recursive: true, force: true});
+      fs.mkdirSync(TestHelper.TMP_DIR, {recursive: true});
+      Config.Media.folder = path.join(__dirname, './../../../assets');
+      Config.Media.tempFolder = path.join(TestHelper.TMP_DIR, 'tmp');
+      ProjectPath.reset();
+      PhotoProcessing.init();
+    });
+
+    afterEach(() => {
+      fs.rmSync(TestHelper.TMP_DIR, {recursive: true, force: true});
+    });
+
+    it('should cut the face region', async () => {
+      const thumbnail = await PhotoProcessing.generatePersonThumbnail(
+        personOn({name: 'raspberry', box: {height: 18, left: 3, top: 8, width: 21}}));
+      expect(fs.statSync(thumbnail).size).to.be.greaterThan(0);
+    });
+
+    it('should use the whole photo for a face without a region', async () => {
+      // e.g. a person tag that names a person, but marks no face region
+      const face: FaceRegion = {name: 'raspberry'};
+      const mediaPath = path.join(ProjectPath.ImageFolder, 'test_png.png');
+      const thPath = PhotoProcessing.generatePersonThumbnailPath(mediaPath, face, Config.Media.Photo.personThumbnailSize);
+
+      const thumbnail = await PhotoProcessing.generatePersonThumbnail(personOn(face));
+
+      expect(thumbnail).to.equal(thPath);
+      expect(fs.statSync(thumbnail).size).to.be.greaterThan(0);
+      expect(thPath).to.not.equal(PhotoProcessing.generatePersonThumbnailPath(
+        mediaPath, {name: 'raspberry', box: {height: 18, left: 3, top: 8, width: 21}}, Config.Media.Photo.personThumbnailSize));
+    });
   });
 
 });

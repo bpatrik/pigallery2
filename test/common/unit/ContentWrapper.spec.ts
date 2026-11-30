@@ -94,6 +94,18 @@ describe('ContentWrapper', () => {
     expect(ContentWrapperUtils.unpack(ContentWrapperUtils.pack(Utils.clone(cw)))).to.deep.equals(cleanUpCW(cw));
   });
 
+  it('pack and unpack a face without a region', () => {
+    const build = (): ContentWrapper => {
+      const parent = TestHelper.getDirectoryEntry();
+      TestHelper.getPhotoEntry1(parent).metadata.faces!.push({name: 'Tag Only'});
+      TestHelper.getGPXEntry(parent);
+      return ContentWrapperUtils.build(parent as ParentDirectoryDTO, null);
+    };
+    const unpacked = ContentWrapperUtils.unpack(ContentWrapperUtils.pack(build()));
+    expect(unpacked).to.deep.equals(cleanUpCW(build()));
+    expect((unpacked.directory!.media[0] as PhotoDTO).metadata.faces!.at(-1)).to.deep.equal({name: 'Tag Only'});
+  });
+
   describe('equals', () => {
 
     it('should directory equal', () => {
