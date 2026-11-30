@@ -4,6 +4,7 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DirectorySearch,
+  MediaTypeSearch,
   ORSearchQuery,
   SearchQueryDTO,
   SearchQueryTypes,
@@ -241,6 +242,12 @@ describe('SearchQueryDTOUtils.urlify', () => {
     };
     assertValid(q);
     expect(SearchQueryUtils.urlify(q)).to.equal('{"t":1,"l":[{"t":105,"v":"bob"},{"t":104,"v":"k"}]}');
+  });
+
+  it('should shorten a media type search', () => {
+    const q: MediaTypeSearch = {type: SearchQueryTypes.media_type, video: true};
+    assertValid(q);
+    expect(SearchQueryUtils.urlify(q)).to.equal('{"t":52,"vi":true}');
   });
 
   it('should use shortened JSON for complex/ambiguous queries if necessary', () => {
@@ -579,6 +586,11 @@ describe('SearchQueryDTOUtils.negate', () => {
   it('should negate a date pattern (e.g. in a block list)', () => {
     const q: DatePatternSearch = {type: SearchQueryTypes.date_pattern, daysLength: 0, frequency: DatePatternFrequency.every_year};
     expect(SearchQueryUtils.negate(q)).to.deep.equal({...q, negate: true});
+  });
+
+  it('should negate a media type by flipping it', () => {
+    const q: MediaTypeSearch = {type: SearchQueryTypes.media_type, video: true};
+    expect(SearchQueryUtils.negate(q)).to.deep.equal({type: SearchQueryTypes.media_type, video: false});
   });
 });
 

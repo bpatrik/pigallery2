@@ -51,6 +51,9 @@ rating<=3
 orientation:portrait
 orientation:landscape
 
+media-type:photo
+media-type:video
+
 keyword:"house"
 caption:"caption"
 directory:"dir name/another dir"

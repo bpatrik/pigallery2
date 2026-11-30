@@ -1248,6 +1248,10 @@
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1582</context>
         </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
+          <context context-type="linenumber">273,274</context>
+        </context-group>
         <target>Video</target>
       </trans-unit>
       <trans-unit id="7232490753450335839" datatype="html">
@@ -1267,6 +1271,10 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1590</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
+          <context context-type="linenumber">272,273</context>
         </context-group>
         <target>Foto</target>
       </trans-unit>
@@ -4605,11 +4613,23 @@
         </context-group>
         <target>Orientasi</target>
       </trans-unit>
+      <trans-unit id="2367998660725155898" datatype="html">
+        <source>Media type</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
+          <context context-type="linenumber">111</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
+          <context context-type="linenumber">269,270</context>
+        </context-group>
+        <target>Media type</target>
+      </trans-unit>
       <trans-unit id="3177862278657494562" datatype="html">
         <source>Date pattern</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">111</context>
+          <context context-type="linenumber">112</context>
         </context-group>
         <target>Pola tanggal</target>
       </trans-unit>
@@ -4617,7 +4637,7 @@
         <source>Position</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">112</context>
+          <context context-type="linenumber">113</context>
         </context-group>
         <target>Posisi</target>
       </trans-unit>
@@ -4625,7 +4645,7 @@
         <source>Person</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">113</context>
+          <context context-type="linenumber">114</context>
         </context-group>
         <target>Orang</target>
       </trans-unit>
@@ -4633,7 +4653,7 @@
         <source>Keyword</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">114</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>Kata kunci</target>
       </trans-unit>
@@ -4842,7 +4862,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">316</context>
+          <context context-type="linenumber">333</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
@@ -5558,7 +5578,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">276,277</context>
+          <context context-type="linenumber">293,294</context>
         </context-group>
         <target>hari</target>
       </trans-unit>
@@ -6758,7 +6778,7 @@
         <source>Last</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">265,266</context>
+          <context context-type="linenumber">282,283</context>
         </context-group>
         <target>Terakhir</target>
       </trans-unit>
@@ -6766,7 +6786,7 @@
         <source>Last N Days</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">268,269</context>
+          <context context-type="linenumber">285,286</context>
         </context-group>
         <target>N hari terakhir</target>
       </trans-unit>
@@ -6774,7 +6794,7 @@
         <source>Ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">284</context>
+          <context context-type="linenumber">301</context>
         </context-group>
         <target>Yang lalu</target>
       </trans-unit>
@@ -6782,7 +6802,7 @@
         <source>Day(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">299,300</context>
+          <context context-type="linenumber">316,317</context>
         </context-group>
         <target>Hari yang lalu</target>
       </trans-unit>
@@ -6790,7 +6810,7 @@
         <source>Week(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">300,301</context>
+          <context context-type="linenumber">317,318</context>
         </context-group>
         <target>Minggu yang lalu</target>
       </trans-unit>
@@ -6798,7 +6818,7 @@
         <source>Month(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">301,302</context>
+          <context context-type="linenumber">318,319</context>
         </context-group>
         <target>Bulan yang lalu</target>
       </trans-unit>
@@ -6806,7 +6826,7 @@
         <source>Year(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">302,303</context>
+          <context context-type="linenumber">319,320</context>
         </context-group>
         <target>Tahun yang lalu</target>
       </trans-unit>
@@ -6814,7 +6834,7 @@
         <source>Every week</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">303,304</context>
+          <context context-type="linenumber">320,321</context>
         </context-group>
         <target>Setiap minggu</target>
       </trans-unit>
@@ -6822,7 +6842,7 @@
         <source>Every Month</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">304,305</context>
+          <context context-type="linenumber">321,322</context>
         </context-group>
         <target>Setiap bulan</target>
       </trans-unit>
@@ -6830,7 +6850,7 @@
         <source>Every year</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">305,306</context>
+          <context context-type="linenumber">322,323</context>
         </context-group>
         <target>Setiap tahun</target>
       </trans-unit>

@@ -14,6 +14,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 ## Under the hood
 
 ## Further changes
+- New "Media type" search (`media-type:photo`, `media-type:video`): find only the photos or only the videos, e.g. `person:John and media-type:video`, also in saved searches and in the allow and block lists of a user
 - With "Loop Slideshow" on (the default), going back from the first photo of the lightbox now jumps to the last one too, with a loop icon like the one on the last photo
 - An empty folder that allows uploads now says so and offers an Upload button (a folder that only holds its `.uploader.pg2conf` showed nothing before)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)
@@ -22,6 +23,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines.
 
 ## Bug fixes
+- The face thumbnail of a person is always cut from a photo, so it no longer fails when the best rated face of the person is in a video (a video's XMP sidecar can carry face regions). A face without a region (e.g. added by an extension) no longer fails the folder, search or faces page that shows it; its face thumbnail is the whole photo
 - A search or album that is too large for the database (mostly a "some of" query with many items and a high minimum) now says so and how to make it smaller, instead of "Unknown server error"
 - The login page and the password page of a sharing use the standard autofill field names (`username`, `current-password`), so password managers fill both the user name and the password instead of the user name only [#1429](https://github.com/bpatrik/pigallery2/issues/1429)
 - The info bar of a grid photo no longer leaves a line of the photo visible below it at some zoom levels

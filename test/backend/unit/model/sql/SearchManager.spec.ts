@@ -11,6 +11,7 @@ import {
   DatePatternSearch,
   DateSearch,
   DistanceSearch,
+  MediaTypeSearch,
   OrientationSearch,
   ORSearchQuery,
   PersonCountSearch,
@@ -1114,6 +1115,53 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
       } as SearchResultDTO));
 
 
+    });
+
+    it('should search media type', async () => {
+      const sm = new SearchManager();
+
+      let query = {
+        video: false,
+        type: SearchQueryTypes.media_type
+      } as MediaTypeSearch;
+      expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, query)))
+        .to.deep.equalInAnyOrder(removeDir({
+        searchQuery: query,
+        directories: [],
+        media: [p, p2, pFaceLess, p4],
+        metaFile: [],
+        resultOverflow: false
+      } as SearchResultDTO));
+
+      query = ({
+        video: true,
+        type: SearchQueryTypes.media_type
+      } as MediaTypeSearch);
+      expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, query)))
+        .to.deep.equalInAnyOrder(removeDir({
+        searchQuery: query,
+        directories: [],
+        media: [v],
+        metaFile: [],
+        resultOverflow: false
+      } as SearchResultDTO));
+
+      // combined with a text search that matches photos too, only the video stays
+      const andQuery = {
+        type: SearchQueryTypes.AND,
+        list: [
+          {type: SearchQueryTypes.media_type, video: true} as MediaTypeSearch,
+          {type: SearchQueryTypes.any_text, value: 'sw'} as TextSearch
+        ]
+      } as ANDSearchQuery;
+      expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, andQuery)))
+        .to.deep.equalInAnyOrder(removeDir({
+        searchQuery: andQuery,
+        directories: [],
+        media: [v],
+        metaFile: [],
+        resultOverflow: false
+      } as SearchResultDTO));
     });
 
     it('should search distance', async () => {

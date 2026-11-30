@@ -2,6 +2,7 @@ import {
   DirectorySearch,
   ListSearchQueryTypes,
   NegatableSearchQuery,
+  MediaTypeSearch,
   OrientationSearch,
   RangeSearchQueryTypes,
   SearchListQuery,
@@ -34,6 +35,9 @@ export const SearchQueryUtils = {
         return query;
       case SearchQueryTypes.orientation:
         (query as OrientationSearch).landscape = !(query as OrientationSearch).landscape;
+        return query;
+      case SearchQueryTypes.media_type:
+        (query as MediaTypeSearch).video = !(query as MediaTypeSearch).video;
         return query;
       case SearchQueryTypes.date:
       case SearchQueryTypes.rating:
@@ -386,6 +390,7 @@ export const SearchQueryUtils = {
     min: 'm',
     max: 'x',
     landscape: 'ls',
+    video: 'vi',
     daysLength: 'dl',
     frequency: 'fq',
     agoNumber: 'an',

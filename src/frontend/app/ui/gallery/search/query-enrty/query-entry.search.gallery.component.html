@@ -258,6 +258,23 @@
                                         </div>
                                       </div>
                                     }
+                                    @case (SearchQueryTypes.media_type) {
+                                      <div class="col-10 col-lg d-flex">
+                                        <div class="input-group col-md-6">
+                                          <select [id]="'media-type-select'+id()"
+                                            [name]="'media-type-select'+id()"
+                                            class="form-select rounded-2"
+                                            [(ngModel)]="AsMediaTypeQuery.video" [ngModelOptions]="{standalone: true}"
+                                            (ngModelChange)="onChange()"
+                                            title="Media type"
+                                            i18n-title
+                                            required>
+                                            <option [ngValue]="false" i18n>Photo</option>
+                                            <option [ngValue]="true" i18n>Video</option>
+                                          </select>
+                                        </div>
+                                      </div>
+                                    }
                                     @case (SearchQueryTypes.date_pattern) {
                                       <div class="col-10 col-lg d-flex">
                                         <div class="row">

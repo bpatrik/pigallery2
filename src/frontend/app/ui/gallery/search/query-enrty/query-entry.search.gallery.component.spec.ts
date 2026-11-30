@@ -8,6 +8,7 @@ import {GallerySearchQueryEntryComponent} from './query-entry.search.gallery.com
 import {appIcons} from '../../../../icons';
 import {
   ANDSearchQuery,
+  MediaTypeSearch,
   OrientationSearch,
   RatingSearch,
   SearchQueryDTO,
@@ -102,6 +103,19 @@ describe('GallerySearchQueryEntryComponent', () => {
     fixture.componentInstance.queryEntry()!.type = SearchQueryTypes.rating;
     fixture.componentInstance.onChangeType();
     expect(fixture.componentInstance.queryEntry()).toEqual({type: SearchQueryTypes.rating, negate: true});
+  });
+
+  it('offers no negation for media type, as it has none', async () => {
+    const fixture = await create({type: SearchQueryTypes.media_type, video: true} as MediaTypeSearch);
+    expect(fixture.componentInstance.MatchingTypes.map(m => m.value)).toEqual(['=']);
+    expect(selectedText(relationSelect(fixture))).toBe('=');
+  });
+
+  it('starts a new media type search with photos and drops the fields of the previous type', async () => {
+    const fixture = await create({type: SearchQueryTypes.keyword, value: 'a', negate: true} as TextSearch);
+    fixture.componentInstance.queryEntry()!.type = SearchQueryTypes.media_type;
+    fixture.componentInstance.onChangeType();
+    expect(fixture.componentInstance.queryEntry()).toEqual({type: SearchQueryTypes.media_type, video: false});
   });
 
   it('offers no negation for orientation, as it has none', async () => {

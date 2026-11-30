@@ -4,6 +4,7 @@ import {AutoCompleteItem} from '../../../common/entities/AutoCompleteItem';
 import {SearchResultDTO} from '../../../common/entities/SearchResultDTO';
 import {SQLConnection} from './SQLConnection';
 import {PhotoEntity} from './enitites/PhotoEntity';
+import {VideoEntity} from './enitites/VideoEntity';
 import {DirectoryEntity} from './enitites/DirectoryEntity';
 import {MediaEntity} from './enitites/MediaEntity';
 import {PersonEntry} from './enitites/person/PersonEntry';
@@ -15,6 +16,7 @@ import {
   DatePatternSearch,
   DistanceSearch,
   NegatableSearchQuery,
+  MediaTypeSearch,
   OrientationSearch,
   ORSearchQuery,
   RangeSearch,
@@ -758,6 +760,18 @@ export class SearchManager {
           } else {
             q.where('media.metadata.size.width <= media.metadata.size.height');
           }
+          return q;
+        });
+
+      case SearchQueryTypes.media_type:
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        return new Brackets((q): unknown => {
+          const textParam: Record<string, unknown> = {};
+          // the discriminator column of the media table: TypeORM stores the entity class name
+          textParam['mediaType' + queryId] = (query as MediaTypeSearch).video ? VideoEntity.name : PhotoEntity.name;
+          q.where(`media.type = :mediaType${queryId}`, textParam);
           return q;
         });
 
