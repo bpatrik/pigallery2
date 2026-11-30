@@ -150,7 +150,9 @@ Note: mocha runs the transpiled `.js` files, so run `npm run build-backend` (or 
 ### MySQL / MariaDB tests
   The MySQL / MariaDB tests needs a separate database to be running during the test. If you have docker, you can start one with the required test-settings, using the command below:
 
-  `docker run --name pigallery_test -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE=pigallery_test -e MYSQL_USER=user -e MYSQL_PASSWORD=password -p3306:3306 -d mariadb:10.3 --log-bin --binlog-format=MIXED`
+  `docker run --name pigallery_test -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE=pigallery_test -e MYSQL_USER=user -e MYSQL_PASSWORD=password -p3306:3306 -d mariadb:10.6 --log-bin --binlog-format=MIXED`
+
+  It uses the oldest supported MariaDB (MySQL 8.0+ and MariaDB 10.6+ are supported).
 
   Start this betfore running the tests in text explorer or the command line, if you want to include the MySQL tests.
 

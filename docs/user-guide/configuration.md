@@ -189,7 +189,7 @@ App CLI options:
   --Upload-enforcedDirectoryConfig                                          Only enable upload in folder where an ".uploader.pg2conf" is present in the folder. (default: false)
   --Upload-maxFileSizeMB                                                    Larger files are not uploaded. A reverse proxy in front of the gallery has its own limit (e.g. client_max_body_size of nginx): set it at least this high. (default: 500)
   --Upload-blockedExtensions                                                Files with these extensions cannot be uploaded, even if they are supported. *.pg2conf files control sorting, saved searches and upload permission of a folder, *.svg files can contain scripts. (default: ["pg2conf","svg"])
-  --Database-type                                                           SQLite is recommended. (default: 'sqlite')
+  --Database-type                                                           SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer. (default: 'sqlite')
   --Database-dbFolder                                                       All file-based data will be stored here (sqlite database, job history data). (default: 'db')
   --Database-sqlite-DBFileName                                              Sqlite will save the db with this filename. (default: 'sqlite.db')
   --Database-sqlite-accentInsensitiveSearch                                 Search and autocomplete ignore the accents and the case of every letter (e.g. "padme" finds "Padmé"), like on MySQL. Without it SQLite ignores only the case of the English letters. Warning: it slows down the database significantly, text searches become several times slower. (default: false)
@@ -382,7 +382,7 @@ Environmental variables:
   Upload-enforcedDirectoryConfig                                        Only enable upload in folder where an ".uploader.pg2conf" is present in the folder. (default: false)
   Upload-maxFileSizeMB                                                  Larger files are not uploaded. A reverse proxy in front of the gallery has its own limit (e.g. client_max_body_size of nginx): set it at least this high. (default: 500)
   Upload-blockedExtensions                                              Files with these extensions cannot be uploaded, even if they are supported. *.pg2conf files control sorting, saved searches and upload permission of a folder, *.svg files can contain scripts. (default: ["pg2conf","svg"])
-  Database-type                                                         SQLite is recommended. (default: 'sqlite')
+  Database-type                                                         SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer. (default: 'sqlite')
   Database-dbFolder                                                     All file-based data will be stored here (sqlite database, job history data). (default: 'db')
   Database-sqlite-DBFileName                                            Sqlite will save the db with this filename. (default: 'sqlite.db')
   Database-sqlite-accentInsensitiveSearch                               Search and autocomplete ignore the accents and the case of every letter (e.g. "padme" finds "Padmé"), like on MySQL. Without it SQLite ignores only the case of the English letters. Warning: it slows down the database significantly, text searches become several times slower. (default: false)
@@ -1108,7 +1108,7 @@ Environmental variables:
         ]
     },
     "Database": {
-        "//[type]": "SQLite is recommended.",
+        "//[type]": "SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.",
         "type": "sqlite",
         "//[dbFolder]": "All file-based data will be stored here (sqlite database, job history data).",
         "dbFolder": "db",
