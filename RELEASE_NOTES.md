@@ -6,6 +6,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 -->
 
 ## Breaking changes
+- MySQL needs version 8.0 or newer and MariaDB 10.6 or newer: the persons page now counts the faces with window functions (one query instead of one per person). MySQL 5.7 is no longer supported (it reached its end of life in 2023). SQLite is not affected
 - The failed login log lines quote the user name and the sharing key (`for user:"admin"`), so a user name can't fake a log line. Fail2Ban filters that match up to the IP keep working [#519](https://github.com/bpatrik/pigallery2/issues/519)
 
 ## Main new features
@@ -22,6 +23,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines.
 
 ## Bug fixes
+- The face counts of the persons are updated after an extension button deletes or edits a photo (a person who lost their last face there stayed listed with the old count)
 - A search or album that is too large for the database (mostly a "some of" query with many items and a high minimum) now says so and how to make it smaller, instead of "Unknown server error"
 - The login page and the password page of a sharing use the standard autofill field names (`username`, `current-password`), so password managers fill both the user name and the password instead of the user name only [#1429](https://github.com/bpatrik/pigallery2/issues/1429)
 - The info bar of a grid photo no longer leaves a line of the photo visible below it at some zoom levels

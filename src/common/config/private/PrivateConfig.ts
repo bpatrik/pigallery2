@@ -207,7 +207,7 @@ export class ServerDataBaseConfig {
         uiResetNeeded: {db: true},
         githubIssue: 573
       },
-    description: $localize`SQLite is recommended.`
+    description: $localize`SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.`
   })
   type: DatabaseType = DatabaseType.sqlite;
 
