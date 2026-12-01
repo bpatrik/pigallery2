@@ -8,8 +8,14 @@ import {ProjectPath} from '../../ProjectPath';
 import {SessionContext} from '../SessionContext';
 import {SQLConnection} from '../database/SQLConnection';
 import {Utils} from '../../../common/Utils';
-import {DirectoryPathDTO} from '../../../common/entities/DirectoryDTO';
+import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
 import {FaceRegion} from '../../../common/entities/PhotoDTO';
+import {DirectoryAccessTypes} from '../DirectoryAccess';
+import {Config} from '../../../common/config/private/Config';
+import {MediaDTOUtils} from '../../../common/entities/MediaDTO';
+import {PersonDTO} from '../../../common/entities/PersonDTO';
+import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
+import {UserRoles} from '../../../common/entities/UserDTO';
 
 /** The most media a gallery helper or repository call takes at once. */
 const LIMIT = 1000;
@@ -39,6 +45,67 @@ export class ExtensionGallery implements IExtensionGallery {
 
   public getMediaRepository(session: ExtensionSession): IExtensionMediaRepository {
     return new ExtensionMediaRepository(ExtensionSessions.unwrap(session));
+  }
+
+  /**
+   * Like the app's directory listing (GalleryMWs.listDirectory), but from the DB only: it never reads the disk or indexes.
+   */
+  public async getDirectory(session: ExtensionSession, path: string): Promise<ParentDirectoryDTO> {
+    const context = ExtensionSessions.unwrap(session);
+    const dirPath = typeof path === 'string' ? ProjectPath.normalizeRequestPath(path) : null;
+    // outside the media folder, missing, not indexed and not available look the same, so paths can't be probed
+    const notFound = new ExtensionError(404, 'Directory not found: ' + path);
+    if (dirPath === null) {
+      throw notFound;
+    }
+    const access = await context.directoryAccess.getAccess(dirPath);
+    if (access === DirectoryAccessTypes.none) {
+      throw notFound;
+    }
+    let dir: ParentDirectoryDTO | null;
+    try {
+      dir = await ObjectManagers.getInstance().GalleryManager.listDirectory(context, dirPath, undefined, undefined, {
+        allowIndexing: false,
+        // parents only show the way to the available directories
+        withMetaFiles: access === DirectoryAccessTypes.available
+      });
+    } catch {
+      // not indexed
+      throw notFound;
+    }
+    if (!dir) {
+      throw notFound;
+    }
+    if (Config.Media.Video.enabled === false) {
+      dir.media = dir.media.filter(m => !MediaDTOUtils.isVideo(m));
+    }
+    return dir;
+  }
+
+  public async getPersons(session: ExtensionSession): Promise<PersonDTO[]> {
+    const context = ExtensionSessions.unwrap(session);
+    ExtensionGallery.requireRole(context, Config.Faces.readAccessMinRole, 'persons');
+    // a copy: the manager caches the list
+    return Utils.clone(await ObjectManagers.getInstance().PersonManager.getAll(context));
+  }
+
+  public async getAlbums(session: ExtensionSession): Promise<AlbumBaseDTO[]> {
+    const context = ExtensionSessions.unwrap(session);
+    ExtensionGallery.requireRole(context, Config.Album.readAccessMinRole, 'albums');
+    if (Config.Album.enabled === false) {
+      return [];
+    }
+    // a copy: the manager caches the list
+    return Utils.clone(await ObjectManagers.getInstance().AlbumManager.getAll(context));
+  }
+
+  /**
+   * The same role setting that guards the app's own route of the data.
+   */
+  private static requireRole(context: SessionContext, minRole: UserRoles, what: string): void {
+    if (context.user.role < minRole) {
+      throw new ExtensionError(403, `Not allowed to see the ${what}`);
+    }
   }
 }
 
