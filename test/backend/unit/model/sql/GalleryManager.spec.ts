@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as path from 'node:path';
 import {DBTestHelper} from '../../../DBTestHelper';
 import {GalleryManager} from '../../../../../src/backend/model/database/GalleryManager';
-import {DirectoryBaseDTO, ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
+import {DirectoryBaseDTO, DirectoryDTOUtils, ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 import {DataSource} from 'typeorm';
 import {SessionUser, SessionContext} from '../../../../../src/backend/model/SessionContext';
 import {
@@ -21,6 +21,7 @@ import {UserEntity} from '../../../../../src/backend/model/database/enitites/Use
 import {SharingEntity} from '../../../../../src/backend/model/database/enitites/SharingEntity';
 import {IndexingManager} from '../../../../../src/backend/model/database/IndexingManager';
 import {TestHelper} from '../../../../TestHelper';
+import {Utils} from '../../../../../src/common/Utils';
 
 const deepEqualInAnyOrder = require('deep-equal-in-any-order');
 const chai = require('chai');
@@ -752,6 +753,54 @@ describe('GalleryManager', (sqlHelper: DBTestHelper) => {
       await DBTestHelper.persistTestDir(root);
 
       expect(await new GalleryManager().getPossibleDuplicates()).to.deep.equal([]);
+    });
+  });
+
+  describe('getMediaList', () => {
+    let dirA: DirectoryBaseDTO;
+    let dirB: DirectoryBaseDTO;
+    const pathOf = (dir: DirectoryBaseDTO, name: string): string => path.join(dir.name, name);
+
+    before(async () => {
+      // the tests above leave stubbed managers behind
+      await sqlHelper.initDB();
+      // 1000 media in two folders (more than one query chunk), and the same file name in both
+      dirA = TestHelper.getRandomizedDirectoryEntry(null, 'Árvíztűrő');
+      dirB = TestHelper.getRandomizedDirectoryEntry(null, 'Tükörfúrógép');
+      for (let i = 0; i < 599; i++) {
+        TestHelper.getRandomizedPhotoEntry(dirA, 'Photo', 0);
+      }
+      for (let i = 0; i < 399; i++) {
+        TestHelper.getRandomizedPhotoEntry(dirB, 'Holiday', 0);
+      }
+      for (const dir of [dirA, dirB]) {
+        TestHelper.getRandomizedPhotoEntry(dir, null, 0).name = 'same name.jpg';
+        DirectoryDTOUtils.removeReferences(dir);
+        await new IndexingManager().saveToDB(Utils.clone(dir) as ParentDirectoryDTO);
+      }
+    });
+
+    it('should return 1000 media of several folders in the order of the paths', async () => {
+      const paths = [...dirB.media!.map(m => pathOf(dirB, m.name)), ...dirA.media!.map(m => pathOf(dirA, m.name))];
+      const list = await galleryManager.getMediaList(DBTestHelper.defaultSession, paths);
+      expect(list).to.have.lengthOf(1000);
+      expect(list.map(m => m && pathOf(m.directory, m.name))).to.deep.equal(paths);
+    });
+
+    it('should not mix up the same file name in other folders', async () => {
+      const list = await galleryManager.getMediaList(DBTestHelper.defaultSession, [pathOf(dirB, 'same name.jpg'), pathOf(dirA, 'same name.jpg')]);
+      expect(list.map(m => m!.directory.name)).to.deep.equal([dirB.name, dirA.name]);
+    });
+
+    it('should return null for a missing media and for a media hidden by the projection', async () => {
+      const session = await ObjectManagers.getInstance().SessionManager.buildContext({
+        overrideAllowBlockList: true,
+        blockDirectoryList: [{type: SearchQueryTypes.directory, value: dirB.name, matchType: TextSearchQueryMatchTypes.exact_match} as DirectorySearch]
+      } as SessionUser);
+      const visible = pathOf(dirA, dirA.media![0].name);
+      const hidden = pathOf(dirB, dirB.media![0].name);
+      const list = await galleryManager.getMediaList(session, [visible, hidden, pathOf(dirA, 'missing.jpg'), pathOf(dirB, 'same name.jpg')]);
+      expect(list.map(m => m && m.name)).to.deep.equal([dirA.media![0].name, null, null, null]);
     });
   });
 });

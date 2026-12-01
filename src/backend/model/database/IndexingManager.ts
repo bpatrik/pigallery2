@@ -18,8 +18,6 @@ import {ProjectPath} from '../../ProjectPath';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
-import {PersonEntry} from './enitites/person/PersonEntry';
-import {PersonJunctionTable} from './enitites/person/PersonJunctionTable';
 import {MDFileEntity} from './enitites/MDFileEntity';
 import {MDFileDTO} from '../../../common/entities/MDFileDTO';
 import {DiskManager} from '../fileaccess/DiskManager';
@@ -488,67 +486,8 @@ export class IndexingManager {
       indexedMedia.splice(mIndex, 1);
     });
 
-    await this.savePersonsToMedia(connection, parentDirId, persons);
+    await ObjectManagers.getInstance().PersonManager.saveFaces({directoryId: parentDirId}, persons);
     await mediaRepository.remove(indexedMedia);
-  }
-
-  protected async savePersonsToMedia(
-    connection: DataSource,
-    parentDirId: number,
-    scannedFaces: { name: string; mediaId: number }[]
-  ): Promise<void> {
-    const personJunctionTable = connection.getRepository(PersonJunctionTable);
-    const personRepository = connection.getRepository(PersonEntry);
-
-    const persons: { name: string; mediaId: number }[] = [];
-
-    // Make a set
-    for (const face of scannedFaces) {
-      if (persons.findIndex((f) => f.name === face.name) === -1) {
-        persons.push(face);
-      }
-    }
-    await ObjectManagers.getInstance().PersonManager.saveAll(persons);
-    // get saved persons without triggering denormalized data update (i.e.: do not use PersonManager.get).
-    const savedPersons = await personRepository.find();
-
-    const indexedFaces = await personJunctionTable
-      .createQueryBuilder('face')
-      .leftJoin('face.media', 'media')
-      .where('media.directory = :directory', {
-        directory: parentDirId,
-      })
-      .leftJoinAndSelect('face.person', 'person')
-      .getMany();
-
-    const faceToInsert: { person: { id: number }, media: { id: number } }[] = [];
-    for (let i = 0; i < scannedFaces.length; i++) {
-      // was the Person - media connection already indexed
-      let face: PersonJunctionTable | null = null;
-      for (let j = 0; j < indexedFaces.length; j++) {
-        if (indexedFaces[j].person.name === scannedFaces[i].name) {
-          face = indexedFaces[j];
-          indexedFaces.splice(j, 1);
-          break; // region found, stop processing
-        }
-      }
-
-      if (face == null) {
-        faceToInsert.push({
-          // saveAll() above saved every scanned person
-          person: savedPersons.find(
-            (p) => p.name === scannedFaces[i].name
-          )!,
-          media: {id: scannedFaces[i].mediaId}
-        });
-      }
-    }
-    if (faceToInsert.length > 0) {
-      await this.insertChunk(personJunctionTable, faceToInsert, 100);
-    }
-    await personJunctionTable.remove(indexedFaces, {
-      chunk: Math.max(Math.ceil(indexedFaces.length / 500), 1),
-    });
   }
 
   private checkSavingReady(): void {
@@ -579,30 +518,6 @@ export class IndexingManager {
     for (let i = 0; i < entities.length / size; i++) {
       list = list.concat(
         await repository.save(entities.slice(i * size, (i + 1) * size))
-      );
-    }
-    return list;
-  }
-
-  private async insertChunk<T extends ObjectLiteral>(
-    repository: Repository<T>,
-    entities: T[],
-    size: number
-  ): Promise<number[]> {
-    if (entities.length === 0) {
-      return [];
-    }
-    if (entities.length < size) {
-      return (await repository.insert(entities)).identifiers.map(
-        (i) => i['id'] as number
-      );
-    }
-    let list: number[] = [];
-    for (let i = 0; i < entities.length / size; i++) {
-      list = list.concat(
-        (
-          await repository.insert(entities.slice(i * size, (i + 1) * size))
-        ).identifiers.map((ids) => ids['id'] as number)
       );
     }
     return list;

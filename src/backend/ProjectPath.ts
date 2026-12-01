@@ -23,6 +23,18 @@ export class ProjectPathClass {
     return path.join(pathStr, path.sep);
   }
 
+  /**
+   * Normalises a path from a request, relative to ImageFolder. Null if it would point outside of it.
+   */
+  public normalizeRequestPath(pathStr: string | undefined): string | null {
+    const p = path.normalize(pathStr || path.sep);
+    // normalize() resolves inner '..' segments, only a leading one can escape the base folder
+    if (p === '..' || p.startsWith('..' + path.sep)) {
+      return null;
+    }
+    return p;
+  }
+
   public getAbsolutePath(pathStr: string): string {
     return path.isAbsolute(pathStr) ? pathStr : path.join(this.Root, pathStr);
   }

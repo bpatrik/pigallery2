@@ -16,6 +16,7 @@ import {RequestParams} from '../RequestParams';
 import {RequestSession} from '../RequestSession';
 import {LoginCredential} from '../../../common/entities/LoginCredential';
 import {NotificationManager} from '../../model/NotifocationManager';
+import {ProjectPath} from '../../ProjectPath';
 
 const LOG_TAG = 'AuthenticationMWs';
 
@@ -97,9 +98,8 @@ export class AuthenticationMWs {
       res: Response,
       next: NextFunction
     ): void {
-      const p = path.normalize(RequestParams.get(req, paramName) || path.sep);
-      // normalize() resolves inner '..' segments, only a leading one can escape the base folder
-      if (p === '..' || p.startsWith('..' + path.sep)) {
+      const p = ProjectPath.normalizeRequestPath(RequestParams.get(req, paramName));
+      if (p === null) {
         return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid path'));
       }
       req.params[paramName] = p;
