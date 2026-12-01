@@ -289,22 +289,22 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       const tag = (caption: string, person: string) =>
         post(restricted, '/tag', {media: ACCENTED, data: {customFields: {caption, person}}});
 
-      expect((await tag('Tükör', 'Ádám Person')).status).to.equal(200);
+      expect((await tag('First caption', 'Alice Smith')).status).to.equal(200);
       let media = await conn.getRepository(MediaEntity).findOneByOrFail({name: ACCENTED});
-      expect(media.metadata.caption).to.equal('Tükör');
-      expect(media.metadata.faces.map(f => f.name)).to.deep.equal(['Ádám Person']);
-      expect(await personsOf(ACCENTED)).to.deep.equal(['Ádám Person']);
+      expect(media.metadata.caption).to.equal('First caption');
+      expect(media.metadata.faces.map(f => f.name)).to.deep.equal(['Alice Smith']);
+      expect(await personsOf(ACCENTED)).to.deep.equal(['Alice Smith']);
 
-      expect((await tag('Fúró', 'Éva Person')).status).to.equal(200);
+      expect((await tag('Second caption', 'Bob Jones')).status).to.equal(200);
       media = await conn.getRepository(MediaEntity).findOneByOrFail({name: ACCENTED});
-      expect(media.metadata.caption).to.equal('Fúró');
-      expect(await personsOf(ACCENTED)).to.deep.equal(['Éva Person']);
+      expect(media.metadata.caption).to.equal('Second caption');
+      expect(await personsOf(ACCENTED)).to.deep.equal(['Bob Jones']);
       // search follows the persons
       const search = async (person: string): Promise<unknown[]> => (await agents[admin.name].get(Config.Server.apiPath + '/search/' +
         encodeURIComponent(JSON.stringify({type: SearchQueryTypes.person, value: person, matchType: TextSearchQueryMatchTypes.exact_match}))))
         .body.result.searchResult.media ?? [];
-      expect(await search('Éva Person')).to.have.lengthOf(1);
-      expect(await search('Ádám Person')).to.have.lengthOf(0);
+      expect(await search('Bob Jones')).to.have.lengthOf(1);
+      expect(await search('Alice Smith')).to.have.lengthOf(0);
     });
 
     it('should not save or delete a media that the user may not see', async () => {

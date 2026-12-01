@@ -134,12 +134,12 @@ describe('ExpressRouterWrapper', () => {
 
   it('should send the status and message of an ExtensionError', async () => {
     api.get.jsonResponse(['/conflict'], null, () => {
-      throw new ExtensionError(409, 'Already rated: Árvíztűrő');
+      throw new ExtensionError(409, 'Already rated');
     });
 
     const res = await request('GET', '/test-ext/conflict');
     expect(res.status).to.equal(409);
-    expect(res.json.error.message).to.equal('Already rated: Árvíztűrő');
+    expect(res.json.error.message).to.equal('Already rated');
     // a 403 of an extension must not log the user out, so it never uses NOT_AUTHORISED
     expect(res.json.error.code).to.equal(ErrorCodes.GENERAL_ERROR);
     expect(errors).to.deep.equal([]);

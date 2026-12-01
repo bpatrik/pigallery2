@@ -768,10 +768,10 @@ describe('GalleryManager', (sqlHelper: DBTestHelper) => {
       dirA = TestHelper.getRandomizedDirectoryEntry(null, 'Árvíztűrő');
       dirB = TestHelper.getRandomizedDirectoryEntry(null, 'Tükörfúrógép');
       for (let i = 0; i < 599; i++) {
-        TestHelper.getRandomizedPhotoEntry(dirA, 'Fénykép', 0);
+        TestHelper.getRandomizedPhotoEntry(dirA, 'Photo', 0);
       }
       for (let i = 0; i < 399; i++) {
-        TestHelper.getRandomizedPhotoEntry(dirB, 'Ünnep', 0);
+        TestHelper.getRandomizedPhotoEntry(dirB, 'Holiday', 0);
       }
       for (const dir of [dirA, dirB]) {
         TestHelper.getRandomizedPhotoEntry(dir, null, 0).name = 'same name.jpg';

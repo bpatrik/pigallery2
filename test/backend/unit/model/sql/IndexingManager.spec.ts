@@ -8,6 +8,7 @@ import {TestHelper} from '../../../../TestHelper';
 import {DataSource} from 'typeorm';
 import {Utils} from '../../../../../src/common/Utils';
 import {MediaDTO} from '../../../../../src/common/entities/MediaDTO';
+import {PhotoMetadata} from '../../../../../src/common/entities/PhotoDTO';
 import {FileDTO} from '../../../../../src/common/entities/FileDTO';
 import {IndexingManager} from '../../../../../src/backend/model/database/IndexingManager';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
@@ -661,6 +662,33 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     // the cover is set to NULL by the DB and the cache is invalidated
     expect(c!.valid).to.equal(false);
     expect(c!.cover).to.equal(null);
+  });
+
+  it('should move a face to the photo it is on after reindexing', async () => {
+    const im = new IndexingManagerTest();
+    const personName = 'Alice Smith';
+    const face = [{name: personName, box: {left: 1, top: 1, width: 1, height: 1}}];
+
+    const parent = TestHelper.getRandomizedDirectoryEntry(null, 'Parent');
+    const photo1 = TestHelper.getRandomizedPhotoEntry(parent, 'Photo1', 0);
+    const photo2 = TestHelper.getRandomizedPhotoEntry(parent, 'Photo2', 0);
+    photo1.metadata.faces = face;
+    DirectoryDTOUtils.removeReferences(parent);
+    const full = Utils.clone(parent) as ParentDirectoryDTO;
+    await im.saveToDB(Utils.clone(full));
+
+    const conn = await SQLConnection.getConnection();
+    const facesOn = async (): Promise<string[]> => (await conn.getRepository(PersonJunctionTable).createQueryBuilder('face')
+      .innerJoinAndSelect('face.media', 'media').innerJoin('face.person', 'person')
+      .where('person.name = :name', {name: personName}).getMany()).map(f => f.media.name);
+    expect(await facesOn()).to.deep.equal([photo1.name]);
+
+    // the face moved to the other photo of the same folder (e.g. its metadata was fixed)
+    delete (full.media.find(m => m.name === photo1.name)!.metadata as PhotoMetadata).faces;
+    (full.media.find(m => m.name === photo2.name)!.metadata as PhotoMetadata).faces = face;
+    await im.saveToDB(Utils.clone(full));
+
+    expect(await facesOn()).to.deep.equal([photo2.name]);
   });
 
   it('should avoid race condition', async () => {
