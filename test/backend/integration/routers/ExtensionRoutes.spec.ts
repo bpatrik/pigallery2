@@ -47,6 +47,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
   const SHARED_DIR = 'shared folder';
   const HIDDEN_KEYWORD = 'USA Road trip';
   const ACCENTED = 'Árvíztűrő tükörfúrógép.jpg';
+  // secret.jpg is the only photo of Bambi, private folder/Portrait.jpg of Joe
+  const HIDDEN_ALBUM = 'album of Bambi';
 
   type TestUser = Omit<UserDTO, 'id'>;
   const admin: TestUser = {name: 'test-admin', password: 'test-admin', role: UserRoles.Admin};
@@ -100,6 +102,14 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       (await ext.gallery.getMediaList(session, (body as { paths: string[] }).paths)).map(m => m.name));
     ext.RESTApi.get.jsonResponse(['/find'], UserRoles.LimitedGuest, async ({session}) =>
       (await ext.gallery.getMediaRepository(session).find()).map(m => m.name).sort());
+    ext.RESTApi.post.jsonResponse(['/directory'], UserRoles.LimitedGuest, async ({session, body}) => {
+      const dir = await ext.gallery.getDirectory(session, (body as { path: string }).path);
+      return {media: dir.media.map(m => m.name), directories: (dir.directories ?? []).map(d => d.name)};
+    });
+    ext.RESTApi.get.jsonResponse(['/persons'], UserRoles.LimitedGuest, async ({session}) =>
+      (await ext.gallery.getPersons(session)).map(p => ({name: p.name, count: p.cache?.count})));
+    ext.RESTApi.get.jsonResponse(['/albums'], UserRoles.LimitedGuest, async ({session}) =>
+      (await ext.gallery.getAlbums(session)).map(a => ({name: a.name, count: a.cache?.itemCount ?? 0, cover: a.cache?.cover?.name ?? null})));
     ext.RESTApi.post.jsonResponse(['/delete'], UserRoles.User, async ({session, body}) => {
       await ext.gallery.getMediaRepository(session).delete({id: (body as { id: number }).id} as MediaEntity);
       return 'deleted';
@@ -131,7 +141,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     await om.IndexingManager.indexDirectory('.', true);
     await om.IndexingManager.indexDirectory(HIDDEN_DIR, true);
     await om.IndexingManager.indexDirectory(SHARED_DIR, true);
-    ext = (om.ExtensionManager as unknown as {
+    await om.AlbumManager.addSavedSearch(HIDDEN_ALBUM, {type: SearchQueryTypes.person, value: 'Bambi'} as TextSearch);
+    ext =(om.ExtensionManager as unknown as {
       createUniqueExtensionObject: (name: string, folder: string) => IExtensionObject<void>
     }).createUniqueExtensionObject('route-test', 'route-test');
     ext.Logger.error = (...args: unknown[]) => {
@@ -268,6 +279,60 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     it('should take at most 1000 paths', async () => {
       expect((await post(admin, '/list', {paths: new Array(1000).fill('visible.jpg')})).body.result).to.have.lengthOf(1000);
       expect((await post(admin, '/list', {paths: new Array(1001).fill('visible.jpg')})).status).to.equal(400);
+    });
+  });
+
+  describe('gallery.getDirectory', () => {
+    const directory = async (user: TestUser, p: string): Promise<{ status: number, media: string[], directories: string[] }> => {
+      const res = await post(user, '/directory', {path: p});
+      return {status: res.status, ...(res.body.result ?? {})};
+    };
+
+    it('should list the directory as the user sees it', async () => {
+      const root = await directory(admin, '');
+      expect(root.media).to.include.members(['visible.jpg', 'secret.jpg', ACCENTED]);
+      expect(root.directories).to.have.members([HIDDEN_DIR, SHARED_DIR]);
+      expect((await directory(admin, HIDDEN_DIR)).media).to.deep.equal(['Portrait.jpg']);
+
+      const restrictedRoot = await directory(restricted, '.');
+      expect(restrictedRoot.media).to.include('visible.jpg').and.to.not.include('secret.jpg');
+      expect(restrictedRoot.directories).to.deep.equal([SHARED_DIR]);
+      expect((await directory(restricted, HIDDEN_DIR)).status).to.equal(404);
+    });
+
+    it('should list only the sharing for its guest', async () => {
+      expect((await directory(sharingGuest, SHARED_DIR)).media).to.deep.equal(['shared.jpg']);
+      // the app's own listing doesn't open the root for the guest either
+      expect((await directory(sharingGuest, '')).status).to.equal(404);
+      expect((await directory(sharingGuest, HIDDEN_DIR)).status).to.equal(404);
+    });
+
+    it('should answer 404 for a missing directory and anything outside the media folder', async () => {
+      for (const p of ['missing folder', '..', '../' + SHARED_DIR, SHARED_DIR + '/../..']) {
+        expect((await directory(admin, p)).status, p).to.equal(404);
+      }
+    });
+  });
+
+  describe('gallery.getPersons and getAlbums', () => {
+
+    it('should list the persons with their faces that the user may see', async () => {
+      const persons = async (user: TestUser): Promise<{ name: string, count: number }[]> =>
+        (await agents[user.name].get(url('/persons'))).body.result;
+      expect(await persons(admin)).to.deep.include.members([{name: 'Bambi', count: 1}, {name: 'Joe', count: 1}]);
+      expect((await persons(restricted)).map(p => p.name)).to.not.include.members(['Bambi']).and.to.not.include('Joe');
+      // below Faces.readAccessMinRole
+      expect((await agents[sharingGuest.name].get(url('/persons'))).status).to.equal(403);
+    });
+
+    it('should list the albums with the count and cover that the user may see', async () => {
+      const albums = async (user: TestUser): Promise<{ name: string, count: number, cover: string | null }[]> =>
+        (await agents[user.name].get(url('/albums'))).body.result;
+      expect(await albums(admin)).to.deep.include({name: HIDDEN_ALBUM, count: 1, cover: 'secret.jpg'});
+      // the album is listed, its photo is not counted or shown
+      expect(await albums(restricted)).to.deep.include({name: HIDDEN_ALBUM, count: 0, cover: null});
+      // below Album.readAccessMinRole
+      expect((await agents[sharingGuest.name].get(url('/albums'))).status).to.equal(403);
     });
   });
 

@@ -15,6 +15,8 @@ import {MediaRendererInput, SvgRendererInput} from '../fileaccess/PhotoWorker';
 import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 import {CoverPhotoDTOWithID} from '../database/CoverManager';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
+import {PersonDTO} from '../../../common/entities/PersonDTO';
+import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
 import {DirectoryScanSettings} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
 import {IClientMediaButtonConfig, IMediaRequestBodyData} from '../../../common/entities/extension/IClientUIConfig';
@@ -209,6 +211,26 @@ export interface IExtensionGallery {
   getMediaList(session: ExtensionSession, paths: string[]): Promise<MediaEntity[]>;
 
   getMediaRepository(session: ExtensionSession): IExtensionMediaRepository;
+
+  /**
+   * The directory at the path (relative to the media folder, `''` or `'.'` for the root) with its media and
+   * subdirectories, as the user sees it in the app. Reads the DB only: a directory that isn't indexed yet is not found.
+   * Throws an {@link ExtensionError} 404 if it does not exist or the user may not see it.
+   */
+  getDirectory(session: ExtensionSession, path: string): Promise<ParentDirectoryDTO>;
+
+  /**
+   * The persons with a face the user may see, with their face count (`cache.count`) and sample face.
+   * The faces of a media are in its `metadata.faces`.
+   * Throws an {@link ExtensionError} 403 below the `Faces.readAccessMinRole` setting.
+   */
+  getPersons(session: ExtensionSession): Promise<PersonDTO[]>;
+
+  /**
+   * The albums the user may see, with their media count and cover. Empty if albums are disabled.
+   * Throws an {@link ExtensionError} 403 below the `Album.readAccessMinRole` setting.
+   */
+  getAlbums(session: ExtensionSession): Promise<AlbumBaseDTO[]>;
 }
 
 type IdentifierStart = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't'
