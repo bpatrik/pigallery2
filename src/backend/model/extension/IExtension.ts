@@ -6,7 +6,7 @@ import {ProjectPathClass} from '../../ProjectPath';
 import {ILogger} from '../../Logger';
 import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
 import {ParamsDictionary} from 'express-serve-static-core';
-import {DataSource, Repository} from 'typeorm';
+import {DataSource, FindOptionsWhere} from 'typeorm';
 import {DynamicConfig} from '../../../common/entities/DynamicConfig';
 import {MediaDTOWithThPath} from '../messenger/Messenger';
 import {PhotoMetadata} from '../../../common/entities/PhotoDTO';
@@ -108,6 +108,10 @@ export interface IExtensionEvents {
   };
 }
 
+/**
+ * DANGEROUS: the internals of the app, with no projection or media access checks.
+ * The managers return everything, also what the user of a request may not see. Prefer the other APIs of {@link IExtensionObject}.
+ */
 export interface IExtensionApp {
   expressApp: express.Express;
   objectManagers: ObjectManagers;
@@ -117,6 +121,94 @@ export interface IExtensionApp {
 export interface IMediaRequestBody {
   data: IMediaRequestBodyData;
   media: string;
+}
+
+/**
+ * The session of a request: who asks and which projection (what they may see) applies.
+ * Pass it to the `extension.gallery` helpers; it only works with the session object the app gave you.
+ */
+export interface ExtensionSession {
+  readonly user: {
+    readonly id: number;
+    readonly name: string;
+    readonly role: UserRoles;
+  };
+  /** Same for every session that may see the same media; use it as a cache key. */
+  readonly projectionKey: string;
+}
+
+/**
+ * What a REST callback gets.
+ */
+export interface ExtensionRequest<B = unknown> {
+  /** Route params, e.g. `id` of `/item/:id`. */
+  params: ParamsDictionary;
+  /** The query string, parsed. */
+  query: Request['query'];
+  /** The JSON body, `{}` if the request has none. */
+  body: B;
+  user: UserDTO;
+  session: ExtensionSession;
+}
+
+/**
+ * What the callback of a public route (`minRole: null`) gets: there is no session.
+ */
+export type ExtensionPublicRequest<B = unknown> = Omit<ExtensionRequest<B>, 'user' | 'session'> & {
+  user: undefined;
+  session: undefined;
+};
+
+/**
+ * What a media route callback gets: the media of `body.media`, already checked against the user's projection.
+ */
+export interface ExtensionMediaRequest extends ExtensionRequest<IMediaRequestBody> {
+  media: MediaEntity;
+  /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
+  repository: IExtensionMediaRepository;
+}
+
+/**
+ * Access to the media table through the projection of a session: it only finds, changes or deletes media the user may see.
+ * Every call takes at most 1000 media, and fails as a whole (nothing is written) if one of them is missing or hidden.
+ */
+export interface IExtensionMediaRepository {
+  /**
+   * Media the user may see, with their directory.
+   * @param where conditions on the columns of the media, incl. `metadata` (e.g. `{metadata: {rating: 5}}`)
+   * @param options `take` is at most 1000
+   */
+  find(where?: FindOptionsWhere<MediaEntity> | FindOptionsWhere<MediaEntity>[], options?: { skip?: number, take?: number }): Promise<MediaEntity[]>;
+
+  /**
+   * Saves the `metadata` of existing media (by `id`); never inserts, renames or moves a media.
+   * Persons follow `metadata.faces`. The data is lost on the next reindexing of the folder or a DB rebuild.
+   */
+  save(media: MediaEntity | MediaEntity[]): Promise<void>;
+
+  /**
+   * Removes media (by `id`) from the DB, not from the disk: the next indexing adds them back.
+   */
+  delete(media: MediaEntity | MediaEntity[]): Promise<void>;
+}
+
+/**
+ * Gallery data, with the projection (what the user may see) of a session applied.
+ */
+export interface IExtensionGallery {
+  /**
+   * The media at the path (relative to the media folder, e.g. `2024/trip/photo.jpg`).
+   * Throws an {@link ExtensionError} 404 if it does not exist or the user may not see it.
+   */
+  getMedia(session: ExtensionSession, path: string): Promise<MediaEntity>;
+
+  /**
+   * The media at the paths, in the same order. At most 1000 paths (400 above).
+   * Throws an {@link ExtensionError} 404 if one of them does not exist or the user may not see it.
+   */
+  getMediaList(session: ExtensionSession, paths: string[]): Promise<MediaEntity[]>;
+
+  getMediaRepository(session: ExtensionSession): IExtensionMediaRepository;
 }
 
 type IdentifierStart = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't'
@@ -148,36 +240,49 @@ export type ExtensionRoutePath<P extends string> =
  */
 export type ExtensionRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionRoutePath<P[K]> };
 
+/**
+ * Every callback gets one object ({@link ExtensionRequest}); a callback that declares more than one parameter
+ * (the positional arguments before 4.0) is logged and its route is not registered.
+ * Errors: throw an {@link ExtensionError} to answer with its status and message (a 401 logs the user out in the app);
+ * anything else is logged and answered with a generic 500.
+ */
 export interface IExtensionRESTRoute {
   /**
-   * Looks for req.body.media for the media path and calls the callback with that media entry.
-   * Sends a pigallery2 standard JSON object with payload or error message back to the client.
+   * Looks for `body.media` for the media path and calls the callback with that media,
+   * if the user may see it (404 otherwise, also for a missing media).
+   * Sends a pigallery2 standard JSON object (`'ok'`) or the error back to the client.
+   * Doesn't work on `RESTApi.get`: a GET request has no body.
    * @param paths RESTapi paths, relative to the extension base endpoint, see {@link ExtensionRoutePath}
-   * @param invalidateDirectory set to false to prevent invalidating the directory.
-   * Invalidation is resource-intensive and should be avoided if media or its directory is not changed.
-   * @param minRole set to null to omit auer check (ie make the endpoint public)
-   * @param cb function callback. `body` is `{}` if the request has no JSON body.
+   * @param minRole the lowest role that may call it. Required: a route without it is logged and not registered.
+   * @param invalidateDirectory set to true if the callback changes the media or its directory other than through `repository`
+   * (writes through `repository` invalidate on their own). Invalidation is resource-intensive.
+   * @param cb function callback
    * @return newly added REST api path
    */
-  mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => unknown): string;
+  mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string;
 
   /**
-   * Sends a pigallery2 standard JSON object with payload or error message back to the client.
+   * Sends a pigallery2 standard JSON object with the return value of the callback or the error back to the client.
    * @param paths RESTapi paths, relative to the extension base endpoint, see {@link ExtensionRoutePath}
-   * @param minRole set to null to omit auer check (ie make the endpoint public)
-   * @param cb function callback. `body` is `{}` if the request has no JSON body.
+   * @param minRole the lowest role that may call it.
+   * DANGEROUS: `null` makes the route public (no login, no user, no session).
+   * @param cb function callback
    * @return newly added REST api path
    */
-  jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, cb: (params?: ParamsDictionary, body?: unknown, user?: UserDTO) => unknown): string;
+  jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionRequest) => unknown): string;
+
+  jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: null, cb: (req: ExtensionPublicRequest) => unknown): string;
 
   /**
-   * Exposes a standard expressjs (Express 5) middleware
+   * Exposes a standard expressjs (Express 5) middleware.
+   * DANGEROUS: no projection or media access checks, only the role check. Use it only for data that every user with
+   * `minRole` may see, or check the access yourself (e.g. with `extension.gallery`).
    * @param paths RESTapi paths, relative to the extension base endpoint, see {@link ExtensionRoutePath}
-   * @param minRole set to null to omit auer check (ie make the endpoint public)
+   * @param minRole the lowest role that may call it. DANGEROUS: `null` makes the route public.
    * @param mw expressjs middleware. `req.body` is `undefined` if the request has no JSON body.
    * @return newly added REST api path
    */
-  rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string;
+  rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles | null, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string;
 }
 
 export interface IExtensionRESTApi {
@@ -190,7 +295,9 @@ export interface IExtensionRESTApi {
 
 export interface IExtensionDB {
   /**
-   * Returns with a typeorm SQL connection
+   * Returns with a typeorm SQL connection.
+   * DANGEROUS: reads and writes every table, with no projection checks. For the media of the gallery, use
+   * `extension.gallery`; this is meant for the extension's own tables (see {@link setExtensionTables}).
    */
   getSQLConnection(): Promise<DataSource>;
 
@@ -203,7 +310,8 @@ export interface IExtensionDB {
 
   /**
    * Exposes all tables. You can use this if you van to have a foreign key to a built-in table.
-   * Use with caution. This exposes the app's internal working.
+   * DANGEROUS: the app's internal tables, with no projection checks; they change between versions and are
+   * dropped on a DB rebuild.
    */
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   _getAllTables(): Function[];
@@ -237,10 +345,16 @@ export interface IExtensionObject<C = void> {
   extensionName: string,
 
   /**
-   * Inner functionality of the app. Use this with caution.
+   * Inner functionality of the app.
+   * DANGEROUS: no projection or media access checks, see {@link IExtensionApp}.
    * If you want to go deeper than the standard exposed APIs, you can try doing so here.
    */
   _app: IExtensionApp;
+
+  /**
+   * Media of the gallery, as the user of a request may see them.
+   */
+  gallery: IExtensionGallery;
 
   /**
    * Create extension related configuration
@@ -291,7 +405,7 @@ export interface IUIExtension<_C> {
    * @param serverSB If not set the button will be a fake button (i.e.: only show up not clickable)
    */
 
-  addMediaButton(buttonConfig: IClientMediaButtonConfig, serverSB?: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => Promise<void>): void;
+  addMediaButton(buttonConfig: IClientMediaButtonConfig, serverSB?: (req: ExtensionMediaRequest) => Promise<void>): void;
 }
 
 export interface IExtensionConfigInit<C> {

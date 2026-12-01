@@ -6,6 +6,7 @@ import {PersonJunctionTable} from './enitites/person/PersonJunctionTable';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
 import {SessionContext} from '../SessionContext';
 import {ProjectionAwareManager} from './ProjectionAwareManager';
+import {Utils} from '../../../common/Utils';
 
 export class PersonManager extends ProjectionAwareManager<PersonEntry> {
 
@@ -85,6 +86,54 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
         await personJunction.insert(junctionTable);
       }
     }
+  }
+
+  /**
+   * Makes the faces (person - media connections) of some media match the given faces (one per face region):
+   * adds the missing persons and connections and removes the connections that are gone.
+   * @param scope the media whose faces are given: every media of a directory (indexing) or the listed ones
+   */
+  public async saveFaces(scope: { directoryId: number } | { mediaIds: number[] },
+                         faces: { name: string; mediaId: number }[]): Promise<void> {
+    const connection = await SQLConnection.getConnection();
+    const personJunctionTable = connection.getRepository(PersonJunctionTable);
+
+    // one entry per person; saveAll also connects a new person to the media of this entry
+    await this.saveAll([...new Map(faces.map((f) => [f.name, f])).values()]);
+    // get saved persons without triggering denormalized data update (i.e.: do not use PersonManager.get).
+    const savedPersons = await connection.getRepository(PersonEntry).find();
+
+    const indexedQuery = () => personJunctionTable
+      .createQueryBuilder('face')
+      .leftJoin('face.media', 'media')
+      .addSelect('media.id')
+      .leftJoinAndSelect('face.person', 'person');
+    const indexedFaces: PersonJunctionTable[] = [];
+    if ('directoryId' in scope) {
+      indexedFaces.push(...await indexedQuery().where('media.directory = :directory', {directory: scope.directoryId}).getMany());
+    } else {
+      for (const ids of Utils.chunkArrays(scope.mediaIds, 500)) {
+        indexedFaces.push(...await indexedQuery().where('media.id IN (:...ids)', {ids}).getMany());
+      }
+    }
+
+    const faceToInsert: { person: { id: number }, media: { id: number } }[] = [];
+    for (const face of faces) {
+      // was the Person - media connection already indexed
+      const i = indexedFaces.findIndex((f) => f.person.name === face.name && f.media.id === face.mediaId);
+      if (i !== -1) {
+        indexedFaces.splice(i, 1);
+        continue;
+      }
+      // saveAll() above saved every person
+      faceToInsert.push({person: savedPersons.find((p) => p.name === face.name)!, media: {id: face.mediaId}});
+    }
+    for (const chunk of Utils.chunkArrays(faceToInsert, 100)) {
+      await personJunctionTable.insert(chunk);
+    }
+    await personJunctionTable.remove(indexedFaces, {
+      chunk: Math.max(Math.ceil(indexedFaces.length / 500), 1),
+    });
   }
 
   /**

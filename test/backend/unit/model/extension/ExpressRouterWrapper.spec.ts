@@ -6,6 +6,8 @@ import {ExpressRouterWrapper} from '../../../../../src/backend/model/extension/E
 import {ILogger} from '../../../../../src/backend/Logger';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {TestHelper} from '../../../../TestHelper';
+import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
+import {ErrorCodes} from '../../../../../src/common/entities/Error';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
@@ -73,9 +75,9 @@ describe('ExpressRouterWrapper', () => {
     });
 
   it('should register Express 5 paths', async () => {
-    api.get.jsonResponse(['/item/:id'], null!, (params) => ({id: params!['id']}));
-    api.get.jsonResponse(['/files/*path'], null!, (params) => ({path: params!['path']}));
-    api.get.jsonResponse(['/opt{/:name}'], null!, (params) => ({name: params!['name'] ?? null}));
+    api.get.jsonResponse(['/item/:id'], null, ({params}) => ({id: params['id']}));
+    api.get.jsonResponse(['/files/*path'], null, ({params}) => ({path: params['path']}));
+    api.get.jsonResponse(['/opt{/:name}'], null, ({params}) => ({name: params['name'] ?? null}));
 
     expect((await request('GET', '/test-ext/item/%C3%A1rv%C3%ADz')).json.result).to.deep.equal({id: 'árvíz'});
     expect((await request('GET', '/test-ext/files/a/b%2Fc.jpg')).json.result).to.deep.equal({path: ['a', 'b/c.jpg']});
@@ -116,10 +118,70 @@ describe('ExpressRouterWrapper', () => {
   });
 
   it('should pass an empty body to the callback without a JSON body', async () => {
-    api.get.jsonResponse(['/body'], null!, (params, body) => ({body}));
-    api.post.jsonResponse(['/body'], null!, (params, body) => ({body}));
+    api.get.jsonResponse(['/body'], null, ({body}) => ({body}));
+    api.post.jsonResponse(['/body'], null, ({body}) => ({body}));
 
     expect((await request('GET', '/test-ext/body')).json.result).to.deep.equal({body: {}});
     expect((await request('POST', '/test-ext/body', {a: 'á'})).json.result).to.deep.equal({body: {a: 'á'}});
+  });
+
+  it('should pass params, query and body in one object, without a session on a public route', async () => {
+    api.post.jsonResponse(['/echo/:id'], null, (req) => req);
+
+    const res = await request('POST', '/test-ext/echo/%C3%A1?sort=%C3%A9&n=1', {b: 'ű'});
+    expect(res.json.result).to.deep.equal({params: {id: 'á'}, query: {sort: 'é', n: '1'}, body: {b: 'ű'}});
+  });
+
+  it('should send the status and message of an ExtensionError', async () => {
+    api.get.jsonResponse(['/conflict'], null, () => {
+      throw new ExtensionError(409, 'Already rated: Árvíztűrő');
+    });
+
+    const res = await request('GET', '/test-ext/conflict');
+    expect(res.status).to.equal(409);
+    expect(res.json.error.message).to.equal('Already rated: Árvíztűrő');
+    // a 403 of an extension must not log the user out, so it never uses NOT_AUTHORISED
+    expect(res.json.error.code).to.equal(ErrorCodes.GENERAL_ERROR);
+    expect(errors).to.deep.equal([]);
+  });
+
+  it('should log any other error and answer with a generic 500', async () => {
+    api.get.jsonResponse(['/broken'], null, async () => {
+      throw new Error('secret internals');
+    });
+
+    const res = await request('GET', '/test-ext/broken');
+    expect(res.status).to.equal(500);
+    expect(JSON.stringify(res.json ?? '')).to.not.contain('secret internals');
+    expect(errors).to.have.lengthOf(1);
+    expect(errors[0]).to.contain('/test-ext/broken').and.to.contain('secret internals');
+  });
+
+  it('should reject positional callbacks at compile time', () => {
+    // @ts-expect-error the callbacks before 4.0 took (params, body, user)
+    expect(() => api.get.jsonResponse(['/positional-type'], null, (params: unknown, body: unknown) => body)).to.not.throw();
+    // @ts-expect-error the media callbacks before 4.0 took (params, body, user, media, repository)
+    expect(() => api.post.mediaJsonResponse(['/positional-media-type'], UserRoles.User, false, (params: unknown, body: unknown) => body)).to.not.throw();
+  });
+
+  it('should log and skip a positional callback', async () => {
+    // a compiled extension of the old API: the types don't stop it
+    const positional = ((params: unknown, body: unknown) => ({params, body})) as unknown as () => unknown;
+    expect(() => api.get.jsonResponse(['/positional'], null, positional)).to.not.throw();
+    expect(() => api.post.mediaJsonResponse(['/positional-media'], UserRoles.User, false, positional)).to.not.throw();
+
+    expect(errors).to.have.lengthOf(2);
+    expect(errors[0]).to.contain('/test-ext/positional').and.to.contain('one object');
+    expect(errors[1]).to.contain('/test-ext/positional-media').and.to.contain('one object');
+    expect((await request('GET', '/test-ext/positional')).status).to.equal(404);
+    expect((await request('POST', '/test-ext/positional-media', {media: 'a.jpg'})).status).to.equal(404);
+  });
+
+  it('should log and skip a media route without a minRole', async () => {
+    expect(() => api.post.mediaJsonResponse(['/public-media'], null!, false, () => 'ok')).to.not.throw();
+
+    expect(errors).to.have.lengthOf(1);
+    expect(errors[0]).to.contain('/test-ext/public-media').and.to.contain('minRole');
+    expect((await request('POST', '/test-ext/public-media', {media: 'a.jpg'})).status).to.equal(404);
   });
 });

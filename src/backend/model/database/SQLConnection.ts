@@ -196,7 +196,8 @@ export class SQLConnection {
       currentTables = (await conn.query<{ name: string }[]>('SELECT name FROM sqlite_master  WHERE type=\'table\''))
         .map((r) => r.name);
     } else {
-      currentTables = (await conn.query<{ table_name: string }[]>(`SELECT table_name
+      // aliased: MySQL 8 names the column TABLE_NAME in the result, MariaDB table_name
+      currentTables = (await conn.query<{ table_name: string }[]>(`SELECT table_name AS table_name
                                          FROM information_schema.tables ` +
         `WHERE table_schema = '${SQLConnection.getMySQLConfig(Config.Database).database}'`))
         .map((r) => r.table_name);
