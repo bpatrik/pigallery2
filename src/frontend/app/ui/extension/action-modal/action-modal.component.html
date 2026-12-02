@@ -1,0 +1,122 @@
+@if (texts(); as texts) {
+  <div class="modal fade show d-block" role="dialog" aria-modal="true" aria-labelledby="action-modal-title">
+    <div class="modal-dialog">
+      <form class="modal-content" (ngSubmit)="submit()">
+        <div class="modal-header">
+          <h4 class="modal-title" id="action-modal-title">{{ texts.header }}</h4>
+          <button type="button" class="btn-close" (click)="close()" aria-label="Close" i18n-aria-label></button>
+        </div>
+        <div class="modal-body">
+          <div class="media-info mb-3" i18n>Media: <strong>{{ texts.mediaName }}</strong></div>
+          <hr/>
+          @if (texts.body) {
+            <p>{{ texts.body }}</p>
+          }
+          @for (row of metadataFields(); track row.id) {
+            @switch (row.kind) {
+              @case ('object') {
+                <fieldset class="mb-3">
+                  <legend class="form-label fs-6">{{ row.label }}</legend>
+                  <div class="row g-2">
+                    @for (part of row.parts; track part.path) {
+                      <div class="col-6">
+                        <label [for]="part.inputId" class="form-label small text-body-secondary mb-0">{{ part.label }}</label>
+                        <input [id]="part.inputId" [name]="part.inputId"
+                          [type]="part.type"
+                          [attr.step]="part.type === 'number' ? 'any' : null"
+                          class="form-control form-control-sm"
+                          [ngModel]="part.value"
+                          (ngModelChange)="setObjectPart(row.id, part.path, $event)">
+                      </div>
+                    }
+                  </div>
+                </fieldset>
+              }
+              @case ('list') {
+                <fieldset class="mb-3">
+                  <legend class="form-label fs-6">{{ row.label }}</legend>
+                  @for (item of row.items; track $index) {
+                    <div class="input-group input-group-sm mb-1">
+                      <input [id]="item.inputId" [name]="item.inputId"
+                        type="text"
+                        class="form-control"
+                        [attr.aria-label]="row.label"
+                        [ngModel]="item.value"
+                        (ngModelChange)="setListItem(row.id, $index, $event)">
+                      @if (row.editableList) {
+                        <button type="button" class="btn btn-outline-secondary" (click)="removeKeyword($index)"
+                          title="Remove" i18n-title aria-label="Remove" i18n-aria-label>&times;</button>
+                      }
+                    </div>
+                  }
+                  @if (row.editableList) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addKeyword()" i18n>+ Add keyword</button>
+                  }
+                </fieldset>
+              }
+              @case ('scalar') {
+                <div class="mb-3">
+                  <label [for]="row.inputId" class="form-label">{{ row.label }}</label>
+                  <input [id]="row.inputId" [name]="row.inputId"
+                    [type]="row.type"
+                    [attr.step]="row.type === 'number' ? 'any' : null"
+                    class="form-control"
+                    [ngModel]="row.value"
+                    (ngModelChange)="setField(row.id, $event)">
+                </div>
+              }
+            }
+          }
+          @for (row of customFields(); track row.field.id) {
+            <div class="mb-3">
+              @switch (row.field.type) {
+                @case ('boolean') {
+                  <div class="form-check">
+                    <input [id]="row.inputId" [name]="row.inputId"
+                      type="checkbox"
+                      class="form-check-input"
+                      [ngModel]="row.value"
+                      (ngModelChange)="setCustomField(row.field.id, $event)"
+                      [required]="!!row.field.required">
+                    <label [for]="row.inputId" class="form-check-label">
+                      {{ row.field.label }}
+                      @if (row.field.required) {
+                        <span class="text-danger">*</span>
+                      }
+                    </label>
+                  </div>
+                }
+                @default {
+                  <label [for]="row.inputId" class="form-label">
+                    {{ row.field.label }}
+                    @if (row.field.required) {
+                      <span class="text-danger">*</span>
+                    }
+                  </label>
+                  <input [id]="row.inputId" [name]="row.inputId"
+                    [type]="row.field.type === 'number' ? 'number' : 'text'"
+                    class="form-control"
+                    [ngModel]="row.value"
+                    (ngModelChange)="setCustomField(row.field.id, $event)"
+                    [required]="!!row.field.required">
+                }
+              }
+            </div>
+          }
+          @if (error(); as error) {
+            <div class="alert alert-danger mb-0" role="alert">
+              <span i18n>Action failed: {{ error }}</span>
+            </div>
+          }
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" (click)="close()" i18n>Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="!isFormValid() || running()">
+            {{ texts.submitLabel }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show" role="presentation" (click)="close()"></div>
+}

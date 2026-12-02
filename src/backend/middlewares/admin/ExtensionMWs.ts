@@ -3,6 +3,18 @@ import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
 
 export class ExtensionMWs {
+  /**
+   * The UI contributions of the extensions that the user of the request may see (none without a session).
+   */
+  public static getUIConfig(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
+    req.resultPipe = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs(req.session?.context);
+    return next();
+  }
+
   public static async getExtensionList(
     req: Request,
     res: Response,

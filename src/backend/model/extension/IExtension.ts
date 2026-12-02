@@ -19,7 +19,7 @@ import {PersonDTO} from '../../../common/entities/PersonDTO';
 import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
 import {DirectoryScanSettings} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
-import {IClientMediaButtonConfig, IMediaRequestBodyData} from '../../../common/entities/extension/IClientUIConfig';
+import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO} from '../../../common/entities/extension/IClientUIConfig';
 import {MediaEntity} from '../database/enitites/MediaEntity';
 import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
@@ -121,12 +121,15 @@ export interface IExtensionApp {
 }
 
 export interface IMediaRequestBody {
-  data: IMediaRequestBodyData;
+  data: UIFormData;
   media: string;
 }
 
 /**
- * The session of a request: who asks and which projection (what they may see) applies.
+ * The session of a request: who asks and what they may see.
+ * What a user may see is called their projection: the media left after their allow and block lists
+ * ("Allowed/Blocked query" and "Allowed/Blocked directories" of the user or the default ones in the settings)
+ * and, for a sharing link, the shared folder or search.
  * Pass it to the `extension.gallery` helpers; it only works with the session object the app gave you.
  */
 export interface ExtensionSession {
@@ -135,7 +138,10 @@ export interface ExtensionSession {
     readonly name: string;
     readonly role: UserRoles;
   };
-  /** Same for every session that may see the same media; use it as a cache key. */
+  /**
+   * A hash of the projection (allow and block lists, sharing): the same for every session that may see the same media.
+   * Use it as a cache key for data that depends on what the user may see.
+   */
   readonly projectionKey: string;
 }
 
@@ -162,7 +168,7 @@ export type ExtensionPublicRequest<B = unknown> = Omit<ExtensionRequest<B>, 'use
 };
 
 /**
- * What a media route callback gets: the media of `body.media`, already checked against the user's projection.
+ * What a media route callback gets: the media of `body.media`, already checked against what the user may see (projection: allow and block lists, sharing).
  */
 export interface ExtensionMediaRequest extends ExtensionRequest<IMediaRequestBody> {
   media: MediaEntity;
@@ -171,7 +177,7 @@ export interface ExtensionMediaRequest extends ExtensionRequest<IMediaRequestBod
 }
 
 /**
- * Access to the media table through the projection of a session: it only finds, changes or deletes media the user may see.
+ * Access to the media table through the projection (allow and block lists, sharing) of a session: it only finds, changes or deletes media the user may see.
  * Every call takes at most 1000 media, and fails as a whole (nothing is written) if one of them is missing or hidden.
  */
 export interface IExtensionMediaRepository {
@@ -195,7 +201,7 @@ export interface IExtensionMediaRepository {
 }
 
 /**
- * Gallery data, with the projection (what the user may see) of a session applied.
+ * Gallery data, with the projection of a session applied: only what the user may see by their allow and block lists and sharing.
  */
 export interface IExtensionGallery {
   /**
@@ -421,13 +427,12 @@ export interface IExtensionObject<C = void> {
 
 export interface IUIExtension<_C> {
   /**
-   * Adds a new button on to UI to all media (photo, video).
-   * Implement the server-side click action in the serverSB function.
-   * @param buttonConfig
-   * @param serverSB If not set the button will be a fake button (i.e.: only show up not clickable)
+   * Adds a button to the UI, e.g. on the media tiles of the grid.
+   * With `action.handler`, a click (after the form popup, if it has `action.form`) runs the handler on the server,
+   * on a route that the app generates. Without `action`, the button is only an indicator (not clickable).
+   * An invalid action is logged and skipped.
    */
-
-  addMediaButton(buttonConfig: IClientMediaButtonConfig, serverSB?: (req: ExtensionMediaRequest) => Promise<void>): void;
+  addAction<D = UIFormData>(action: UIAction<D>): void;
 }
 
 export interface IExtensionConfigInit<C> {
@@ -466,4 +471,62 @@ export interface IServerExtensionConfig<C> {
    */
   initConfig(extension: IExtensionConfigInit<C>): void;
 
+}
+
+/**
+ * What the handler of a media action gets, once per media.
+ */
+export interface MediaActionArgs<D = UIFormData> {
+  /** The media, already checked against what the user may see (projection: allow and block lists, sharing). */
+  media: MediaEntity;
+  /** What the form popup sent (`{}` without a form). Check it: it comes from the browser. */
+  data: D;
+  user: UserDTO;
+  session: ExtensionSession;
+  /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
+  repository: IExtensionMediaRepository;
+}
+
+/**
+ * A button of an extension, see {@link IUIExtension.addAction}.
+ * Example:
+ * ```ts
+ * extension.ui.addAction({
+ *   id: 'favorite',
+ *   label: 'Add to favorites',
+ *   svgIcon: {viewBox: '0 0 512 512', items: '<path d="…"/>'},
+ *   target: 'media',
+ *   placements: ['mediaTile'],
+ *   when: {media: 'photo', metadata: [{field: 'keywords', comparator: '!contains', value: 'favorite'}]},
+ *   action: {
+ *     after: 'reloadContent',
+ *     handler: async ({media, repository}) => {
+ *       media.metadata.keywords = [...(media.metadata.keywords ?? []), 'favorite'];
+ *       await repository.save(media);
+ *     }
+ *   }
+ * });
+ * ```
+ */
+export interface UIAction<D = UIFormData> extends UIActionBase {
+  /**
+   * What a click does. Without it, the button is only an indicator.
+   */
+  action?: {
+    /** A form popup that collects `data` first. Without it, a click runs the handler straight away. */
+    form?: UIFormDTO;
+    /** What the app does after the handler succeeded. Default: 'none'. */
+    after?: UIActionAfter;
+    /**
+     * Refresh the cached data of the folders of the media after the handler (also if it failed halfway).
+     * Default: true. Set it to false if the gallery doesn't change: invalidation is resource-intensive.
+     * Writes through `repository` invalidate their folders anyway.
+     */
+    invalidateDirectory?: boolean;
+    /**
+     * Runs on the server once per media, one after the other; the first error stops it.
+     * Throw an {@link ExtensionError} to show its message in the popup. The default `when.minRole` is `User`.
+     */
+    handler: (args: MediaActionArgs<D>) => unknown;
+  };
 }

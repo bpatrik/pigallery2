@@ -188,7 +188,8 @@ a {
   color: var(--overlay-color);
 }
 
-.photo-container:hover .media-button {
+.photo-container:hover .media-button,
+.photo-container:focus-within .media-button {
   opacity: 1;
 }
 

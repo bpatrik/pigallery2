@@ -20,9 +20,9 @@ import {ServerExtensionsEntryConfig} from '../../../common/config/private/subcon
 import {ExtensionRepository} from './ExtensionRepository';
 import {ExtensionListItem} from '../../../common/entities/extension/ExtensionListItem';
 import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
-import {Utils} from '../../../common/Utils';
 import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
 import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
+import {SessionContext} from '../SessionContext';
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
 
@@ -68,7 +68,7 @@ export class ExtensionManager implements IObjectManager {
    * Every extension has its own router, so the routes of a cleaned up extension are gone with its object.
    */
   public handleRequest(req: express.Request, res: express.Response, next: express.NextFunction): void {
-    const routers = Object.values(this.extObjects).map(o => o.router);
+    const routers = Object.values(this.extObjects).flatMap(o => [o.uiRouter, o.router]);
     const step = (err?: unknown): void => {
       if (err && err !== 'router') {
         return next(err);
@@ -282,13 +282,14 @@ export class ExtensionManager implements IObjectManager {
       !/[/\\\0]/.test(name);
   }
 
-  getUIExtensionConfigs(): UIExtensionDTO[] {
+  /**
+   * The UI contributions that the user of the session may see (nothing without a session, e.g. on the login page).
+   */
+  getUIExtensionConfigs(session: SessionContext | undefined): UIExtensionDTO[] {
+    const role = session?.user?.role;
     return Object.values(this.extObjects)
-      .filter(obj => !!obj.ui?.buttonConfigs?.length)
-      .map(obj => ({
-        mediaButtons: obj.ui.buttonConfigs,
-        extensionBasePath: Utils.concatUrls('/extension', obj.extensionId)
-      }));
+      .map(obj => ({extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role)}))
+      .filter(dto => dto.actions.length > 0);
   }
 
   private initEvents() {

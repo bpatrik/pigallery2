@@ -34,23 +34,30 @@
     </div>
   }
 
-  <!-- Media buttons -->
-  @if (mediaButtons.length > 0) {
+  <!-- the actions of extensions -->
+  @if (extensionActions().length > 0) {
     <div class="media-buttons">
-      @for (button of mediaButtons; track button) {
-        <button type="button"
-          class="media-button"
-          [class.always-visible]="button.alwaysVisible"
-          [class.no-click]="!button.apiPath"
-          [title]="button.name"
-          (click)="onMediaButtonClick(button, $event)">
-          <svg xmlns="http://www.w3.org/2000/svg"
-            class="media-button-icon"
-            fill="currentcolor"
-            [attr.viewBox]="button.svgIcon.viewBox || '0 0 512 512'"
-            [innerHtml]="button.svgIcon.items | safeHtml">
-          </svg>
-        </button>
+      @for (row of extensionActions(); track row.action.extensionId + '/' + row.action.id) {
+        @if (row.clickable) {
+          <button type="button"
+            class="media-button"
+            [class.always-visible]="row.action.alwaysVisible"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label"
+            (click)="onExtensionActionClick(row.action, $event)">
+            <svg xmlns="http://www.w3.org/2000/svg" class="media-button-icon" fill="currentcolor" aria-hidden="true"
+              [attr.viewBox]="row.viewBox" [innerHtml]="row.action.svgIcon.items | safeHtml"></svg>
+          </button>
+        } @else {
+          <!-- an indicator: not clickable -->
+          <span class="media-button no-click" role="img"
+            [class.always-visible]="row.action.alwaysVisible"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label">
+            <svg xmlns="http://www.w3.org/2000/svg" class="media-button-icon" fill="currentcolor" aria-hidden="true"
+              [attr.viewBox]="row.viewBox" [innerHtml]="row.action.svgIcon.items | safeHtml"></svg>
+          </span>
+        }
       }
     </div>
   }

@@ -188,9 +188,9 @@ export class ExtensionMediaRepository implements IExtensionMediaRepository {
   /**
    * Invalidates the caches of the directories that changed since the last call.
    */
-  public async invalidateChanged(extraDir?: DirectoryPathDTO & { id: number }): Promise<void> {
-    if (extraDir) {
-      this.changedDirs.set(extraDir.id, extraDir);
+  public async invalidateChanged(...extraDirs: (DirectoryPathDTO & { id: number })[]): Promise<void> {
+    for (const dir of extraDirs) {
+      this.changedDirs.set(dir.id, dir);
     }
     const dirs = [...this.changedDirs.values()];
     this.changedDirs.clear();

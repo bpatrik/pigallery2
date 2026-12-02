@@ -29,7 +29,6 @@ import {GalleryBlogComponent} from './blog/blog.gallery.component';
 import {GalleryMapComponent} from './map/map.gallery.component';
 import {ReloadAfterUpgradeComponent} from '../../model/lazy-loading';
 import {PhotoFilterPipe} from '../../pipes/PhotoFilterPipe';
-import {MediaButtonModalComponent} from './grid/photo/media-button-modal/media-button-modal.component';
 import {ContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {UploaderService} from './uploader/uploader.service';
@@ -66,7 +65,6 @@ import {SearchQueryParserService} from './search/search-query-parser.service';
     GalleryGridComponent,
     GPXFilesFilterPipe,
     PhotoFilterPipe,
-    MediaButtonModalComponent,
     UploaderComponent,
     EmptyStateComponent,
     NgIconComponent,

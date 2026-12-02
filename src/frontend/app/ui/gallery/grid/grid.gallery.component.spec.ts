@@ -21,7 +21,7 @@ import {provideIcons} from '@ng-icons/core';
 import {appIcons} from '../../../icons';
 import {ThumbnailManagerService} from '../thumbnailManager.service';
 import {ExtensionService} from '../../../model/extension.service';
-import {MediaButtonModalService} from './photo/media-button-modal/media-button-modal.service';
+import {ExtensionActionService} from '../../../model/extension-action.service';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {PageHelper} from '../../../model/page.helper';
 import {ScrollRestorationService} from '../../../model/scroll-restoration.service';
@@ -125,9 +125,9 @@ describe('GalleryGridComponent', () => {
         {provide: GalleryNavigatorService, useClass: MockGalleryNavigatorService},
         // for the tiles
         {provide: ThumbnailManagerService, useValue: {getThumbnail: () => ({Available: true, Error: false, loading: false, Src: '', destroy: (): void => undefined})}},
-        {provide: ExtensionService, useValue: {UIExtensionConfig: []}},
-        {provide: MediaButtonModalService, useValue: {}},
-        {provide: AuthenticationService, useValue: {canSearch: () => false}},
+        {provide: ExtensionService, useValue: {mediaTileActions: signal([])}},
+        {provide: ExtensionActionService, useValue: {}},
+        {provide: AuthenticationService, useValue: {canSearch: () => false, user: signal(null)}},
         {
           provide: ActivatedRoute,
           useValue: {

@@ -102,7 +102,8 @@ Use reasonable deadlines: usually nothing should run for more than 3 minutes, so
   (port 8080, resets `test/e2e`). Locally it reuses a server that already runs on 8080, so stop your own server first or the tests
   run against your DB. `E2E_PORT=8091 npm run test-e2e` runs it on another port (e.g. in parallel git worktrees). Single file: `npm run test-e2e -- share`; debugging: `npm run test-e2e-ui` (UI mode), or `--trace on` + `npx playwright show-trace`.
   It covers login (wrong password, deep links, logout, a session that ends while the app is open), gallery (filters, blog, map, lightbox, video, URL deep links),
-  folder navigation, search, faces, albums, sharing (incl. its expiry and who may share), zip downloads, the photo frame, the random link, the admin page (settings, jobs, users) and error paths.
+  folder navigation, search, faces, albums, sharing (incl. its expiry and who may share), zip downloads, the photo frame, the random link, the admin page (settings, jobs, users), extension actions and error paths.
+  The e2e server loads the plain-JS extension of `test/playwright/fixtures/extensions` (its buttons only show in `media/extension actions`).
   The `mobile` project (Pixel 7, real touch events; `swipe()`, `pinch()`, `doubleTap()` of `helpers.ts`) runs `lightbox.spec.ts` and `navigation.spec.ts`;
   `mobile-sanity` runs the sanity tests tagged `@sanity` on the same phone. Set a desktop viewport with `test.use(desktopViewport(...))`
   (a phone keeps its own), and use helpers that handle the phone navbar (tabs and Share are in the menu: `expectNavbar`, `clickNavbarTab`).
@@ -269,6 +270,8 @@ Pitfalls seen so far:
 - 2-space indent, single quotes in TS, UTF-8, final newline (`.editorconfig`; ESLint in `eslint.config.mjs`).
 - Keep strict typing; prefer explicit return types.
 - Angular components: separate `.ts`, `.html` and `.css` files (`templateUrl` / `styleUrls`), no inline `template` or `styles`.
+- Code for extensions says so in its name: services, classes, helpers and fields get the word `extension` (`ExtensionActionService`, `extensionActionService`).
+  A component under `ui/extension/` doesn't repeat it in its file or class name (`ActionModalComponent`), only in its tag (`app-extension-action-modal`).
 - Match the style of the surrounding code.
 - English only: identifiers, comments, test data and names (files, folders, people, albums, ...) use English words, never Hungarian.
   The only exception is test data whose purpose is to test accents / non-ASCII text (e.g. `Árvíztűrő tükörfúrógép`).
