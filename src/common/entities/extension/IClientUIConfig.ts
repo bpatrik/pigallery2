@@ -87,7 +87,7 @@ export interface UIFormDTO {
   body?: string;
   /** Text of the submit button. */
   submitLabel?: string;
-  /** Existing metadata of the media to show as editable text fields. They arrive as `data.fields`. */
+  /** Existing metadata of the media to show as editable fields. They arrive as `data.fields`, with their own types. */
   fields?: IClientMediaFields[];
   /** Your own fields. They arrive as `data.customFields`. */
   customFields?: UIFormField[];
