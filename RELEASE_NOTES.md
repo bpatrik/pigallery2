@@ -15,6 +15,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 ## Under the hood
 
 ## Further changes
+- Extensions can declare the app versions they support (`"engines": {"pigallery2": ">=4.0.0-0 <5"}` in their `package.json`). The app doesn't load an extension on another version and says why in the log and in the extension's settings, where "Load on any app version" loads it anyway. An extension without a range loads as before. Switching an extension on or off in its settings now applies on save, without a restart [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - With "Loop Slideshow" on (the default), going back from the first photo of the lightbox now jumps to the last one too, with a loop icon like the one on the last photo
 - An empty folder that allows uploads now says so and offers an Upload button (a folder that only holds its `.uploader.pg2conf` showed nothing before)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)

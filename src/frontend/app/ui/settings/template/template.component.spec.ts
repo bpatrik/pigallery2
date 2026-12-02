@@ -15,6 +15,7 @@ import {WebConfig} from '../../../../../common/config/private/WebConfig';
 import {TAGS} from '../../../../../common/config/public/ClientConfig';
 import {JobDTOUtils} from '../../../../../common/entities/job/JobDTO';
 import {JobProgressDTO} from '../../../../../common/entities/job/JobProgressDTO';
+import {ServerExtensionsEntryConfig} from '../../../../../common/config/private/subconfigs/ServerExtensionsConfig';
 
 describe('TemplateComponent', () => {
   type Settings = IWebConfigClassPrivate<TAGS> & WebConfig;
@@ -133,5 +134,59 @@ describe('TemplateComponent', () => {
     jobsService.progress.set({});
     expect(component.uiJobRows().get(uiJob)![0].progress).toBeUndefined();
     expect(jobsService.getDefaultConfig.mock.calls.length).toBe(calls);
+  });
+  describe('extension app version', () => {
+    // like the settings from the server: the entry with its state, the volatile fields set by the server
+    const extensionSettings = (entry: Partial<ServerExtensionsEntryConfig>): Settings => {
+      const server: Settings = WebConfigClassBuilder.attachPrivateInterface(new WebConfig());
+      server.Environment.appVersion = '4.1.0';
+      server.Extensions.extensions.addProperty('old-ext', {type: ServerExtensionsEntryConfig},
+        Object.assign(new ServerExtensionsEntryConfig('old-ext'), entry));
+      const wc: Settings = WebConfigClassBuilder.attachPrivateInterface(new WebConfig());
+      wc.load(JSON.parse(JSON.stringify(server.toJSON({attachState: true, attachVolatile: true}))) as WebConfig);
+      return wc;
+    };
+    // the warning of each settings, in order
+    const appVersionOf = (...settings: Settings[]): RecursiveState['extensionAppVersion'][] => {
+      const {component, settingsService} = setUp('Extensions');
+      return settings.map(s => {
+        settingsService.settings.set(s);
+        const extensions = subStates(component.states())['extensions'];
+        expect(subStates(extensions)['old-ext'].isExtension).toBe(true);
+        return subStates(extensions)['old-ext'].extensionAppVersion;
+      });
+    };
+
+    it('should tell that an extension is not loaded because of the app version, with its range and the app version', () => {
+      expect(appVersionOf(extensionSettings({appVersionRange: '>=3.0.0-0 <4', appVersionMatches: false})))
+        .toEqual([{range: '>=3.0.0-0 <4', appVersion: '4.1.0', loadedAnyway: false}]);
+    });
+
+    it('should tell that an extension is loaded anyway', () => {
+      expect(appVersionOf(extensionSettings({appVersionRange: '>=3.0.0-0 <4', appVersionMatches: false, ignoreAppVersion: true})))
+        .toEqual([{range: '>=3.0.0-0 <4', appVersion: '4.1.0', loadedAnyway: true}]);
+    });
+
+    it('should disable the enabled switch while the extension is not loaded because of the app version', () => {
+      const {component, settingsService} = setUp('Extensions');
+      const enabledDisabled = (s: Settings): boolean | undefined => {
+        settingsService.settings.set(s);
+        const entry = subStates(subStates(component.states())['extensions'])['old-ext'];
+        const enabled = subStates(entry)['enabled'];
+        // the server's JSON drops the functions of the tags, the component puts them back
+        return enabled.tags?.uiDisabled?.(enabled.rootConfig, s);
+      };
+      expect(enabledDisabled(extensionSettings({appVersionRange: '<4', appVersionMatches: false}))).toBe(true);
+      expect(enabledDisabled(extensionSettings({appVersionRange: '<4', appVersionMatches: false, ignoreAppVersion: true}))).toBe(false);
+      expect(enabledDisabled(extensionSettings({appVersionRange: '>=4.0.0-0', appVersionMatches: true}))).toBe(false);
+    });
+
+    it('should not warn about an extension that supports the app version, declares no range or is switched off', () => {
+      expect(appVersionOf(
+        extensionSettings({appVersionRange: '>=4.0.0-0 <5', appVersionMatches: true}),
+        extensionSettings({appVersionRange: '', appVersionMatches: true}),
+        extensionSettings({appVersionRange: '<4', appVersionMatches: false, enabled: false})
+      )).toEqual([undefined, undefined, undefined]);
+    });
   });
 });

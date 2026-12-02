@@ -8,7 +8,7 @@ import {ExtensionListItem} from '../../../../../common/entities/extension/Extens
 // #1315: a failed extension install shows an error, the app keeps running and nothing is marked installed
 describe('ExtensionInstallerComponent', () => {
   const setUp = (service: Partial<Record<keyof ExtensionInstallerService, unknown>>) => {
-    const notification = {error: vi.fn(), success: vi.fn()};
+    const notification = {error: vi.fn(), success: vi.fn(), warning: vi.fn()};
     const settings = {getSettings: vi.fn().mockResolvedValue(undefined)};
     TestBed.configureTestingModule({
       imports: [ExtensionInstallerComponent],
@@ -37,13 +37,26 @@ describe('ExtensionInstallerComponent', () => {
   });
 
   it('should mark the extension installed and reload the settings after a successful install', async () => {
-    const {component, notification, settings} = setUp({installExtension: vi.fn().mockResolvedValue(undefined)});
+    const {component, notification, settings} = setUp({installExtension: vi.fn().mockResolvedValue({success: true})});
     const ext = extension();
     await component.installExtension(ext);
     expect(ext.installed).toBe(true);
     expect(settings.getSettings).toHaveBeenCalled();
     expect(notification.success).toHaveBeenCalled();
     expect(component.loading()).toBe(false);
+  });
+
+  it('should warn that an extension for another app version is installed but not loaded', async () => {
+    const {component, notification, settings} = setUp({
+      installExtension: vi.fn().mockResolvedValue({success: true, appVersionMismatch: {range: '>=3.0.0-0 <4', appVersion: '4.1.0'}})
+    });
+    const ext = extension();
+    await component.installExtension(ext);
+    expect(ext.installed).toBe(true);
+    expect(settings.getSettings).toHaveBeenCalled();
+    expect(notification.success).not.toHaveBeenCalled();
+    expect(notification.warning).toHaveBeenCalledWith('Extension "Broken extension" is installed, but not loaded: ' +
+      'it supports the app versions >=3.0.0-0 <4, this is 4.1.0. You can load it anyway in its settings.');
   });
 
   it('should show an error when the extension list can not be loaded (e.g. no network)', async () => {

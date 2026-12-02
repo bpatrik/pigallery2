@@ -23,6 +23,8 @@ import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
 import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
 import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
 import {SessionContext} from '../SessionContext';
+import {ExtensionAppVersion} from './ExtensionAppVersion';
+import {ExtensionInstallResultDTO} from '../../../common/entities/extension/ExtensionInstallResultDTO';
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
 
@@ -114,8 +116,9 @@ export class ExtensionManager implements IObjectManager {
   /**
    * Install an extension from the repository
    * @param extensionId - The repository extension ID (not to be confused with the unique internal extensionId used in extObjects)
+   * @returns appVersionMismatch if the extension doesn't support the app version: it is installed, but not loaded
    */
-  public async installExtension(extensionId: string): Promise<void> {
+  public async installExtension(extensionId: string): Promise<ExtensionInstallResultDTO> {
     if (!Config.Extensions.enabled) {
       throw new Error('Extensions are disabled');
     }
@@ -173,6 +176,14 @@ export class ExtensionManager implements IObjectManager {
     }
 
     Logger.debug(LOG_TAG, `Extension ${extensionId} installed successfully`);
+
+    const result: ExtensionInstallResultDTO = {success: true};
+    const check = ExtensionAppVersion.check(extensionDir, Config.Environment.appVersion);
+    const extConf = Config.Extensions.extensions[folder] as ServerExtensionsEntryConfig | undefined;
+    if (!check.matches && !extConf?.ignoreAppVersion) {
+      result.appVersionMismatch = {range: check.range ?? '', appVersion: Config.Environment.appVersion ?? ''};
+    }
+    return result;
   }
 
   /**
@@ -207,6 +218,40 @@ export class ExtensionManager implements IObjectManager {
     await this.initSingleExtension(configKey);
 
     Logger.debug(LOG_TAG, `Extension ${configKey} reloaded successfully`);
+  }
+
+  /**
+   * The settings that decide whether an extension loads, per config key. See applyLoadSettings().
+   */
+  public static getLoadSettings(): Record<string, string> {
+    const ret: Record<string, string> = {};
+    for (const key of Config.Extensions.extensions.keys()) {
+      const c = Config.Extensions.extensions[key] as ServerExtensionsEntryConfig;
+      ret[key] = JSON.stringify({enabled: c.enabled, ignoreAppVersion: c.ignoreAppVersion});
+    }
+    return ret;
+  }
+
+  /**
+   * Loads or unloads the extensions whose load settings changed since `before` (from getLoadSettings()),
+   * so switching an extension on or off in the settings applies on save.
+   */
+  public async applyLoadSettings(before: Record<string, string>): Promise<void> {
+    if (!Config.Extensions.enabled) {
+      return;
+    }
+    const after = ExtensionManager.getLoadSettings();
+    for (const key of Object.keys(after)) {
+      if (before[key] === undefined || before[key] === after[key]) {
+        continue;
+      }
+      try {
+        await this.reloadExtension(key);
+      } catch (err) {
+        Logger.error(LOG_TAG, `Can't load or unload extension "${key}" after its settings changed:`, err);
+        throw new Error(`The settings are saved, but extension "${key}" failed to load or unload: ${String(err)}`, {cause: err});
+      }
+    }
   }
 
   /**
@@ -365,6 +410,10 @@ export class ExtensionManager implements IObjectManager {
       return;
     }
 
+    if (!ExtensionManager.supportsAppVersion(folderName, extPath, extConf)) {
+      return;
+    }
+
     // require() caches the modules, so a reload would run the old code
     ExtensionManager.clearRequireCache(extPath);
 
@@ -390,6 +439,32 @@ export class ExtensionManager implements IObjectManager {
       this.serverModules.set(extObj, ext);
       await ext.init(extObj);
     }
+  }
+
+  /**
+   * Whether the extension may load on this app version (logs why if it may not).
+   * Checked on every load and never saved, so an update of the app or the extension checks it again.
+   */
+  private static supportsAppVersion(folderName: string, extPath: string, extConf: ServerExtensionsEntryConfig): boolean {
+    const appVersion = Config.Environment.appVersion;
+    const check = ExtensionAppVersion.check(extPath, appVersion);
+    if (check.range === null) {
+      Logger.info(LOG_TAG, `Extension "${folderName}" doesn't declare the app versions it supports ` +
+        '("engines": {"pigallery2": "<range>"} in its package.json). Loading it anyway.');
+      return true;
+    }
+    if (check.matches) {
+      return true;
+    }
+    const reason = check.valid
+      ? `it supports app versions "${check.range}", this is ${appVersion}`
+      : `its app version range "${check.range}" is not a valid semver range`;
+    if (extConf.ignoreAppVersion) {
+      Logger.warn(LOG_TAG, `Loading extension "${folderName}" although ${reason} ("ignoreAppVersion" is on).`);
+      return true;
+    }
+    Logger.warn(LOG_TAG, `Not loading extension "${folderName}": ${reason}. Turn on its "ignoreAppVersion" setting to load it anyway.`);
+    return false;
   }
 
   /**

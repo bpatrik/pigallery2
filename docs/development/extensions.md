@@ -70,13 +70,33 @@ Plain JavaScript is fine for small extensions. For anything larger, TypeScript w
 extensions/myextension/
   server.js       <- required: exports init (and optionally cleanUp)
   config.js       <- optional: the settings of the extension
-  package.json    <- optional: extra npm packages
+  package.json    <- the app versions it supports; extra npm packages
 ```
 
 - The folder name is the extension's id in the settings. The name shown in logs comes from `package.json`, or the folder name without one.
 - With a `package.json` but no `node_modules`, the app runs `npm install --omit=dev` before loading the extension.
   Dev dependencies (TypeScript, type packages) are not installed on the server.
 - The app loads `server.js` with `require()`, so it must be CommonJS.
+
+### Supported app versions
+
+Declare the app versions your extension supports in its `package.json`, as a [semver range](https://github.com/npm/node-semver#ranges):
+
+```json
+{
+  "name": "my-extension",
+  "engines": {
+    "pigallery2": ">=4.0.0-0 <5"
+  }
+}
+```
+
+- The app checks it every time it loads the extension (at startup and on restart), before `npm install`.
+  On another app version, it doesn't load the extension and logs why. The admin sees this in the settings of the extension
+  and can turn on "Load on any app version" to load it anyway (it loads when the settings are saved).
+- Prerelease builds (e.g. `4.1.0-edge`, `4.0.0-rc`) match like any other version. Start the range with `-0`
+  (`>=4.0.0-0`), so the prereleases of the first version (e.g. `4.0.0-edge`) match too.
+- Without a range, the app loads the extension and logs a warning. An invalid range counts as not matching.
 
 ### TypeScript and the extension kit
 

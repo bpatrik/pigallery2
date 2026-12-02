@@ -281,6 +281,11 @@ export class SettingsEntryComponent
     return uiDisabled(this.st.rootConfig, this.settingsService.settings());
   }
 
+  // A disabled switch shows off, as its setting has no effect. Its value stays as it is.
+  get BooleanValue(): boolean {
+    return !this.Disabled && !!this.st.value;
+  }
+
   // Derives the editor from this.state(), which is set by writeValue, not by an input.
   ngOnChanges(): void {
     if (!this.state()) {

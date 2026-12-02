@@ -21,6 +21,9 @@ import {MediaEntity} from '../../../../src/backend/model/database/enitites/Media
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
 import {UIActionDTO, UIExtensionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
 import {UIAction} from '../../../../src/backend/model/extension/IExtension';
+import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
+import AdmZip from 'adm-zip';
+import {ConfigClassBuilder} from 'typeconfig/node';
 
 process.env['NODE_ENV'] = 'test';
 chai.should();
@@ -580,6 +583,72 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(res.body.result).to.equal('deleted');
       const conn = await SQLConnection.getConnection();
       expect(await conn.getRepository(MediaEntity).findOneBy({name: 'to-delete.jpg'})).to.equal(null);
+    });
+  });
+  describe('install', () => {
+    // the repository lists the extension, the download is the zip of the test
+    const offerExtension = (id: string, range: string): void => {
+      const em = ObjectManagers.getInstance().ExtensionManager;
+      em.repository.getExtensionList = async (): Promise<ExtensionListItem[]> =>
+        [{id, name: id, zipUrl: 'http://localhost:1/' + id + '.zip'}];
+      (em as unknown as { downloadFile: (url: string, out: string) => Promise<void> }).downloadFile = async (url, out) => {
+        const zip = new AdmZip();
+        zip.addFile(id + '/package.json', Buffer.from(JSON.stringify({name: id, engines: {pigallery2: range}})));
+        zip.addFile(id + '/server.js', Buffer.from('module.exports.init = async () => {};'));
+        zip.addFile(id + '/node_modules/', Buffer.alloc(0)); // no npm install
+        zip.writeZip(out);
+      };
+    };
+    const install = (id: string) => agents[admin.name].post(Config.Server.apiPath + '/extension/install').send({id});
+    const isLoaded = (id: string): boolean =>
+      Object.values(ObjectManagers.getInstance().ExtensionManager.extObjects).some(o => o.folder === id);
+    // saves the Extensions settings like the settings page does
+    const saveExtensionSettings = async (id: string, entry: Record<string, unknown>): Promise<void> => {
+      const settings = JSON.parse(JSON.stringify(ConfigClassBuilder.attachPrivateInterface(Config.Extensions).toJSON()));
+      Object.assign(settings.extensions[id], entry);
+      const res = await agents[admin.name].put(Config.Server.apiPath + '/settings').send({settings, settingsPath: 'Extensions'});
+      expect(res.body.error, 'saving the settings').to.equal(null);
+    };
+    const settingsOf = async (id: string): Promise<{ enabled: boolean, appVersionRange: string, appVersionMatches: boolean }> =>
+      (await agents[admin.name].get(Config.Server.apiPath + '/settings')).body.result.Extensions.extensions[id];
+
+    it('should install an extension for another app version, but not load it, and tell the admin', async () => {
+      const id = 'other-app-version';
+      offerExtension(id, '<1');
+
+      const res = await install(id);
+
+      expect(res.body.error).to.equal(null);
+      expect(res.body.result).to.deep.equal({
+        success: true,
+        appVersionMismatch: {range: '<1', appVersion: Config.Environment.appVersion}
+      });
+      expect(fs.existsSync(path.join(ProjectPath.ExtensionFolder, id, 'server.js'))).to.be.true;
+      expect(isLoaded(id)).to.be.false;
+      // the settings page shows why it is not loaded; it is not switched off
+      const settings = await settingsOf(id);
+      expect(settings).to.include({enabled: true, appVersionRange: '<1', appVersionMatches: false});
+
+      // turning on "Load on any app version" loads it on save, switching the extension off unloads it
+      await saveExtensionSettings(id, {ignoreAppVersion: true});
+      expect(isLoaded(id)).to.be.true;
+      await saveExtensionSettings(id, {enabled: false});
+      expect(isLoaded(id)).to.be.false;
+
+      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+    });
+
+    it('should install and load an extension for this app version without a warning', async () => {
+      const id = 'this-app-version';
+      offerExtension(id, '>=1.0.0-0');
+
+      const res = await install(id);
+
+      expect(res.body.result).to.deep.equal({success: true});
+      expect(isLoaded(id)).to.be.true;
+      expect(await settingsOf(id)).to.include({appVersionRange: '>=1.0.0-0', appVersionMatches: true});
+
+      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
     });
   });
 });

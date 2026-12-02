@@ -62,11 +62,8 @@ export class ExtensionMWs {
         );
       }
 
-      // Call the installExtension method on the ExtensionManager
-      await ObjectManagers.getInstance().ExtensionManager.installExtension(extensionId);
-
-      // Set the result to an empty object (success)
-      req.resultPipe = { success: true };
+      // tells if the extension is installed but not loaded, because it doesn't support the app version
+      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.installExtension(extensionId);
       return next();
     } catch (err) {
       if (err instanceof Error) {

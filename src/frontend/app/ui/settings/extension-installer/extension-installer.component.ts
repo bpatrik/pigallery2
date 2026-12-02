@@ -53,10 +53,15 @@ export class ExtensionInstallerComponent {
 
     this.loading.set(true);
     try {
-      await this.extensionService.installExtension(extension.id);
+      const result = await this.extensionService.installExtension(extension.id);
       extension.installed = true;
       await this.settingsService.getSettings();
-      this.notificationService.success(`Extension "${extension.name}" installed successfully`);
+      const mismatch = result?.appVersionMismatch;
+      if (mismatch) {
+        this.notificationService.warning($localize`Extension "${extension.name}:NAME:" is installed, but not loaded: it supports the app versions ${mismatch.range}:RANGE:, this is ${mismatch.appVersion}:VERSION:. You can load it anyway in its settings.`);
+      } else {
+        this.notificationService.success(`Extension "${extension.name}" installed successfully`);
+      }
     }catch(err) {
       this.notificationService.error(`Failed to install extension "${extension.name}"`, errorMessage(err));
     }finally {
