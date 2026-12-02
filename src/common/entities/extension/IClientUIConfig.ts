@@ -7,73 +7,94 @@ export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionD
 
 export interface IClientSVGIconConfig {
   /**
-   * SVG path viewBox. See: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/viewBox
+   * SVG path viewBox, '0 0 512 512' if not set. See: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/viewBox
    */
-  viewBox: string;
+  viewBox?: string;
   /**
    * Content elements (paths, circles, rects) of the SVG icon. Icons used on the map: fontawesome.com/icons.
    */
   items: string;
 }
 
-export interface IClientMediaButtonPopupFields {
+export type MetadataFilterComparator = '>=' | '<=' | '==' | 'contains' | '!contains';
+
+export interface IMetadataFilter {
+  /** Path of a metadata field, e.g. 'rating' or 'size.width'. */
+  field: string;
+  comparator: MetadataFilterComparator;
+  value: string | number;
+}
+
+/**
+ * When a UI contribution shows up. All the given fields must match.
+ * It only hides UI: the server enforces `minRole` on the routes it generates, but not on your own endpoints.
+ */
+export interface UIWhen {
   /**
-   * Id of the field. This how it will be listed in the body.
+   * The lowest role that sees it.
+   * Default: `User` for an action with a handler, `LimitedGuest` (everyone, also sharing links) otherwise.
+   */
+  minRole?: UserRoles;
+  /** Only photos or only videos. */
+  media?: 'photo' | 'video';
+  /**
+   * Matched against the metadata of the media, e.g.:
+   * [
+   *   {field: 'rating', comparator: '==', value: 4}, // matches if rating is 4
+   *   {field: 'size.width', comparator: '>=', value: 400}, // matches if width is >= 400px
+   *   {field: 'keywords', comparator: 'contains', value: 'favorite'}, // matches if the keywords include 'favorite'
+   *   {field: 'keywords', comparator: '!contains', value: 'favorite'} // matches if they don't (or if there are no keywords)
+   * ]
+   * 'contains' and '!contains' work on arrays (exact item match) and on strings (substring match).
+   * Matching is case-sensitive. On other field types (e.g. numbers) 'contains' never matches, so '!contains' always does.
+   */
+  metadata?: IMetadataFilter[];
+}
+
+export interface UIFormField {
+  /**
+   * Id of the field: its key in `data.customFields`.
    */
   id: string;
-  /**
-   * Type of the field.
-   */
   type: 'string' | 'number' | 'boolean';
   /**
-   * Label of the field. This string will be shown in the popup.
+   * Label of the field, shown in the popup.
    */
   label: string;
   /**
-   * Default value of the field. Should appropriately to the type.
+   * Default value of the field, of its type.
    */
   defaultValue?: string | number | boolean;
   /**
-   * Keep value across popups. Use this if you would like to use the same value on multiple popups (e.g.: like adding the same keyword to multiple photos).
+   * Keep the last value for the next popup of the same action (e.g. to add the same keyword to many photos).
    */
   keepValue?: boolean;
   /**
-   * If true, the field will be required.
-   * If boolean, the field will be required to be true to click the button.
+   * The field must be filled in; a boolean must be true.
    */
   required?: boolean;
 }
 
-export interface IClientMediaButtonPopupConfig {
-  /**
-   * Header of the popup.
-   */
+/**
+ * The built-in form popup of an action.
+ */
+export interface UIFormDTO {
+  /** Header of the popup, the action's `label` if not set. */
   header?: string;
-  /**
-   * Body of the popup.
-   */
+  /** Text above the fields. */
   body?: string;
-  /**
-   * Button text on the action button.
-   */
-  buttonString?: string;
-  /**
-   * Fields to show in the popup as editable text fields.
-   */
+  /** Text of the submit button. */
+  submitLabel?: string;
+  /** Existing metadata of the media to show as editable text fields. They arrive as `data.fields`. */
   fields?: IClientMediaFields[];
-  /**
-   * Custom fields to show in the popup.
-   */
-  customFields?: IClientMediaButtonPopupFields[];
+  /** Your own fields. They arrive as `data.customFields`. */
+  customFields?: UIFormField[];
 }
 
 /**
- * Data that will be sent to the server side when the media button is clicked.
- * The data will be sent as a JSON object.
- * The keys of the object will be the field names.
- * The values will be the field values.
+ * What the form popup sends: the keys are the field ids, the values what the user entered.
  */
-export interface IMediaRequestBodyData {
+export interface UIFormData {
   /**
    * Existing metadata fields of a media.
    * The numeric ones stay numbers, unless the user edited them in the popup.
@@ -96,81 +117,53 @@ export interface IMediaRequestBodyData {
   customFields?: Record<string, string | number | boolean>;
 }
 
+/** What an action works on. Later releases add more. */
+export type UIActionTarget = 'media';
+/** Where an action's button appears. Later releases add more (e.g. the lightbox). */
+export type UIActionPlacement = 'mediaTile';
+/** What the app does after the action succeeded. */
+export type UIActionAfter = 'none' | 'reloadContent' | 'reloadSite';
 
-export type MetadataFilterComparator = '>=' | '<=' | '==' | 'contains' | '!contains';
-
-export interface IMetadataFilter {
-  field: string;
-  comparator: MetadataFilterComparator;
-  value: string | number;
-}
-
-export interface IClientMediaButtonConfig {
-  /**
-   * Name of the button. This is also used as id.
-   */
-  name: string;
-  /**
-   * Icon of the button. This will be shown in the gallery and also in the lightbox.
-   * You can look for icons here: https://fontawesome.com
-   */
+/**
+ * The parts of an action that the browser gets too.
+ */
+export interface UIActionBase {
+  /** Unique within the extension; letters, digits, '-' and '_'. */
+  id: string;
+  /** Tooltip and screen-reader label of the button; the header of the popup, if it has none. */
+  label: string;
+  /** Icon of the button, e.g. from https://fontawesome.com */
   svgIcon: IClientSVGIconConfig;
-  /**
-   * If true, the button will be hidden on photos
-   */
-  skipPhotos?: boolean;
-  /**
-   * If true, the button will be hidden on videos
-   */
-  skipVideos?: boolean;
-  /**
-   * If set, the button will only be shown if the metadata matches this filter.
-   * example values:
-   * [
-   *   {field: 'rating', comparator: '==', value: 4}, // matches if rating is 4
-   *   {field: 'size.width', comparator: '>=', value: 400}, // matches if width is >= 400px
-   *   {field: 'keywords', comparator: 'contains', value: 'favorite'}, // matches if the keywords include 'favorite'
-   *   {field: 'keywords', comparator: '!contains', value: 'favorite'} // matches if they don't (or if there are no keywords)
-   * ]
-   * 'contains' and '!contains' work on arrays (exact item match) and on strings (substring match).
-   * Matching is case-sensitive. On other field types (e.g. numbers) 'contains' never matches, so '!contains' always does.
-   */
-  metadataFilter?: IMetadataFilter[];
-  /**
-   * If true, the button will always be visible, not only on hover.
-   */
+  target: UIActionTarget;
+  /** Where the button appears; nothing appears where the action doesn't ask for it. */
+  placements: UIActionPlacement[];
+  when?: UIWhen;
+  /** Media tiles: always shown, not only on hover. */
   alwaysVisible?: boolean;
-  /**
-   * Path to the server side function that will be called when the button is clicked.
-   * If it is not set, it will be a fake button. (i.e.: only shows up but does not do anything)
-   */
-  apiPath?: string;
-  /**
-   * Popup config. IF you want conformation before calling the apiPath or want to change media metedata, set this.
-   */
-  popup?: IClientMediaButtonPopupConfig;
-  /**
-   * If true, after calling the apiPath, the gallery content will be reloaded.  (faster than reloadContent)
-   */
-  reloadContent?: boolean;
-  /**
-   * If true, after calling the apiPath, the whole webpage will be reloaded. (slower than reloadSite)
-   */
-  reloadSite?: boolean;
-
-  /**
-   * If set, the button will only be shown to users with this role or higher.
-   */
-  minUserRole?: UserRoles;
-  /**
-   * If set, the button click will not invalidate the directory.
-   * Upon invalidation, the whole directory will be recalculated.
-   * If you change any media file, you should set this to false.
-   */
-  skipDirectoryInvalidation?: boolean;
 }
 
+/**
+ * An action as the browser gets it. Without `action`, it is only an indicator (not clickable).
+ */
+export interface UIActionDTO extends UIActionBase {
+  action?: {
+    form?: UIFormDTO;
+    after?: UIActionAfter;
+  };
+}
+
+/**
+ * The UI contributions of an extension that the current user may see.
+ */
 export interface UIExtensionDTO {
-  extensionBasePath: string;
-  mediaButtons: IClientMediaButtonConfig[];
+  extensionId: string;
+  actions: UIActionDTO[];
+}
+
+/**
+ * The body of the route that runs an action: the media paths (relative to the media folder) and the form data.
+ */
+export interface UIActionRequestBody<D = UIFormData> {
+  items: string[];
+  data: D;
 }

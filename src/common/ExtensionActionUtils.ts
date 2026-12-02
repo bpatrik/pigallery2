@@ -1,0 +1,84 @@
+import {UserRoles} from './entities/UserDTO';
+import {MediaDTO, MediaDTOUtils} from './entities/MediaDTO';
+import {IMetadataFilter, UIWhen} from './entities/extension/IClientUIConfig';
+
+export const ExtensionActionUtils = {
+
+  /**
+   * The role an action needs if its `when.minRole` is not set: a clickable action is not for sharing links by default.
+   */
+  defaultMinRole: (clickable: boolean): UserRoles => clickable ? UserRoles.User : UserRoles.LimitedGuest,
+
+  /**
+   * The route that runs an action, relative to the api path.
+   */
+  actionPath: (extensionId: string, actionId: string): string =>
+    '/extension/' + extensionId + '/ui/action/' + actionId,
+
+  /**
+   * True if every given part of `when` matches the media and the role.
+   */
+  matchesWhen: (when: UIWhen | undefined, media: MediaDTO, role: UserRoles | undefined): boolean => {
+    if (!when) {
+      return true;
+    }
+    if (when.minRole !== undefined && (role === undefined || role < when.minRole)) {
+      return false;
+    }
+    if (when.media === 'photo' && !MediaDTOUtils.isPhoto(media)) {
+      return false;
+    }
+    if (when.media === 'video' && !MediaDTOUtils.isVideo(media)) {
+      return false;
+    }
+    return !when.metadata?.length || ExtensionActionUtils.matchesMetadata(when.metadata, media.metadata);
+  },
+
+  /**
+   * True if every filter matches (AND).
+   */
+  matchesMetadata: (filters: IMetadataFilter[], metadata: unknown): boolean =>
+    filters.every(filter => {
+      // the field path, e.g. 'rating' or 'size.width'
+      let fieldValue: unknown = metadata;
+      for (const part of filter.field.split('.')) {
+        if (fieldValue === undefined || fieldValue === null) {
+          break;
+        }
+        fieldValue = (fieldValue as Record<string, unknown>)[part];
+      }
+
+      if (fieldValue === undefined || fieldValue === null) {
+        // a missing field (e.g. a photo without keywords) does not contain anything
+        return filter.comparator === '!contains';
+      }
+
+      switch (filter.comparator) {
+        case '>=':
+          return (fieldValue as number | string) >= filter.value;
+        case '<=':
+          return (fieldValue as number | string) <= filter.value;
+        case '==':
+          return fieldValue == filter.value; // loose equality: '4' matches 4
+        case 'contains':
+          return contains(fieldValue, filter.value);
+        case '!contains':
+          return !contains(fieldValue, filter.value);
+        default:
+          return false;
+      }
+    })
+};
+
+/**
+ * Arrays (e.g. keywords): exact item match. Strings (e.g. caption): substring match.
+ */
+const contains = (fieldValue: unknown, value: string | number): boolean => {
+  if (Array.isArray(fieldValue)) {
+    return fieldValue.some(item => item == value); // loose equality, like '=='
+  }
+  if (typeof fieldValue === 'string') {
+    return fieldValue.includes(String(value));
+  }
+  return false;
+};

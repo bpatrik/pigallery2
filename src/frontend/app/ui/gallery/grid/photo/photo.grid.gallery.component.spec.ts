@@ -6,7 +6,11 @@ import {PhotoDTO, PhotoMetadata} from '../../../../../../common/entities/PhotoDT
 import {ThumbnailManagerService} from '../../thumbnailManager.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
 import {ExtensionService} from '../../../../model/extension.service';
-import {MediaButtonModalService} from './media-button-modal/media-button-modal.service';
+import {ExtensionActionService} from '../../../../model/extension-action.service';
+import {ClientExtensionAction} from '../../../../model/extension.service';
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
+import {UserRoles} from '../../../../../../common/entities/UserDTO';
+import {signal} from '@angular/core';
 import {provideIcons} from '@ng-icons/core';
 import {appIcons} from '../../../../icons';
 import {provideRouter, Router} from '@angular/router';
@@ -39,19 +43,19 @@ class MockThumbnailManagerService {
 }
 
 class MockAuthenticationService {
+  readonly user = signal<{ role: UserRoles } | null>({role: UserRoles.User});
+
   canSearch() {
     return false;
   }
 }
 
 class MockExtensionService {
-  UIExtensionConfig: unknown[] = [];
+  readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
 }
 
-class MockMediaButtonModalService {
-  showModal = vi.fn();
-
-  executeButtonAction = vi.fn();
+class MockExtensionActionService {
+  click = vi.fn(() => Promise.resolve());
 }
 
 function makeGridMedia(overrides: Partial<PhotoDTO> = {}): GridMedia {
@@ -80,7 +84,7 @@ describe('GalleryPhotoComponent - Live Photo badge', () => {
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
       ],
     }).compileComponents();
@@ -126,7 +130,7 @@ describe('GalleryPhotoComponent - fade in', () => {
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
         {provide: ScrollRestorationService, useValue: {restoreTarget: (): number | null => restoreTarget}},
       ],
@@ -170,9 +174,77 @@ describe('GalleryPhotoComponent - fade in', () => {
   });
 });
 
-describe('GalleryPhotoComponent - metadataFilter', () => {
-  let component: GalleryPhotoComponent;
+describe('ExtensionActionUtils.matchesWhen', () => {
+  const media = (metadata: Partial<PhotoMetadata>, name = 'IMG_001.jpg'): MediaDTO =>
+    makeGridMedia({name, metadata: {size: {width: 4032, height: 3024}, ...metadata}} as any).media;
+  const matches = (metadata: Partial<PhotoMetadata>, filters: any[]): boolean =>
+    ExtensionActionUtils.matchesWhen({metadata: filters}, media(metadata), UserRoles.User);
+
+  it('should keep the existing comparators working', () => {
+    expect(matches({rating: 4}, [{field: 'rating', comparator: '>=', value: 4}])).toBe(true);
+    expect(matches({rating: 4}, [{field: 'rating', comparator: '<=', value: 3}])).toBe(false);
+    expect(matches({rating: 4}, [{field: 'size.width', comparator: '==', value: 4032}])).toBe(true);
+    expect(matches({rating: 4}, [{field: 'size.width', comparator: '==', value: '4032'}])).toBe(true);
+    expect(matches({rating: 4}, [{field: 'title', comparator: '==', value: 'x'}])).toBe(false);
+  });
+
+  it('should match "contains" on array items', () => {
+    const keywords = {keywords: ['holiday', 'favorite']};
+    expect(matches(keywords, [{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(true);
+    expect(matches(keywords, [{field: 'keywords', comparator: 'contains', value: 'fav'}])).toBe(false);
+    expect(matches(keywords, [{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(false);
+  });
+
+  it('should match "contains" as a substring on strings, case-sensitive', () => {
+    const caption = {caption: 'Summer at the beach'};
+    expect(matches(caption, [{field: 'caption', comparator: 'contains', value: 'beach'}])).toBe(true);
+    expect(matches(caption, [{field: 'caption', comparator: 'contains', value: 'Beach'}])).toBe(false);
+    expect(matches(caption, [{field: 'caption', comparator: '!contains', value: 'snow'}])).toBe(true);
+  });
+
+  it('should never match "contains" on other types', () => {
+    expect(matches({rating: 4}, [{field: 'rating', comparator: 'contains', value: 4}])).toBe(false);
+    expect(matches({rating: 4}, [{field: 'rating', comparator: '!contains', value: 4}])).toBe(true);
+  });
+
+  it('should treat a missing field as not containing anything', () => {
+    expect(matches({}, [{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(false);
+    expect(matches({}, [{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(true);
+    expect(matches({}, [{field: 'positionData.city', comparator: '!contains', value: 'Paris'}])).toBe(true);
+    expect(matches({}, [{field: 'rating', comparator: '>=', value: 0}])).toBe(false);
+  });
+
+  it('should require every filter to match', () => {
+    expect(matches({keywords: ['favorite'], rating: 2}, [
+      {field: 'keywords', comparator: 'contains', value: 'favorite'},
+      {field: 'rating', comparator: '>=', value: 4},
+    ])).toBe(false);
+  });
+
+  it('should match the media type', () => {
+    expect(ExtensionActionUtils.matchesWhen({media: 'photo'}, media({}), UserRoles.User)).toBe(true);
+    expect(ExtensionActionUtils.matchesWhen({media: 'video'}, media({}), UserRoles.User)).toBe(false);
+    expect(ExtensionActionUtils.matchesWhen({media: 'video'}, media({}, 'clip.mp4'), UserRoles.User)).toBe(true);
+    expect(ExtensionActionUtils.matchesWhen({media: 'photo'}, media({}, 'clip.mp4'), UserRoles.User)).toBe(false);
+  });
+
+  it('should match the role', () => {
+    expect(ExtensionActionUtils.matchesWhen({minRole: UserRoles.User}, media({}), UserRoles.User)).toBe(true);
+    expect(ExtensionActionUtils.matchesWhen({minRole: UserRoles.User}, media({}), UserRoles.LimitedGuest)).toBe(false);
+    expect(ExtensionActionUtils.matchesWhen({minRole: UserRoles.LimitedGuest}, media({}), undefined)).toBe(false);
+    expect(ExtensionActionUtils.matchesWhen(undefined, media({}), undefined)).toBe(true);
+  });
+});
+
+describe('GalleryPhotoComponent - actions', () => {
   let fixture: ComponentFixture<GalleryPhotoComponent>;
+  let extensions: MockExtensionService;
+  let extensionActionService: MockExtensionActionService;
+
+  const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
+    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
+    target: 'media', placements: ['mediaTile'], action: {after: 'none'}, ...extra
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -183,54 +255,62 @@ describe('GalleryPhotoComponent - metadataFilter', () => {
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GalleryPhotoComponent);
-    component = fixture.componentInstance;
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    extensionActionService = TestBed.inject(ExtensionActionService) as unknown as MockExtensionActionService;
+    fixture.componentRef.setInput('gridMedia', makeGridMedia({metadata: {size: {width: 4032, height: 3024}, rating: 5}} as any));
   });
 
-  const withMetadata = (metadata: Partial<PhotoMetadata>): void => {
-    fixture.componentRef.setInput('gridMedia', makeGridMedia({metadata: {size: {width: 4032, height: 3024}, ...metadata}} as any));
+  const buttons = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.media-button'));
+  const labels = (): (string | null)[] => buttons().map(b => b.getAttribute('aria-label'));
+
+  it('should show the always visible actions first, the others only while hovered', () => {
+    extensions.mediaTileActions.set([action('hover'), action('always', {alwaysVisible: true}), action('hover2')]);
     fixture.detectChanges();
-  };
+    expect(labels()).toEqual(['Label of always']);
 
-  it('should keep the existing comparators working', () => {
-    withMetadata({rating: 4});
-    expect(component.matchesMetadataFilter([{field: 'rating', comparator: '>=', value: 4}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'rating', comparator: '<=', value: 3}])).toBe(false);
-    expect(component.matchesMetadataFilter([{field: 'size.width', comparator: '==', value: 4032}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'title', comparator: '==', value: 'x'}])).toBe(false);
+    fixture.componentInstance.mouseOver();
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Label of always', 'Label of hover', 'Label of hover2']);
+    expect(buttons()[0].getAttribute('title')).toBe('Label of always');
+    // the viewBox falls back to the default
+    expect(buttons()[0].querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 512 512');
   });
 
-  it('should match "contains" on array items', () => {
-    withMetadata({keywords: ['holiday', 'favorite']});
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: 'contains', value: 'fav'}])).toBe(false);
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(false);
+  it('should show only the actions whose when matches', () => {
+    extensions.mediaTileActions.set([
+      action('rated', {alwaysVisible: true, when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
+      action('unrated', {alwaysVisible: true, when: {metadata: [{field: 'rating', comparator: '<=', value: 1}]}}),
+      action('videos', {alwaysVisible: true, when: {media: 'video'}}),
+      action('admins', {alwaysVisible: true, when: {minRole: UserRoles.Admin}}),
+    ]);
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Label of rated']);
   });
 
-  it('should match "contains" as a substring on strings', () => {
-    withMetadata({caption: 'Summer at the beach'});
-    expect(component.matchesMetadataFilter([{field: 'caption', comparator: 'contains', value: 'beach'}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'caption', comparator: '!contains', value: 'snow'}])).toBe(true);
+  it('should run a clickable action with the media', () => {
+    extensions.mediaTileActions.set([action('run', {alwaysVisible: true})]);
+    fixture.detectChanges();
+    const button = buttons()[0];
+    expect(button.tagName).toBe('BUTTON');
+    button.click();
+    expect(extensionActionService.click).toHaveBeenCalledWith(extensions.mediaTileActions()[0], fixture.componentInstance.gridMedia().media);
   });
 
-  it('should treat a missing field as not containing anything', () => {
-    withMetadata({});
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(false);
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'positionData.city', comparator: '!contains', value: 'Paris'}])).toBe(true);
-  });
-
-  it('should require every filter to match', () => {
-    withMetadata({keywords: ['favorite'], rating: 2});
-    expect(component.matchesMetadataFilter([
-      {field: 'keywords', comparator: 'contains', value: 'favorite'},
-      {field: 'rating', comparator: '>=', value: 4},
-    ])).toBe(false);
+  it('should show an indicator that is not a button', () => {
+    extensions.mediaTileActions.set([action('indicator', {alwaysVisible: true, action: undefined})]);
+    fixture.detectChanges();
+    const indicator = buttons()[0];
+    expect(indicator.tagName).toBe('SPAN');
+    expect(indicator.classList).toContain('no-click');
+    expect(indicator.getAttribute('aria-label')).toBe('Label of indicator');
+    indicator.click();
+    expect(extensionActionService.click).not.toHaveBeenCalled();
   });
 });
 
@@ -245,9 +325,9 @@ describe('GalleryPhotoComponent - search links', () => {
         provideIcons(appIcons),
         provideRouter([]),
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
-        {provide: AuthenticationService, useValue: {canSearch: (): boolean => true}},
+        {provide: AuthenticationService, useValue: {canSearch: (): boolean => true, user: signal(null)}},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
       ],
     }).compileComponents();

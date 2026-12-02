@@ -10,7 +10,8 @@ import {
   ExtensionRoutePaths,
   IExtensionRESTApi,
   IExtensionRESTRoute,
-  IMediaRequestBody
+  IMediaRequestBody,
+  MediaActionArgs
 } from './IExtension';
 import {ILogger} from '../../Logger';
 import {ExtensionManager} from './ExtensionManager';
@@ -19,7 +20,9 @@ import {RequestSession} from '../../middlewares/RequestSession';
 import {RequestParams} from '../../middlewares/RequestParams';
 import {ObjectManagers} from '../ObjectManagers';
 import {ExtensionSessions} from './ExtensionSessions';
-import {ExtensionMediaRepository} from './ExtensionGallery';
+import {ExtensionGallery, ExtensionMediaRepository} from './ExtensionGallery';
+import {UIActionRequestBody} from '../../../common/entities/extension/IClientUIConfig';
+import {MediaEntity} from '../database/enitites/MediaEntity';
 import {ExtensionError} from '../../../common/entities/extension/ExtensionError';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {Message} from '../../../common/entities/Message';
@@ -94,7 +97,47 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
             await cb({...this.request(req, true), body: (req.body ?? {}) as IMediaRequestBody, media, repository});
           } finally {
             // writes through the repository invalidate their directories, the flag adds the media's own
-            await repository.invalidateChanged(invalidateDirectory ? media.directory : undefined);
+            await repository.invalidateChanged(...(invalidateDirectory ? [media.directory] : []));
+          }
+          req.resultPipe = 'ok';
+          next();
+        } catch (e) {
+          this.handleError(e, paths, res, next);
+        }
+      },
+      RenderingMWs.renderResult
+    );
+  }
+
+  /**
+   * The route of a UI action (see UIExtension.addAction): loads the media of `body.items` that the user may see
+   * and calls the handler once per media, one after the other.
+   * Not part of the extension API.
+   */
+  public actionResponse(actionId: string, minRole: UserRoles, invalidateDirectory: boolean, handler: (args: MediaActionArgs<unknown>) => unknown): string {
+    const paths = ['/ui/action/' + actionId];
+    return this.register(paths,
+      ...this.getAuthMWs(minRole),
+      async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          const body = (req.body ?? {}) as Partial<UIActionRequestBody<unknown>>;
+          const items = body.items;
+          if (!Array.isArray(items) || items.length === 0 || items.some(i => typeof i !== 'string')) {
+            throw new ExtensionError(400, 'items must be a non-empty list of media paths');
+          }
+          const context = RequestSession.getContext(req);
+          const session = ExtensionSessions.wrap(context);
+          const mediaList = await new ExtensionGallery().getMediaList(session, items);
+          const repository = new ExtensionMediaRepository(context, true);
+          const done: MediaEntity[] = [];
+          try {
+            for (const media of mediaList) {
+              done.push(media);
+              await handler({media, data: body.data ?? {}, user: context.user, session, repository});
+            }
+          } finally {
+            // once per folder: writes through the repository, and the folders of the handled media if asked
+            await repository.invalidateChanged(...(invalidateDirectory ? done.map(m => m.directory) : []));
           }
           req.resultPipe = 'ok';
           next();

@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, inject, untracked } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, untracked } from '@angular/core';
 import {AuthenticationService} from './model/network/authentication.service';
 import {Config} from '../../common/config/public/Config';
 import {Title} from '@angular/platform-browser';
@@ -8,6 +8,8 @@ import {ThemeService} from './model/theme.service';
 import { RouterOutlet } from '@angular/router';
 import {ToastContainerComponent} from './ui/toast/toast-container.component';
 import {ReleaseNotesPopupComponent} from './ui/release-notes/release-notes-popup.component';
+import {ActionModalComponent} from './ui/extension/action-modal/action-modal.component';
+import {ExtensionActionService} from './model/extension-action.service';
 
 @Component({
     selector: 'app-pi-gallery2',
@@ -17,12 +19,18 @@ import {ReleaseNotesPopupComponent} from './ui/release-notes/release-notes-popup
     <!-- only admins load the "What's new" popup -->
     @defer (when isAdmin()) {
       <app-release-notes-popup />
+    }
+    <!-- the form popup of the actions of extensions, loaded on the first one -->
+    @defer (when hasActionModal()) {
+      <app-extension-action-modal />
     }`,
-    imports: [RouterOutlet, ToastContainerComponent, ReleaseNotesPopupComponent]
+    imports: [RouterOutlet, ToastContainerComponent, ReleaseNotesPopupComponent, ActionModalComponent]
 })
 export class AppComponent implements OnInit {
   private authenticationService = inject(AuthenticationService);
   readonly isAdmin = this.authenticationService.isAdmin;
+  private extensionActionService = inject(ExtensionActionService);
+  readonly hasActionModal = computed((): boolean => !!this.extensionActionService.modal());
   private shareService = inject(ShareService);
   private navigation = inject(NavigationService);
   private title = inject(Title);
