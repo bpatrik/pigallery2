@@ -34,6 +34,8 @@ export interface RecursiveState extends IPropertyMetadata<unknown, unknown, TAGS
   isExpandableConfig?: boolean;
   isExpandableArrayConfig?: boolean;
   isExtension?: boolean;
+  // set on an installed extension that doesn't support the app version (unless it is switched off)
+  extensionAppVersion?: { range: string, appVersion: string, loadedAnyway: boolean };
 }
 
 /**

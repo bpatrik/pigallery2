@@ -1662,15 +1662,31 @@
         <target state="translated">Abilitato</target>
         <target>Attivo</target>
       </trans-unit>
+      <trans-unit id="5791251743337084105" datatype="html">
+        <source>Load on any app version</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+        <target>Load on any app version</target>
+      </trans-unit>
+      <trans-unit id="7789138939964465159" datatype="html">
+        <source>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+        <target>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</target>
+      </trans-unit>
       <trans-unit id="4053091316351372803" datatype="html">
         <source>Extension folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">58</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">67</context>
+          <context context-type="linenumber">91</context>
         </context-group>
         <target>Cartella dell'estensione</target>
       </trans-unit>
@@ -1678,7 +1694,7 @@
         <source>Sub-folder of the given extension.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">61</context>
         </context-group>
         <target>Sottocartella dell'estensione.</target>
       </trans-unit>
@@ -1686,7 +1702,7 @@
         <source>Config</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">68</context>
         </context-group>
         <target>Configurazione</target>
       </trans-unit>
@@ -1694,7 +1710,7 @@
         <source>Repository url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">57</context>
+          <context context-type="linenumber">81</context>
         </context-group>
         <target>URL del repository</target>
       </trans-unit>
@@ -1702,7 +1718,7 @@
         <source>Repository url that points to a list of extensions in .md format.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">84</context>
         </context-group>
         <target>URL del repository che punta a un elenco di estensioni in formato .md.</target>
       </trans-unit>
@@ -1710,7 +1726,7 @@
         <source>Folder where the app stores all extensions. Individual extensions live in their own sub-folders.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">72</context>
+          <context context-type="linenumber">96</context>
         </context-group>
         <target>Cartella in cui l'app conserva tutte le estensioni. Ogni estensione si trova nella propria sottocartella.</target>
       </trans-unit>
@@ -1718,7 +1734,7 @@
         <source>Installed extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">79</context>
+          <context context-type="linenumber">103</context>
         </context-group>
         <target>Estensioni installate</target>
       </trans-unit>
@@ -1726,7 +1742,7 @@
         <source>Clean up unused tables</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">90</context>
+          <context context-type="linenumber">114</context>
         </context-group>
         <target>Elimina le tabelle inutilizzate</target>
       </trans-unit>
@@ -1734,7 +1750,7 @@
         <source>Automatically removes all tables from the DB that are not used anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">117</context>
         </context-group>
         <target>Rimuove automaticamente dal database tutte le tabelle non più usate.</target>
       </trans-unit>
@@ -7787,6 +7803,14 @@
         </context-group>
         <target>Aggiorna</target>
       </trans-unit>
+      <trans-unit id="7488056969529422931" datatype="html">
+        <source>Extension "<x id="NAME" equiv-text="extension.name"/>" is installed, but not loaded: it supports the app versions <x id="RANGE" equiv-text="mismatch.range"/>, this is <x id="VERSION" equiv-text="mismatch.appVersion"/>. You can load it anyway in its settings.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.ts</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+        <target>Extension "<x id="NAME" equiv-text="extension.name"/>" is installed, but not loaded: it supports the app versions <x id="RANGE" equiv-text="mismatch.range"/>, this is <x id="VERSION" equiv-text="mismatch.appVersion"/>. You can load it anyway in its settings.</target>
+      </trans-unit>
       <trans-unit id="3466167636009088678" datatype="html">
         <source> Statistic: </source>
         <context-group purpose="location">
@@ -8103,6 +8127,22 @@
         </context-group>
         <target>Riavvia</target>
       </trans-unit>
+      <trans-unit id="1167814139360386006" datatype="html">
+        <source>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
+          <context context-type="linenumber">159,160</context>
+        </context-group>
+        <target>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</target>
+      </trans-unit>
+      <trans-unit id="5551070818524280952" datatype="html">
+        <source>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
+          <context context-type="linenumber">161,162</context>
+        </context-group>
+        <target>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</target>
+      </trans-unit>
       <trans-unit id="530701245868286843" datatype="html">
         <source>Can't save: invalid form.</source>
         <context-group purpose="location">
@@ -8139,7 +8179,7 @@
         <source>settings saved</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">328</context>
+          <context context-type="linenumber">329</context>
         </context-group>
         <target state="translated">impostazioni salvate</target>
         <target>impostazioni salvate</target>
@@ -8148,15 +8188,15 @@
         <source>Success</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">329</context>
+          <context context-type="linenumber">330</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">384</context>
+          <context context-type="linenumber">398</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">403</context>
+          <context context-type="linenumber">417</context>
         </context-group>
         <target state="translated">Successo</target>
         <target>Fatto</target>
@@ -8165,7 +8205,7 @@
         <source>Extension deleted successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">383</context>
+          <context context-type="linenumber">397</context>
         </context-group>
         <target>Estensione eliminata</target>
       </trans-unit>
@@ -8173,7 +8213,7 @@
         <source>Failed to delete extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">388</context>
+          <context context-type="linenumber">402</context>
         </context-group>
         <target>Impossibile eliminare l'estensione</target>
       </trans-unit>
@@ -8181,7 +8221,7 @@
         <source>Extension reloaded successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">402</context>
+          <context context-type="linenumber">416</context>
         </context-group>
         <target>Estensione ricaricata</target>
       </trans-unit>
@@ -8189,7 +8229,7 @@
         <source>Failed to reload extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">407</context>
+          <context context-type="linenumber">421</context>
         </context-group>
         <target>Impossibile ricaricare l'estensione</target>
       </trans-unit>

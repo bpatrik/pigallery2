@@ -153,6 +153,15 @@
                   }
                 </div>
                 <div class="mt-2  headerless-sub-category-content">
+                  @if (rStates?.value.__state[ck].extensionAppVersion; as appVersion) {
+                    <div class="alert alert-warning" role="alert">
+                      @if (appVersion.loadedAnyway) {
+                        <ng-container i18n>Loaded on any app version: this extension supports the app versions {{ appVersion.range }}, this is {{ appVersion.appVersion }}.</ng-container>
+                      } @else {
+                        <ng-container i18n>Not loaded: this extension supports the app versions {{ appVersion.range }}, this is {{ appVersion.appVersion }}. To load it anyway, turn on "Load on any app version" and save.</ng-container>
+                      }
+                    </div>
+                  }
                   <ng-container *ngTemplateOutlet="Recursion; context:{ rStates: rStates.value.__state[ck], confPath:confPath+'.'+ck }"
                    />
                 </div>

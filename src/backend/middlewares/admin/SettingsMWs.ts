@@ -6,6 +6,7 @@ import {ConfigClassBuilder} from 'typeconfig/node';
 import {TAGS, ThemesConfig} from '../../../common/config/public/ClientConfig';
 import {ObjectManagers} from '../../model/ObjectManagers';
 import {ExtensionConfigWrapper} from '../../model/extension/ExtensionConfigWrapper';
+import {ExtensionManager} from '../../model/extension/ExtensionManager';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {RequestSession} from '../RequestSession';
 
@@ -51,12 +52,15 @@ export class SettingsMWs {
       // the built-in themes can't be deleted or changed
       ThemesConfig.applyBuiltInThemes(original.Gallery.Themes);
       await ConfigDiagnostics.testConfig(original);
+      const extensionsBefore = ExtensionManager.getLoadSettings();
       sections(Config)[settingsPath] = settings;
       ThemesConfig.applyBuiltInThemes(Config.Gallery.Themes);
       await original.save();
       await ConfigDiagnostics.runDiagnostics();
       // restart all schedule timers. In case they have changed
       ObjectManagers.getInstance().JobManager.runSchedules();
+      // switching an extension on or off applies right away
+      await ObjectManagers.getInstance().ExtensionManager.applyLoadSettings(extensionsBefore);
     //  Logger.info(LOG_TAG, 'new config:');
     //  Logger.info(LOG_TAG, JSON.stringify(Config.toJSON({attachDescription: false}), null, '\t'));
       return next();
