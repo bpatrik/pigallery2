@@ -1,4 +1,6 @@
 import {UserRoles} from '../UserDTO';
+import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
+import {MediaDimension} from '../MediaDTO';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -96,23 +98,25 @@ export interface UIFormDTO {
  */
 export interface UIFormData {
   /**
-   * Existing metadata fields of a media.
-   * The numeric ones stay numbers, unless the user edited them in the popup.
+   * The metadata fields of the form, as the user left them (with their original type: objects, lists and numbers).
+   * A number the user cleared is null, so saving the field clears it too.
+   * They come from the browser: check them before you save them.
    */
   fields?: {
     title?: string,
     caption?: string,
-    cameraData?: string,
-    positionData?: string,
-    faces?: string,
-    size?: string,
-    creationDate?: string | number,
+    cameraData?: CameraMetadata,
+    positionData?: PositionMetaData,
+    /** The faces of the media, maybe renamed: each keeps its region, so the popup can't add or remove one. */
+    faces?: FaceRegion[],
+    size?: MediaDimension,
+    creationDate?: number,
     creationDateOffset?: string,
-    bitRate?: string | number,
-    duration?: string | number,
-    fileSize?: string | number,
-    fps?: string | number,
-    keywords?: string
+    bitRate?: number | null,
+    duration?: number,
+    fileSize?: number,
+    fps?: number | null,
+    keywords?: string[]
   };
   customFields?: Record<string, string | number | boolean>;
 }

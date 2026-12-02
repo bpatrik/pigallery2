@@ -1,9 +1,51 @@
 import {Component, computed, inject, linkedSignal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {IClientMediaFields, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
+import {FaceRegion} from '../../../../../common/entities/PhotoDTO';
 import {ExtensionActionModalData, ExtensionActionService} from '../../../model/extension-action.service';
 
 type FieldValue = string | number | boolean;
+type InputType = 'text' | 'number';
+type FormFields = NonNullable<UIFormData['fields']>;
+/** The metadata fields that are objects: one input per property. */
+type ObjectField = 'cameraData' | 'positionData' | 'size';
+/** The metadata fields that are lists: one input per item. */
+type ListField = 'keywords' | 'faces';
+type ScalarField = Exclude<IClientMediaFields, ObjectField | ListField>;
+
+/** A property of an object field. `path` is dotted for nested ones (e.g. GPSData.latitude). */
+interface ObjectPart {
+  path: string;
+  label: string;
+  type: InputType;
+}
+
+export type MetadataFieldRow =
+  { kind: 'scalar', id: ScalarField, inputId: string, label: string, type: InputType, value: string | number } |
+  {
+    kind: 'object', id: ObjectField, label: string,
+    parts: { path: string, inputId: string, label: string, type: InputType, value: string | number }[]
+  } |
+  { kind: 'list', id: ListField, label: string, editableList: boolean, items: { inputId: string, value: string }[] };
+
+const OBJECT_FIELDS: ObjectField[] = ['cameraData', 'positionData', 'size'];
+const LIST_FIELDS: ListField[] = ['keywords', 'faces'];
+const NUMBER_FIELDS: ScalarField[] = ['creationDate', 'bitRate', 'duration', 'fileSize', 'fps'];
+
+/** The input's text as the field's type; null for an empty number. */
+const toValue = (type: InputType, value: string | number | null): string | number | null =>
+  type === 'text' ? String(value ?? '') : value === null || value === '' ? null : Number(value);
+
+const getPath = (obj: object | undefined, path: string): unknown =>
+  path.split('.').reduce((o: unknown, k) => (o as Record<string, unknown> | undefined)?.[k], obj);
+
+/** A copy of the object with the property set (null for a cleared number, so saving clears it). */
+const setPath = <T extends object>(obj: T | undefined, path: string, value: unknown): T => {
+  const [key, ...rest] = path.split('.');
+  const copy = {...obj} as Record<string, unknown>;
+  copy[key] = rest.length ? setPath(copy[key] as object | undefined, rest.join('.'), value) : value;
+  return copy as T;
+};
 
 /**
  * The form popup of the actions of extensions. One for the whole app.
@@ -40,6 +82,29 @@ export class ActionModalComponent {
     keywords: $localize`Keywords`
   };
 
+  private readonly objectParts: Record<ObjectField, ObjectPart[]> = {
+    cameraData: [
+      {path: 'make', label: $localize`Make`, type: 'text'},
+      {path: 'model', label: $localize`Model`, type: 'text'},
+      {path: 'lens', label: $localize`Lens`, type: 'text'},
+      {path: 'ISO', label: $localize`ISO`, type: 'number'},
+      {path: 'fStop', label: $localize`F-stop`, type: 'number'},
+      {path: 'exposure', label: $localize`Exposure`, type: 'number'},
+      {path: 'focalLength', label: $localize`Focal length`, type: 'number'}
+    ],
+    positionData: [
+      {path: 'country', label: $localize`Country`, type: 'text'},
+      {path: 'state', label: $localize`State`, type: 'text'},
+      {path: 'city', label: $localize`City`, type: 'text'},
+      {path: 'GPSData.latitude', label: $localize`Latitude`, type: 'number'},
+      {path: 'GPSData.longitude', label: $localize`Longitude`, type: 'number'}
+    ],
+    size: [
+      {path: 'width', label: $localize`Width`, type: 'number'},
+      {path: 'height', label: $localize`Height`, type: 'number'}
+    ]
+  };
+
   readonly texts = computed((): { header: string, body: string, submitLabel: string, mediaName: string } | null => {
     const modal = this.modal();
     if (!modal) {
@@ -60,13 +125,35 @@ export class ActionModalComponent {
     return modal ? this.initFormData(modal) : {};
   });
 
-  readonly metadataFields = computed((): { id: IClientMediaFields, inputId: string, label: string, value: string | number }[] =>
-    (this.modal()?.action.action?.form?.fields ?? []).map(id => ({
-      id,
-      inputId: 'action-field-' + id,
-      label: this.fieldLabels[id] || id,
-      value: this.formData().fields?.[id] ?? ''
-    })));
+  readonly metadataFields = computed((): MetadataFieldRow[] => {
+    const fields: FormFields = this.formData().fields ?? {};
+    return (this.modal()?.action.action?.form?.fields ?? []).map((id): MetadataFieldRow => {
+      const label = this.fieldLabels[id] || id;
+      if (ActionModalComponent.isObjectField(id)) {
+        return {
+          kind: 'object', id, label,
+          parts: this.objectParts[id].map(p => ({
+            ...p,
+            inputId: 'action-field-' + id + '-' + p.path.replace('.', '-'),
+            value: (getPath(fields[id], p.path) as string | number | undefined) ?? ''
+          }))
+        };
+      }
+      if (ActionModalComponent.isListField(id)) {
+        const values = id === 'faces' ? (fields.faces ?? []).map(f => f.name) : (fields.keywords ?? []);
+        return {
+          // faces belong to a region of the photo: they can only be renamed, not added or removed
+          kind: 'list', id, label, editableList: id === 'keywords',
+          items: values.map((value, i) => ({inputId: 'action-field-' + id + '-' + i, value}))
+        };
+      }
+      return {
+        kind: 'scalar', id, label, inputId: 'action-field-' + id,
+        type: NUMBER_FIELDS.includes(id) ? 'number' : 'text',
+        value: fields[id] ?? ''
+      };
+    });
+  });
 
   readonly customFields = computed((): { field: UIFormField, inputId: string, value: FieldValue | undefined }[] =>
     (this.modal()?.action.action?.form?.customFields ?? []).map(field => ({
@@ -76,6 +163,8 @@ export class ActionModalComponent {
     })));
 
   readonly isFormValid = computed((): boolean =>
+    // a face can't lose its name: that would remove it
+    !(this.formData().fields?.faces ?? []).some(f => f.name.trim() === '') &&
     this.customFields().every(({field, value}) => {
       if (!field.required) {
         return true;
@@ -90,20 +179,12 @@ export class ActionModalComponent {
       }
     }));
 
-  private static getFieldValue(modal: ExtensionActionModalData, field: IClientMediaFields): string | number {
-    const metadata = modal.media.metadata as unknown as Record<string, unknown>;
-    switch (field) {
-      case 'cameraData':
-      case 'positionData':
-      case 'size':
-        return JSON.stringify(metadata[field] || {});
-      case 'faces':
-      case 'keywords':
-        return JSON.stringify(metadata[field] || []);
-      default:
-        // numbers stay numbers, unless the user edits them
-        return (metadata[field] as string | number | undefined) || '';
-    }
+  private static isObjectField(id: IClientMediaFields): id is ObjectField {
+    return (OBJECT_FIELDS as IClientMediaFields[]).includes(id);
+  }
+
+  private static isListField(id: IClientMediaFields): id is ListField {
+    return (LIST_FIELDS as IClientMediaFields[]).includes(id);
   }
 
   private static getDefaultValue(type: UIFormField['type']): FieldValue {
@@ -124,24 +205,62 @@ export class ActionModalComponent {
   }
 
   submit(): void {
-    if (this.isFormValid()) {
-      this.extensionActionService.submit(this.formData()).catch(console.error);
+    if (!this.isFormValid()) {
+      return;
     }
+    const data = this.formData();
+    const fields = data.fields;
+    // empty keywords are the ones the user added but left empty
+    const cleaned: UIFormData = !fields ? data : {
+      ...data,
+      fields: {
+        ...fields,
+        ...(fields.keywords ? {keywords: fields.keywords.filter(k => k.trim() !== '')} : {})
+      }
+    };
+    this.extensionActionService.submit(cleaned).catch(console.error);
   }
 
-  setField(id: IClientMediaFields, value: string): void {
-    this.formData.update(f => ({...f, fields: {...f.fields, [id]: value}}));
+  setField(id: ScalarField, value: string): void {
+    this.updateFields(f => ({...f, [id]: toValue(NUMBER_FIELDS.includes(id) ? 'number' : 'text', value)}));
+  }
+
+  setObjectPart(id: ObjectField, path: string, value: string): void {
+    const type = this.objectParts[id].find(p => p.path === path)?.type ?? 'text';
+    this.updateFields(f => ({...f, [id]: setPath(f[id], path, toValue(type, value))}));
+  }
+
+  setListItem(id: ListField, index: number, value: string): void {
+    this.updateFields(f => id === 'faces' ?
+      {...f, faces: (f.faces ?? []).map((face, i) => i === index ? {...face, name: value} : face)} :
+      {...f, keywords: (f.keywords ?? []).map((k, i) => i === index ? value : k)});
+  }
+
+  addKeyword(): void {
+    this.updateFields(f => ({...f, keywords: [...(f.keywords ?? []), '']}));
+  }
+
+  removeKeyword(index: number): void {
+    this.updateFields(f => ({...f, keywords: (f.keywords ?? []).filter((_, i) => i !== index)}));
   }
 
   setCustomField(id: string, value: FieldValue): void {
     this.formData.update(f => ({...f, customFields: {...f.customFields, [id]: value}}));
   }
 
+  private updateFields(fn: (fields: FormFields) => FormFields): void {
+    this.formData.update(f => ({...f, fields: fn(f.fields ?? {})}));
+  }
+
   private initFormData(modal: ExtensionActionModalData): UIFormData {
     const form = modal.action.action?.form;
     const data: UIFormData = {};
     if (form?.fields) {
-      data.fields = Object.fromEntries(form.fields.map(f => [f, ActionModalComponent.getFieldValue(modal, f)]));
+      // a copy: editing must not change the media of the grid
+      const metadata = structuredClone(modal.media.metadata) as unknown as FormFields & { faces?: FaceRegion[] };
+      data.fields = Object.fromEntries(form.fields.map(f => [f,
+        metadata[f] ?? (ActionModalComponent.isListField(f) ? [] : ActionModalComponent.isObjectField(f) ? {} : undefined)
+      ]));
     }
     if (form?.customFields) {
       data.customFields = Object.fromEntries(form.customFields.map(f => {
