@@ -184,7 +184,29 @@ export class SearchQueryParser {
       }
       return parseInt(numSTR[0], 10);
     };
-    if (str.charAt(0) === '(' && str.charAt(str.length - 1) === ')') {
+    // only trim brackets that wrap the whole query, not the ones of
+    // `(a or b) and (c or d)`, which belong to two different groups
+    const isWrappedInBrackets = (): boolean => {
+      if (str.charAt(0) !== '(' || str.charAt(str.length - 1) !== ')') {
+        return false;
+      }
+      let depth = 0;
+      let quotationMark = false;
+      for (let i = 0; i < str.length - 1; ++i) {
+        if (str.charAt(i) === '"') {
+          quotationMark = !quotationMark;
+        } else if (!quotationMark && str.charAt(i) === '(') {
+          depth++;
+        } else if (!quotationMark && str.charAt(i) === ')') {
+          depth--;
+        }
+        if (depth === 0) {
+          return false; // the first bracket closed before the end
+        }
+      }
+      return true;
+    };
+    if (isWrappedInBrackets()) {
       str = str.slice(1, str.length - 1);
     }
     const fistSpace = (start = 0) => {

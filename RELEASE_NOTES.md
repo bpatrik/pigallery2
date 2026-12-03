@@ -33,6 +33,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - The insert arrow of a search suggestion only fills it in, without searching; Escape closes the suggestions; a suggestion picked with the arrow keys stays picked when more suggestions arrive from the server
 - The search suggestions follow the dark mode, and the grey inline hint no longer shows mixed-up text while you pick a suggestion
 - Enter in an empty search bar no longer lists every photo, and the search bar clears when you go back to a folder
+- A search that starts with a group in brackets and ends with another one (e.g. `(keyword:a or keyword:b) and 2-of:(caption:c position:d)`) is understood as written; the brackets got mixed up before, which changed the grouping and cut off the last letter
 - The face counts of the persons are updated after an extension button deletes or edits a photo (a person who lost their last face there stayed listed with the old count)
 - A search or album that is too large for the database (mostly a "some of" query with many items and a high minimum) now says so and how to make it smaller, instead of "Unknown server error"
 - The login page and the password page of a sharing use the standard autofill field names (`username`, `current-password`), so password managers fill both the user name and the password instead of the user name only [#1429](https://github.com/bpatrik/pigallery2/issues/1429)
