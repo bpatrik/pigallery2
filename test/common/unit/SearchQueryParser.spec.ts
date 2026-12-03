@@ -625,6 +625,32 @@ describe('SearchQueryParser', () => {
         ]
       } as SomeOfSearchQuery);
     });
+    it('a group at the start and another one at the end', () => {
+      const query = '(keyword:Berkley or person:Alvin) and 2-of:(caption:sky position:Berkeley)';
+      reverseCheck(query);
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      expect(parser.parse(query)).to.deep.equals({
+        type: SearchQueryTypes.AND,
+        list: [
+          {
+            type: SearchQueryTypes.OR,
+            list: [
+              {type: SearchQueryTypes.keyword, value: 'Berkley'} as TextSearch,
+              {type: SearchQueryTypes.person, value: 'Alvin'} as TextSearch
+            ]
+          } as ORSearchQuery,
+          {
+            type: SearchQueryTypes.SOME_OF,
+            min: 2,
+            list: [
+              {type: SearchQueryTypes.caption, value: 'sky'} as TextSearch,
+              {type: SearchQueryTypes.position, value: 'Berkeley'} as TextSearch
+            ]
+          } as SomeOfSearchQuery
+        ]
+      } as ANDSearchQuery);
+      reverseCheck('(keyword:a or keyword:b) and (keyword:c or keyword:d)');
+    });
   });
 
 
