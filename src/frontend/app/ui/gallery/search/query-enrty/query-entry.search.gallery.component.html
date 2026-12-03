@@ -93,10 +93,29 @@
                     placeholder="Search text"
                     i18n-placeholder
                     class="form-control rounded-2"
+                    role="combobox" aria-autocomplete="list" [attr.aria-controls]="suggestionListId"
+                    [attr.aria-expanded]="suggestions().length > 0"
+                    autocomplete="off"
                     [(ngModel)]="AsTextQuery.value" [ngModelOptions]="{standalone: true}"
                     (change)="onChange()"
-                    (ngModelChange)="onChange()"
+                    (ngModelChange)="onChange(); onTextInput()"
+                    (focus)="onTextFocus()"
+                    (blur)="onTextBlur()"
+                    (keydown.arrowDown)="pickSuggestionDown($event)"
+                    (keydown.arrowUp)="pickSuggestionUp($event)"
+                    (keydown.enter)="onTextEnter($event)"
+                    (keydown.escape)="onTextEscape($event)"
                     type="text"/>
+                  @if (suggestions().length > 0) {
+                    <app-gallery-search-autocomplete-list
+                      [items]="suggestions()"
+                      [highlighted]="highlightedSuggestion()"
+                      [listId]="suggestionListId"
+                      [showInsert]="false"
+                      (pick)="takeSuggestion($event)"
+                      (highlight)="highlightedSuggestion.set($event)"
+                      (hoverChange)="setMouseOverSuggestions($event)" />
+                  }
                   </div>
                 </div>
               }

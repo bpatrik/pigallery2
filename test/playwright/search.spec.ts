@@ -152,6 +152,31 @@ test.describe('Search', () => {
     await expect(searchBar).toHaveValue('big_ben');
   });
 
+  test('Search dialog should suggest only the values of the type of a row', async ({page}) => {
+    await page.goto('/gallery/');
+    await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
+    const row = page.locator('modal-container app-gallery-search-query-entry').first();
+    await row.locator('select').first().selectOption({label: 'Keyword'});
+    const text = row.locator('input[type="text"]');
+    const suggestions = page.waitForResponse(res => new URL(res.url()).pathname.startsWith('/pgapi/autocomplete/'));
+    await text.pressSequentially('Berk');
+    const response = await suggestions;
+    await expectApiOk(response, 'the autocomplete');
+    expect(new URL(response.url()).searchParams.get('type')).toBe(String(SEARCH_KEYWORD));
+
+    const options = row.locator('.autocomplete-list').getByRole('option');
+    // the keyword, not the place Berkeley
+    await expect(options).toHaveText(['Berkley']);
+    await text.press('ArrowDown');
+    await text.press('Enter');
+
+    await expect(text).toHaveValue('Berkley');
+    await expect(options).toHaveCount(0);
+    // Enter took the suggestion and did not search
+    await expect(page.locator('modal-container')).toHaveCount(1);
+    await expect(page.locator('modal-container app-gallery-search-field-base input.search-text')).toHaveValue(/keyword:.*Berkley/);
+  });
+
   test('Search dialog should search on Enter and close', async ({page}) => {
     await page.goto('/gallery/');
     await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
