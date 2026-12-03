@@ -20,6 +20,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - With "Loop Slideshow" on (the default), going back from the first photo of the lightbox now jumps to the last one too, with a loop icon like the one on the last photo
 - On desktop, the search field grows (animated) into the free space of the top bar while you type in it
 - The search suggestions also work in the middle of the search text: for the word before the cursor, also right after a `(`
+- The search builder is easier to read: every group (and, or, some of) is a box with its own Add button, the rows line up, the delete buttons are quiet grey icons, ranges show both ends ("3 – 5"), and narrow screens put the value under the type instead of cutting off the row
 - The text rows of the query builder (search dialog, albums, random link, user queries) suggest the values of their type while you type, e.g. only keywords in a Keyword row
 - An empty folder that allows uploads now says so and offers an Upload button (a folder that only holds its `.uploader.pg2conf` showed nothing before)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)
