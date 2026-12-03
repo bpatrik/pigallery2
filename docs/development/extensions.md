@@ -97,6 +97,9 @@ Declare the app versions your extension supports in its `package.json`, as a [se
 - Prerelease builds (e.g. `4.1.0-edge`, `4.0.0-rc`) match like any other version. Start the range with `-0`
   (`>=4.0.0-0`), so the prereleases of the first version (e.g. `4.0.0-edge`) match too.
 - Without a range, the app loads the extension and logs a warning. An invalid range counts as not matching.
+- `extension.apiVersion` is the app version the extension runs on (e.g. `4.1.0-edge`): the extension API is versioned
+  with the app. Use it for a feature newer than the lowest version of your range, e.g.
+  `if (semver.gte(extension.apiVersion, '4.1.0-0')) { ... }`. Don't send it to the browser: only admins may learn the app version.
 
 ### TypeScript and the extension kit
 
@@ -143,9 +146,17 @@ export const cleanUp = async (extension: IExtensionObject<MyConfig>): Promise<vo
 };
 ```
 
-- The app calls `init` on start, and `cleanUp` then `init` again when an admin reloads the extension (or installs it).
-- Everything you register through the extension object (`ui`, `RESTApi`, `events`, `db`, `messengers`) is removed for you.
-  Only clean up what you did yourself, e.g. through `_app`, timers or open files.
+- The app calls `init` on start and when the extension is installed or switched on. It calls `cleanUp` when the
+  extension is reloaded (then `init` again), switched off or deleted, and when the app restarts its services.
+- **What the app cleans up:** everything you register through the extension object (`ui`, `RESTApi`, `events`, `messengers`,
+  the entity classes of `db.setExtensionTables`; the tables and their rows stay). It removes them after your `cleanUp`,
+  so `cleanUp` can still use them.
+- **What you clean up:** everything your extension creates itself, e.g. timers, child processes (ffmpeg), fetches, open files
+  and changes through `_app`. Otherwise they keep running after a reload, next to those of the new code.
+- If `init` throws, the app logs it, calls `cleanUp` (so be ready for a half-done `init`) and removes what `init` registered.
+  On start, the other extensions still load; on reload, install or switching it on, the admin gets the error.
+- If `cleanUp` throws, the app logs it and still removes everything you registered.
+- Registering through an extension object after its `cleanUp` (e.g. from a timer you didn't stop) is logged and skipped.
 - `extension.extensionId` is unique (a second extension with the same name gets a suffix); `extension.extensionName` is the name.
 
 ## Who sees what
@@ -363,6 +374,7 @@ current value; if you only read a setting in `init`, a change takes effect after
 ## Other APIs
 
 - `extension.messengers.addMessenger(name, config, {sendMedia})`: a new messenger, e.g. for the *Top pick* job to send photos with.
+  A name that the app or another extension already uses (e.g. `Email`) is logged and skipped; adding one of your own names again replaces it.
 - `extension.Logger`: `error`, `warn`, `info`, `debug`, `verbose`, `silly`; the lines are tagged with your extension.
 - `extension.paths`: the app's folders (`ImageFolder`, `TempFolder`, `ExtensionFolder`, ...) and path helpers.
 - `extension._app`: DANGEROUS. The app's Express app, managers and config, with no access checks. They change between

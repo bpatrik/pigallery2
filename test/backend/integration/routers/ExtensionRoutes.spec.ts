@@ -24,6 +24,7 @@ import {UIAction} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
 import AdmZip from 'adm-zip';
 import {ConfigClassBuilder} from 'typeconfig/node';
+import {ServerExtensionsEntryConfig} from '../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
 
 process.env['NODE_ENV'] = 'test';
 chai.should();
@@ -585,6 +586,17 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(await conn.getRepository(MediaEntity).findOneBy({name: 'to-delete.jpg'})).to.equal(null);
     });
   });
+
+  const isLoaded = (id: string): boolean =>
+    Object.values(ObjectManagers.getInstance().ExtensionManager.extObjects).some(o => o.folder === id);
+  // saves the Extensions settings like the settings page does
+  const saveExtensionSettings = async (id: string, entry: Record<string, unknown>): Promise<void> => {
+    const settings = JSON.parse(JSON.stringify(ConfigClassBuilder.attachPrivateInterface(Config.Extensions).toJSON()));
+    Object.assign(settings.extensions[id], entry);
+    const res = await agents[admin.name].put(Config.Server.apiPath + '/settings').send({settings, settingsPath: 'Extensions'});
+    expect(res.body.error, 'saving the settings').to.equal(null);
+  };
+
   describe('install', () => {
     // the repository lists the extension, the download is the zip of the test
     const offerExtension = (id: string, range: string): void => {
@@ -600,15 +612,6 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       };
     };
     const install = (id: string) => agents[admin.name].post(Config.Server.apiPath + '/extension/install').send({id});
-    const isLoaded = (id: string): boolean =>
-      Object.values(ObjectManagers.getInstance().ExtensionManager.extObjects).some(o => o.folder === id);
-    // saves the Extensions settings like the settings page does
-    const saveExtensionSettings = async (id: string, entry: Record<string, unknown>): Promise<void> => {
-      const settings = JSON.parse(JSON.stringify(ConfigClassBuilder.attachPrivateInterface(Config.Extensions).toJSON()));
-      Object.assign(settings.extensions[id], entry);
-      const res = await agents[admin.name].put(Config.Server.apiPath + '/settings').send({settings, settingsPath: 'Extensions'});
-      expect(res.body.error, 'saving the settings').to.equal(null);
-    };
     const settingsOf = async (id: string): Promise<{ enabled: boolean, appVersionRange: string, appVersionMatches: boolean }> =>
       (await agents[admin.name].get(Config.Server.apiPath + '/settings')).body.result.Extensions.extensions[id];
 
@@ -649,6 +652,65 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(await settingsOf(id)).to.include({appVersionRange: '>=1.0.0-0', appVersionMatches: true});
 
       await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+    });
+  });
+
+  describe('clean up', () => {
+    const id = 'clean-up-tables';
+    // a plain JS extension with a table: the entity class is new after every reload (the require cache is cleared)
+    const writeExtension = (): void => {
+      const extPath = path.join(ProjectPath.ExtensionFolder, id);
+      fs.mkdirSync(path.join(extPath, 'node_modules'), {recursive: true});
+      fs.writeFileSync(path.join(extPath, 'package.json'), JSON.stringify({name: id}));
+      fs.writeFileSync(path.join(extPath, 'server.js'), `
+const {Entity, PrimaryGeneratedColumn, Column} = require('typeorm');
+class CleanUpNote {}
+PrimaryGeneratedColumn()(CleanUpNote.prototype, 'id');
+Column({type: 'text'})(CleanUpNote.prototype, 'text');
+Entity('clean_up_note')(CleanUpNote);
+module.exports.init = async (ext) => {
+  await ext.db.setExtensionTables([CleanUpNote]);
+  ext.RESTApi.post.jsonResponse(['/note'], ${UserRoles.User}, async () => {
+    const repo = (await ext.db.getSQLConnection()).getRepository(CleanUpNote);
+    await repo.save({text: 'note'});
+    return repo.count();
+  });
+};
+`);
+      Config.Extensions.extensions.addProperty(id, {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig(id));
+    };
+    const reload = async (): Promise<void> => {
+      const res = await agents[admin.name].post(Config.Server.apiPath + '/extension/reload').send({path: id});
+      expect(res.body.error, 'reload').to.equal(null);
+    };
+    const tableClasses = (): number => SQLConnection.getEntries().filter(e => e.name === 'CleanUpNote').length;
+
+    after(async () => {
+      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+    });
+
+    it('should keep one entity class of a table across reloads and remove it when the extension is switched off', async () => {
+      writeExtension();
+      await reload();
+      await reload();
+
+      expect(tableClasses()).to.equal(1);
+      const conn = await SQLConnection.getConnection();
+      expect(conn.entityMetadatas.filter(m => m.tableName === 'clean_up_note')).to.have.length(1);
+      const res = await agents[admin.name].post(Config.Server.apiPath + '/extension/' + id + '/note').send({});
+      expect(res.body.error).to.equal(null);
+      expect(res.body.result).to.equal(1);
+
+      await saveExtensionSettings(id, {enabled: false});
+      expect(isLoaded(id)).to.be.false;
+      expect(tableClasses()).to.equal(0);
+
+      // switched on again: the table and its row are still there
+      await saveExtensionSettings(id, {enabled: true});
+      expect(tableClasses()).to.equal(1);
+      const again = await agents[admin.name].post(Config.Server.apiPath + '/extension/' + id + '/note').send({});
+      expect(again.body.error).to.equal(null);
+      expect(again.body.result).to.equal(2);
     });
   });
 });

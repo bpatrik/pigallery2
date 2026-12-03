@@ -14,6 +14,9 @@ import {Config} from '../../../../../src/common/config/private/Config';
 import {ExtensionListItem} from '../../../../../src/common/entities/extension/ExtensionListItem';
 import {ExtensionAppVersion} from '../../../../../src/backend/model/extension/ExtensionAppVersion';
 import {Logger} from '../../../../../src/backend/Logger';
+import {MessengerRepository} from '../../../../../src/backend/model/messenger/MessengerRepository';
+import {UserRoles} from '../../../../../src/common/entities/UserDTO';
+import {SessionContext} from '../../../../../src/backend/model/SessionContext';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
@@ -357,6 +360,242 @@ module.exports.cleanUp = async () => {
       await em.reloadExtension(folder);
 
       expect(inits()).to.deep.equal(['init']);
+    });
+  });
+
+  /**
+   * The app undoes everything an extension registered through its extension object,
+   * also when the extension's own init or cleanUp throws.
+   */
+  describe('clean up', () => {
+    const tmpDir = path.join(__dirname, 'tmp_ext_clean_up');
+    const extFolder = path.join(tmpDir, 'extensions');
+    const folder = 'clean-up-test';
+    const other = 'clean-up-other';
+    const MESSENGER = 'clean-up-test-messenger';
+    let origExtFolder: string;
+    let origError: typeof Logger.error;
+    let errors: string[];
+    let em: ExtensionManager;
+    // what the extension does, set by each test before the extension loads
+    const opts = (): CleanUpOptions => (global as any).__extCleanUp;
+    interface CleanUpOptions {
+      log: string[], failInit?: boolean, failCleanUp?: boolean, messengerName?: string, messengerTwice?: boolean,
+      ext?: IExtensionObject<unknown>
+    }
+
+    // registers one of everything: a route, an event handler, a messenger and a UI action
+    const writeExtension = (name: string): void => {
+      fs.mkdirSync(path.join(extFolder, name, 'node_modules'), {recursive: true});
+      fs.writeFileSync(path.join(extFolder, name, 'package.json'), JSON.stringify({name}));
+      fs.writeFileSync(path.join(extFolder, name, 'server.js'), `
+const name = '${name}';
+module.exports.init = async (ext) => {
+  const opts = global.__extCleanUp;
+  opts.log.push('init ' + name);
+  if (name !== '${folder}') {
+    return;
+  }
+  opts.ext = ext;
+  ext.RESTApi.get.rawMiddleware(['ping'], 0, (req, res) => res.send('pong'));
+  ext.events.gallery.DiskManager.excludeDir.before(async (input) => input);
+  ext.messengers.addMessenger(opts.messengerName || '${MESSENGER}', [], {sendMedia: async () => {}});
+  if (opts.messengerTwice) {
+    ext.messengers.addMessenger('${MESSENGER}', [], {sendMedia: async () => {}});
+  }
+  ext.ui.addAction({id: 'act', label: 'Act', svgIcon: {items: '<path/>'}, target: 'media', placements: ['mediaTile'],
+    action: {handler: () => {}}});
+  if (opts.failInit) {
+    throw new Error('init failed');
+  }
+};
+module.exports.cleanUp = async () => {
+  const opts = global.__extCleanUp;
+  opts.log.push('cleanUp ' + name);
+  if (opts.failCleanUp) {
+    throw new Error('cleanUp failed');
+  }
+};
+`);
+      Config.Extensions.extensions.addProperty(name, {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig(name));
+    };
+
+    const excludeDir = (): ExtensionEvent<unknown[], unknown> =>
+      em.events.gallery.DiskManager.excludeDir as unknown as ExtensionEvent<unknown[], unknown>;
+    const handlerCount = (event: ExtensionEvent<unknown[], unknown>): number => (event as any).beforeHandlers.length;
+    const actions = (): unknown[] => em.getUIExtensionConfigs({user: {role: UserRoles.Admin}} as SessionContext);
+    const conf = (): ServerExtensionsEntryConfig => Config.Extensions.extensions[folder] as ServerExtensionsEntryConfig;
+
+    const expectNothingLeft = (event: ExtensionEvent<unknown[], unknown>): void => {
+      expect(Object.values(em.extObjects).map(o => o.folder), 'extension objects').to.not.include(folder);
+      expect(handlerCount(event), 'event handlers').to.equal(0);
+      expect(MessengerRepository.Instance.get(MESSENGER), 'messenger').to.be.undefined;
+      expect(actions(), 'UI actions').to.deep.equal([]);
+    };
+
+    beforeEach(() => {
+      origExtFolder = ProjectPath.ExtensionFolder;
+      ProjectPath.ExtensionFolder = extFolder;
+      Config.Extensions.enabled = true;
+      Config.Environment.appVersion = '4.1.0';
+      (global as any).__extCleanUp = {log: []} as CleanUpOptions;
+      errors = [];
+      origError = Logger.error;
+      Logger.error = (...args: unknown[]): void => {
+        errors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+      };
+      writeExtension(folder);
+      em = new ExtensionManager();
+    });
+
+    afterEach(() => {
+      Logger.error = origError;
+      ProjectPath.ExtensionFolder = origExtFolder;
+      for (const name of [folder, other]) {
+        if (Config.Extensions.extensions[name]) {
+          Config.Extensions.extensions.removeProperty(name);
+        }
+      }
+      // a failing test must not leave its messenger to the next one
+      if (MessengerRepository.Instance.get(MESSENGER)) {
+        MessengerRepository.Instance.remove({Name: MESSENGER});
+      }
+      fs.rmSync(tmpDir, {recursive: true, force: true});
+      delete (global as any).__extCleanUp;
+    });
+
+    after(TestHelper.resetConfig);
+
+    it('should register one of everything', async () => {
+      await (em as any).initExtensions();
+      expect(handlerCount(excludeDir())).to.equal(1);
+      expect(MessengerRepository.Instance.get(MESSENGER)).to.not.be.undefined;
+      expect(actions()).to.have.length(1);
+    });
+
+    it('should leave nothing registered after the extension is switched off', async () => {
+      await (em as any).initExtensions();
+      const before = ExtensionManager.getLoadSettings();
+      conf().enabled = false;
+
+      await em.applyLoadSettings(before);
+
+      expectNothingLeft(excludeDir());
+      expect(opts().log).to.deep.equal(['init ' + folder, 'cleanUp ' + folder]);
+    });
+
+    it('should leave one of everything registered after a reload', async () => {
+      await (em as any).initExtensions();
+      await em.reloadExtension(folder);
+      expect(handlerCount(excludeDir())).to.equal(1);
+      expect(MessengerRepository.Instance.get(MESSENGER)).to.not.be.undefined;
+      expect(actions()).to.have.length(1);
+    });
+
+    it('should leave nothing registered after the manager is cleaned up, also with the extensions switched off', async () => {
+      await (em as any).initExtensions();
+      const event = excludeDir();
+      Config.Extensions.enabled = false;
+
+      await em.cleanUp();
+
+      expectNothingLeft(event);
+    });
+
+    it('should remove everything and log the error when the cleanUp of the extension throws', async () => {
+      await (em as any).initExtensions();
+      opts().failCleanUp = true;
+      const before = ExtensionManager.getLoadSettings();
+      conf().enabled = false;
+
+      await em.applyLoadSettings(before);
+
+      expectNothingLeft(excludeDir());
+      expect(errors.join('\n')).to.contain('cleanUp failed');
+    });
+
+    it('should still load the new code on reload when the cleanUp of the extension throws', async () => {
+      await (em as any).initExtensions();
+      opts().failCleanUp = true;
+
+      await em.reloadExtension(folder);
+
+      expect(opts().log).to.deep.equal(['init ' + folder, 'cleanUp ' + folder, 'init ' + folder]);
+      expect(handlerCount(excludeDir())).to.equal(1);
+    });
+
+    it('should undo what a failing init registered, log it and still load the other extensions on start', async () => {
+      writeExtension(other);
+      opts().failInit = true;
+
+      await (em as any).initExtensions();
+
+      expectNothingLeft(excludeDir());
+      // the extension gets its cleanUp, to undo what it started itself
+      expect(opts().log).to.deep.equal(['init ' + folder, 'cleanUp ' + folder, 'init ' + other]);
+      expect(Object.values(em.extObjects).map(o => o.folder)).to.deep.equal([other]);
+      expect(errors.join('\n')).to.contain('init failed');
+    });
+
+    it('should report a failing init on reload to the admin, with nothing left registered', async () => {
+      await (em as any).initExtensions();
+      opts().failInit = true;
+
+      let err: Error | null = null;
+      try {
+        await em.reloadExtension(folder);
+      } catch (e) {
+        err = e as Error;
+      }
+
+      expect(err?.message).to.contain('init failed');
+      expectNothingLeft(excludeDir());
+    });
+
+    it('should ignore what the extension registers after it was cleaned up, with a log', async () => {
+      await (em as any).initExtensions();
+      const ext = opts().ext!;
+      const event = excludeDir();
+      await em.reloadExtension(folder);
+      const newExt = opts().ext!;
+      expect(newExt).to.not.equal(ext);
+
+      // e.g. from a timer that the extension forgot to stop
+      ext.events.gallery.DiskManager.excludeDir.before(async (input) => input);
+      ext.messengers.addMessenger('clean-up-test-late', [], {sendMedia: async () => undefined});
+
+      expect(handlerCount(event)).to.equal(1);
+      expect(MessengerRepository.Instance.get('clean-up-test-late')).to.be.undefined;
+      expect(errors.join('\n')).to.contain('was cleaned up');
+    });
+
+    it('should clean up a messenger that the extension added twice', async () => {
+      opts().messengerTwice = true;
+      await (em as any).initExtensions();
+      expect(MessengerRepository.Instance.getAll().filter(m => m.Name === MESSENGER)).to.have.length(1);
+
+      await em.cleanUp();
+
+      expect(MessengerRepository.Instance.get(MESSENGER)).to.be.undefined;
+      expect(errors).to.deep.equal([]);
+    });
+
+    it('should not replace a messenger that it did not add, but log and skip its own', async () => {
+      const email = MessengerRepository.Instance.get('Email');
+      expect(email).to.not.be.undefined;
+      opts().messengerName = 'Email';
+      await (em as any).initExtensions();
+
+      expect(MessengerRepository.Instance.get('Email')).to.equal(email);
+      expect(errors.join('\n')).to.contain('Skipping messenger Email');
+
+      await em.cleanUp();
+      expect(MessengerRepository.Instance.get('Email')).to.equal(email);
+    });
+
+    it('should tell the extension the version of the app', async () => {
+      await (em as any).initExtensions();
+      expect(opts().ext!.apiVersion).to.equal('4.1.0');
     });
   });
 });
