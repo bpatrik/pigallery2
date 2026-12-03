@@ -105,4 +105,22 @@ describe('AutoCompleteService', () => {
     expect(hints(result.items)).toEqual(['person:"Étienne"']);
     expect(getJson).toHaveBeenCalledTimes(1);
   });
+
+  // a text row of the query builder
+  it('should suggest only the values of the type of a query builder row', async () => {
+    serverItems = [{value: 'Éclair', type: SearchQueryTypes.keyword}];
+    const result = service.autoCompleteValues('Écl', SearchQueryTypes.keyword);
+
+    expect(result.items).toEqual([]);
+    expect(getJson).toHaveBeenCalledWith('/autocomplete/' + encodeURIComponent('Écl'), {type: SearchQueryTypes.keyword});
+    expect(values(await result.more ?? [])).toEqual(['Éclair']);
+  });
+
+  it('should suggest the values of any type for an any text row', async () => {
+    serverItems = [{value: 'Éclair', type: SearchQueryTypes.keyword}, {value: 'Éclat', type: SearchQueryTypes.position}];
+    const result = service.autoCompleteValues('Écl', null);
+
+    expect(getJson).toHaveBeenCalledWith('/autocomplete/' + encodeURIComponent('Écl'), {});
+    expect(values(await result.more ?? [])).toEqual(['Éclair', 'Éclat']);
+  });
 });

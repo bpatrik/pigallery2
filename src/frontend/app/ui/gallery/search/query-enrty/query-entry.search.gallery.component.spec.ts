@@ -6,6 +6,7 @@ import {NgIconComponent, provideIcons} from '@ng-icons/core';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {GallerySearchQueryEntryComponent} from './query-entry.search.gallery.component';
 import {appIcons} from '../../../../icons';
+import {AutoCompleteResult, AutoCompleteService, RenderableAutoCompleteItem} from '../autocomplete.service';
 import {
   ANDSearchQuery,
   OrientationSearch,
@@ -108,5 +109,164 @@ describe('GallerySearchQueryEntryComponent', () => {
     const fixture = await create({type: SearchQueryTypes.orientation, landscape: true} as OrientationSearch);
     expect(fixture.componentInstance.MatchingTypes.map(m => m.value)).toEqual(['=']);
     expect(selectedText(relationSelect(fixture))).toBe('=');
+  });
+});
+
+// a text row suggests the values of its type
+describe('GallerySearchQueryEntryComponent - suggestions', () => {
+
+  const item = (value: string, type: SearchQueryTypes): RenderableAutoCompleteItem =>
+    ({value, type, queryHint: value});
+
+  const setUp = async (entry: TextSearch, serverItems: RenderableAutoCompleteItem[]) => {
+    const autoCompleteValues = vi.fn((): AutoCompleteResult => ({items: [], more: Promise.resolve(serverItems)}));
+    await TestBed.configureTestingModule({
+      imports: [GallerySearchQueryEntryComponent],
+      providers: [provideIcons(appIcons), {provide: AutoCompleteService, useValue: {autoCompleteValues}}]
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GallerySearchQueryEntryComponent);
+    const changes = vi.fn();
+    fixture.componentInstance.registerOnChange(changes);
+    fixture.componentInstance.writeValue(entry);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const input = element.querySelector('input[type="text"]') as HTMLInputElement;
+    input.dispatchEvent(new Event('focus'));
+    // fixture.whenStable() waits for the faked timers, so the helpers run the timers and the change detection themselves
+    vi.useFakeTimers();
+    const settle = async (ms = 1): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(ms);
+      fixture.detectChanges();
+    };
+    const type = async (text: string): Promise<void> => {
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    // the row waits for a pause in the typing
+    const pause = async (): Promise<void> => {
+      await settle(200);
+      await settle();
+    };
+    const press = async (key: string): Promise<KeyboardEvent> => {
+      const event = new KeyboardEvent('keydown', {key, cancelable: true, bubbles: true});
+      input.dispatchEvent(event);
+      await settle();
+      return event;
+    };
+    const shown = (): string[] =>
+      Array.from(element.querySelectorAll('.autocomplete-item'), (e) => (e.textContent ?? '').trim());
+    return {fixture, settle, component: fixture.componentInstance, element, input, autoCompleteValues, changes, type, pause, press, shown};
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('should suggest the keywords in a keyword row once the typing pauses', async () => {
+    const {autoCompleteValues, type, pause, shown} = await setUp(
+      {type: SearchQueryTypes.keyword, value: ''} as TextSearch,
+      [item('Árvíztűrő', SearchQueryTypes.keyword), item('Árnyék', SearchQueryTypes.keyword)]);
+
+    await type('Á');
+    await type('Ár');
+    expect(autoCompleteValues).not.toHaveBeenCalled();
+    await pause();
+
+    expect(autoCompleteValues).toHaveBeenCalledTimes(1);
+    expect(autoCompleteValues).toHaveBeenCalledWith('Ár', SearchQueryTypes.keyword);
+    expect(shown()).toEqual(['Árvíztűrő', 'Árnyék']);
+  });
+
+  it('should suggest any type in an any text row, and a value of several types once', async () => {
+    const {autoCompleteValues, type, pause, shown} = await setUp(
+      {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
+      [item('Tükör', SearchQueryTypes.keyword), item('Tükör', SearchQueryTypes.position), item('Tükörfúrógép', SearchQueryTypes.caption)]);
+
+    await type('Tük');
+    await pause();
+
+    expect(autoCompleteValues).toHaveBeenCalledWith('Tük', null);
+    expect(shown()).toEqual(['Tükör', 'Tükörfúrógép']);
+  });
+
+  it('should fill in the value of a clicked suggestion', async () => {
+    const entry = {type: SearchQueryTypes.person, value: ''} as TextSearch;
+    const {element, input, changes, type, pause, shown, settle} = await setUp(entry, [item('Ödön Álmos', SearchQueryTypes.person)]);
+    await type('Ödö');
+    await pause();
+
+    (element.querySelector('.autocomplete-item') as HTMLElement).click();
+    await settle();
+
+    expect(entry.value).toBe('Ödön Álmos');
+    expect(input.value).toBe('Ödön Álmos');
+    expect(changes).toHaveBeenLastCalledWith(entry);
+    expect(shown()).toEqual([]);
+  });
+
+  it('should take the suggestion picked with the arrow keys on Enter, instead of submitting the form', async () => {
+    const entry = {type: SearchQueryTypes.keyword, value: ''} as TextSearch;
+    const {type, pause, press} = await setUp(entry, [item('Árnyék', SearchQueryTypes.keyword), item('Árvíztűrő', SearchQueryTypes.keyword)]);
+    await type('Ár');
+    await pause();
+
+    expect((await press('ArrowDown')).defaultPrevented).toBe(true);
+    await press('ArrowDown');
+    await press('ArrowUp');
+    await press('ArrowDown');
+    const enter = await press('Enter');
+
+    expect(enter.defaultPrevented).toBe(true);
+    expect(entry.value).toBe('Árvíztűrő');
+  });
+
+  it('should submit the form on Enter when no suggestion is picked', async () => {
+    const {type, pause, press} = await setUp({type: SearchQueryTypes.keyword, value: ''} as TextSearch, [item('Árnyék', SearchQueryTypes.keyword)]);
+    await type('Ár');
+    await pause();
+
+    expect((await press('Enter')).defaultPrevented).toBe(false);
+  });
+
+  // the query builder is in a dialog that Escape closes
+  it('should close the suggestions on Escape, and only then keep the Escape from the dialog', async () => {
+    const {type, pause, press, shown} = await setUp({type: SearchQueryTypes.keyword, value: ''} as TextSearch, [item('Árnyék', SearchQueryTypes.keyword)]);
+    await type('Ár');
+    await pause();
+    const dialog = vi.fn();
+    document.addEventListener('keydown', dialog);
+
+    await press('Escape');
+    expect(shown()).toEqual([]);
+    expect(dialog).not.toHaveBeenCalled();
+
+    await press('Escape');
+    expect(dialog).toHaveBeenCalledTimes(1);
+    document.removeEventListener('keydown', dialog);
+  });
+
+  it('should not suggest after the field lost the focus', async () => {
+    const {input, autoCompleteValues, type, pause, shown} = await setUp({type: SearchQueryTypes.keyword, value: ''} as TextSearch, [item('Árnyék', SearchQueryTypes.keyword)]);
+    await type('Ár');
+    input.dispatchEvent(new Event('blur'));
+    await pause();
+
+    expect(autoCompleteValues).not.toHaveBeenCalled();
+    expect(shown()).toEqual([]);
+  });
+
+  it('should close the suggestions when the row gets another type', async () => {
+    const {component, type, pause, shown, settle} = await setUp({type: SearchQueryTypes.keyword, value: ''} as TextSearch, [item('Árnyék', SearchQueryTypes.keyword)]);
+    await type('Ár');
+    await pause();
+    expect(shown().length).toBe(1);
+
+    component.queryEntry()!.type = SearchQueryTypes.position;
+    component.onChangeType();
+    await settle();
+
+    expect(shown()).toEqual([]);
   });
 });

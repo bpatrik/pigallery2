@@ -1,12 +1,10 @@
 import { Component, ElementRef, forwardRef, inject, input, output, viewChild, signal, computed } from '@angular/core';
 import {Router} from '@angular/router';
 import {AutoCompleteResult, AutoCompleteService, RenderableAutoCompleteItem,} from '../autocomplete.service';
-import {MetadataSearchQueryTypes, SearchQueryTypes,} from '../../../../../../common/entities/SearchQueryDTO';
 import {Config} from '../../../../../../common/config/public/Config';
 import {ControlValueAccessor, FormsModule, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, Validator} from '@angular/forms';
 import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
-
-import {NgIconComponent} from '@ng-icons/core';
+import {GallerySearchAutoCompleteListComponent} from '../autocomplete-list/autocomplete-list.search.gallery.component';
 
 // the navbar and the search modal can show a search field at the same time
 let nextAutoCompleteListId = 0;
@@ -30,7 +28,7 @@ let nextAutoCompleteListId = 0;
   ],
   imports: [
     FormsModule,
-    NgIconComponent
+    GallerySearchAutoCompleteListComponent
 ]
 })
 export class GallerySearchFieldBaseComponent
@@ -49,11 +47,6 @@ export class GallerySearchFieldBaseComponent
   readonly autoCompleteRenders = signal<AutoCompleteRenderItem[]>([]);
   public readonly rawSearchText = signal('');
   readonly mouseOverAutoComplete = signal(false);
-  readonly SearchQueryTypes: typeof SearchQueryTypes;
-  public readonly MetadataSearchQueryTypes: {
-    value: string;
-    key: SearchQueryTypes;
-  }[];
   public readonly highlightedAutoCompleteItem = signal(-1);
   readonly autoCompleteListId = 'autocomplete-list-' + nextAutoCompleteListId++;
   readonly inFocus = signal(false);
@@ -68,16 +61,6 @@ export class GallerySearchFieldBaseComponent
     Math.min(this.cursorPosition() ?? this.rawSearchText().length, this.rawSearchText().length));
   // only the latest autocomplete request may show its server results
   private autoCompleteRequest = 0;
-
-  constructor() {
-    this.SearchQueryTypes = SearchQueryTypes;
-    this.MetadataSearchQueryTypes = MetadataSearchQueryTypes.map(
-      (v): { value: string; key: SearchQueryTypes } => ({
-        key: v,
-        value: SearchQueryTypes[v],
-      })
-    );
-  }
 
   readonly SearchHint = computed((): string => {
     const rawSearchText = this.rawSearchText();
@@ -187,9 +170,7 @@ export class GallerySearchFieldBaseComponent
   }
 
   // replaces the word before the cursor with the suggestion
-  applyAutoComplete(item: AutoCompleteRenderItem, $event?: Event): void {
-    // the insert arrow sits in the suggestion, whose click also searches
-    $event?.stopPropagation();
+  applyAutoComplete(item: AutoCompleteRenderItem): void {
     const token = this.getAutocompleteToken();
     const text = this.rawSearchText();
     const before = text.substring(0, this.cursor() - token.current.length) + item.queryHint;
