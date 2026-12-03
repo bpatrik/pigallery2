@@ -327,16 +327,19 @@ describe('GalleryLightboxComponent', () => {
 
   it('should tell whether there is a previous and a next photo', async () => {
     await openPhoto('photo1.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'false'});
-    expect(component.navigation()).toEqual({hasPrev: false, hasNext: true, nextLoops: false});
+    expect(component.navigation()).toEqual({hasPrev: false, hasNext: true, prevLoops: false, nextLoops: false});
 
     await openPhoto('photo2.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'false'});
-    expect(component.navigation()).toEqual({hasPrev: true, hasNext: true, nextLoops: false});
+    expect(component.navigation()).toEqual({hasPrev: true, hasNext: true, prevLoops: false, nextLoops: false});
 
     await openPhoto('photo3.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'false'});
-    expect(component.navigation()).toEqual({hasPrev: true, hasNext: false, nextLoops: false});
+    expect(component.navigation()).toEqual({hasPrev: true, hasNext: false, prevLoops: false, nextLoops: false});
 
     await openPhoto('photo3.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'true'});
-    expect(component.navigation()).toEqual({hasPrev: true, hasNext: true, nextLoops: true});
+    expect(component.navigation()).toEqual({hasPrev: true, hasNext: true, prevLoops: false, nextLoops: true});
+
+    await openPhoto('photo1.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'true'});
+    expect(component.navigation()).toEqual({hasPrev: true, hasNext: true, prevLoops: true, nextLoops: false});
   });
 
   it('should have no next photo to loop to when there is only one photo', async () => {
@@ -344,7 +347,8 @@ describe('GalleryLightboxComponent', () => {
     await openPhoto('photo1.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'true'});
 
     expect(component.nextMedia()).toBeNull();
-    expect(component.navigation()).toEqual({hasPrev: false, hasNext: false, nextLoops: false});
+    expect(component.prevMedia()).toBeNull();
+    expect(component.navigation()).toEqual({hasPrev: false, hasNext: false, prevLoops: false, nextLoops: false});
   });
 
   it('should navigate by the content order, also beyond the rendered photos', async () => {
@@ -447,6 +451,20 @@ describe('GalleryLightboxComponent', () => {
       expect(photoParam()).toBe('photo1.jpg');
       expect(component.activePhoto()!.media).toBe(photos[0]);
     });
+
+    it('should wrap from the first photo to the last with loop on', async () => {
+      await openPhoto('photo1.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'true'});
+      await key('ArrowLeft');
+      expect(photoParam()).toBe('photo3.jpg');
+      expect(component.activePhoto()!.media).toBe(photos[2]);
+    });
+
+    it('should not go back from the first photo with loop off', async () => {
+      await openPhoto('photo1.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'false'});
+      component.prevImage();
+      await settle();
+      expect(photoParam()).toBe('photo1.jpg');
+    });
   });
 
   describe('next button icon (#1310)', () => {
@@ -470,6 +488,33 @@ describe('GalleryLightboxComponent', () => {
       // a tooltip of its own, e.g.: "start over from the first photo"
       expect(button.title).toBeTruthy();
       expect(button.title).not.toBe('key: right arrow');
+    });
+  });
+
+  describe('previous button icon', () => {
+    const prevButton = (): { icon: string | undefined, title: string | null, loops: boolean } => {
+      const arrow = fixture.debugElement.query(By.css('#leftArrow'));
+      const icon = arrow.query(By.directive(NgIcon));
+      return {
+        icon: (icon.componentInstance as NgIcon).name() as string | undefined,
+        title: arrow.nativeElement.getAttribute('title'),
+        loops: icon.nativeElement.classList.contains('restart-icon')
+      };
+    };
+
+    it('should show the normal previous icon when there is a previous photo', async () => {
+      await openPhoto('photo2.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'true'});
+      expect(prevButton()).toEqual({icon: 'ionChevronBackOutline', title: 'key: left arrow', loops: false});
+    });
+
+    // on the first photo the previous button jumps to the last photo, so it does not look like the normal previous button
+    it('should show the loop icon on the first photo with loop on', async () => {
+      await openPhoto('photo1.jpg', {[QueryParams.gallery.lightbox.loopSlideshow]: 'true'});
+      const button = prevButton();
+      expect(button.icon).toBe('ionReloadOutline');
+      expect(button.loops).toBe(true);
+      expect(button.title).toBeTruthy();
+      expect(button.title).not.toBe('key: left arrow');
     });
   });
 

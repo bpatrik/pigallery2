@@ -218,13 +218,13 @@
         </context-group>
         <target>Tipo</target>
       </trans-unit>
-      <trans-unit id="1238021661446404501" datatype="html">
-        <source>SQLite is recommended.</source>
+      <trans-unit id="3640005010295848704" datatype="html">
+        <source>SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">210</context>
         </context-group>
-        <target>Se recomienda SQLite.</target>
+        <target>SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.</target>
       </trans-unit>
       <trans-unit id="9183561046697462335" datatype="html">
         <source>Database folder</source>
@@ -1057,8 +1057,8 @@
           <context context-type="linenumber">1045</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">81</context>
         </context-group>
         <target>FPS</target>
       </trans-unit>
@@ -1630,15 +1630,31 @@
         </context-group>
         <target>Activado</target>
       </trans-unit>
+      <trans-unit id="5791251743337084105" datatype="html">
+        <source>Load on any app version</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+        <target>Load on any app version</target>
+      </trans-unit>
+      <trans-unit id="7789138939964465159" datatype="html">
+        <source>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+        <target>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</target>
+      </trans-unit>
       <trans-unit id="4053091316351372803" datatype="html">
         <source>Extension folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">58</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">67</context>
+          <context context-type="linenumber">91</context>
         </context-group>
         <target>Carpeta de la extensión</target>
       </trans-unit>
@@ -1646,7 +1662,7 @@
         <source>Sub-folder of the given extension.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">61</context>
         </context-group>
         <target>Subcarpeta de la extensión.</target>
       </trans-unit>
@@ -1654,7 +1670,7 @@
         <source>Config</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">68</context>
         </context-group>
         <target>Configuración</target>
       </trans-unit>
@@ -1662,7 +1678,7 @@
         <source>Repository url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">57</context>
+          <context context-type="linenumber">81</context>
         </context-group>
         <target>URL del repositorio</target>
       </trans-unit>
@@ -1670,7 +1686,7 @@
         <source>Repository url that points to a list of extensions in .md format.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">84</context>
         </context-group>
         <target>URL del repositorio que apunta a una lista de extensiones en formato .md.</target>
       </trans-unit>
@@ -1678,7 +1694,7 @@
         <source>Folder where the app stores all extensions. Individual extensions live in their own sub-folders.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">72</context>
+          <context context-type="linenumber">96</context>
         </context-group>
         <target>Carpeta donde la aplicación guarda todas las extensiones. Cada extensión está en su propia subcarpeta.</target>
       </trans-unit>
@@ -1686,7 +1702,7 @@
         <source>Installed extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">79</context>
+          <context context-type="linenumber">103</context>
         </context-group>
         <target>Extensiones instaladas</target>
       </trans-unit>
@@ -1694,7 +1710,7 @@
         <source>Clean up unused tables</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">90</context>
+          <context context-type="linenumber">114</context>
         </context-group>
         <target>Limpiar tablas no usadas</target>
       </trans-unit>
@@ -1702,7 +1718,7 @@
         <source>Automatically removes all tables from the DB that are not used anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">117</context>
         </context-group>
         <target>Elimina automáticamente de la base de datos todas las tablas que ya no se usan.</target>
       </trans-unit>
@@ -2778,13 +2794,13 @@
         </context-group>
         <target>Presentación en bucle</target>
       </trans-unit>
-      <trans-unit id="4721975384140236719" datatype="html">
-        <source>If enabled, lightbox will start from the first photo when it reached the last one.</source>
+      <trans-unit id="6676494647025538473" datatype="html">
+        <source>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
           <context context-type="linenumber">1104</context>
         </context-group>
-        <target>Si está activado, el visor vuelve a la primera foto al llegar a la última.</target>
+        <target>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</target>
       </trans-unit>
       <trans-unit id="8044411854765524879" datatype="html">
         <source>Load full resolution image on zoom.</source>
@@ -3633,6 +3649,10 @@
           <context context-type="linenumber">73</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">74</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/faces/faces.component.ts</context>
           <context context-type="linenumber">54</context>
         </context-group>
@@ -3651,10 +3671,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
           <context context-type="linenumber">60</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">31</context>
         </context-group>
         <target>Caras</target>
       </trans-unit>
@@ -3985,6 +4001,22 @@
           <context context-type="linenumber">113</context>
         </context-group>
         <target>Obtiene las mejores fotos de las consultas de búsqueda elegidas y las envía por correo. Necesitas configurar la conexión al servidor SMTP para enviar correos.</target>
+      </trans-unit>
+      <trans-unit id="5669499511212079684" datatype="html">
+        <source>Action failed: <x id="message" equiv-text="errorMessage(e)"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/model/extension-action.service.ts</context>
+          <context context-type="linenumber">59</context>
+        </context-group>
+        <target>Action failed: <x id="message" equiv-text="errorMessage(e)"/></target>
+      </trans-unit>
+      <trans-unit id="2069125519776358850" datatype="html">
+        <source>Action completed successfully</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/model/extension-action.service.ts</context>
+          <context context-type="linenumber">106</context>
+        </context-group>
+        <target>Acción completada correctamente</target>
       </trans-unit>
       <trans-unit id="1699091659826934416" datatype="html">
         <source>Only admins can open the admin page.</source>
@@ -4364,8 +4396,8 @@
           <context context-type="linenumber">80</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">32</context>
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">75</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/gallery-statistic/gallery-statistic.component.html</context>
@@ -4384,12 +4416,12 @@
           <context context-type="linenumber">109</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
-          <context context-type="linenumber">79</context>
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">71</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
+          <context context-type="linenumber">79</context>
         </context-group>
         <target>Pie de foto</target>
       </trans-unit>
@@ -4400,8 +4432,8 @@
           <context context-type="linenumber">82</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">27</context>
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">70</context>
         </context-group>
         <target>Título</target>
       </trans-unit>
@@ -4412,12 +4444,12 @@
           <context context-type="linenumber">83</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">82</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">39</context>
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
+          <context context-type="linenumber">54</context>
         </context-group>
         <target>Palabras clave</target>
       </trans-unit>
@@ -4472,6 +4504,10 @@
           <context context-type="linenumber">88</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">89</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
           <context context-type="linenumber">109</context>
         </context-group>
@@ -4498,6 +4534,10 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">91</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">93</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4933,8 +4973,8 @@
           <context context-type="linenumber">43</context>
         </context-group>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.html</context>
-          <context context-type="linenumber">10</context>
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">7</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/release-notes/release-notes-popup.component.html</context>
@@ -4979,6 +5019,10 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/albums/album/album.component.html</context>
           <context context-type="linenumber">47,48</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">113,114</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/button/job-button.settings.component.html</context>
@@ -5214,6 +5258,222 @@
         </context-group>
         <target>Si sigues sin poder resolverlo, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/bpatrik/pigallery2/issues/new?template=bug_report.md&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/> informa del problema en GitHub <x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. </target>
       </trans-unit>
+      <trans-unit id="2516783068638677548" datatype="html">
+        <source>Media: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">10,11</context>
+        </context-group>
+        <target>Media: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
+      </trans-unit>
+      <trans-unit id="4814285799071780083" datatype="html">
+        <source>Remove</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">48</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">48</context>
+        </context-group>
+        <target>Remove</target>
+      </trans-unit>
+      <trans-unit id="3319009272890819388" datatype="html">
+        <source>+ Add keyword</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">53,54</context>
+        </context-group>
+        <target>+ Add keyword</target>
+      </trans-unit>
+      <trans-unit id="475875075760522760" datatype="html">
+        <source>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">108,109</context>
+        </context-group>
+        <target>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></target>
+      </trans-unit>
+      <trans-unit id="8282018551586977212" datatype="html">
+        <source>Camera Data</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">72</context>
+        </context-group>
+        <target>Datos de la cámara</target>
+      </trans-unit>
+      <trans-unit id="3159246240145181884" datatype="html">
+        <source>Position Data</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">73</context>
+        </context-group>
+        <target>Datos de posición</target>
+      </trans-unit>
+      <trans-unit id="6004681856910260407" datatype="html">
+        <source>Creation Date</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">76</context>
+        </context-group>
+        <target>Fecha de creación</target>
+      </trans-unit>
+      <trans-unit id="3942479424208948984" datatype="html">
+        <source>Creation Date Offset</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">77</context>
+        </context-group>
+        <target>Desfase de la fecha de creación</target>
+      </trans-unit>
+      <trans-unit id="1757533608372394778" datatype="html">
+        <source>Bit Rate</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">78</context>
+        </context-group>
+        <target>Tasa de bits</target>
+      </trans-unit>
+      <trans-unit id="7410432243549869948" datatype="html">
+        <source>Duration</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">79</context>
+        </context-group>
+        <target>Duración</target>
+      </trans-unit>
+      <trans-unit id="2492098975665776610" datatype="html">
+        <source>File Size</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">80</context>
+        </context-group>
+        <target>Tamaño del archivo</target>
+      </trans-unit>
+      <trans-unit id="1511766279515968094" datatype="html">
+        <source>Make</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">87</context>
+        </context-group>
+        <target>Make</target>
+      </trans-unit>
+      <trans-unit id="1141886420788473147" datatype="html">
+        <source>Model</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">88</context>
+        </context-group>
+        <target>Model</target>
+      </trans-unit>
+      <trans-unit id="5392482057506331601" datatype="html">
+        <source>ISO</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">90</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
+          <context context-type="linenumber">114</context>
+        </context-group>
+        <target>ISO</target>
+      </trans-unit>
+      <trans-unit id="4167004065073244320" datatype="html">
+        <source>F-stop</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">91</context>
+        </context-group>
+        <target>F-stop</target>
+      </trans-unit>
+      <trans-unit id="2757591144872178577" datatype="html">
+        <source>Exposure</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">92</context>
+        </context-group>
+        <target>Exposure</target>
+      </trans-unit>
+      <trans-unit id="516176798986294299" datatype="html">
+        <source>Country</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">96</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
+          <context context-type="linenumber">99</context>
+        </context-group>
+        <target>País</target>
+      </trans-unit>
+      <trans-unit id="5911214550882917183" datatype="html">
+        <source>State</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">97</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
+          <context context-type="linenumber">94</context>
+        </context-group>
+        <target>Estado/provincia</target>
+      </trans-unit>
+      <trans-unit id="2314075913167237221" datatype="html">
+        <source>City</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">98</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
+          <context context-type="linenumber">89</context>
+        </context-group>
+        <target>Ciudad</target>
+      </trans-unit>
+      <trans-unit id="8314090883669143391" datatype="html">
+        <source>Latitude</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">99</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.ts</context>
+          <context context-type="linenumber">764</context>
+        </context-group>
+        <target>Latitud</target>
+      </trans-unit>
+      <trans-unit id="5174359152122758396" datatype="html">
+        <source>Longitude</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">100</context>
+        </context-group>
+        <target>Longitude</target>
+      </trans-unit>
+      <trans-unit id="2018922024247045709" datatype="html">
+        <source>Width</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">103</context>
+        </context-group>
+        <target>Width</target>
+      </trans-unit>
+      <trans-unit id="3033623772164647792" datatype="html">
+        <source>Height</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">104</context>
+        </context-group>
+        <target>Height</target>
+      </trans-unit>
+      <trans-unit id="6560281329999108838" datatype="html">
+        <source>Execute</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
+          <context context-type="linenumber">117</context>
+        </context-group>
+        <target>Execute</target>
+      </trans-unit>
       <trans-unit id="1262530507063329624" datatype="html">
         <source>No faces to show.</source>
         <context-group purpose="location">
@@ -5386,7 +5646,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
-          <context context-type="linenumber">209</context>
+          <context context-type="linenumber">211</context>
         </context-group>
         <target>Error desconocido del servidor</target>
       </trans-unit>
@@ -5414,11 +5674,19 @@
         </context-group>
         <target>No se encuentra la ubicación</target>
       </trans-unit>
+      <trans-unit id="6273173724387359563" datatype="html">
+        <source>This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
+          <context context-type="linenumber">209</context>
+        </context-group>
+        <target>This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.</target>
+      </trans-unit>
       <trans-unit id="5840392863722695952" datatype="html">
         <source>This search link is broken</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
-          <context context-type="linenumber">229</context>
+          <context context-type="linenumber">231</context>
         </context-group>
         <target>Este enlace de búsqueda no es válido</target>
       </trans-unit>
@@ -5469,38 +5737,6 @@
           <context context-type="linenumber">69</context>
         </context-group>
         <target>Grupos de caras</target>
-      </trans-unit>
-      <trans-unit id="2314075913167237221" datatype="html">
-        <source>City</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
-          <context context-type="linenumber">89</context>
-        </context-group>
-        <target>Ciudad</target>
-      </trans-unit>
-      <trans-unit id="5911214550882917183" datatype="html">
-        <source>State</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
-          <context context-type="linenumber">94</context>
-        </context-group>
-        <target>Estado/provincia</target>
-      </trans-unit>
-      <trans-unit id="516176798986294299" datatype="html">
-        <source>Country</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
-          <context context-type="linenumber">99</context>
-        </context-group>
-        <target>País</target>
-      </trans-unit>
-      <trans-unit id="5392482057506331601" datatype="html">
-        <source>ISO</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
-          <context context-type="linenumber">114</context>
-        </context-group>
-        <target>ISO</target>
       </trans-unit>
       <trans-unit id="7871095434511949009" datatype="html">
         <source>Aperture</source>
@@ -5582,7 +5818,7 @@
         <source>Search for "<x id="QUERY" equiv-text="query"/>" matched nothing.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">131</context>
+          <context context-type="linenumber">129</context>
         </context-group>
         <target>La búsqueda «<x id="QUERY" equiv-text="query"/>» no ha encontrado nada.</target>
       </trans-unit>
@@ -5590,7 +5826,7 @@
         <source>Check the spelling or try fewer words.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">132</context>
+          <context context-type="linenumber">130</context>
         </context-group>
         <target>Revisa la ortografía o prueba con menos palabras.</target>
       </trans-unit>
@@ -5598,11 +5834,11 @@
         <source>This folder is empty.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">141</context>
+          <context context-type="linenumber">139</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">146</context>
+          <context context-type="linenumber">144</context>
         </context-group>
         <target>Esta carpeta está vacía.</target>
       </trans-unit>
@@ -5610,81 +5846,9 @@
         <source>Upload some photos: drop them here or use the button below.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">142</context>
+          <context context-type="linenumber">140</context>
         </context-group>
         <target>Upload some photos: drop them here or use the button below.</target>
-      </trans-unit>
-      <trans-unit id="8282018551586977212" datatype="html">
-        <source>Camera Data</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">29</context>
-        </context-group>
-        <target>Datos de la cámara</target>
-      </trans-unit>
-      <trans-unit id="3159246240145181884" datatype="html">
-        <source>Position Data</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">30</context>
-        </context-group>
-        <target>Datos de posición</target>
-      </trans-unit>
-      <trans-unit id="6004681856910260407" datatype="html">
-        <source>Creation Date</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">33</context>
-        </context-group>
-        <target>Fecha de creación</target>
-      </trans-unit>
-      <trans-unit id="3942479424208948984" datatype="html">
-        <source>Creation Date Offset</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">34</context>
-        </context-group>
-        <target>Desfase de la fecha de creación</target>
-      </trans-unit>
-      <trans-unit id="1757533608372394778" datatype="html">
-        <source>Bit Rate</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">35</context>
-        </context-group>
-        <target>Tasa de bits</target>
-      </trans-unit>
-      <trans-unit id="7410432243549869948" datatype="html">
-        <source>Duration</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">36</context>
-        </context-group>
-        <target>Duración</target>
-      </trans-unit>
-      <trans-unit id="2492098975665776610" datatype="html">
-        <source>File Size</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.component.ts</context>
-          <context context-type="linenumber">37</context>
-        </context-group>
-        <target>Tamaño del archivo</target>
-      </trans-unit>
-      <trans-unit id="2069125519776358850" datatype="html">
-        <source>Action completed successfully</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.service.ts</context>
-          <context context-type="linenumber">59</context>
-        </context-group>
-        <target>Acción completada correctamente</target>
-      </trans-unit>
-      <trans-unit id="2199729617043400249" datatype="html">
-        <source>Action failed:</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/grid/photo/media-button-modal/media-button-modal.service.ts</context>
-          <context context-type="linenumber">63</context>
-        </context-group>
-        <target>La acción ha fallado:</target>
       </trans-unit>
       <trans-unit id="5920553521143471222" datatype="html">
         <source>info key: i</source>
@@ -5790,14 +5954,6 @@
         </context-group>
         <target>cerrar (tecla: Escape)</target>
       </trans-unit>
-      <trans-unit id="4866232808329812257" datatype="html">
-        <source>key: left arrow</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">225</context>
-        </context-group>
-        <target>(tecla: flecha izquierda)</target>
-      </trans-unit>
       <trans-unit id="2952982394711430494" datatype="html">
         <source>Zoom out, key: '-'</source>
         <context-group purpose="location">
@@ -5846,11 +6002,27 @@
         </context-group>
         <target>(tecla: flecha derecha)</target>
       </trans-unit>
+      <trans-unit id="2702517015737610993" datatype="html">
+        <source>Jump to the last photo (key: left arrow)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">65</context>
+        </context-group>
+        <target>Jump to the last photo (key: left arrow)</target>
+      </trans-unit>
+      <trans-unit id="4866232808329812257" datatype="html">
+        <source>key: left arrow</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
+          <context context-type="linenumber">66</context>
+        </context-group>
+        <target>(tecla: flecha izquierda)</target>
+      </trans-unit>
       <trans-unit id="3125445909703599473" datatype="html">
         <source>This file is not available anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">350</context>
+          <context context-type="linenumber">353</context>
         </context-group>
         <target>Este archivo ya no está disponible.</target>
       </trans-unit>
@@ -5858,7 +6030,7 @@
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">425</context>
+          <context context-type="linenumber">428</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.ts</context>
@@ -6210,7 +6382,7 @@
         <source>The photo is not available anymore. Showing the first one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">358</context>
+          <context context-type="linenumber">369</context>
         </context-group>
         <target>La foto ya no está disponible. Se muestra la primera.</target>
       </trans-unit>
@@ -6241,14 +6413,6 @@
           <context context-type="linenumber">235</context>
         </context-group>
         <target>Otras rutas</target>
-      </trans-unit>
-      <trans-unit id="8314090883669143391" datatype="html">
-        <source>Latitude</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.ts</context>
-          <context context-type="linenumber">764</context>
-        </context-group>
-        <target>Latitud</target>
       </trans-unit>
       <trans-unit id="2703718513716530782" datatype="html">
         <source>longitude</source>
@@ -7518,6 +7682,14 @@
         </context-group>
         <target>Actualizar</target>
       </trans-unit>
+      <trans-unit id="7488056969529422931" datatype="html">
+        <source>Extension "<x id="NAME" equiv-text="extension.name"/>" is installed, but not loaded: it supports the app versions <x id="RANGE" equiv-text="mismatch.range"/>, this is <x id="VERSION" equiv-text="mismatch.appVersion"/>. You can load it anyway in its settings.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.ts</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+        <target>Extension "<x id="NAME" equiv-text="extension.name"/>" is installed, but not loaded: it supports the app versions <x id="RANGE" equiv-text="mismatch.range"/>, this is <x id="VERSION" equiv-text="mismatch.appVersion"/>. You can load it anyway in its settings.</target>
+      </trans-unit>
       <trans-unit id="3466167636009088678" datatype="html">
         <source> Statistic: </source>
         <context-group purpose="location">
@@ -7823,6 +7995,22 @@
         </context-group>
         <target>Reiniciar</target>
       </trans-unit>
+      <trans-unit id="1167814139360386006" datatype="html">
+        <source>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
+          <context context-type="linenumber">159,160</context>
+        </context-group>
+        <target>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</target>
+      </trans-unit>
+      <trans-unit id="5551070818524280952" datatype="html">
+        <source>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
+          <context context-type="linenumber">161,162</context>
+        </context-group>
+        <target>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</target>
+      </trans-unit>
       <trans-unit id="530701245868286843" datatype="html">
         <source>Can't save: invalid form.</source>
         <context-group purpose="location">
@@ -7859,7 +8047,7 @@
         <source>settings saved</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">328</context>
+          <context context-type="linenumber">329</context>
         </context-group>
         <target>ajustes guardados</target>
       </trans-unit>
@@ -7867,15 +8055,15 @@
         <source>Success</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">329</context>
+          <context context-type="linenumber">330</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">384</context>
+          <context context-type="linenumber">398</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">403</context>
+          <context context-type="linenumber">417</context>
         </context-group>
         <target>Éxito</target>
       </trans-unit>
@@ -7883,7 +8071,7 @@
         <source>Extension deleted successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">383</context>
+          <context context-type="linenumber">397</context>
         </context-group>
         <target>Extensión eliminada correctamente</target>
       </trans-unit>
@@ -7891,7 +8079,7 @@
         <source>Failed to delete extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">388</context>
+          <context context-type="linenumber">402</context>
         </context-group>
         <target>No se pudo eliminar la extensión</target>
       </trans-unit>
@@ -7899,7 +8087,7 @@
         <source>Extension reloaded successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">402</context>
+          <context context-type="linenumber">416</context>
         </context-group>
         <target>Extensión recargada correctamente</target>
       </trans-unit>
@@ -7907,7 +8095,7 @@
         <source>Failed to reload extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">407</context>
+          <context context-type="linenumber">421</context>
         </context-group>
         <target>No se pudo recargar la extensión</target>
       </trans-unit>

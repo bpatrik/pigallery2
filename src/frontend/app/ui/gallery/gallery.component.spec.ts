@@ -23,7 +23,6 @@ import {OverlayService} from './overlay.service';
 import {QueryService} from '../../model/query.service';
 import {NotificationService} from '../../model/notification.service';
 import {GalleryNavigatorService} from './navigator/navigator.service';
-import {MediaButtonModalService} from './grid/photo/media-button-modal/media-button-modal.service';
 import {SortingMethod} from '../../../../common/entities/SortingMethods';
 import {GridSizes} from '../../../../common/entities/GridSizes';
 import {PhotoDTO} from '../../../../common/entities/PhotoDTO';
@@ -178,11 +177,6 @@ describe('GalleryComponent', () => {
           provide: GalleryNavigatorService, useValue: {
             isDefaultGridSize: () => true,
             girdSize: signal(GridSizes.medium)
-          }
-        },
-        {
-          provide: MediaButtonModalService, useValue: {
-            modalData: signal(null)
           }
         },
         {provide: SearchQueryParserService, useValue: {stringify: () => ''}},

@@ -12,6 +12,7 @@ import {TAGS} from '../../../../../../common/config/public/ClientConfig';
 import {RecursiveState, StatefulConfig} from '../RecursiveState';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
+import {ServerExtensionsEntryConfig} from '../../../../../../common/config/private/subconfigs/ServerExtensionsConfig';
 
 // #1315: the client limits the input to the boundaries in the config metadata
 describe('SettingsEntryComponent', () => {
@@ -102,5 +103,50 @@ describe('SettingsEntryComponent', () => {
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
     expect(error()).toBeNull();
+  });
+  describe('enabled switch of an extension', () => {
+    // the enabled state of an installed extension, as the settings page gets it (rootConfig is set by the TemplateComponent)
+    const enabledState = (entry: Partial<ServerExtensionsEntryConfig>): { st: RecursiveState, conf: ServerExtensionsEntryConfig } => {
+      const wc = WebConfigClassBuilder.attachPrivateInterface(new WebConfig()) as IWebConfigClassPrivate<TAGS> & WebConfig;
+      wc.Extensions.extensions.addProperty('old-ext', {type: ServerExtensionsEntryConfig},
+        Object.assign(new ServerExtensionsEntryConfig('old-ext'), entry));
+      const conf = wc.Extensions.extensions['old-ext'] as ServerExtensionsEntryConfig;
+      const st = (conf as unknown as StatefulConfig).__state['enabled'];
+      st.rootConfig = conf as unknown as StatefulConfig;
+      return {st, conf};
+    };
+    const render = async (st: RecursiveState) => {
+      const {input, fixture} = setUp(st);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return {input, fixture};
+    };
+
+    it('should be off and disabled while the extension is not loaded because of the app version, without changing the setting', async () => {
+      const {st} = enabledState({appVersionMatches: false});
+      const {input} = await render(st);
+      expect(input.disabled).toBe(true);
+      expect(input.checked).toBe(false);
+      expect(st.value).toBe(true);
+    });
+
+    it('should turn back on as soon as "Load on any app version" is switched on', async () => {
+      const {st, conf} = enabledState({appVersionMatches: false});
+      const {input, fixture} = await render(st);
+
+      conf.ignoreAppVersion = true;
+      TestBed.inject(SettingsService).edits.update(e => e + 1);
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(input.disabled).toBe(false);
+      expect(input.checked).toBe(true);
+    });
+
+    it('should be a normal switch for an extension that supports the app version', async () => {
+      const {input} = await render(enabledState({appVersionMatches: true}).st);
+      expect(input.disabled).toBe(false);
+      expect(input.checked).toBe(true);
+    });
   });
 });

@@ -9,6 +9,7 @@ import {ExtensionMessengerHandler} from './ExtensionMessengerHandler';
 import {ExtensionConfig} from './ExtensionConfig';
 import {UIExtension} from './UIExtension';
 import {ExtensionEventsTracker} from './ExtensionEvent';
+import {ExtensionGallery} from './ExtensionGallery';
 
 export class ExtensionObject<C> implements IExtensionObject<C> {
 
@@ -21,8 +22,11 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
   public readonly RESTApi;
   public readonly messengers;
   public readonly ui;
+  public readonly gallery = new ExtensionGallery();
   /** The REST API routes of this extension. They go away with this object on clean up. */
   public readonly router = express.Router();
+  /** The routes of the UI actions. They come before {@link router}, so the extension's own routes can't shadow them. */
+  public readonly uiRouter = express.Router();
   private readonly eventsTracker: ExtensionEventsTracker;
 
   /**

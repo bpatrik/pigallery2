@@ -70,8 +70,8 @@
                 [disabled]="st.readonly || Disabled"
                 type="checkbox"
                 role="switch"
-                (ngModelChange)="onChange($event)"
-                [(ngModel)]="st.value"
+                (ngModelChange)="st.value = $event; onChange($event)"
+                [ngModel]="BooleanValue"
                 [ngModelOptions]="{standalone: true}">
             </div>
           }

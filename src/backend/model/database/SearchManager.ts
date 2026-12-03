@@ -33,6 +33,7 @@ import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
 import {SessionContext} from '../SessionContext';
 import * as path from 'node:path';
+import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
 
 export class SearchManager {
   private DIRECTORY_SELECT = [
@@ -418,7 +419,11 @@ export class SearchManager {
       q.andWhere(session.projectionQuery);
     }
 
-    result.media = await q.getMany();
+    try {
+      result.media = await q.getMany();
+    } catch (err) {
+      throw SearchQueryTooLargeException.fromDBError(err);
+    }
 
     if (result.media.length > Config.Search.maxMediaResult) {
       result.resultOverflow = true;

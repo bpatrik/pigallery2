@@ -6,6 +6,10 @@ import {ProjectPath} from '../../ProjectPath';
 import {Utils} from '../../../common/Utils';
 import {GenericConfigType} from 'typeconfig/common';
 import {IServerExtensionConfig} from './IExtension';
+import {ExtensionAppVersion} from './ExtensionAppVersion';
+
+// no Logger: it imports the Config, which loads this class
+const LOG_TAG = '[ExtensionConfigTemplateLoader]';
 
 
 /**
@@ -110,13 +114,19 @@ export class ExtensionConfigTemplateLoader {
     let template: { folder: string, template?: new() => unknown } = {folder: extFolder};
 
     if (fs.existsSync(configExtPath)) {
-      const extCfg = require(configExtPath) as Partial<IServerExtensionConfig<unknown>> | undefined;
-      if (typeof extCfg?.initConfig === 'function') {
-        extCfg?.initConfig({
-          setConfigTemplate: (templateClass: new() => unknown): void => {
-            template = {folder: extFolder, template: templateClass};
-          }
-        });
+      // an extension (e.g. one for another app version) must not break loading the config of the app
+      try {
+        const extCfg = require(configExtPath) as Partial<IServerExtensionConfig<unknown>> | undefined;
+        if (typeof extCfg?.initConfig === 'function') {
+          extCfg?.initConfig({
+            setConfigTemplate: (templateClass: new() => unknown): void => {
+              template = {folder: extFolder, template: templateClass};
+            }
+          });
+        }
+      } catch (e) {
+        console.error(LOG_TAG, `Can't load the config template of extension "${extFolder}", using none:`, e);
+        template = {folder: extFolder};
       }
     }
 
@@ -152,7 +162,7 @@ export class ExtensionConfigTemplateLoader {
     for (let i = 0; i < this.extensionTemplates.length; ++i) {
       const ext = this.extensionTemplates[i];
 
-      let c = config.Extensions.extensions[ext.folder];
+      let c = config.Extensions.extensions[ext.folder] as ServerExtensionsEntryConfig | undefined;
 
       // set the new structure with the new def values
       if (!c) {
@@ -163,7 +173,17 @@ export class ExtensionConfigTemplateLoader {
         }
         config.Extensions.extensions.addProperty(ext.folder, {type: ServerExtensionsEntryConfig}, c);
       }
+      ExtensionConfigTemplateLoader.setAppVersion(c, ext.folder, config);
 
     }
+  }
+
+  /**
+   * Read on every config load, so an update of the app or the extension shows right away.
+   */
+  private static setAppVersion(c: ServerExtensionsEntryConfig, extFolder: string, config: PrivateConfigClass): void {
+    const check = ExtensionAppVersion.check(path.join(ProjectPath.ExtensionFolder, extFolder), config.Environment.appVersion);
+    c.appVersionRange = check.range ?? '';
+    c.appVersionMatches = check.matches;
   }
 }

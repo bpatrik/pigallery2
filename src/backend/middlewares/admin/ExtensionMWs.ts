@@ -3,6 +3,18 @@ import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
 
 export class ExtensionMWs {
+  /**
+   * The UI contributions of the extensions that the user of the request may see (none without a session).
+   */
+  public static getUIConfig(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
+    req.resultPipe = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs(req.session?.context);
+    return next();
+  }
+
   public static async getExtensionList(
     req: Request,
     res: Response,
@@ -50,11 +62,8 @@ export class ExtensionMWs {
         );
       }
 
-      // Call the installExtension method on the ExtensionManager
-      await ObjectManagers.getInstance().ExtensionManager.installExtension(extensionId);
-
-      // Set the result to an empty object (success)
-      req.resultPipe = { success: true };
+      // tells if the extension is installed but not loaded, because it doesn't support the app version
+      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.installExtension(extensionId);
       return next();
     } catch (err) {
       if (err instanceof Error) {

@@ -16,6 +16,7 @@ import {DuplicatesDTO} from '../../../common/entities/DuplicatesDTO';
 import {DiskManager} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
 import {FileEntity} from './enitites/FileEntity';
+import {Utils} from '../../../common/Utils';
 
 const LOG_TAG = '[GalleryManager]';
 
@@ -328,12 +329,21 @@ export class GalleryManager {
     dir.isPartial = true;
   }
 
+  /**
+   * Splits a media path (relative to the media folder) into the columns it is stored in.
+   */
+  private static splitMediaPath(mediaPath: string): { fileName: string, directoryName: string, directoryParent: string } {
+    const dirRelPath = path.dirname(mediaPath);
+    return {
+      fileName: path.basename(mediaPath),
+      directoryName: path.basename(dirRelPath),
+      directoryParent: path.join(path.dirname(dirRelPath), path.sep)
+    };
+  }
+
   async getMedia(session: SessionContext, mediaPath: string): Promise<MediaEntity | null> {
     // Validate media is available under projectionQuery
-    const fileName = path.basename(mediaPath);
-    const dirRelPath = path.dirname(mediaPath);
-    const directoryName = path.basename(dirRelPath);
-    const directoryParent = path.join(path.dirname(dirRelPath), path.sep);
+    const {fileName, directoryName, directoryParent} = GalleryManager.splitMediaPath(mediaPath);
 
     const connection = await SQLConnection.getConnection();
     const qb = connection
@@ -348,6 +358,53 @@ export class GalleryManager {
     return await qb.getOne();
   }
 
+  /**
+   * The media of the paths (normalised, relative to the media folder), in the same order, with the projection of the session.
+   * Null for a path that does not exist or is hidden by the projection.
+   * Batched: one query for the directories and one for the media per chunk, no tuple IN (not portable).
+   */
+  async getMediaList(session: SessionContext, mediaPaths: string[]): Promise<(MediaEntity | null)[]> {
+    // SQLite allows 32766 bound values (999 before 3.32); the projection adds its own, so a chunk stays well below
+    const chunkSize = 250;
+    const wanted = mediaPaths.map(p => GalleryManager.splitMediaPath(p));
+    const dirKey = (name: string, parent: string): string => parent + '\0' + name;
+    const connection = await SQLConnection.getConnection();
+
+    const dirIds = new Map<string, number>();
+    const dirs = [...new Map(wanted.map(w => [dirKey(w.directoryName, w.directoryParent), w])).values()];
+    for (const chunk of Utils.chunkArrays(dirs, chunkSize)) {
+      const qb = connection.getRepository(DirectoryEntity).createQueryBuilder('directory')
+        .select(['directory.id', 'directory.name', 'directory.path']);
+      chunk.forEach((d, i) => qb.orWhere(`(directory.name = :dname${i} AND directory.path = :dpath${i})`,
+        {['dname' + i]: d.directoryName, ['dpath' + i]: d.directoryParent}));
+      for (const d of await qb.getMany()) {
+        dirIds.set(dirKey(d.name, d.path), d.id);
+      }
+    }
+
+    const found = new Map<string, MediaEntity>();
+    const mediaKey = (dirId: number, name: string): string => dirId + '/' + name;
+    const existing = wanted.filter(w => dirIds.has(dirKey(w.directoryName, w.directoryParent)));
+    for (const chunk of Utils.chunkArrays(existing, chunkSize)) {
+      const qb = connection.getRepository(MediaEntity).createQueryBuilder('media')
+        .innerJoinAndSelect('media.directory', 'directory')
+        .where('directory.id IN (:...dirIds)', {dirIds: [...new Set(chunk.map(w => dirIds.get(dirKey(w.directoryName, w.directoryParent))))]})
+        .andWhere('media.name IN (:...names)', {names: [...new Set(chunk.map(w => w.fileName))]});
+      if (session.projectionQuery) {
+        qb.andWhere(session.projectionQuery);
+      }
+      // the IN lists may match other (directory, name) pairs too; only the wanted ones are looked up below
+      for (const m of await qb.getMany()) {
+        found.set(mediaKey(m.directory.id, m.name), m);
+      }
+    }
+
+    return wanted.map(w => {
+      const dirId = dirIds.get(dirKey(w.directoryName, w.directoryParent));
+      return dirId === undefined ? null : found.get(mediaKey(dirId, w.fileName)) ?? null;
+    });
+  }
+
   async authoriseMedia(session: SessionContext, mediaPath: string) {
     // If no projection set for session, proceed
     if (!session?.projectionQuery) {
@@ -355,10 +412,7 @@ export class GalleryManager {
     }
 
     // Validate media is available under projectionQuery
-    const fileName = path.basename(mediaPath);
-    const dirRelPath = path.dirname(mediaPath);
-    const directoryName = path.basename(dirRelPath);
-    const directoryParent = path.join(path.dirname(dirRelPath), path.sep);
+    const {fileName, directoryName, directoryParent} = GalleryManager.splitMediaPath(mediaPath);
 
     const connection = await SQLConnection.getConnection();
     const qb = connection

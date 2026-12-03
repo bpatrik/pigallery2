@@ -1,20 +1,34 @@
 import * as express from 'express';
 import {NextFunction, Request, Response} from 'express';
-import {UserDTO, UserRoles} from '../../../common/entities/UserDTO';
+import {UserRoles} from '../../../common/entities/UserDTO';
 import {AuthenticationMWs} from '../../middlewares/user/AuthenticationMWs';
 import {RenderingMWs} from '../../middlewares/RenderingMWs';
-import {ParamsDictionary} from 'express-serve-static-core';
-import {ExtensionRoutePaths, IExtensionRESTApi, IExtensionRESTRoute, IMediaRequestBody} from './IExtension';
+import {
+  ExtensionMediaRequest,
+  ExtensionPublicRequest,
+  ExtensionRequest,
+  ExtensionRoutePaths,
+  IExtensionRESTApi,
+  IExtensionRESTRoute,
+  IMediaRequestBody,
+  MediaActionArgs
+} from './IExtension';
 import {ILogger} from '../../Logger';
 import {ExtensionManager} from './ExtensionManager';
 import {Utils} from '../../../common/Utils';
-import {GalleryMWs} from '../../middlewares/GalleryMWs';
 import {RequestSession} from '../../middlewares/RequestSession';
-import {MediaEntity} from '../database/enitites/MediaEntity';
-import {SQLConnection} from '../database/SQLConnection';
-import {Repository} from 'typeorm';
+import {RequestParams} from '../../middlewares/RequestParams';
 import {ObjectManagers} from '../ObjectManagers';
+import {ExtensionSessions} from './ExtensionSessions';
+import {ExtensionGallery, ExtensionMediaRepository} from './ExtensionGallery';
+import {UIActionRequestBody} from '../../../common/entities/extension/IClientUIConfig';
+import {MediaEntity} from '../database/enitites/MediaEntity';
+import {ExtensionError} from '../../../common/entities/extension/ExtensionError';
+import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
+import {Message} from '../../../common/entities/Message';
 
+// the param the media routes read the media path into (from body.media)
+const MEDIA_PATH_PARAM = 'mediaPath';
 
 export class ExpressRouterWrapper implements IExtensionRESTApi {
 
@@ -53,58 +67,173 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
               private readonly extLogger: ILogger) {
   }
 
-  public mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (params: ParamsDictionary, body: IMediaRequestBody, user: UserDTO, media: MediaEntity, repository: Repository<MediaEntity>) => unknown): string {
+  public mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string {
+    if (!this.isObjectCallback(paths, cb)) {
+      return this.apiPath(paths);
+    }
+    // fail closed: without a role there is no session, so no projection to check the media against
+    if (!minRole) {
+      return this.skip(paths, 'a media route needs a minRole');
+    }
     return this.register(paths,
-      ...(this.getAuthMWs(minRole).concat([
-        (req: Request, res: Response, next: NextFunction) => {
-          req.params['mediaPath'] = (req.body as IMediaRequestBody | undefined)?.media as string;
+      ...this.getAuthMWs(minRole),
+      (req: Request, res: Response, next: NextFunction) => {
+        const mediaPath = (req.body as Partial<IMediaRequestBody> | undefined)?.media;
+        req.params[MEDIA_PATH_PARAM] = typeof mediaPath === 'string' ? mediaPath : '';
+        next();
+      },
+      AuthenticationMWs.normalizePathParam(MEDIA_PATH_PARAM),
+      AuthenticationMWs.authoriseMedia(MEDIA_PATH_PARAM),
+      async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          const context = RequestSession.getContext(req);
+          const media = await ObjectManagers.getInstance().GalleryManager.getMedia(context, RequestParams.getRequired(req, MEDIA_PATH_PARAM));
+          if (!media) {
+            res.sendStatus(404); // same as a hidden media (authoriseMedia), so it can't be used to probe paths
+            return;
+          }
+          const repository = new ExtensionMediaRepository(context, true);
+          try {
+            await cb({...this.request(req, true), body: (req.body ?? {}) as IMediaRequestBody, media, repository});
+          } finally {
+            // writes through the repository invalidate their directories, the flag adds the media's own
+            await repository.invalidateChanged(...(invalidateDirectory ? [media.directory] : []));
+          }
+          req.resultPipe = 'ok';
           next();
-        },
-        AuthenticationMWs.normalizePathParam('mediaPath'),
-        AuthenticationMWs.authoriseMedia('mediaPath'),
-        GalleryMWs.getMediaEntry,
-        async (req: Request, res: Response, next: NextFunction) => {
-          try {
-            const media = req.resultPipe as MediaEntity;
-            const connection = await SQLConnection.getConnection();
-            await cb(req.params,
-              (req.body ?? {}) as IMediaRequestBody,
-              RequestSession.getContext(req).user,
-              media,
-              connection.getRepository(MediaEntity));
-            if (invalidateDirectory) {
-              await ObjectManagers.getInstance().onDataChange(media.directory);
-            }
-            req.resultPipe = 'ok';
-            next();
-          } catch (e) {
-            this.extLogger.error(e);
-            next(new Error(`[${this.name}] Error during processing: '${paths.join(',')}'`));
-          }
-        },
-        RenderingMWs.renderResult
-      ])));
+        } catch (e) {
+          this.handleError(e, paths, res, next);
+        }
+      },
+      RenderingMWs.renderResult
+    );
   }
 
-  public jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, cb: (params?: ParamsDictionary, body?: unknown, user?: UserDTO) => unknown): string {
+  /**
+   * The route of a UI action (see UIExtension.addAction): loads the media of `body.items` that the user may see
+   * and calls the handler once per media, one after the other.
+   * Not part of the extension API.
+   */
+  public actionResponse(actionId: string, minRole: UserRoles, invalidateDirectory: boolean, handler: (args: MediaActionArgs<unknown>) => unknown): string {
+    const paths = ['/ui/action/' + actionId];
     return this.register(paths,
-      ...(this.getAuthMWs(minRole).concat([
-        async (req: Request, res: Response, next: NextFunction) => {
-          try {
-            req.resultPipe = await cb(req.params, req.body ?? {}, RequestSession.getContext(req).user);
-            next();
-          } catch {
-            next(new Error(`[${this.name}]Error during processing:${paths.join(',')}`));
+      ...this.getAuthMWs(minRole),
+      async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          const body = (req.body ?? {}) as Partial<UIActionRequestBody<unknown>>;
+          const items = body.items;
+          if (!Array.isArray(items) || items.length === 0 || items.some(i => typeof i !== 'string')) {
+            throw new ExtensionError(400, 'items must be a non-empty list of media paths');
           }
-        },
-        RenderingMWs.renderResult
-      ])));
+          const context = RequestSession.getContext(req);
+          const session = ExtensionSessions.wrap(context);
+          const mediaList = await new ExtensionGallery().getMediaList(session, items);
+          const repository = new ExtensionMediaRepository(context, true);
+          const done: MediaEntity[] = [];
+          try {
+            for (const media of mediaList) {
+              done.push(media);
+              await handler({media, data: body.data ?? {}, user: context.user, session, repository});
+            }
+          } finally {
+            // once per folder: writes through the repository, and the folders of the handled media if asked
+            await repository.invalidateChanged(...(invalidateDirectory ? done.map(m => m.directory) : []));
+          }
+          req.resultPipe = 'ok';
+          next();
+        } catch (e) {
+          this.handleError(e, paths, res, next);
+        }
+      },
+      RenderingMWs.renderResult
+    );
   }
 
-  public rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string {
+  public jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionRequest) => unknown): string;
+  public jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: null, cb: (req: ExtensionPublicRequest) => unknown): string;
+  public jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles | null, cb: ((req: ExtensionRequest) => unknown) | ((req: ExtensionPublicRequest) => unknown)): string {
+    if (!this.isObjectCallback(paths, cb)) {
+      return this.apiPath(paths);
+    }
+    return this.register(paths,
+      ...this.getAuthMWs(minRole),
+      async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          req.resultPipe = await (cb as (req: ExtensionRequest | ExtensionPublicRequest) => unknown)(this.request(req, !!minRole));
+          next();
+        } catch (e) {
+          this.handleError(e, paths, res, next);
+        }
+      },
+      RenderingMWs.renderResult
+    );
+  }
+
+  public rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles | null, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string {
     return this.register(paths,
       ...this.getAuthMWs(minRole),
       mw);
+  }
+
+  /**
+   * The object the callbacks get. A public route has no session (and no user).
+   */
+  private request(req: Request, authenticated: boolean): ExtensionRequest {
+    const {[MEDIA_PATH_PARAM]: _mediaPath, ...params} = req.params;
+    const context = authenticated ? RequestSession.getContext(req) : undefined;
+    return {
+      params,
+      query: req.query,
+      body: req.body ?? {},
+      user: context?.user,
+      session: context ? ExtensionSessions.wrap(context) : undefined
+    } as ExtensionRequest;
+  }
+
+  /**
+   * An ExtensionError is sent with its status and message; anything else is logged and answered with a generic 500,
+   * so no internals reach the client.
+   */
+  private handleError(e: unknown, paths: readonly string[], res: Response, next: NextFunction): void {
+    if (ExtensionError.is(e)) {
+      const status = e.status >= 400 && e.status < 600 ? e.status : 500;
+      // GENERAL_ERROR: a 403 of an extension must not log the user out (the app does that for NOT_AUTHORISED)
+      res.status(status).json(new Message<null>(new ErrorDTO(ErrorCodes.GENERAL_ERROR, e.message), null));
+      return;
+    }
+    this.extLogger.error(`Error in ${this.func} ${this.apiPath(paths)}:`, e);
+    next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, `[${this.name}] Error during processing`));
+  }
+
+  /**
+   * Callbacks get one object since 4.0. One that declares more parameters expects the old positional arguments:
+   * it would get the object as `params` and undefined for the rest, so its route is not registered.
+   */
+  private isObjectCallback(paths: readonly string[], cb: unknown): boolean {
+    if (typeof cb !== 'function') {
+      this.skip(paths, 'the callback is not a function');
+      return false;
+    }
+    if (cb.length > 1) {
+      this.skip(paths, `the callback takes ${cb.length} parameters. REST callbacks get one object ` +
+        '({params, query, body, user, session}) instead of positional arguments since extension API 4.0');
+      return false;
+    }
+    return true;
+  }
+
+  private skip(paths: readonly string[], reason: string): string {
+    const p = this.apiPath(paths);
+    this.extLogger.error(`Skipping ${this.func} ${p}: ${reason}`);
+    return p;
+  }
+
+  private fullPaths(paths: readonly string[]): string[] {
+    return paths.map(p => (Utils.concatUrls('/' + this.name + '/' + p)));
+  }
+
+  private apiPath(paths: readonly string[]): string {
+    return ExtensionManager.EXTENSION_API_PATH + this.fullPaths(paths).join(',');
   }
 
   /**
@@ -113,8 +242,8 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
    * the app keeps running, and nothing of the route is reachable (Express 5 throws before adding it to the router).
    */
   private register(paths: readonly string[], ...handlers: express.RequestHandler[]): string {
-    const fullPaths = paths.map(p => (Utils.concatUrls('/' + this.name + '/' + p)));
-    const p = ExtensionManager.EXTENSION_API_PATH + fullPaths.join(',');
+    const fullPaths = this.fullPaths(paths);
+    const p = this.apiPath(paths);
     try {
       this.router[this.func](fullPaths, ...handlers);
     } catch (e) {
@@ -127,7 +256,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
     return p;
   }
 
-  private getAuthMWs(minRole: UserRoles) {
+  private getAuthMWs(minRole: UserRoles | null): express.RequestHandler[] {
     return minRole ? [AuthenticationMWs.authenticate,
       AuthenticationMWs.authorise(minRole)] : [];
   }

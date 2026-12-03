@@ -371,6 +371,17 @@ describe('PublicRouter', () => {
       }
     });
 
+    it('should escape every < of the injected JSON, so a value can not end the script tag', async () => {
+      const title = Config.Server.applicationTitle;
+      Config.Server.applicationTitle = 'Gallery </script><script>alert(1)</script>';
+      const res = await (request.execute(server.Server) as SuperAgentStatic).get('/');
+      Config.Server.applicationTitle = title;
+      const line = res.text.split('\n').find(l => l.includes('var ServerInject'))!;
+      expect(line).to.not.contain('</script>');
+      const config = res.text.substring(res.text.indexOf('ConfigInject: ') + 'ConfigInject: '.length, res.text.indexOf(', UIExtensionConfigs'));
+      expect(JSON.parse(config).Server.applicationTitle).to.equal('Gallery </script><script>alert(1)</script>');
+    });
+
     // #1305: the app shows "Page not found"
     it('should answer an unknown page with the app and 404', async () => {
       for (const url of ['/foo', '/foo/bar', '/' + encodeURIComponent('Árvíztűrő tükörfúrógép'), '/foo?p=x.jpg']) {

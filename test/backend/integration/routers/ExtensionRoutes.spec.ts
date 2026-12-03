@@ -1,0 +1,654 @@
+import {Config} from '../../../../src/common/config/private/Config';
+import {Server} from '../../../../src/backend/server';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
+import * as chai from 'chai';
+import {expect} from 'chai';
+import {default as chaiHttp, request} from 'chai-http';
+import {DBTestHelper} from '../../DBTestHelper';
+import {TestHelper} from '../../../TestHelper';
+import {ProjectPath} from '../../../../src/backend/ProjectPath';
+import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
+import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
+import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {Utils} from '../../../../src/common/Utils';
+import {QueryParams} from '../../../../src/common/QueryParams';
+import {IExtensionObject} from '../../../../src/backend/model/extension/IExtension';
+import {ExtensionError} from '../../../../src/common/entities/extension/ExtensionError';
+import {ErrorCodes} from '../../../../src/common/entities/Error';
+import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
+import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
+import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
+import {UIActionDTO, UIExtensionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
+import {UIAction} from '../../../../src/backend/model/extension/IExtension';
+import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
+import AdmZip from 'adm-zip';
+import {ConfigClassBuilder} from 'typeconfig/node';
+
+process.env['NODE_ENV'] = 'test';
+chai.should();
+chai.use(chaiHttp);
+
+// to help WebStorm to handle the test cases
+declare let describe: any;
+declare const it: any;
+declare const beforeEach: any;
+
+/**
+ * The REST routes of extensions check the media access like the gallery's own routes do (#1318):
+ * a user with block lists and the guest of a sharing only reach the media they may see.
+ * Gallery: visible.jpg and an accented file in the root, secret.jpg (hidden by the restricted user's keyword block list),
+ * 'private folder/' (hidden by the restricted user's directory block list) and 'shared folder/' (the guest's sharing).
+ */
+const tmpDescribe = describe;
+describe = DBTestHelper.describe();
+
+describe('Extension routes', (sqlHelper: DBTestHelper) => {
+  before(TestHelper.resetConfig);
+  describe = tmpDescribe;
+
+  const assets = path.join(__dirname, '../../assets');
+  const HIDDEN_DIR = 'private folder';
+  const SHARED_DIR = 'shared folder';
+  const HIDDEN_KEYWORD = 'USA Road trip';
+  const ACCENTED = 'Árvíztűrő tükörfúrógép.jpg';
+  // secret.jpg is the only photo of Bambi, private folder/Portrait.jpg of Joe
+  const HIDDEN_ALBUM = 'album of Bambi';
+
+  type TestUser = Omit<UserDTO, 'id'>;
+  const admin: TestUser = {name: 'test-admin', password: 'test-admin', role: UserRoles.Admin};
+  const restricted: TestUser = {
+    name: 'restricted',
+    password: 'restricted',
+    role: UserRoles.User,
+    overrideAllowBlockList: true,
+    blockQuery: {type: SearchQueryTypes.keyword, value: HIDDEN_KEYWORD, matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch,
+    blockDirectoryList: [{type: SearchQueryTypes.directory, value: HIDDEN_DIR, matchType: TextSearchQueryMatchTypes.exact_match} as DirectorySearch]
+  };
+  const sharingGuest: TestUser = {name: 'sharing guest', password: 'sharing-password', role: UserRoles.LimitedGuest};
+
+  let server: Server;
+  let ext: IExtensionObject<void>;
+  const agents: Record<string, ReturnType<typeof request.agent>> = {};
+  // what the media callbacks were called with
+  const calls: string[] = [];
+  // what the action handlers were called with
+  const actionCalls: string[] = [];
+  // the folders that were invalidated
+  const invalidated: string[] = [];
+  const extErrors: string[] = [];
+
+  const createGallery = (folder: string): void => {
+    fs.mkdirSync(path.join(folder, HIDDEN_DIR), {recursive: true});
+    fs.mkdirSync(path.join(folder, SHARED_DIR), {recursive: true});
+    for (const name of ['visible.jpg', ACCENTED, 'to-delete.jpg']) {
+      fs.copyFileSync(path.join(assets, 'exiftool.jpg'), path.join(folder, name));
+    }
+    fs.copyFileSync(path.join(assets, 'exiftool.jpg'), path.join(folder, SHARED_DIR, 'shared.jpg'));
+    fs.copyFileSync(path.join(assets, 'edge_case_exif_data/before_epoch.jpg'), path.join(folder, 'secret.jpg'));
+    fs.copyFileSync(path.join(assets, 'orientation/Portrait_1.jpg'), path.join(folder, HIDDEN_DIR, 'Portrait.jpg'));
+  };
+
+  const icon = {viewBox: '0 0 10 10', items: '<path d="M0 0h10v10z"/>'};
+  const action = (id: string, extra: Partial<UIAction> = {}): UIAction => ({
+    id, label: id, svgIcon: icon, target: 'media', placements: ['mediaTile'], ...extra
+  });
+  const registerActions = (): void => {
+    // a '</script>' in a label must not end the script tag of index.html
+    ext.ui.addAction(action('tag', {
+      label: 'Tag </script><b>',
+      action: {
+        form: {customFields: [{id: 'note', label: 'Note', type: 'string'}]},
+        handler: ({media, data, session}) => {
+          actionCalls.push(session.user.name + ': ' + media.name + ' ' + JSON.stringify(data));
+        }
+      },
+      // anything else on the object stays on the server
+      secret: 'not for the browser'
+    } as Partial<UIAction>));
+    ext.ui.addAction(action('for-guests', {
+      when: {minRole: UserRoles.LimitedGuest},
+      action: {invalidateDirectory: false, handler: ({media, session}) => actionCalls.push(session.user.name + ': ' + media.name)}
+    }));
+    ext.ui.addAction(action('for-admins', {
+      when: {minRole: UserRoles.Admin},
+      action: {handler: ({media}) => actionCalls.push(media.name)}
+    }));
+    ext.ui.addAction(action('fail-on-accented', {
+      action: {
+        handler: ({media}) => {
+          actionCalls.push(media.name);
+          if (media.name === ACCENTED) {
+            throw new ExtensionError(422, 'Not this one');
+          }
+        }
+      }
+    }));
+    ext.ui.addAction(action('indicator', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}));
+  };
+
+  const registerRoutes = (): void => {
+    ext.RESTApi.post.mediaJsonResponse(['/media'], UserRoles.LimitedGuest, false, ({media, session}) => {
+      calls.push(session.user.name + ': ' + media.name);
+    });
+    ext.RESTApi.post.mediaJsonResponse(['/media-error'], UserRoles.LimitedGuest, false, () => {
+      throw new ExtensionError(422, 'Not rated yet');
+    });
+    ext.RESTApi.post.mediaJsonResponse(['/media-crash'], UserRoles.LimitedGuest, false, () => {
+      throw new Error('boom internals');
+    });
+    ext.RESTApi.post.mediaJsonResponse(['/tag'], UserRoles.User, false, async ({media, body, repository}) => {
+      const fields = body.data.customFields as { caption: string, person: string };
+      media.metadata.caption = fields.caption;
+      media.metadata.faces = [{name: fields.person, box: {left: 1, top: 1, width: 1, height: 1}}];
+      await repository.save(media);
+    });
+    ext.RESTApi.get.jsonResponse(['/session'], UserRoles.LimitedGuest, ({session, user, query}) =>
+      ({name: session.user.name, role: session.user.role, projectionKey: session.projectionKey, userName: user.name, query}));
+    ext.RESTApi.post.jsonResponse(['/list'], UserRoles.LimitedGuest, async ({session, body}) =>
+      (await ext.gallery.getMediaList(session, (body as { paths: string[] }).paths)).map(m => m.name));
+    ext.RESTApi.get.jsonResponse(['/find'], UserRoles.LimitedGuest, async ({session}) =>
+      (await ext.gallery.getMediaRepository(session).find()).map(m => m.name).sort());
+    ext.RESTApi.post.jsonResponse(['/directory'], UserRoles.LimitedGuest, async ({session, body}) => {
+      const dir = await ext.gallery.getDirectory(session, (body as { path: string }).path);
+      return {media: dir.media.map(m => m.name), directories: (dir.directories ?? []).map(d => d.name)};
+    });
+    ext.RESTApi.get.jsonResponse(['/persons'], UserRoles.LimitedGuest, async ({session}) =>
+      (await ext.gallery.getPersons(session)).map(p => ({name: p.name, count: p.cache?.count})));
+    ext.RESTApi.get.jsonResponse(['/albums'], UserRoles.LimitedGuest, async ({session}) =>
+      (await ext.gallery.getAlbums(session)).map(a => ({name: a.name, count: a.cache?.itemCount ?? 0, cover: a.cache?.cover?.name ?? null})));
+    ext.RESTApi.post.jsonResponse(['/delete'], UserRoles.User, async ({session, body}) => {
+      await ext.gallery.getMediaRepository(session).delete({id: (body as { id: number }).id} as MediaEntity);
+      return 'deleted';
+    });
+    registerActions();
+  };
+
+  before(async () => {
+    await sqlHelper.initDB();
+    // initDB removes the tmp folder, so the gallery is created after it
+    const folder = path.join(TestHelper.TMP_DIR, 'extension-routes-gallery');
+    createGallery(folder);
+    Config.Users.authenticationRequired = true;
+    Config.Sharing.enabled = true;
+    Config.Media.folder = folder;
+    Config.Media.tempFolder = path.join(TestHelper.TMP_DIR, 'extension-routes-temp');
+    // no extension is installed: the test registers its routes on an extension object of its own
+    Config.Extensions.enabled = true;
+    Config.Extensions.folder = path.join(TestHelper.TMP_DIR, 'extension-routes-extensions');
+    fs.mkdirSync(Config.Extensions.folder, {recursive: true});
+    ProjectPath.reset();
+    // initDB already started the managers with the extensions off; the server starts them again
+    await ObjectManagers.reset();
+    server = new Server(false);
+    // the extension API is mounted on the app of Server.instance (init gets there after its first await)
+    Server.instance = server;
+    await server.onStarted.wait();
+
+    const om = ObjectManagers.getInstance();
+    await om.IndexingManager.indexDirectory('.', true);
+    await om.IndexingManager.indexDirectory(HIDDEN_DIR, true);
+    await om.IndexingManager.indexDirectory(SHARED_DIR, true);
+    await om.AlbumManager.addSavedSearch(HIDDEN_ALBUM, {type: SearchQueryTypes.person, value: 'Bambi'} as TextSearch);
+    ext =(om.ExtensionManager as unknown as {
+      createUniqueExtensionObject: (name: string, folder: string) => IExtensionObject<void>
+    }).createUniqueExtensionObject('route-test', 'route-test');
+    ext.Logger.error = (...args: unknown[]) => {
+      extErrors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+    };
+    registerRoutes();
+    // counts the invalidated folders
+    const onDataChange = om.onDataChange.bind(om);
+    om.onDataChange = async (dir = null) => {
+      invalidated.push(dir ? Utils.concatUrls(dir.path, dir.name) : '');
+      await onDataChange(dir);
+    };
+
+    for (const user of [admin, restricted]) {
+      await om.UserManager.createUser(Utils.clone(user) as UserDTO);
+      const agent = request.agent(server.Server);
+      const res = await agent.post(Config.Server.apiPath + '/user/login')
+        .send({loginCredential: {username: user.name, password: user.password, rememberMe: false}});
+      res.should.have.status(200);
+      agents[user.name] = agent;
+    }
+    const sharing = await agents[admin.name].post(Config.Server.apiPath + '/share/').send({
+      createSharing: {
+        valid: 60 * 60 * 1000,
+        password: sharingGuest.password,
+        directoryQuery: {type: SearchQueryTypes.directory, value: SHARED_DIR, matchType: TextSearchQueryMatchTypes.exact_match}
+      }
+    });
+    expect(sharing.body.error, 'creating the sharing').to.equal(null);
+    const guestAgent = request.agent(server.Server);
+    const guestLogin = await guestAgent.post(Config.Server.apiPath + '/share/login?' + QueryParams.gallery.sharingKey_query + '=' +
+      sharing.body.result.sharingKey).send({password: sharingGuest.password});
+    expect(guestLogin.body.error, 'guest login').to.equal(null);
+    agents[sharingGuest.name] = guestAgent;
+  });
+
+  after(async () => {
+    Object.values(agents).forEach(a => a.close());
+    Server.instance = null;
+    await sqlHelper.clearDB();
+  });
+
+  beforeEach(() => {
+    calls.length = 0;
+    actionCalls.length = 0;
+    invalidated.length = 0;
+    extErrors.length = 0;
+  });
+
+  const url = (p: string): string => Config.Server.apiPath + '/extension/route-test' + p;
+  const post = (user: TestUser, p: string, body: unknown) => agents[user.name].post(url(p)).send(body as object);
+  const postMedia = (user: TestUser, media: string | undefined) => post(user, '/media', {media, data: {}});
+  const mediaId = async (name: string): Promise<number> =>
+    (await (await SQLConnection.getConnection()).getRepository(MediaEntity).findOneByOrFail({name})).id;
+
+  describe('media route', () => {
+
+    it('should call back with the media that the user may see', async () => {
+      for (const media of ['visible.jpg', ACCENTED, 'secret.jpg', HIDDEN_DIR + '/Portrait.jpg', SHARED_DIR + '/shared.jpg']) {
+        const res = await postMedia(admin, media);
+        expect(res.status, media).to.equal(200);
+        expect(res.body.result, media).to.equal('ok');
+      }
+      expect(calls).to.deep.equal(['test-admin: visible.jpg', 'test-admin: ' + ACCENTED, 'test-admin: secret.jpg',
+        'test-admin: Portrait.jpg', 'test-admin: shared.jpg']);
+    });
+
+    it('should not reach the media hidden by the block lists', async () => {
+      expect((await postMedia(restricted, 'visible.jpg')).status).to.equal(200);
+      expect((await postMedia(restricted, 'secret.jpg')).status).to.equal(404);
+      expect((await postMedia(restricted, HIDDEN_DIR + '/Portrait.jpg')).status).to.equal(404);
+      expect(calls).to.deep.equal(['restricted: visible.jpg']);
+    });
+
+    it('should not reach the media outside the sharing', async () => {
+      expect((await postMedia(sharingGuest, SHARED_DIR + '/shared.jpg')).status).to.equal(200);
+      expect((await postMedia(sharingGuest, 'visible.jpg')).status).to.equal(404);
+      expect((await postMedia(sharingGuest, HIDDEN_DIR + '/Portrait.jpg')).status).to.equal(404);
+      expect(calls).to.have.lengthOf(1);
+    });
+
+    it('should not reach anything outside the media folder', async () => {
+      for (const media of ['../visible.jpg', SHARED_DIR + '/../../visible.jpg', '../../package.json']) {
+        expect((await postMedia(admin, media)).status, media).to.be.oneOf([400, 404]);
+      }
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should answer 404 for a missing media, without calling back', async () => {
+      expect((await postMedia(admin, 'missing.jpg')).status).to.equal(404);
+      expect((await postMedia(admin, undefined)).status).to.equal(404);
+      expect((await post(admin, '/media', {})).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should send the status and message of an ExtensionError', async () => {
+      const res = await post(admin, '/media-error', {media: 'visible.jpg', data: {}});
+      expect(res.status).to.equal(422);
+      expect(res.body.error.message).to.equal('Not rated yet');
+      expect(res.body.error.code).to.equal(ErrorCodes.GENERAL_ERROR);
+      expect(extErrors).to.deep.equal([]);
+    });
+
+    it('should log other errors with the extension and answer with a generic 500', async () => {
+      const res = await post(admin, '/media-crash', {media: 'visible.jpg', data: {}});
+      expect(res.status).to.equal(500);
+      expect(JSON.stringify(res.body)).to.not.contain('boom internals');
+      expect(extErrors).to.have.lengthOf(1);
+      expect(extErrors[0]).to.contain('/extension/route-test/media-crash').and.to.contain('boom internals');
+    });
+  });
+
+  describe('UI actions', () => {
+    const runAction = (user: TestUser, id: string, items: unknown, data: unknown = {}) =>
+      post(user, '/ui/action/' + id, {items, data});
+    const uiConfig = async (agent: ReturnType<typeof request.agent>): Promise<UIExtensionDTO[]> =>
+      (await agent.get(Config.Server.apiPath + '/extension/ui-config')).body.result;
+    const actionIds = (configs: UIExtensionDTO[]): string[] =>
+      configs.find(c => c.extensionId === 'route-test')?.actions.map(a => a.id) ?? [];
+    // the UIExtensionConfigs that index.html injects
+    const injected = async (agent: ReturnType<typeof request.agent>, page = '/'): Promise<{ raw: string, configs: UIExtensionDTO[] }> => {
+      const text = (await agent.get(page)).text;
+      const raw = text.substring(text.indexOf('UIExtensionConfigs:') + 'UIExtensionConfigs:'.length, text.indexOf(', buildInfo'));
+      return {raw, configs: JSON.parse(raw)};
+    };
+
+    it('should run the handler once per item, in order, with the form data', async () => {
+      const res = await runAction(admin, 'tag', ['visible.jpg', ACCENTED, SHARED_DIR + '/shared.jpg'], {customFields: {note: 'árvíztűrő'}});
+      expect(res.status).to.equal(200);
+      expect(res.body.result).to.equal('ok');
+      const data = JSON.stringify({customFields: {note: 'árvíztűrő'}});
+      expect(actionCalls).to.deep.equal(['test-admin: visible.jpg ' + data, 'test-admin: ' + ACCENTED + ' ' + data,
+        'test-admin: shared.jpg ' + data]);
+    });
+
+    it('should invalidate every folder of the items once', async () => {
+      await runAction(admin, 'tag', ['visible.jpg', ACCENTED, SHARED_DIR + '/shared.jpg', 'secret.jpg']);
+      expect(invalidated).to.have.lengthOf(2);
+      expect(new Set(invalidated).size).to.equal(2);
+    });
+
+    it('should not invalidate with invalidateDirectory: false', async () => {
+      expect((await runAction(admin, 'for-guests', ['visible.jpg', ACCENTED])).status).to.equal(200);
+      expect(actionCalls).to.have.lengthOf(2);
+      expect(invalidated).to.deep.equal([]);
+    });
+
+    it('should stop at the first error, send its message and still invalidate', async () => {
+      const res = await runAction(admin, 'fail-on-accented', ['visible.jpg', ACCENTED, 'secret.jpg']);
+      expect(res.status).to.equal(422);
+      expect(res.body.error.message).to.equal('Not this one');
+      expect(actionCalls).to.deep.equal(['visible.jpg', ACCENTED]);
+      expect(invalidated).to.have.lengthOf(1);
+    });
+
+    it('should only run on media the user may see, as a whole', async () => {
+      expect((await runAction(restricted, 'tag', ['visible.jpg', 'secret.jpg'])).status).to.equal(404);
+      expect((await runAction(restricted, 'tag', [HIDDEN_DIR + '/Portrait.jpg'])).status).to.equal(404);
+      expect((await runAction(sharingGuest, 'for-guests', ['visible.jpg'])).status).to.equal(404);
+      expect((await runAction(admin, 'tag', ['../visible.jpg'])).status).to.equal(404);
+      expect(actionCalls).to.deep.equal([]);
+      expect((await runAction(sharingGuest, 'for-guests', [SHARED_DIR + '/shared.jpg'])).status).to.equal(200);
+      expect(actionCalls).to.deep.equal(['Guest: shared.jpg']);
+    });
+
+    it('should answer 400 without a list of media paths', async () => {
+      for (const items of [undefined, [], 'visible.jpg', [1], ['visible.jpg', null]]) {
+        expect((await runAction(admin, 'tag', items)).status, JSON.stringify(items)).to.equal(400);
+      }
+      expect(actionCalls).to.deep.equal([]);
+    });
+
+    it('should need User by default and when.minRole otherwise', async () => {
+      expect((await runAction(restricted, 'tag', ['visible.jpg'])).status).to.equal(200);
+      expect((await runAction(sharingGuest, 'tag', [SHARED_DIR + '/shared.jpg'])).status).to.equal(403);
+      expect((await runAction(restricted, 'for-admins', ['visible.jpg'])).status).to.equal(403);
+      expect((await runAction(admin, 'for-admins', ['visible.jpg'])).status).to.equal(200);
+      expect(actionCalls).to.deep.equal(['restricted: visible.jpg {}', 'visible.jpg']);
+    });
+
+    it('should not generate a route for an indicator', async () => {
+      expect((await runAction(admin, 'indicator', ['visible.jpg'])).status).to.equal(404);
+    });
+
+    it('should send each user only the actions of their role', async () => {
+      expect(actionIds(await uiConfig(agents[admin.name]))).to.deep.equal(['tag', 'for-guests', 'for-admins', 'fail-on-accented', 'indicator']);
+      expect(actionIds(await uiConfig(agents[restricted.name]))).to.deep.equal(['tag', 'for-guests', 'fail-on-accented', 'indicator']);
+      expect(actionIds(await uiConfig(agents[sharingGuest.name]))).to.deep.equal(['for-guests', 'indicator']);
+      // no close(): it would close the server of every agent
+      const anonymous = request.agent(server.Server);
+      expect(await uiConfig(anonymous)).to.deep.equal([]);
+    });
+
+    it('should send only the fields the browser needs', async () => {
+      const tag = (await uiConfig(agents[admin.name])).find(c => c.extensionId === 'route-test')!.actions[0];
+      expect(tag).to.deep.equal({
+        id: 'tag', label: 'Tag </script><b>', svgIcon: icon, target: 'media', placements: ['mediaTile'],
+        when: {minRole: UserRoles.User},
+        action: {after: 'none', form: {customFields: [{id: 'note', label: 'Note', type: 'string'}]}}
+      } as UIActionDTO);
+    });
+
+    it('should inject the actions of the role into index.html, with every < escaped', async () => {
+      const forAdmin = await injected(agents[admin.name]);
+      expect(actionIds(forAdmin.configs)).to.include('for-admins');
+      expect(forAdmin.raw).to.not.contain('<');
+      expect(forAdmin.configs[0].actions[0].label).to.equal('Tag </script><b>');
+      expect(actionIds((await injected(agents[sharingGuest.name])).configs)).to.deep.equal(['for-guests', 'indicator']);
+      const anonymous = request.agent(server.Server);
+      expect((await injected(anonymous, '/login')).configs).to.deep.equal([]);
+    });
+
+    it('should log and skip invalid actions', async () => {
+      const invalid: [unknown, string][] = [
+        [null, 'not an object'],
+        [action('bad id'), 'id must be'],
+        [action('tag'), 'already exists'],
+        [action('no-label', {label: ' '}), 'label'],
+        [action('no-icon', {svgIcon: {} as UIAction['svgIcon']}), 'svgIcon'],
+        [action('bad-target', {target: 'directory' as 'media'}), 'target'],
+        [action('no-placements', {placements: []}), 'placements'],
+        [action('bad-placement', {placements: ['lightbox' as 'mediaTile']}), 'placements'],
+        [action('bad-visible', {alwaysVisible: 'yes' as unknown as boolean}), 'alwaysVisible'],
+        [action('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
+        [action('bad-media', {when: {media: 'image' as 'photo'}}), 'when.media'],
+        [action('bad-filter', {when: {metadata: [{field: 'rating', comparator: '>', value: 4} as never]}}), 'when.metadata'],
+        [action('no-handler', {action: {} as UIAction['action']}), 'handler'],
+        [action('bad-after', {action: {after: 'reload' as 'none', handler: () => undefined}}), 'after'],
+        [action('bad-fields', {action: {form: {fields: ['rating' as 'title']}, handler: () => undefined}}), 'form.fields'],
+        [action('bad-custom', {action: {form: {customFields: [{id: 'x', label: 'x', type: 'date' as 'string'}]}, handler: () => undefined}}), 'customFields'],
+        [action('same-custom', {
+          action: {
+            form: {customFields: [{id: 'x', label: 'x', type: 'string'}, {id: 'x', label: 'y', type: 'number'}]},
+            handler: () => undefined
+          }
+        }), 'unique'],
+      ];
+      for (const [a, message] of invalid) {
+        extErrors.length = 0;
+        ext.ui.addAction(a as UIAction);
+        expect(extErrors, message).to.have.lengthOf(1);
+        expect(extErrors[0], message).to.contain('Skipping action').and.to.contain(message);
+      }
+      expect(actionIds(await uiConfig(agents[admin.name]))).to.deep.equal(['tag', 'for-guests', 'for-admins', 'fail-on-accented', 'indicator']);
+      expect((await runAction(admin, 'bad-after', ['visible.jpg'])).status).to.equal(404);
+    });
+
+    it('should log that addMediaButton was removed', () => {
+      (ext.ui as unknown as { addMediaButton: (config: unknown, cb: unknown) => void })
+        .addMediaButton({name: 'old button', apiPath: '/old'}, () => undefined);
+      expect(extErrors).to.have.lengthOf(1);
+      expect(extErrors[0]).to.contain('addMediaButton was removed in 4.0, use addAction').and.to.contain('old button');
+    });
+  });
+
+  describe('session', () => {
+
+    it('should give the callback the session of the request', async () => {
+      const get = async (user: TestUser) => (await agents[user.name].get(url('/session?sort=%C3%A9'))).body.result;
+      const adminSession = await get(admin);
+      const restrictedSession = await get(restricted);
+      expect(adminSession).to.deep.include({name: 'test-admin', role: UserRoles.Admin, userName: 'test-admin', query: {sort: 'é'}});
+      expect(restrictedSession).to.deep.include({name: 'restricted', role: UserRoles.User});
+      // different projections, different keys
+      expect(restrictedSession.projectionKey).to.be.a('string').and.to.not.equal(adminSession.projectionKey);
+      expect((await get(sharingGuest)).role).to.equal(UserRoles.LimitedGuest);
+    });
+  });
+
+  describe('gallery.getMediaList', () => {
+
+    it('should return the media in the order of the paths', async () => {
+      const res = await post(admin, '/list', {paths: [ACCENTED, SHARED_DIR + '/shared.jpg', 'visible.jpg', 'secret.jpg']});
+      expect(res.body.result).to.deep.equal([ACCENTED, 'shared.jpg', 'visible.jpg', 'secret.jpg']);
+    });
+
+    it('should fail as a whole if one of the media is hidden or missing', async () => {
+      expect((await post(restricted, '/list', {paths: ['visible.jpg']})).body.result).to.deep.equal(['visible.jpg']);
+      expect((await post(restricted, '/list', {paths: ['visible.jpg', 'secret.jpg']})).status).to.equal(404);
+      expect((await post(sharingGuest, '/list', {paths: [SHARED_DIR + '/shared.jpg', 'visible.jpg']})).status).to.equal(404);
+      expect((await post(admin, '/list', {paths: ['visible.jpg', 'missing.jpg']})).status).to.equal(404);
+      expect((await post(admin, '/list', {paths: ['../visible.jpg']})).status).to.equal(404);
+    });
+
+    it('should take at most 1000 paths', async () => {
+      expect((await post(admin, '/list', {paths: new Array(1000).fill('visible.jpg')})).body.result).to.have.lengthOf(1000);
+      expect((await post(admin, '/list', {paths: new Array(1001).fill('visible.jpg')})).status).to.equal(400);
+    });
+  });
+
+  describe('gallery.getDirectory', () => {
+    const directory = async (user: TestUser, p: string): Promise<{ status: number, media: string[], directories: string[] }> => {
+      const res = await post(user, '/directory', {path: p});
+      return {status: res.status, ...(res.body.result ?? {})};
+    };
+
+    it('should list the directory as the user sees it', async () => {
+      const root = await directory(admin, '');
+      expect(root.media).to.include.members(['visible.jpg', 'secret.jpg', ACCENTED]);
+      expect(root.directories).to.have.members([HIDDEN_DIR, SHARED_DIR]);
+      expect((await directory(admin, HIDDEN_DIR)).media).to.deep.equal(['Portrait.jpg']);
+
+      const restrictedRoot = await directory(restricted, '.');
+      expect(restrictedRoot.media).to.include('visible.jpg').and.to.not.include('secret.jpg');
+      expect(restrictedRoot.directories).to.deep.equal([SHARED_DIR]);
+      expect((await directory(restricted, HIDDEN_DIR)).status).to.equal(404);
+    });
+
+    it('should list only the sharing for its guest', async () => {
+      expect((await directory(sharingGuest, SHARED_DIR)).media).to.deep.equal(['shared.jpg']);
+      // the app's own listing doesn't open the root for the guest either
+      expect((await directory(sharingGuest, '')).status).to.equal(404);
+      expect((await directory(sharingGuest, HIDDEN_DIR)).status).to.equal(404);
+    });
+
+    it('should answer 404 for a missing directory and anything outside the media folder', async () => {
+      for (const p of ['missing folder', '..', '../' + SHARED_DIR, SHARED_DIR + '/../..']) {
+        expect((await directory(admin, p)).status, p).to.equal(404);
+      }
+    });
+  });
+
+  describe('gallery.getPersons and getAlbums', () => {
+
+    it('should list the persons with their faces that the user may see', async () => {
+      const persons = async (user: TestUser): Promise<{ name: string, count: number }[]> =>
+        (await agents[user.name].get(url('/persons'))).body.result;
+      expect(await persons(admin)).to.deep.include.members([{name: 'Bambi', count: 1}, {name: 'Joe', count: 1}]);
+      expect((await persons(restricted)).map(p => p.name)).to.not.include.members(['Bambi']).and.to.not.include('Joe');
+      // below Faces.readAccessMinRole
+      expect((await agents[sharingGuest.name].get(url('/persons'))).status).to.equal(403);
+    });
+
+    it('should list the albums with the count and cover that the user may see', async () => {
+      const albums = async (user: TestUser): Promise<{ name: string, count: number, cover: string | null }[]> =>
+        (await agents[user.name].get(url('/albums'))).body.result;
+      expect(await albums(admin)).to.deep.include({name: HIDDEN_ALBUM, count: 1, cover: 'secret.jpg'});
+      // the album is listed, its photo is not counted or shown
+      expect(await albums(restricted)).to.deep.include({name: HIDDEN_ALBUM, count: 0, cover: null});
+      // below Album.readAccessMinRole
+      expect((await agents[sharingGuest.name].get(url('/albums'))).status).to.equal(403);
+    });
+  });
+
+  describe('media repository', () => {
+
+    it('should find only the media that the user may see', async () => {
+      const find = async (user: TestUser): Promise<string[]> => (await agents[user.name].get(url('/find'))).body.result;
+      expect(await find(admin)).to.include.members(['secret.jpg', 'Portrait.jpg', 'shared.jpg']);
+      expect(await find(restricted)).to.include('visible.jpg').and.to.not.include.members(['secret.jpg']);
+      expect(await find(restricted)).to.not.include('Portrait.jpg');
+      expect(await find(sharingGuest)).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should save the metadata and the persons of a media', async () => {
+      const conn = await SQLConnection.getConnection();
+      const personsOf = async (name: string): Promise<string[]> => (await conn.getRepository(PersonJunctionTable)
+        .createQueryBuilder('face').innerJoin('face.media', 'media').innerJoinAndSelect('face.person', 'person')
+        .where('media.name = :name', {name}).getMany()).map(f => f.person.name);
+      const tag = (caption: string, person: string) =>
+        post(restricted, '/tag', {media: ACCENTED, data: {customFields: {caption, person}}});
+
+      expect((await tag('First caption', 'Alice Smith')).status).to.equal(200);
+      let media = await conn.getRepository(MediaEntity).findOneByOrFail({name: ACCENTED});
+      expect(media.metadata.caption).to.equal('First caption');
+      expect(media.metadata.faces.map(f => f.name)).to.deep.equal(['Alice Smith']);
+      expect(await personsOf(ACCENTED)).to.deep.equal(['Alice Smith']);
+
+      expect((await tag('Second caption', 'Bob Jones')).status).to.equal(200);
+      media = await conn.getRepository(MediaEntity).findOneByOrFail({name: ACCENTED});
+      expect(media.metadata.caption).to.equal('Second caption');
+      expect(await personsOf(ACCENTED)).to.deep.equal(['Bob Jones']);
+      // search follows the persons
+      const search = async (person: string): Promise<unknown[]> => (await agents[admin.name].get(Config.Server.apiPath + '/search/' +
+        encodeURIComponent(JSON.stringify({type: SearchQueryTypes.person, value: person, matchType: TextSearchQueryMatchTypes.exact_match}))))
+        .body.result.searchResult.media ?? [];
+      expect(await search('Bob Jones')).to.have.lengthOf(1);
+      expect(await search('Alice Smith')).to.have.lengthOf(0);
+    });
+
+    it('should not save or delete a media that the user may not see', async () => {
+      const secretId = await mediaId('secret.jpg');
+      const res = await post(restricted, '/delete', {id: secretId});
+      expect(res.status).to.equal(404);
+      expect(await mediaId('secret.jpg')).to.equal(secretId);
+    });
+
+    it('should delete a media from the DB', async () => {
+      const res = await post(admin, '/delete', {id: await mediaId('to-delete.jpg')});
+      expect(res.body.result).to.equal('deleted');
+      const conn = await SQLConnection.getConnection();
+      expect(await conn.getRepository(MediaEntity).findOneBy({name: 'to-delete.jpg'})).to.equal(null);
+    });
+  });
+  describe('install', () => {
+    // the repository lists the extension, the download is the zip of the test
+    const offerExtension = (id: string, range: string): void => {
+      const em = ObjectManagers.getInstance().ExtensionManager;
+      em.repository.getExtensionList = async (): Promise<ExtensionListItem[]> =>
+        [{id, name: id, zipUrl: 'http://localhost:1/' + id + '.zip'}];
+      (em as unknown as { downloadFile: (url: string, out: string) => Promise<void> }).downloadFile = async (url, out) => {
+        const zip = new AdmZip();
+        zip.addFile(id + '/package.json', Buffer.from(JSON.stringify({name: id, engines: {pigallery2: range}})));
+        zip.addFile(id + '/server.js', Buffer.from('module.exports.init = async () => {};'));
+        zip.addFile(id + '/node_modules/', Buffer.alloc(0)); // no npm install
+        zip.writeZip(out);
+      };
+    };
+    const install = (id: string) => agents[admin.name].post(Config.Server.apiPath + '/extension/install').send({id});
+    const isLoaded = (id: string): boolean =>
+      Object.values(ObjectManagers.getInstance().ExtensionManager.extObjects).some(o => o.folder === id);
+    // saves the Extensions settings like the settings page does
+    const saveExtensionSettings = async (id: string, entry: Record<string, unknown>): Promise<void> => {
+      const settings = JSON.parse(JSON.stringify(ConfigClassBuilder.attachPrivateInterface(Config.Extensions).toJSON()));
+      Object.assign(settings.extensions[id], entry);
+      const res = await agents[admin.name].put(Config.Server.apiPath + '/settings').send({settings, settingsPath: 'Extensions'});
+      expect(res.body.error, 'saving the settings').to.equal(null);
+    };
+    const settingsOf = async (id: string): Promise<{ enabled: boolean, appVersionRange: string, appVersionMatches: boolean }> =>
+      (await agents[admin.name].get(Config.Server.apiPath + '/settings')).body.result.Extensions.extensions[id];
+
+    it('should install an extension for another app version, but not load it, and tell the admin', async () => {
+      const id = 'other-app-version';
+      offerExtension(id, '<1');
+
+      const res = await install(id);
+
+      expect(res.body.error).to.equal(null);
+      expect(res.body.result).to.deep.equal({
+        success: true,
+        appVersionMismatch: {range: '<1', appVersion: Config.Environment.appVersion}
+      });
+      expect(fs.existsSync(path.join(ProjectPath.ExtensionFolder, id, 'server.js'))).to.be.true;
+      expect(isLoaded(id)).to.be.false;
+      // the settings page shows why it is not loaded; it is not switched off
+      const settings = await settingsOf(id);
+      expect(settings).to.include({enabled: true, appVersionRange: '<1', appVersionMatches: false});
+
+      // turning on "Load on any app version" loads it on save, switching the extension off unloads it
+      await saveExtensionSettings(id, {ignoreAppVersion: true});
+      expect(isLoaded(id)).to.be.true;
+      await saveExtensionSettings(id, {enabled: false});
+      expect(isLoaded(id)).to.be.false;
+
+      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+    });
+
+    it('should install and load an extension for this app version without a warning', async () => {
+      const id = 'this-app-version';
+      offerExtension(id, '>=1.0.0-0');
+
+      const res = await install(id);
+
+      expect(res.body.result).to.deep.equal({success: true});
+      expect(isLoaded(id)).to.be.true;
+      expect(await settingsOf(id)).to.include({appVersionRange: '>=1.0.0-0', appVersionMatches: true});
+
+      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+    });
+  });
+});

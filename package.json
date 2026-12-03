@@ -1,6 +1,6 @@
 {
   "name": "pigallery2",
-  "version": "3.8.1-edge",
+  "version": "3.9.1-edge",
   "description": "This is a photo gallery optimised for running low resource servers (especially on raspberry pi)",
   "author": "Patrik J. Braun",
   "homepage": "https://github.com/bpatrik/pigallery2",
@@ -27,7 +27,7 @@
     "merge-new-translation": "gulp merge-new-translation",
     "generate-man": "gulp generate-man",
     "lint": "ng lint",
-    "start-e2e-server": "npm run e2e-server -- --Server-port=8080 --Media-folder=test/playwright/media",
+    "start-e2e-server": "npm run e2e-server -- --Server-port=8080 --Media-folder=test/playwright/media --Extensions-folder=test/playwright/fixtures/extensions",
     "e2e-server": "node ./test/folder-reset test/e2e && node ./src/backend/index --config-path=test/e2e/config.json --Database-dbFolder=test/e2e --Users.suppressDefUserWarn=true",
     "start-docs-e2e-server": "npm run e2e-server -- --Media-folder=demo/images --Media-tempFolder=demo/tmp/docs --Extensions-enabled=false",
     "build-extension-interface": "tsc -p extension/ext-interface.tsconfig.json && tsc -p extension/ext-enums.tsconfig.json && tsc -p extension/ext-index.tsconfig.json"
@@ -57,6 +57,7 @@
     "nodemailer": "10.3.1",
     "openid-client": "6.8.9",
     "reflect-metadata": "0.2.2",
+    "semver": "7.8.5",
     "sharp": "0.34.2",
     "tslib": "2.9.1",
     "typeconfig": "2.5.0",
@@ -98,6 +99,7 @@
     "@types/multer": "2.3.0",
     "@types/node": "26.6.6",
     "@types/node-geocoder": "4.2.6",
+    "@types/semver": "7.8.0",
     "@types/xml2js": "0.4.14",
     "@vitest/coverage-v8": "5.1.0",
     "angular-eslint": "22.6.0",

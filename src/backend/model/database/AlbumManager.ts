@@ -9,6 +9,7 @@ import {ProjectedAlbumCacheEntity} from './enitites/album/ProjectedAlbumCacheEnt
 import {ProjectionAwareManager} from './ProjectionAwareManager';
 import {NotificationManager} from '../NotifocationManager';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
+import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
 
 const LOG_TAG = '[AlbumManager]';
 
@@ -168,7 +169,7 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
           id: a.id,
           searchQuery: a.searchQuery,
           name: a.name,
-          error: String(e)
+          error: String(SearchQueryTooLargeException.fromDBError(e))
         });
       }
     }
