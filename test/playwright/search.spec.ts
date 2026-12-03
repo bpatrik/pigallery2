@@ -16,7 +16,7 @@ test.describe('Search', () => {
     await searchBar.fill('a and b');
     await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
     await expect(builderText).toHaveValue('a and b');
-    await page.locator('app-gallery-search-query-entry .btn-danger').last().click();
+    await page.locator('app-gallery-search-query-entry .delete-button').last().click();
     await expect(builderText).toHaveValue('a');
     await page.locator('modal-container .btn-close').click();
     await expect(searchBar).toHaveValue('a');
@@ -320,5 +320,34 @@ test.describe('Search', () => {
     await squirrel.click();
     await expectLightboxPhoto(page, 'IMG_5910.jpg');
     await expectNoHorizontalScroll(page, 'lightbox');
+  });
+
+  test('Search builder should look right', {tag: '@sanity'}, async ({page}) => {
+    await page.goto('/gallery/');
+    await page.locator('app-gallery-search .search-text')
+      .fill('rating>=3 and 2-of:(caption:sky position:Berkeley) and (keyword:Berkley or person:Alvin)');
+    await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
+    const body = page.locator('modal-container .modal-body');
+    await expect(body.locator('app-gallery-search-query-entry').first()).toBeVisible();
+
+    // every group (and, some of, or) is a box with its own add button
+    const groups = body.locator('.query-group');
+    await expect.soft(groups).toHaveCount(3);
+    await expect.soft(body.locator('.query-group > .add-button')).toHaveCount(3);
+    // the range shows both ends
+    await expect.soft(body.locator('.query-range input')).toHaveCount(2);
+    // the delete buttons are quiet (not filled red) and stay inside the dialog, on the first line of their row
+    const deleteButtons = body.locator('.delete-button');
+    await expect.soft(deleteButtons.first()).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const misplaced = await body.evaluate(b => {
+      const box = b.getBoundingClientRect();
+      return [...b.querySelectorAll('.delete-button')].filter(d => {
+        const button = d.getBoundingClientRect();
+        const row = d.parentElement!.getBoundingClientRect();
+        return button.right > box.right + 1 || button.top - row.top > 8;
+      }).length;
+    });
+    expect.soft(misplaced, 'delete buttons outside the dialog or below the first line of their row').toBe(0);
+    await expectNoHorizontalScroll(page, 'search builder');
   });
 });
