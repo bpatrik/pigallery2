@@ -18,6 +18,8 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - Extensions can declare the app versions they support (`"engines": {"pigallery2": ">=4.0.0-0 <5"}` in their `package.json`). The app doesn't load an extension on another version and says why in the log and in the extension's settings, where "Load on any app version" loads it anyway. An extension without a range loads as before. Switching an extension on or off in its settings now applies on save, without a restart [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - An extension that fails to start is logged and skipped, and the other extensions still load. Reloading, switching off or deleting an extension now removes everything it registered, also if its own clean up fails (its routes, buttons and messengers stayed before); its tables are no longer registered twice after a reload. An extension can no longer replace a messenger of the app or of another extension. Extensions can read the app version as `extension.apiVersion` [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - With "Loop Slideshow" on (the default), going back from the first photo of the lightbox now jumps to the last one too, with a loop icon like the one on the last photo
+- On desktop, the search field grows (animated) into the free space of the top bar while you type in it
+- The search suggestions also work in the middle of the search text: for the word before the cursor, also right after a `(`
 - An empty folder that allows uploads now says so and offers an Upload button (a folder that only holds its `.uploader.pg2conf` showed nothing before)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)
 - New `Server.Log.file` setting: PiGallery2 can also write its log to a file (ISO dates, no colours, rotated at 10 MB), e.g. for Fail2Ban on hosts without journald like Unraid [#519](https://github.com/bpatrik/pigallery2/issues/519)
@@ -25,6 +27,11 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines.
 
 ## Bug fixes
+- The search suggestions show up while typing on keyboards that send no key events (e.g. Samsung's), not only now and then
+- Taking a suggestion with the right arrow puts the cursor after it and scrolls a long search text there
+- The insert arrow of a search suggestion only fills it in, without searching; Escape closes the suggestions; a suggestion picked with the arrow keys stays picked when more suggestions arrive from the server
+- The search suggestions follow the dark mode, and the grey inline hint no longer shows mixed-up text while you pick a suggestion
+- Enter in an empty search bar no longer lists every photo, and the search bar clears when you go back to a folder
 - The face counts of the persons are updated after an extension button deletes or edits a photo (a person who lost their last face there stayed listed with the old count)
 - A search or album that is too large for the database (mostly a "some of" query with many items and a high minimum) now says so and how to make it smaller, instead of "Unknown server error"
 - The login page and the password page of a sharing use the standard autofill field names (`username`, `current-password`), so password managers fill both the user name and the password instead of the user name only [#1429](https://github.com/bpatrik/pigallery2/issues/1429)

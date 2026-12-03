@@ -61,7 +61,10 @@ export class GallerySearchComponent implements OnDestroy {
     }));
 
     this.subscription = this.route.params.subscribe((params: Params): void => {
+      // the gallery and the search share this component: a folder clears the text of the last search
       if (!params[QueryParams.gallery.search.query]) {
+        this.searchQueryDTO.set({type: SearchQueryTypes.any_text, value: ''} as TextSearch);
+        this.rawSearchText.set('');
         return;
       }
       const searchQuery: string = params[QueryParams.gallery.search.query];
@@ -134,6 +137,10 @@ export class GallerySearchComponent implements OnDestroy {
   }
 
   Search(): void {
+    // an empty search would list every photo
+    if (this.rawSearchText().trim() === '') {
+      return;
+    }
     this.router
       .navigate(['/search', this.HTMLSearchQuery])
       .catch(console.error);
