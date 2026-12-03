@@ -6,14 +6,34 @@
   line-height: 0;
 }
 
+/* on desktop the field grows to the left while it is in use;
+   it stays wide while the autocomplete list is open, so a click on an item
+   (which takes the focus from the input first) still lands on that item */
 @media screen and ( min-width: 1200px) {
   .search-field {
-    max-width: 400px;
+    max-width: 320px;
+    transition: max-width 0.25s ease;
+  }
+
+  .navbar-form:focus-within .search-field,
+  .search-field:has(.autocomplete-list) {
+    max-width: 800px;
   }
 }
 
 @media screen and ( min-width: 1400px) {
   .search-field {
-    max-width: 500px;
+    max-width: 400px;
+  }
+
+  .navbar-form:focus-within .search-field,
+  .search-field:has(.autocomplete-list) {
+    max-width: 900px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-field {
+    transition: none;
   }
 }

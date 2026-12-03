@@ -2,7 +2,7 @@
   position: absolute;
   left: 0;
   top: 34px;
-  background-color: white;
+  background-color: var(--bs-body-bg);
   width: 100%;
   border: var(--popover-border);
   border-bottom-left-radius: 4px;
@@ -41,7 +41,7 @@
 }
 
 .autocomplete-item {
-  color: #333;
+  color: var(--bs-body-color);
   padding: 0 20px;
   line-height: 1.42857143;
   font-weight: 400;

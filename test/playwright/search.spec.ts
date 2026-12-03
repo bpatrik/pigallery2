@@ -62,6 +62,96 @@ test.describe('Search', () => {
     await expect(autocomplete).toHaveCount(0);
   });
 
+  // some phone keyboards (e.g. Samsung's) only send input events, or their keyup comes before the text changes
+  test('Search should suggest while a keyboard types without key events', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    const suggestions = page.waitForResponse(res => new URL(res.url()).pathname.startsWith('/pgapi/autocomplete/'));
+    // fill() sends one input event and no keydown or keyup
+    await searchBar.fill('Berk');
+    await expectApiOk(await suggestions, 'the autocomplete');
+    await expect(page.locator('app-gallery-search .autocomplete-list').getByRole('option').filter({hasText: 'Berkley'}).first()).toBeVisible();
+  });
+
+  test('Search should show the end of the text after the right arrow takes a suggestion', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    // longer than the search bar
+    await searchBar.fill('a and b and c and d and e and f and g and h and i and j and k and l and m and n and o and p and q and ');
+    const suggestions = page.waitForResponse(res => new URL(res.url()).pathname.startsWith('/pgapi/autocomplete/'));
+    await searchBar.pressSequentially('Berk');
+    await expectApiOk(await suggestions, 'the autocomplete');
+    await expect(page.locator('app-gallery-search .autocomplete-list').getByRole('option').first()).toBeVisible();
+
+    // picks the first suggestion and takes it
+    await searchBar.press('ArrowDown');
+    await searchBar.press('ArrowRight');
+    await expect(searchBar).toHaveValue(/ and [a-z]+:"Berke?ley"$/);
+    // the cursor is at the end of the taken suggestion, and the field scrolled there
+    await expect.poll(() => searchBar.evaluate((el: HTMLInputElement) => ({
+      cursorAtEnd: el.selectionStart === el.value.length,
+      scrolledToEnd: el.scrollLeft + el.clientWidth >= el.scrollWidth - 1,
+    }))).toEqual({cursorAtEnd: true, scrolledToEnd: true});
+  });
+
+  test('Search should suggest for a word typed in the middle of the text', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    await searchBar.fill('(  and big_ben)');
+    // right after the bracket
+    await searchBar.evaluate((el: HTMLInputElement) => el.setSelectionRange(1, 1));
+    const suggestions = page.waitForResponse(res => new URL(res.url()).pathname.startsWith('/pgapi/autocomplete/'));
+    await searchBar.pressSequentially('Berk');
+    await expectApiOk(await suggestions, 'the autocomplete');
+    await expect(page.locator('app-gallery-search .autocomplete-list').getByRole('option').first()).toBeVisible();
+
+    await searchBar.press('ArrowDown');
+    await searchBar.press('ArrowRight');
+    await expect(searchBar).toHaveValue(/^\([a-z]+:"Berke?ley" {2}and big_ben\)$/);
+    // the cursor is right after the taken suggestion
+    expect(await searchBar.evaluate((el: HTMLInputElement) => el.value.substring(0, el.selectionStart ?? 0))).toMatch(/"$/);
+  });
+
+  test('Search should only fill in a suggestion with its insert arrow', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    const suggestions = page.waitForResponse(res => new URL(res.url()).pathname.startsWith('/pgapi/autocomplete/'));
+    await searchBar.pressSequentially('Berk');
+    await expectApiOk(await suggestions, 'the autocomplete');
+    const berkley = page.locator('app-gallery-search .autocomplete-list').getByRole('option').filter({hasText: 'Berkley'}).first();
+    // the arrow shows on the hovered suggestion
+    await berkley.hover();
+    await berkley.getByTitle('Insert').click();
+
+    await expect(searchBar).toHaveValue(/Berkley/);
+    await expect(page).toHaveURL(/\/gallery\/?$/);
+  });
+
+  test('Search should do nothing on Enter in an empty search bar', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    await searchBar.fill('   ');
+    await searchBar.press('Enter');
+    await page.locator('app-gallery-search button[type="submit"]').click();
+
+    // the folder stays open
+    await expect(page.locator('app-gallery-directory').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/gallery\/?$/);
+  });
+
+  test('Search bar should clear when the gallery leaves the search', async ({page}) => {
+    await page.goto('/search/big_ben');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    await expect(searchBar).toHaveValue('big_ben');
+
+    await page.locator('.navbar .nav-link').filter({hasText: 'Gallery'}).click();
+    await expect(page).toHaveURL(/\/gallery\/?$/);
+    await expect(searchBar).toHaveValue('');
+
+    await page.goBack();
+    await expect(searchBar).toHaveValue('big_ben');
+  });
+
   test('Search dialog should search on Enter and close', async ({page}) => {
     await page.goto('/gallery/');
     await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
