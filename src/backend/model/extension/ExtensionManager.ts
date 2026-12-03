@@ -102,9 +102,7 @@ export class ExtensionManager implements IObjectManager {
   }
 
   public async cleanUp() {
-    if (!Config.Extensions.enabled) {
-      return;
-    }
+    // no check of Extensions.enabled: the extensions may have been switched off since they loaded
     this.initEvents(); // reset events
     await this.cleanUpExtensions();
     if (ExtensionManager.active === this) {
@@ -437,7 +435,13 @@ export class ExtensionManager implements IObjectManager {
       Logger.debug(LOG_TAG, 'Running init on extension: ' + folderName);
       const extObj = this.createUniqueExtensionObject(extName, folderName);
       this.serverModules.set(extObj, ext);
-      await ext.init(extObj);
+      try {
+        await ext.init(extObj);
+      } catch (err) {
+        // undo what it registered so far; its cleanUp may stop what it started itself
+        await this.cleanUpSingleExtension(extObj.extensionId);
+        throw new Error(`Extension "${folderName}" failed to start: ${String(err)}`, {cause: err});
+      }
     }
   }
 
@@ -472,7 +476,12 @@ export class ExtensionManager implements IObjectManager {
    */
   private async initExtensions() {
     for (const prop of Config.Extensions.extensions.keys()) {
-      await this.initSingleExtension(prop);
+      try {
+        await this.initSingleExtension(prop);
+      } catch (err) {
+        // one broken extension must not stop the app or the other extensions
+        Logger.error(LOG_TAG, `Skipping extension "${prop}":`, err);
+      }
     }
 
     if (Config.Extensions.cleanUpUnusedTables) {
@@ -490,14 +499,11 @@ export class ExtensionManager implements IObjectManager {
 
     // the module that ran init, even if server.js changed since
     const ext = this.serverModules.get(extObj);
-    if (typeof ext?.cleanUp === 'function') {
-      Logger.debug(LOG_TAG, 'Running cleanUp on extension: ' + extObj.extensionName);
-      await ext.cleanUp(extObj);
-    }
-    extObj.messengers.cleanUp();
-    extObj.removeEventHandlers();
+    Logger.debug(LOG_TAG, 'Cleaning up extension: ' + extObj.extensionName);
+    // runs the extension's cleanUp, then undoes what it registered, also if its cleanUp fails (logged, not thrown)
+    await extObj.resources.cleanUp(ext && typeof ext.cleanUp === 'function' ? () => ext.cleanUp!(extObj) : undefined);
 
-    // Remove from extObjects
+    // its routes and UI actions go away with the object
     delete this.extObjects[uniqueExtensionId];
   }
 

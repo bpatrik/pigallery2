@@ -10,6 +10,8 @@ import {ExtensionConfig} from './ExtensionConfig';
 import {UIExtension} from './UIExtension';
 import {ExtensionEventsTracker} from './ExtensionEvent';
 import {ExtensionGallery} from './ExtensionGallery';
+import {ExtensionResourceTracker} from './ExtensionResourceTracker';
+import {Config} from '../../../common/config/private/Config';
 
 export class ExtensionObject<C> implements IExtensionObject<C> {
 
@@ -22,12 +24,17 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
   public readonly RESTApi;
   public readonly messengers;
   public readonly ui;
+  public readonly apiVersion: string;
   public readonly gallery = new ExtensionGallery();
   /** The REST API routes of this extension. They go away with this object on clean up. */
   public readonly router = express.Router();
   /** The routes of the UI actions. They come before {@link router}, so the extension's own routes can't shadow them. */
   public readonly uiRouter = express.Router();
-  private readonly eventsTracker: ExtensionEventsTracker;
+  /**
+   * Undoes what the extension registered, see ExtensionManager.cleanUpSingleExtension.
+   * The routers and UI actions above need no undo: they go away with this object.
+   */
+  public readonly resources: ExtensionResourceTracker;
 
   /**
    * @param extensionId - Unique ID used internally to track this extension instance (may have _1, _2 suffix if name collision occurs)
@@ -35,26 +42,22 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
    * @param folder - Folder name where the extension is stored (also used as config key in Config.Extensions.extensions)
    * @param events - Extension events for hooking into gallery functionality
    */
-  /** Removes the event handlers this extension added. */
-  public removeEventHandlers(): void {
-    this.eventsTracker.removeHandlers();
-  }
-
   constructor(public readonly extensionId: string,
               public readonly extensionName: string,
               public readonly folder: string,
               events: IExtensionEvents) {
     const logger = createLoggerWrapper(`[Extension][${extensionId}]`);
+    this.resources = new ExtensionResourceTracker(logger);
     this._app = new ExtensionApp();
     this.config = new ExtensionConfig<C>(folder);
-    this.db = new ExtensionDB(logger);
+    this.db = new ExtensionDB(logger, this.resources);
     this.paths = ProjectPath;
     this.Logger = logger;
-    this.eventsTracker = new ExtensionEventsTracker(events);
-    this.events = this.eventsTracker.events;
+    this.events = new ExtensionEventsTracker(events, this.resources).events;
     this.RESTApi = new ExpressRouterWrapper(this.router, extensionId, logger);
-    this.messengers = new ExtensionMessengerHandler(logger);
+    this.messengers = new ExtensionMessengerHandler(logger, this.resources);
     this.ui = new UIExtension(this);
+    this.apiVersion = Config.Environment.appVersion ?? '';
   }
 
 }

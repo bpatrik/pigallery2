@@ -78,6 +78,18 @@ export class SQLConnection {
     await (await this.getConnection()).synchronize();
   }
 
+  /**
+   * Forgets the entity classes (e.g. of an extension that was cleaned up). Their tables stay; the open connection
+   * keeps them until it is closed or entries are added.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  public static removeEntries(tables: Function[]): void {
+    if (!tables?.length) {
+      return;
+    }
+    this.entries = this.entries.filter(e => !tables.includes(e));
+  }
+
   public static async getConnection(): Promise<DataSource> {
     if (this.connection == null) {
       const options = this.getDriver(Config.Database);

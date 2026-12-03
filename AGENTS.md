@@ -179,6 +179,10 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
 
 ## Architecture notes
 
+- **Extension clean up**: the app undoes everything an extension registers through its extension object
+  (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
+  changes through `_app`) is the extension author's job in `cleanUp`.
+
 - **Projection-aware caching**: directory/album/person/search results are cached per user projection
   (allow/deny lists + sharing context) via `ProjectedCacheManager` and `Projected*CacheEntity`.
   `SessionContext` carries the projection and its `projectionKey` hash. Changes that affect what a user may see must keep these caches correct.

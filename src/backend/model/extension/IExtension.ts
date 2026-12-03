@@ -373,6 +373,14 @@ export interface IExtensionObject<C = void> {
   extensionName: string,
 
   /**
+   * The version of the extension API the app offers. It is the app version (e.g. `4.1.0` or `4.1.0-edge`):
+   * the extension API is versioned with the app, and `engines.pigallery2` of the package.json is checked against it.
+   * Use it for features newer than the lowest version of that range, e.g. `semver.gte(extension.apiVersion, '4.1.0-0')`.
+   * Don't send it to the browser: only admins may learn the app version (it tells which known bugs a server has).
+   */
+  apiVersion: string,
+
+  /**
    * Inner functionality of the app.
    * DANGEROUS: no projection or media access checks, see {@link IExtensionApp}.
    * If you want to go deeper than the standard exposed APIs, you can try doing so here.
