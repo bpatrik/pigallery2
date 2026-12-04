@@ -36,6 +36,8 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - Enter in an empty search bar no longer lists every photo, and the search bar clears when you go back to a folder
 - A search that starts with a group in brackets and ends with another one (e.g. `(keyword:a or keyword:b) and 2-of:(caption:c position:d)`) is understood as written; the brackets got mixed up before, which changed the grouping and cut off the last letter
 - The face counts of the persons are updated after an extension button deletes or edits a photo (a person who lost their last face there stayed listed with the old count)
+- The frame rate of videos is saved in the DB, so the info panel of the lightbox shows it ("fps"). The DB is rebuilt on the first start after the update (users are kept)
+- The Top Pick job shows the settings of the messengers that extensions add (e.g. the text of the sample extension's messenger); it only knew the messengers that existed when the app started [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - A search or album that is too large for the database (mostly a "some of" query with many items and a high minimum) now says so and how to make it smaller, instead of "Unknown server error"
 - The login page and the password page of a sharing use the standard autofill field names (`username`, `current-password`), so password managers fill both the user name and the password instead of the user name only [#1429](https://github.com/bpatrik/pigallery2/issues/1429)
 - The info bar of a grid photo no longer leaves a line of the photo visible below it at some zoom levels

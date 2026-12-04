@@ -161,6 +161,13 @@ export class MediaMetadataEntity implements MediaMetadata {
   @Column('int', {unsigned: true})
   duration!: number;
 
+  /**
+   * Only videos have it, like bitRate and duration. Declared here: the media table only gets the columns of this class,
+   * a column that only VideoMetadataEntity declares is not saved.
+   */
+  @Column('int', {unsigned: true})
+  fps!: number | null;
+
   @Column({type: 'text', nullable: true})
   contentIdentifier!: string;
 }

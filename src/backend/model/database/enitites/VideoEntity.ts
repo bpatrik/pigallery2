@@ -2,24 +2,13 @@ import {ChildEntity, Column} from 'typeorm';
 import {MediaEntity, MediaMetadataEntity} from './MediaEntity';
 import {VideoDTO, VideoMetadata,} from '../../../../common/entities/VideoDTO';
 
+/**
+ * No columns of its own: photos and videos share the media table, which only gets the columns of MediaMetadataEntity.
+ * The video columns (bitRate, duration, fps) are declared there.
+ */
 export class VideoMetadataEntity
     extends MediaMetadataEntity
     implements VideoMetadata {
-  @Column('int')
-  override bitRate!: number | null;
-
-  @Column('bigint', {
-    unsigned: true,
-    nullable: true,
-    transformer: {
-      from: (v: string) => parseInt(v, 10) || null,
-      to: (v: unknown) => v,
-    },
-  })
-  override duration!: number;
-
-  @Column('int')
-  fps!: number | null;
 }
 
 @ChildEntity()
