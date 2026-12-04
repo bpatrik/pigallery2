@@ -54,7 +54,7 @@ module.exports.init = async (extension) => {
 };
 ```
 
-Restart the app (or press **Reload** next to the extension on the admin page). Every photo and video now has a button
+Restart the app (or press the reload button, ↻, next to the extension on the admin page). Every photo and video now has a button
 when you hover it. Clicking it opens a popup with a *Your name* field, and **Execute** runs the handler on the server.
 That's a complete extension: no build step, no `package.json`, no route or permission code.
 
@@ -96,7 +96,7 @@ Declare the app versions your extension supports in its `package.json`, as a [se
   and can turn on "Load on any app version" to load it anyway (it loads when the settings are saved).
 - Prerelease builds (e.g. `4.1.0-edge`, `4.0.0-rc`) match like any other version. Start the range with `-0`
   (`>=4.0.0-0`), so the prereleases of the first version (e.g. `4.0.0-edge`) match too.
-- Without a range, the app loads the extension and logs a warning. An invalid range counts as not matching.
+- Without a range, the app loads the extension and logs that it declares none. An invalid range counts as not matching.
 - `extension.apiVersion` is the app version the extension runs on (e.g. `4.1.0-edge`): the extension API is versioned
   with the app. Use it for a feature newer than the lowest version of your range, e.g.
   `if (semver.gte(extension.apiVersion, '4.1.0-0')) { ... }`. Don't send it to the browser: only admins may learn the app version.
@@ -118,7 +118,10 @@ You compile `server.ts` to `server.js` yourself (`npx tsc`): the app does not do
 
 ### Imports
 
-Node resolves packages from the app's folder, not from your extension's folder. So:
+Node looks for a package in the `node_modules` folder of your extension, then in those of every folder above it.
+The app's packages are found because the extensions folder is inside the app's folder (the default `extensions`, and
+`/app/data/config/extensions` in Docker): an extensions folder outside of it breaks every import of an app package.
+That includes `tslib`, which TypeScript's `importHelpers` option imports. So:
 
 - **Packages of the app** (e.g. `typeorm`, `express`): import them as usual.
 - **Your own packages, and the kit**: import them with a relative `./node_modules/` path.
@@ -359,7 +362,7 @@ import {ConfigProperty} from 'typeconfig/src/decorators/property/ConfigPropoerty
 
 @SubConfigClass({softReadonly: true})
 export class MyConfig {
-  @ConfigProperty({type: 'number', tags: {name: 'Favourite number'}, description: 'Just a number.'})
+  @ConfigProperty({type: 'integer', tags: {name: 'Favourite number'}, description: 'Just a number.'})
   favouriteNumber: number = 42;
 }
 
@@ -369,7 +372,7 @@ export const initConfig = (extension: { setConfigTemplate: (cfg: typeof MyConfig
 ```
 
 The settings show up on the admin page under the extension. `extension.config.getConfig().favouriteNumber` returns the
-current value; if you only read a setting in `init`, a change takes effect after a **Reload**.
+current value; if you only read a setting in `init`, a change takes effect after a reload of the extension.
 
 ## Other APIs
 
@@ -382,9 +385,10 @@ current value; if you only read a setting in `init`, a change takes effect after
 
 ## Development tips
 
-- **Edit loop:** compile, then press **Reload** next to the extension on the admin page (or restart the app).
+- **Edit loop:** compile, then press the reload button (↻) next to the extension on the admin page (or restart the app).
   Run the app against a throwaway config and DB while developing, so your real gallery isn't touched:
-  `node ./src/backend/index --config-path=/tmp/pg/config.json --Database-dbFolder=/tmp/pg --Extensions-folder=<your folder>`.
+  `node ./src/backend/index --config-path=/tmp/pg/config.json --Database-dbFolder=/tmp/pg`, with your extension
+  in the app's `extensions` folder (see [Imports](#imports) for why it must stay inside the app's folder).
 - **Logs:** everything the app skipped (an invalid action, a route with a bad path) is in the server log, with the reason.
 - **Errors in the browser:** only an `ExtensionError` message reaches the user. Log the details on the server.
 - **Examples:** the [sample extension](https://github.com/bpatrik/pigallery2-sample-extension) (TypeScript, every API),

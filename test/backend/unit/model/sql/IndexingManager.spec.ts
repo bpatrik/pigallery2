@@ -23,6 +23,7 @@ import {DiskManager} from '../../../../../src/backend/model/fileaccess/DiskManag
 import {SessionContext} from '../../../../../src/backend/model/SessionContext';
 import {DirectoryEntity} from '../../../../../src/backend/model/database/enitites/DirectoryEntity';
 import {MediaEntity} from '../../../../../src/backend/model/database/enitites/MediaEntity';
+import {VideoEntity} from '../../../../../src/backend/model/database/enitites/VideoEntity';
 import {FileEntity} from '../../../../../src/backend/model/database/enitites/FileEntity';
 import {PersonJunctionTable} from '../../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
 import {PersonEntry} from '../../../../../src/backend/model/database/enitites/person/PersonEntry';
@@ -518,6 +519,20 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     removeIds(selected);
     expect(Utils.clone(Utils.removeNullOrEmptyObj(selected)))
       .to.deep.equalInAnyOrder(Utils.removeNullOrEmptyObj(indexifyReturn(parent)));
+  });
+
+  it('should save the fps of a video', async () => {
+    const im = new IndexingManagerTest();
+    const parent = TestHelper.getRandomizedDirectoryEntry();
+    const video = TestHelper.getVideoEntry(parent);
+    video.metadata.fps = 30;
+
+    DirectoryDTOUtils.removeReferences(parent);
+    await im.saveToDB(Utils.clone(parent) as ParentDirectoryDTO);
+
+    const conn = await SQLConnection.getConnection();
+    const saved = await conn.getRepository(VideoEntity).findOneByOrFail({name: video.name});
+    expect(saved.metadata.fps).to.equal(30);
   });
 
   it('should skip meta files', async () => {
