@@ -30,13 +30,13 @@ export class CameraMetadataEntity implements CameraMetadata {
   }))
   make!: string;
 
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   fStop!: number;
 
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   exposure!: number;
 
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   focalLength!: number;
 
   @Column('text', {nullable: true})
@@ -44,9 +44,9 @@ export class CameraMetadataEntity implements CameraMetadata {
 }
 
 export class GPSMetadataEntity implements GPSMetadata {
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   latitude!: number;
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   longitude!: number;
 }
 

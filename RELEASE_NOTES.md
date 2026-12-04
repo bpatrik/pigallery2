@@ -32,6 +32,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 ## Bug fixes
 - Reindexing clears what was removed from a photo or video (or its sidecar file): its caption, title, keywords, rating, faces, camera and GPS data, place and time zone stayed in the gallery and in searches before
 - Reindexing a folder no longer writes every photo and video of it to the DB again, only the changed ones (less disk writing on a Raspberry Pi and SD cards)
+- MySQL/MariaDB keep the GPS coordinates and the camera data (f-stop, exposure, focal length) exactly; they were rounded to 6 digits, which moved a photo on the map by up to about 10 m. The DB is rebuilt on the first start after the update (users are kept)
 - The search suggestions show up while typing on keyboards that send no key events (e.g. Samsung's), not only now and then
 - Taking a suggestion with the right arrow puts the cursor after it and scrolls a long search text there
 - The insert arrow of a search suggestion only fills it in, without searching; Escape closes the suggestions; a suggestion picked with the arrow keys stays picked when more suggestions arrive from the server

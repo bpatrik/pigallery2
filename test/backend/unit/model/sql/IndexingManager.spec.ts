@@ -24,6 +24,7 @@ import {SessionContext} from '../../../../../src/backend/model/SessionContext';
 import {DirectoryEntity} from '../../../../../src/backend/model/database/enitites/DirectoryEntity';
 import {MediaEntity} from '../../../../../src/backend/model/database/enitites/MediaEntity';
 import {VideoEntity} from '../../../../../src/backend/model/database/enitites/VideoEntity';
+import {PhotoEntity} from '../../../../../src/backend/model/database/enitites/PhotoEntity';
 import {FileEntity} from '../../../../../src/backend/model/database/enitites/FileEntity';
 import {PersonJunctionTable} from '../../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
 import {PersonEntry} from '../../../../../src/backend/model/database/enitites/person/PersonEntry';
@@ -533,6 +534,25 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     const conn = await SQLConnection.getConnection();
     const saved = await conn.getRepository(VideoEntity).findOneByOrFail({name: video.name});
     expect(saved.metadata.fps).to.equal(30);
+  });
+
+  it('should save the GPS and camera numbers without rounding', async () => {
+    const im = new IndexingManagerTest();
+    const parent = TestHelper.getRandomizedDirectoryEntry();
+    const photo = TestHelper.getPhotoEntry(parent);
+    // what MetadataLoader gives: GPS rounded to 6 decimals, an exposure of 1/8000 s
+    photo.metadata.positionData!.GPSData = {latitude: 37.871093, longitude: -122.25678};
+    photo.metadata.cameraData = {...photo.metadata.cameraData, fStop: 1.8, exposure: 1 / 8000, focalLength: 4.15};
+
+    DirectoryDTOUtils.removeReferences(parent);
+    await im.saveToDB(Utils.clone(parent) as ParentDirectoryDTO);
+
+    const conn = await SQLConnection.getConnection();
+    const saved = await conn.getRepository(PhotoEntity).findOneByOrFail({name: photo.name});
+    expect(saved.metadata.positionData.GPSData).to.deep.equal({latitude: 37.871093, longitude: -122.25678});
+    expect(saved.metadata.cameraData.fStop).to.equal(1.8);
+    expect(saved.metadata.cameraData.exposure).to.equal(1 / 8000);
+    expect(saved.metadata.cameraData.focalLength).to.equal(4.15);
   });
 
   it('should skip meta files', async () => {
