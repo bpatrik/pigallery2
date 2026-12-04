@@ -73,6 +73,13 @@ export class PositionMetaDataEntity implements PositionMetaData {
   city!: string;
 }
 
+/**
+ * The metadata columns of both photos and videos.
+ * Photos and videos share one table (single-table inheritance of MediaEntity), and TypeORM only creates the columns of the
+ * embedded class the parent entity declares: a child entity that overrides `metadata` with a subclass
+ * (see PhotoMetadataEntity, VideoMetadataEntity) gets no extra columns. So every column, also the ones only one media type
+ * fills, is declared here, and stays empty for the other type.
+ */
 export class MediaMetadataEntity implements MediaMetadata {
   @Column('text')
   caption?: string;
@@ -155,25 +162,27 @@ export class MediaMetadataEntity implements MediaMetadata {
   })
   personsLength!: number;
 
-
+  // video only columns, empty for photos (see the class comment)
   @Column('int', {unsigned: true})
   bitRate!: number | null;
 
   @Column('int', {unsigned: true})
   duration!: number;
 
-  /**
-   * Only videos have it, like bitRate and duration. Declared here: the media table only gets the columns of this class,
-   * a column that only VideoMetadataEntity declares is not saved.
-   */
   @Column('int', {unsigned: true})
   fps!: number | null;
 
+  /**
+   * Apple live photo id: both the photo and its video have it, so they can be paired.
+   */
   @Column({type: 'text', nullable: true})
   contentIdentifier!: string;
 }
 
-// TODO: fix inheritance once its working in typeorm
+/**
+ * Photos and videos in one table, told apart by the `type` column (PhotoEntity, VideoEntity).
+ * All metadata columns live in MediaMetadataEntity, see why there.
+ */
 @Entity()
 @Unique(['name', 'directory'])
 @TableInheritance({column: {type: 'varchar', name: 'type', length: 16}})
