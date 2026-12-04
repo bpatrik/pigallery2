@@ -99,8 +99,9 @@ export class MediaMetadataEntity implements MediaMetadata {
 
   @Column('smallint', {
     transformer: {
-      from: (v: number) => Utils.getOffsetString(v), //from database repr. as smallint (minutes) to string (+/-HH:MM)
-      to: (v: string | undefined) => Utils.getOffsetMinutes(v), //from entiry repr. as string (+/-HH:MM) to smallint (minutes)
+      from: (v: number | null) => v == null ? undefined : Utils.getOffsetString(v), //from database repr. as smallint (minutes) to string (+/-HH:MM); no offset stays undefined, not +00:00
+      // from entity repr. as string (+/-HH:MM) to smallint (minutes); null, not undefined, so reindexing clears a removed offset
+      to: (v: string | undefined | null) => Utils.getOffsetMinutes(v ?? undefined) ?? null,
     },
   })
   creationDateOffset?: string;

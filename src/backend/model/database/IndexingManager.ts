@@ -430,6 +430,9 @@ export class IndexingManager {
         (media[i].metadata as PhotoMetadataEntity).persons = [
           ...new Set(faces.map((f) => f.name)),
         ];
+      } else {
+        // the persons are not loaded with the media, so withRemovedAsNull() can't clear them
+        (media[i].metadata as PhotoMetadataEntity).persons = null!;
       }
       (media[i].metadata as PhotoMetadataEntity).personsLength = (media[i].metadata as PhotoMetadataEntity)?.persons?.length || 0;
 
@@ -444,9 +447,10 @@ export class IndexingManager {
         ).push(mediaItem);
       } else {
         // Media already in the DB, only needs to be updated
-        delete (mediaItem.metadata as PhotoMetadata).faces;
-        if (!Utils.equalsFilter(mediaItem.metadata, media[i].metadata)) {
-          mediaItem.metadata = media[i].metadata;
+        const metadata = IndexingManager.withRemovedAsNull(mediaItem.metadata, media[i].metadata);
+        // persons and personsLength are not loaded with the media; they only change with the faces
+        if (!Utils.equalsFilter(mediaItem.metadata, metadata, ['persons', 'personsLength'])) {
+          mediaItem.metadata = metadata;
           (MediaDTOUtils.isPhoto(mediaItem)
               ? mediaChange.saveP
               : mediaChange.saveV
@@ -501,6 +505,27 @@ export class IndexingManager {
         pr();
       }
     }
+  }
+
+  /**
+   * The scanned metadata, with null for every value that the DB has but the file no longer has.
+   * TypeORM leaves a column unchanged when its value is undefined, so e.g. a caption removed from the file would stay.
+   */
+  private static withRemovedAsNull<T extends object>(saved: T, scanned: T): T {
+    const ret = {...scanned} as Record<string, unknown>;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        // embedded entities (size, cameraData, positionData, GPSData)
+        ret[key] = IndexingManager.withRemovedAsNull(value, ret[key] ?? {});
+      } else if (ret[key] === undefined) {
+        if (value == null) {
+          delete ret[key]; // empty in the DB too: nothing to change
+        } else {
+          ret[key] = null;
+        }
+      }
+    }
+    return ret as T;
   }
 
   private async saveChunk<T extends ObjectLiteral>(

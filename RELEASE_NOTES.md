@@ -17,6 +17,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 ## Further changes
 - Extensions can declare the app versions they support (`"engines": {"pigallery2": ">=4.0.0-0 <5"}` in their `package.json`). The app doesn't load an extension on another version and says why in the log and in the extension's settings, where "Load on any app version" loads it anyway. An extension without a range loads as before. Switching an extension on or off in its settings now applies on save, without a restart [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - An extension that fails to start is logged and skipped, and the other extensions still load. Reloading, switching off or deleting an extension now removes everything it registered, also if its own clean up fails (its routes, buttons and messengers stayed before); its tables are no longer registered twice after a reload. An extension can no longer replace a messenger of the app or of another extension. Extensions can read the app version as `extension.apiVersion` [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
+- The creation date in the form of an extension action is a date and time picker, in the time zone of the photo; correcting the time zone in the same form keeps the time the photo shows
 - With "Loop Slideshow" on (the default), going back from the first photo of the lightbox now jumps to the last one too, with a loop icon like the one on the last photo
 - On desktop, the search field grows (animated) into the free space of the top bar while you type in it
 - The search suggestions also work in the middle of the search text: for the word before the cursor, also right after a `(`
@@ -29,6 +30,8 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines.
 
 ## Bug fixes
+- Reindexing clears what was removed from a photo or video (or its sidecar file): its caption, title, keywords, rating, faces, camera and GPS data, place and time zone stayed in the gallery and in searches before
+- Reindexing a folder no longer writes every photo and video of it to the DB again, only the changed ones (less disk writing on a Raspberry Pi and SD cards)
 - The search suggestions show up while typing on keyboards that send no key events (e.g. Samsung's), not only now and then
 - Taking a suggestion with the right arrow puts the cursor after it and scrolls a long search text there
 - The insert arrow of a search suggestion only fills it in, without searching; Escape closes the suggestions; a suggestion picked with the arrow keys stays picked when more suggestions arrive from the server

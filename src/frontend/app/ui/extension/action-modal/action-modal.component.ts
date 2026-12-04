@@ -3,9 +3,10 @@ import {FormsModule} from '@angular/forms';
 import {IClientMediaFields, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
 import {FaceRegion} from '../../../../../common/entities/PhotoDTO';
 import {ExtensionActionModalData, ExtensionActionService} from '../../../model/extension-action.service';
+import {Utils} from '../../../../../common/Utils';
 
 type FieldValue = string | number | boolean;
-type InputType = 'text' | 'number';
+type InputType = 'text' | 'number' | 'datetime-local';
 type FormFields = NonNullable<UIFormData['fields']>;
 /** The metadata fields that are objects: one input per property. */
 type ObjectField = 'cameraData' | 'positionData' | 'size';
@@ -30,7 +31,20 @@ export type MetadataFieldRow =
 
 const OBJECT_FIELDS: ObjectField[] = ['cameraData', 'positionData', 'size'];
 const LIST_FIELDS: ListField[] = ['keywords', 'faces'];
-const NUMBER_FIELDS: ScalarField[] = ['creationDate', 'bitRate', 'duration', 'fileSize', 'fps'];
+const NUMBER_FIELDS: ScalarField[] = ['bitRate', 'duration', 'fileSize', 'fps'];
+
+/**
+ * The creation date (UTC) as the value of a datetime-local input: the time the photo shows, in its own time zone
+ * (UTC if it has none), like the info panel shows it.
+ */
+const toDateInput = (date: number | null | undefined, offset: string | undefined): string =>
+  typeof date === 'number' && Number.isFinite(date) ? new Date(Utils.getLocalTimeMS(date, offset)).toISOString().slice(0, 19) : '';
+
+/** The reverse of toDateInput(); null for an empty or invalid input. */
+const fromDateInput = (value: string, offset: string | undefined): number | null => {
+  const ms = Date.parse(value + 'Z') - (Utils.getOffsetMinutes(offset) ?? 0) * 60000;
+  return value && Number.isFinite(ms) ? ms : null;
+};
 
 /** The input's text as the field's type; null for an empty number. */
 const toValue = (type: InputType, value: string | number | null): string | number | null =>
@@ -147,6 +161,12 @@ export class ActionModalComponent {
           items: values.map((value, i) => ({inputId: 'action-field-' + id + '-' + i, value}))
         };
       }
+      if (id === 'creationDate') {
+        return {
+          kind: 'scalar', id, label, inputId: 'action-field-' + id, type: 'datetime-local',
+          value: toDateInput(fields.creationDate, fields.creationDateOffset)
+        };
+      }
       return {
         kind: 'scalar', id, label, inputId: 'action-field-' + id,
         type: NUMBER_FIELDS.includes(id) ? 'number' : 'text',
@@ -222,7 +242,18 @@ export class ActionModalComponent {
   }
 
   setField(id: ScalarField, value: string): void {
-    this.updateFields(f => ({...f, [id]: toValue(NUMBER_FIELDS.includes(id) ? 'number' : 'text', value)}));
+    if (id === 'creationDate') {
+      this.updateFields(f => ({...f, creationDate: fromDateInput(value, f.creationDateOffset)!}));
+      return;
+    }
+    this.updateFields(f => {
+      const fields = {...f, [id]: toValue(NUMBER_FIELDS.includes(id) ? 'number' : 'text', value)};
+      if (id === 'creationDateOffset' && 'creationDate' in f) {
+        // a corrected time zone keeps the time the photo shows
+        fields.creationDate = fromDateInput(toDateInput(f.creationDate, f.creationDateOffset), fields.creationDateOffset)!;
+      }
+      return fields;
+    });
   }
 
   setObjectPart(id: ObjectField, path: string, value: string): void {

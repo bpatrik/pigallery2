@@ -5,7 +5,7 @@ import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnec
 import {GalleryManager} from '../../../../../src/backend/model/database/GalleryManager';
 import {DirectoryBaseDTO, DirectoryDTOUtils, ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 import {TestHelper} from '../../../../TestHelper';
-import {DataSource} from 'typeorm';
+import {DataSource, ObjectLiteral, Repository} from 'typeorm';
 import {Utils} from '../../../../../src/common/Utils';
 import {MediaDTO} from '../../../../../src/common/entities/MediaDTO';
 import {PhotoMetadata} from '../../../../../src/common/entities/PhotoDTO';
@@ -706,6 +706,61 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
     expect(await facesOn()).to.deep.equal([photo2.name]);
   });
 
+  it('should clear the metadata that was removed from the file after reindexing', async () => {
+    const im = new IndexingManagerTest();
+    const parent = TestHelper.getRandomizedDirectoryEntry(null, 'Parent');
+    const photo = TestHelper.getRandomizedPhotoEntry(parent, 'Photo1', 1, 3);
+    photo.metadata.caption = 'Old caption';
+    photo.metadata.title = 'Old title';
+    const video = TestHelper.getVideoEntry(parent);
+    video.metadata.caption = 'Old video caption';
+    video.metadata.title = 'Old video title';
+    video.metadata.keywords = ['old keyword'];
+    video.metadata.rating = 2;
+    DirectoryDTOUtils.removeReferences(parent);
+    const full = Utils.clone(parent) as ParentDirectoryDTO;
+    await im.saveToDB(Utils.clone(full));
+
+    // MetadataLoader leaves out (or leaves undefined) what the file does not have
+    const photoMetadata = full.media.find(m => m.name === photo.name)!.metadata as PhotoMetadata;
+    photoMetadata.caption = undefined;
+    photoMetadata.title = undefined;
+    photoMetadata.creationDateOffset = undefined;
+    delete photoMetadata.keywords;
+    delete photoMetadata.rating;
+    delete photoMetadata.faces;
+    delete photoMetadata.cameraData;
+    delete photoMetadata.positionData;
+    const videoMetadata = full.media.find(m => m.name === video.name)!.metadata;
+    videoMetadata.caption = undefined;
+    videoMetadata.title = undefined;
+    delete videoMetadata.keywords;
+    delete videoMetadata.rating;
+    await im.saveToDB(Utils.clone(full));
+
+    const conn = await SQLConnection.getConnection();
+    const load = (name: string) => conn.getRepository(MediaEntity).createQueryBuilder('media')
+      .addSelect(['media.metadata.persons', 'media.metadata.personsLength'])
+      .where('media.name = :name', {name}).getOneOrFail();
+    const savedPhoto = (await load(photo.name)).metadata as PhotoMetadata & { persons: string[], personsLength: number };
+    expect(savedPhoto.caption).to.equal(null);
+    expect(savedPhoto.title).to.equal(null);
+    expect((await conn.getRepository(MediaEntity).createQueryBuilder('media')
+      .select('media.metadata.creationDateOffset', 'offset').where('media.name = :name', {name: photo.name}).getRawOne())!.offset).to.equal(null);
+    expect(savedPhoto.keywords).to.equal(null);
+    expect(savedPhoto.rating).to.equal(null);
+    expect(savedPhoto.faces).to.equal(null);
+    expect(savedPhoto.persons).to.equal(null);
+    expect(savedPhoto.personsLength).to.equal(0);
+    expect(savedPhoto.cameraData).to.deep.equal({ISO: null, model: null, make: null, fStop: null, exposure: null, focalLength: null, lens: null});
+    expect(savedPhoto.positionData).to.deep.equal({GPSData: {latitude: null, longitude: null}, country: null, state: null, city: null});
+    const savedVideo = (await load(video.name)).metadata;
+    expect(savedVideo.caption).to.equal(null);
+    expect(savedVideo.title).to.equal(null);
+    expect(savedVideo.keywords).to.equal(null);
+    expect(savedVideo.rating).to.equal(null);
+  });
+
   it('should avoid race condition', async () => {
     const conn = await SQLConnection.getConnection();
     const gm = new GalleryManagerTest();
@@ -794,6 +849,24 @@ describe('IndexingManager', (sqlHelper: DBTestHelper) => {
       (await gm.getDirIdAndTime(conn, subDir.name, subDir.path))!.id);
     expect(selected.media.length).to.equal(subDir.media!.length);
   }) as any).timeout(40000);
+
+  it('should not save the media again when reindexing an unchanged folder', async () => {
+    Config.Faces.enabled = true;
+    Config.Media.folder = path.join(__dirname, '/../../../assets');
+    ProjectPath.ImageFolder = path.join(__dirname, '/../../../assets');
+    const im = new IndexingManagerTest();
+    await im.saveToDB(await DiskManager.scanDirectory('/'));
+
+    const saved: string[] = [];
+    const saveChunk = im['saveChunk'].bind(im);
+    im['saveChunk'] = <T extends ObjectLiteral>(repository: Repository<T>, entities: T[], size: number): Promise<T[]> => {
+      saved.push(...entities.map(e => (e as unknown as MediaDTO).name));
+      return saveChunk(repository, entities, size);
+    };
+    await im.saveToDB(await DiskManager.scanDirectory('/'));
+
+    expect(saved).to.deep.equal([]);
+  });
 
   it('should save .md with date', async () => {
     Config.Album.enabled = true;

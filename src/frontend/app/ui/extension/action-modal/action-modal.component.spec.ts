@@ -45,8 +45,8 @@ describe('ActionModalComponent', () => {
   });
 
   const el = (): HTMLElement => fixture.nativeElement;
-  const open = async (a: ClientExtensionAction): Promise<void> => {
-    await service.click(a, media);
+  const open = async (a: ClientExtensionAction, m = media): Promise<void> => {
+    await service.click(a, m);
     fixture.detectChanges();
     await fixture.whenStable();
   };
@@ -138,6 +138,40 @@ describe('ActionModalComponent', () => {
     expect(metadata.size.width).toBe(10);
     expect(metadata.keywords).toEqual(['lake', 'summer']);
     expect(metadata.faces[0].name).toBe('Alice');
+  });
+
+  it('should edit the creation date with a date picker in the time zone of the photo', async () => {
+    // 10:30:15 UTC, taken at 12:30:15 local time
+    const dated = {...media, metadata: {...media.metadata, creationDate: Date.UTC(2024, 5, 1, 10, 30, 15), creationDateOffset: '+02:00'}} as MediaDTO;
+    await open(action('date', {fields: ['creationDate', 'creationDateOffset']}), dated);
+    const date = el().querySelector<HTMLInputElement>('#action-field-creationDate')!;
+    expect(date.type).toBe('datetime-local');
+    expect(date.value).toBe('2024-06-01T12:30:15');
+
+    await type('#action-field-creationDate', '2024-06-02T08:00:05');
+    // a corrected time zone keeps the time the photo shows
+    await type('#action-field-creationDateOffset', '-05:00');
+    expect(el().querySelector<HTMLInputElement>('#action-field-creationDate')!.value).toBe('2024-06-02T08:00:05');
+    await submit();
+
+    expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/date', {
+      items: ['2024/trip/Árvíztűrő.jpg'],
+      data: {fields: {creationDate: Date.UTC(2024, 5, 2, 13, 0, 5), creationDateOffset: '-05:00'}}
+    });
+  });
+
+  it('should show the creation date in UTC when the photo has no time zone', async () => {
+    const dated = {...media, metadata: {...media.metadata, creationDate: Date.UTC(2024, 5, 1, 10, 30, 15)}} as MediaDTO;
+    await open(action('date', {fields: ['creationDate']}), dated);
+    expect(el().querySelector<HTMLInputElement>('#action-field-creationDate')!.value).toBe('2024-06-01T10:30:15');
+
+    await type('#action-field-creationDate', '2024-06-02T08:00:05');
+    await submit();
+
+    expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/date', {
+      items: ['2024/trip/Árvíztűrő.jpg'],
+      data: {fields: {creationDate: Date.UTC(2024, 5, 2, 8, 0, 5)}}
+    });
   });
 
   it('should fall back to the label as header and need the required fields', async () => {

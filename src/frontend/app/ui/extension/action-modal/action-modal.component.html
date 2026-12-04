@@ -59,7 +59,7 @@
                   <label [for]="row.inputId" class="form-label">{{ row.label }}</label>
                   <input [id]="row.inputId" [name]="row.inputId"
                     [type]="row.type"
-                    [attr.step]="row.type === 'number' ? 'any' : null"
+                    [attr.step]="row.type === 'number' ? 'any' : row.type === 'datetime-local' ? 1 : null"
                     class="form-control"
                     [ngModel]="row.value"
                     (ngModelChange)="setField(row.id, $event)">
