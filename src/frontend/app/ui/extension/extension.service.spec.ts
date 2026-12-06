@@ -1,11 +1,11 @@
 import {TestBed} from '@angular/core/testing';
 import {signal} from '@angular/core';
-import '../../../common/config/public/Config';
+import '../../../../common/config/public/Config';
 import {ExtensionService} from './extension.service';
-import {AuthenticationService} from './network/authentication.service';
-import {NetworkService} from './network/network.service';
-import {UserRoles} from '../../../common/entities/UserDTO';
-import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
+import {AuthenticationService} from '../../model/network/authentication.service';
+import {NetworkService} from '../../model/network/network.service';
+import {UserRoles} from '../../../../common/entities/UserDTO';
+import {UIExtensionDTO} from '../../../../common/entities/extension/IClientUIConfig';
 
 describe('ExtensionService', () => {
   const user = signal<{ role: UserRoles } | null>(null);
@@ -17,7 +17,8 @@ describe('ExtensionService', () => {
       {id, label: id, svgIcon: {items: ''}, target: 'media', placements: ['mediaTile']},
       // a later placement is not a media tile action
       {id: 'elsewhere', label: 'x', svgIcon: {items: ''}, target: 'media', placements: ['lightbox' as 'mediaTile']}
-    ]
+    ],
+    modules: [{url: '/extension/ext/ui/files/' + id + '.js?v=1'}]
   }];
 
   beforeEach(() => {
@@ -43,6 +44,7 @@ describe('ExtensionService', () => {
     await Promise.resolve();
     expect(network.getJson).toHaveBeenCalledWith('/extension/ui-config');
     expect(service.mediaTileActions().map(a => [a.extensionId, a.id])).toEqual([['ext', 'for-user']]);
+    expect([...service.moduleUrls()]).toEqual([['ext', ['/extension/ext/ui/files/for-user.js?v=1']]]);
 
     network.getJson.mockResolvedValueOnce([]);
     user.set(null);
@@ -50,6 +52,7 @@ describe('ExtensionService', () => {
     await Promise.resolve();
     expect(network.getJson).toHaveBeenCalledTimes(2);
     expect(service.mediaTileActions()).toEqual([]);
+    expect(service.moduleUrls().size).toBe(0);
   });
 
   // the service starts with the first tile, which may come after the login on the login page (that brought no actions)

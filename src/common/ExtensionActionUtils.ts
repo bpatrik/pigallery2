@@ -16,6 +16,13 @@ export const ExtensionActionUtils = {
     '/extension/' + extensionId + '/ui/action/' + actionId,
 
   /**
+   * The route that serves a client file of an extension, relative to the api path.
+   * @param relativePath - inside the extension folder, with '/' separators
+   */
+  clientFilePath: (extensionId: string, relativePath: string): string =>
+    '/extension/' + extensionId + '/ui/files/' + relativePath.split('/').map(encodeURIComponent).join('/'),
+
+  /**
    * True if every given part of `when` matches the media and the role.
    */
   matchesWhen: (when: UIWhen | undefined, media: MediaDTO, role: UserRoles | undefined): boolean => {

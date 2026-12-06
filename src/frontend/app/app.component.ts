@@ -9,7 +9,7 @@ import { RouterOutlet } from '@angular/router';
 import {ToastContainerComponent} from './ui/toast/toast-container.component';
 import {ReleaseNotesPopupComponent} from './ui/release-notes/release-notes-popup.component';
 import {ActionModalComponent} from './ui/extension/action-modal/action-modal.component';
-import {ExtensionActionService} from './model/extension-action.service';
+import {ExtensionActionService} from './ui/extension/extension-action.service';
 
 @Component({
     selector: 'app-pi-gallery2',

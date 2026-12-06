@@ -1,3 +1,5 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import {ExtensionObject} from './ExtensionObject';
 import {
   IClientMediaFields,
@@ -5,6 +7,8 @@ import {
   UIActionAfter,
   UIActionDTO,
   UIActionPlacement,
+  UIActionRunDTO,
+  UIClientModuleDTO,
   UIFormDTO,
   UIFormField,
   UIWhen
@@ -13,6 +17,7 @@ import {UserRoles} from '../../../common/entities/UserDTO';
 import {IUIExtension, UIAction} from './IExtension';
 import {ExtensionActionUtils} from '../../../common/ExtensionActionUtils';
 import {ExpressRouterWrapper} from './ExpressRouterWrapper';
+import {ProjectPath} from '../../ProjectPath';
 
 const PLACEMENTS: UIActionPlacement[] = ['mediaTile'];
 const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
@@ -21,6 +26,18 @@ const FORM_FIELDS: IClientMediaFields[] = ['title', 'caption', 'cameraData', 'po
   'creationDate', 'creationDateOffset', 'bitRate', 'duration', 'fileSize', 'fps'];
 const FIELD_TYPES: UIFormField['type'][] = ['string', 'number', 'boolean'];
 const ID = /^[A-Za-z0-9_-]+$/;
+// a valid custom element name: lowercase, starts with a letter and has a '-'
+const ELEMENT = /^[a-z][a-z0-9._-]*-[a-z0-9._-]*$/;
+const MODULE_FILE = /\.m?js$/;
+
+/** A client module, see addClientModule. */
+interface ClientModule {
+  /** Relative to the extension folder, with '/' separators. */
+  path: string;
+  minRole: UserRoles;
+  /** Changes with the file, so the browser gets the new one after an update. */
+  version: number;
+}
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 // the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
@@ -29,6 +46,8 @@ const isOptional = <T>(v: T | undefined, check: (v: T) => boolean): boolean => v
 export class UIExtension<C> implements IUIExtension<C> {
   /** The valid actions, in the order they were added. */
   public readonly actions: UIAction<unknown>[] = [];
+  /** The valid client modules, in the order they were added. */
+  private readonly modules: ClientModule[] = [];
   private readonly routes: ExpressRouterWrapper;
 
   constructor(private readonly extensionObject: ExtensionObject<C>) {
@@ -108,6 +127,12 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (!isOptional(action.invalidateDirectory, v => typeof v === 'boolean')) {
       return 'action.invalidateDirectory must be a boolean';
     }
+    if (!isOptional(action.element, e => isString(e) && ELEMENT.test(e))) {
+      return 'action.element must be a custom element name: lowercase letters, digits, ., - and _, starting with a letter and with a -';
+    }
+    if (action.element !== undefined && action.form !== undefined) {
+      return 'action.element and action.form can\'t be used together';
+    }
     return action.form === undefined ? null : UIExtension.validateForm(action.form);
   }
 
@@ -137,7 +162,6 @@ export class UIExtension<C> implements IUIExtension<C> {
    */
   private static toDTO(action: UIAction<unknown>): UIActionDTO {
     const when = action.when;
-    const form = action.action?.form;
     return {
       id: action.id,
       label: action.label,
@@ -150,17 +174,26 @@ export class UIExtension<C> implements IUIExtension<C> {
         metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value}))
       },
       alwaysVisible: action.alwaysVisible,
-      action: action.action ? {
-        after: action.action.after ?? 'none',
-        form: form ? {
-          header: form.header,
-          body: form.body,
-          submitLabel: form.submitLabel,
-          fields: form.fields ? [...form.fields] : undefined,
-          customFields: form.customFields?.map(c => ({
-            id: c.id, type: c.type, label: c.label, defaultValue: c.defaultValue, keepValue: c.keepValue, required: c.required
-          }))
-        } : undefined
+      action: action.action ? UIExtension.toRunDTO(action.action) : undefined
+    };
+  }
+
+  private static toRunDTO(run: NonNullable<UIAction<unknown>['action']>): UIActionRunDTO {
+    const after = run.after ?? 'none';
+    if (run.element !== undefined) {
+      return {after, element: run.element};
+    }
+    const form = run.form;
+    return {
+      after,
+      form: form ? {
+        header: form.header,
+        body: form.body,
+        submitLabel: form.submitLabel,
+        fields: form.fields ? [...form.fields] : undefined,
+        customFields: form.customFields?.map(c => ({
+          id: c.id, type: c.type, label: c.label, defaultValue: c.defaultValue, keepValue: c.keepValue, required: c.required
+        }))
       } : undefined
     };
   }
@@ -176,6 +209,25 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (a.action) {
       this.routes.post.actionResponse(a.id, UIExtension.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
     }
+  }
+
+  public addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void {
+    const error = this.validateModule(relativePath, options);
+    if (error) {
+      this.extensionObject.Logger.error(`Skipping client module ${isString(relativePath) ? relativePath : ''}: ${error}`);
+      return;
+    }
+    const p = relativePath.replace(/^\.\//, '');
+    if (this.modules.length === 0) {
+      // one route serves every module; the role of each is checked per request
+      this.routes.get.clientFileResponse(this.folder, (file, role) =>
+        this.modules.find(m => m.path === file && role >= m.minRole)?.path);
+    }
+    this.modules.push({
+      path: p,
+      minRole: options?.minRole ?? UserRoles.User,
+      version: Math.floor(fs.statSync(path.join(this.folder, p)).mtimeMs)
+    });
   }
 
   /**
@@ -194,5 +246,56 @@ export class UIExtension<C> implements IUIExtension<C> {
       return [];
     }
     return this.actions.filter(a => role >= UIExtension.minRole(a)).map(a => UIExtension.toDTO(a));
+  }
+
+  /**
+   * The client modules that a user with the role may load. None without a role (e.g. the login page).
+   */
+  public getModuleDTOs(role: UserRoles | undefined): UIClientModuleDTO[] {
+    if (role === undefined) {
+      return [];
+    }
+    return this.modules.filter(m => role >= m.minRole).map(m => ({
+      url: ExtensionActionUtils.clientFilePath(this.extensionObject.extensionId, m.path) + '?v=' + m.version
+    }));
+  }
+
+  /** The folder of the extension. */
+  private get folder(): string {
+    return path.join(ProjectPath.ExtensionFolder, this.extensionObject.folder);
+  }
+
+  /**
+   * Why the module is invalid, or null if it is valid.
+   */
+  private validateModule(relativePath: string, options: { minRole?: UserRoles } | undefined): string | null {
+    if (!isString(relativePath)) {
+      return 'the path must be a string';
+    }
+    const p = relativePath.replace(/^\.\//, '');
+    // no absolute paths, no '..', no dotfiles (e.g. .env), no backslashes or drive letters: only plain relative paths
+    if (p.split('/').some(s => s === '' || s.startsWith('.') || /[\\\0:]/.test(s))) {
+      return 'the path must be relative to the extension folder, with / separators and no empty, . or .. parts or dotfiles';
+    }
+    if (!MODULE_FILE.test(p)) {
+      return 'a client module must be a .js or .mjs file';
+    }
+    if (this.modules.some(m => m.path === p)) {
+      return 'the module was already added';
+    }
+    if (options !== undefined && (!options || typeof options !== 'object')) {
+      return 'options must be an object';
+    }
+    if (!isOptional(options?.minRole, r => typeof r === 'number' && UserRoles[r] !== undefined)) {
+      return 'options.minRole must be a UserRoles value';
+    }
+    try {
+      if (!fs.statSync(path.join(this.folder, p)).isFile()) {
+        return 'it is not a file';
+      }
+    } catch {
+      return 'the file does not exist';
+    }
+    return null;
   }
 }

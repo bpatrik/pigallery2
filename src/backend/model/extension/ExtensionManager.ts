@@ -331,13 +331,16 @@ export class ExtensionManager implements IObjectManager {
   getUIExtensionConfigs(session: SessionContext | undefined): UIExtensionDTO[] {
     const role = session?.user?.role;
     return Object.values(this.extObjects)
-      .map(obj => ({extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role)}))
-      .filter(dto => dto.actions.length > 0);
+      .map(obj => ({extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role), modules: obj.ui.getModuleDTOs(role)}))
+      .filter(dto => dto.actions.length > 0 || dto.modules.length > 0);
   }
 
   private initEvents() {
     this.events = {
       gallery: {
+        AlbumManager: {
+          deleteAlbum: new ExtensionEvent()
+        },
         MetadataLoader: {
           loadPhotoMetadata: new ExtensionEvent(),
           loadVideoMetadata: new ExtensionEvent()
