@@ -44,6 +44,16 @@ export interface IExtensionEvent<I extends unknown[], O> {
 export interface IExtensionEvents {
   gallery: {
     /**
+     * Events of albums
+     */
+    AlbumManager: {
+      /**
+       * An admin (or the album write role) deletes an album, e.g. on the Albums page. Input: the id of the album.
+       * `before` still finds the album in the DB; `after` only runs if it was deleted.
+       */
+      deleteAlbum: IExtensionEvent<[id: number], void>;
+    },
+    /**
      * Events for Directory and Album covers
      */
     CoverManager: {
@@ -441,6 +451,16 @@ export interface IUIExtension<_C> {
    * An invalid action is logged and skipped.
    */
   addAction<D = UIFormData>(action: UIAction<D>): void;
+
+  /**
+   * Serves a JavaScript ES module of the extension to the browser, e.g. one that defines the custom element
+   * of an action's popup (`action.element`). The app loads the modules of an extension the first time one of its elements is needed.
+   * Only the declared files are served, and only to logged-in users with at least `minRole`; nothing else of the extension folder.
+   * An invalid module (e.g. not a .js or .mjs file inside the extension folder) is logged and skipped.
+   * @param relativePath - path of the file inside the extension folder, with '/' separators, e.g. 'client/index.js'
+   * @param options - minRole: the lowest role that gets the module. Default: `User`, so sharing links don't get it.
+   */
+  addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void;
 }
 
 export interface IExtensionConfigInit<C> {
@@ -518,23 +538,51 @@ export interface MediaActionArgs<D = UIFormData> {
  */
 export interface UIAction<D = UIFormData> extends UIActionBase {
   /**
-   * What a click does. Without it, the button is only an indicator.
+   * What a click does: the built-in form popup (or none), or your own custom element as the popup. Never both.
+   * Without it, the button is only an indicator.
    */
-  action?: {
-    /** A form popup that collects `data` first. Without it, a click runs the handler straight away. */
-    form?: UIFormDTO;
-    /** What the app does after the handler succeeded. Default: 'none'. */
-    after?: UIActionAfter;
-    /**
-     * Refresh the cached data of the folders of the media after the handler (also if it failed halfway).
-     * Default: true. Set it to false if the gallery doesn't change: invalidation is resource-intensive.
-     * Writes through `repository` invalidate their folders anyway.
-     */
-    invalidateDirectory?: boolean;
-    /**
-     * Runs on the server once per media, one after the other; the first error stops it.
-     * Throw an {@link ExtensionError} to show its message in the popup. The default `when.minRole` is `User`.
-     */
-    handler: (args: MediaActionArgs<D>) => unknown;
-  };
+  action?: UIFormActionRun<D> | UIElementActionRun<D>;
+}
+
+/**
+ * What a click of an action does, the same for both kinds of popup.
+ */
+interface UIActionRunBase<D> {
+  /** What the app does after the handler succeeded. Default: 'none'. */
+  after?: UIActionAfter;
+  /**
+   * Refresh the cached data of the folders of the media after the handler (also if it failed halfway).
+   * Default: true. Set it to false if the gallery doesn't change: invalidation is resource-intensive.
+   * Writes through `repository` invalidate their folders anyway.
+   */
+  invalidateDirectory?: boolean;
+  /**
+   * Runs on the server once per media, one after the other; the first error stops it.
+   * Throw an {@link ExtensionError} to show its message in the popup. The default `when.minRole` is `User`.
+   */
+  handler: (args: MediaActionArgs<D>) => unknown;
+}
+
+/**
+ * A click runs the handler after the built-in form popup, or straight away without `form`.
+ */
+export interface UIFormActionRun<D = UIFormData> extends UIActionRunBase<D> {
+  /** A form popup that collects `data` first. */
+  form?: UIFormDTO;
+  /** Not with `form`: see {@link UIElementActionRun}. */
+  element?: never;
+}
+
+/**
+ * A click shows your custom element as the popup; what it submits arrives as `data`.
+ */
+export interface UIElementActionRun<D = unknown> extends UIActionRunBase<D> {
+  /**
+   * The tag of your custom element (from a module of {@link IUIExtension.addClientModule}).
+   * It gets a `UIActionElementContext` as its `context` property.
+   * The tag must be a valid custom element name (lowercase, with a '-'); prefix it with your extension's name.
+   */
+  element: string;
+  /** Not with `element`: see {@link UIFormActionRun}. */
+  form?: never;
 }

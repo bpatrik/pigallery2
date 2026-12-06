@@ -32,7 +32,7 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
   public readonly uiRouter = express.Router();
   /**
    * Undoes what the extension registered, see ExtensionManager.cleanUpSingleExtension.
-   * The routers and UI actions above need no undo: they go away with this object.
+   * The routers, UI actions and client modules above need no undo: they go away with this object.
    */
   public readonly resources: ExtensionResourceTracker;
 

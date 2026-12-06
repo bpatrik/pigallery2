@@ -229,13 +229,98 @@ The browser only gets the actions that the user's role may see (never your handl
 
 ### The popup: `action.form`
 
-Without a `form`, a click runs the handler right away. With one, the popup shows:
+Without a `form` (or an `element`, see below), a click runs the handler right away. With a form, the popup shows:
 
 - `fields`: existing metadata of the media, with their own inputs: text and numbers, one input per property for
   `cameraData`, `positionData` and `size`, and one per item for `keywords` and `faces` (keywords can be added and removed;
   faces keep their region on the photo, so they can only be renamed).
 - `customFields`: your own `string`, `number` or `boolean` fields, with `defaultValue`, `required` (a boolean must be checked),
   and `keepValue` (remember the last value for the next popup of the same action, e.g. to tag many photos).
+
+### Your own popup: `action.element`
+
+When the form is not enough (tag pills, suggestions, your own checks), show your own
+[custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) instead.
+Write it in plain JavaScript, or with any library that builds custom elements (Lit, Svelte, Angular Elements, ...).
+
+```ts
+// server.ts
+extension.ui.addClientModule('client/tag-editor.js');      // defines the element, see "Client modules"
+extension.ui.addAction({
+  id: 'tags',
+  label: 'Edit tags',
+  svgIcon: {items: '<path d="..."/>'},
+  target: 'media',
+  placements: ['mediaTile'],
+  action: {
+    element: 'myext-tag-editor',                          // instead of `form`
+    after: 'reloadContent',
+    handler: async ({media, data, repository}: MediaActionArgs<{ tags: string[] }>) => {
+      media.metadata.keywords = data.tags.map(String);    // data comes from the browser: check it
+      await repository.save(media);
+    }
+  }
+});
+```
+
+```js
+// client/tag-editor.js
+class TagEditor extends HTMLElement {
+  set context(ctx) {                    // a UIActionElementContext
+    const root = this.shadowRoot ?? this.attachShadow({mode: 'open'});
+    root.innerHTML = '<input><button type="button">Save</button><p class="error"></p>';
+    const input = root.querySelector('input');
+    input.value = (ctx.items[0].metadata.keywords ?? []).join(', ');
+    root.querySelector('button').onclick = async () => {
+      try {
+        await ctx.submit({tags: input.value.split(',').map(t => t.trim())});
+      } catch (e) {
+        root.querySelector('.error').textContent = e.message;   // e.g. the message of your ExtensionError
+      }
+    };
+  }
+}
+customElements.define('myext-tag-editor', TagEditor);
+```
+
+The app shows the popup frame (header and close button) with your element in it, and sets its `context` property:
+
+| Member | What it is |
+|---|---|
+| `items` | The media (`MediaDTO`) the action runs on. Always a list; one item from a media tile. |
+| `submit(data)` | Posts `data` to the action's route: the same role and access checks as the form, then your handler gets it as `data`. On success the app runs `after` and closes the popup. On an error the popup stays open and shows the message, and the promise rejects with it. |
+| `close()` | Closes the popup without running the action. |
+
+- The context is there before your element is connected; render from the `context` setter.
+- Use Shadow DOM, so your CSS and the app's don't affect each other. Bootstrap's CSS variables (`--bs-body-color`, ...)
+  pass into it, so your popup can follow the light or dark theme.
+- Set user data with `textContent`, never `innerHTML`.
+- `element` and `form` can't be used together (TypeScript rejects it; at runtime the action is logged and skipped). The tag must be a valid custom element name (lowercase, with a `-`)
+  and unique across all extensions: prefix it with your extension's name. If two extensions define the same tag,
+  the browser rejects the second definition, so that module fails.
+- If the module fails to load, or doesn't define the element within 10 seconds, the popup says so and the error is in the browser console.
+
+### Client modules: `extension.ui.addClientModule()`
+
+```ts
+extension.ui.addClientModule('client/tag-editor.js');                                  // for User and above
+extension.ui.addClientModule('client/guest-popup.js', {minRole: UserRoles.LimitedGuest}); // also for sharing links
+```
+
+A client module is a JavaScript ES module (`.js` or `.mjs`) inside your extension folder. The app loads all modules of your
+extension the first time one of your elements is needed, once per page.
+
+- Only the declared files are served, nothing else of your extension folder (`server.js`, `config.js`, `node_modules`, ...),
+  and only to logged-in users with at least `minRole` (default `User`, so sharing links don't get them).
+  Give an element popup's action and its module the same `minRole`. Don't put secrets in them.
+- The browser can't resolve bare imports like `import 'lit'`: bundle the module into one file
+  (e.g. `esbuild client/index.ts --bundle --format=esm --outfile=client/index.js`).
+- After you update your extension, users get the new version on the next page reload.
+- The module is served at `/pgapi/extension/<extensionId>/ui/files/<path>`.
+
+`server.ts` compiles to CommonJS, but client modules are ES modules, so give them their own `client/tsconfig.json`
+(`"module": "ES2022"`, `"lib": ["ES2022", "DOM"]`) and build both: `"build": "tsc && tsc -p client"`.
+The kit has the type of the context: `import type {UIActionElementContext} from 'pigallery2-extension-kit';`.
 
 ### The handler
 
@@ -245,7 +330,7 @@ Without a `form`, a click runs the handler right away. With one, the popup shows
 |---|---|
 | `media` | The media (a TypeORM `MediaEntity`), loaded and checked against what the user may see. |
 | `data.fields` | The `fields` of the form, typed: strings, numbers, objects (`CameraMetadata`, ...) and lists. A number the user cleared is `null`. |
-| `data.customFields` | Your custom fields by `id`. |
+| `data.customFields` | Your custom fields by `id`. With your own popup (`action.element`), `data` is whatever it submitted. |
 | `user`, `session` | Who clicked; pass `session` to `extension.gallery`. |
 | `repository` | Saves or deletes media, only ones the user may see (see below). |
 
@@ -327,6 +412,7 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 | `VideoConverter.convert` | Converting a video. |
 | `CoverManager.getCoverForDirectory`, `getCoverForAlbum` | Picking the cover of a folder or album. |
 | `ProjectedCacheManager.getCacheForDirectory`, `invalidateDirectoryCache` | Reading and clearing the per-user folder caches. |
+| `AlbumManager.deleteAlbum` | Deleting an album (input: its id). `before` still finds the album in the DB, `after` only runs if it was deleted, e.g. to clean up what your extension stored for it. |
 
 All of them are under `extension.events.gallery`. Indexing events only run while indexing: reindex (or reset the DB) to see their effect.
 

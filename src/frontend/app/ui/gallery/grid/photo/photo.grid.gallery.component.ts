@@ -8,15 +8,15 @@ import {PageHelper} from '../../../../model/page.helper';
 import {PhotoDTO, PhotoMetadata,} from '../../../../../../common/entities/PhotoDTO';
 import {SearchQueryTypes} from '../../../../../../common/entities/SearchQueryDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {ExtensionService} from '../../../../model/extension.service';
-import {ExtensionActionService} from '../../../../model/extension-action.service';
+import {ExtensionService} from '../../../extension/extension.service';
+import {ExtensionActionService} from '../../../extension/extension-action.service';
 
 import {GalleryPhotoLoadingComponent} from './loading/loading.photo.grid.gallery.component';
 import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {SafeHtmlPipe} from '../../../../pipes/SafeHTMLPipe';
 import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
-import type {ClientExtensionAction} from '../../../../model/extension.service';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {QueryService} from '../../../../model/query.service';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';

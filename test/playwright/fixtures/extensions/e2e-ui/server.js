@@ -1,5 +1,5 @@
-// A plain-JS extension for the e2e tests (no package.json, so nothing gets installed): a form action, an indicator
-// and a REST route. Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder),
+// A plain-JS extension for the e2e tests (no package.json, so nothing gets installed): a form action, an action
+// with a custom element popup (client/note-popup.js), an indicator and a REST route. Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder),
 // so the other tests don't see them. The handler changes nothing in the DB: it only remembers its runs for the route.
 
 const KEYWORD = 'e2e-extension-actions';
@@ -39,6 +39,27 @@ module.exports.init = async (extension) => {
           throw new ExtensionError(422, 'The e2e extension refuses this note');
         }
         runs.push({user: user.name, media: media.name, note});
+      }
+    }
+  });
+
+  // the same with the extension's own popup: a custom element of a client module
+  extension.ui.addClientModule('client/note-popup.js');
+  extension.ui.addAction({
+    id: 'popup-note',
+    label: 'Write a note',
+    svgIcon: icon,
+    target: 'media',
+    placements: ['mediaTile'],
+    when: {media: 'photo', metadata: onTestPhoto},
+    action: {
+      element: 'e2e-ui-note-popup',
+      invalidateDirectory: false,
+      handler: ({media, data, user}) => {
+        if (data.note === 'fail') {
+          throw new ExtensionError(422, 'The e2e extension refuses this note');
+        }
+        runs.push({user: user.name, media: media.name, note: data.note});
       }
     }
   });

@@ -1,10 +1,10 @@
 import {Injectable, computed, effect, inject, signal, untracked} from '@angular/core';
-import {UIActionDTO, UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
-import {getInjectedUIExtensionConfigs, getInjectedUser} from './server-inject';
-import {AuthenticationService} from './network/authentication.service';
-import {NetworkService} from './network/network.service';
-import {Config} from '../../../common/config/public/Config';
-import {UserRoles} from '../../../common/entities/UserDTO';
+import {UIActionDTO, UIExtensionDTO} from '../../../../common/entities/extension/IClientUIConfig';
+import {getInjectedUIExtensionConfigs, getInjectedUser} from '../../model/server-inject';
+import {AuthenticationService} from '../../model/network/authentication.service';
+import {NetworkService} from '../../model/network/network.service';
+import {Config} from '../../../../common/config/public/Config';
+import {UserRoles} from '../../../../common/entities/UserDTO';
 
 /**
  * An action with the extension it belongs to.
@@ -32,6 +32,10 @@ export class ExtensionService {
     this.configs().flatMap(c => c.actions
       .filter(a => a.target === 'media' && a.placements.includes('mediaTile'))
       .map(a => ({...a, extensionId: c.extensionId}))));
+
+  /** The urls of the client modules (relative to the api path), per extension. */
+  public readonly moduleUrls = computed((): Map<string, string[]> =>
+    new Map(this.configs().map(c => [c.extensionId, (c.modules ?? []).map(m => m.url)])));
 
   constructor() {
     // login and logout don't reload the page. This service may start after the login (with the first tile).

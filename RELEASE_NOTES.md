@@ -10,11 +10,13 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - The failed login log lines quote the user name and the sharing key (`for user:"admin"`), so a user name can't fake a log line. Fail2Ban filters that match up to the IP keep working [#519](https://github.com/bpatrik/pigallery2/issues/519)
 
 ## Main new features
+- Extensions can bring their own popup for their buttons: a custom element in plain JavaScript (no Angular needed) gets the photo and sends its data to the extension. Only the files an extension declares are served, and only to logged-in users [#1273](https://github.com/bpatrik/pigallery2/issues/1273)
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135)
 
 ## Under the hood
 
 ## Further changes
+- Extensions can react when an album is deleted (`extension.events.gallery.AlbumManager.deleteAlbum`), e.g. to clean up what they stored for it [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - Extensions can declare the app versions they support (`"engines": {"pigallery2": ">=4.0.0-0 <5"}` in their `package.json`). The app doesn't load an extension on another version and says why in the log and in the extension's settings, where "Load on any app version" loads it anyway. An extension without a range loads as before. Switching an extension on or off in its settings now applies on save, without a restart [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - An extension that fails to start is logged and skipped, and the other extensions still load. Reloading, switching off or deleting an extension now removes everything it registered, also if its own clean up fails (its routes, buttons and messengers stayed before); its tables are no longer registered twice after a reload. An extension can no longer replace a messenger of the app or of another extension. Extensions can read the app version as `extension.apiVersion` [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 - The creation date in the form of an extension action is a date and time picker, in the time zone of the photo; correcting the time zone in the same form keeps the time the photo shows

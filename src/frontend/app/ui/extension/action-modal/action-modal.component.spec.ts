@@ -1,12 +1,22 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {ActionModalComponent} from './action-modal.component';
-import {ExtensionActionService} from '../../../model/extension-action.service';
+import {ExtensionActionService} from '../extension-action.service';
 import {NetworkService} from '../../../model/network/network.service';
 import {NotificationService} from '../../../model/notification.service';
 import {ContentLoaderService} from '../../gallery/contentLoader.service';
-import {ClientExtensionAction} from '../../../model/extension.service';
+import {ClientExtensionAction} from '../extension.service';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
-import {UIFormDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIActionElementContext, UIFormDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {ExtensionModuleService} from '../extension-module.service';
+
+/** The custom element popup of the tests: it keeps its context, so the test can submit through it. */
+class ModalTestPopup extends HTMLElement {
+  context?: UIActionElementContext<{ tags: string[] }>;
+}
+
+if (!customElements.get('modal-test-popup')) {
+  customElements.define('modal-test-popup', ModalTestPopup);
+}
 
 describe('ActionModalComponent', () => {
   let fixture: ComponentFixture<ActionModalComponent>;
@@ -37,6 +47,7 @@ describe('ActionModalComponent', () => {
         {provide: NetworkService, useValue: network},
         {provide: NotificationService, useValue: notification},
         {provide: ContentLoaderService, useValue: contentLoader},
+        {provide: ExtensionModuleService, useValue: {whenElementDefined: () => Promise.resolve()}},
       ],
     }).compileComponents();
     service = TestBed.inject(ExtensionActionService);
@@ -231,6 +242,64 @@ describe('ActionModalComponent', () => {
     network.postJson.mockRejectedValueOnce({message: 'Nope'});
     await service.click(a, media);
     expect(notification.error).toHaveBeenCalledWith(expect.stringContaining('Nope'));
+  });
+
+  describe('custom element popup', () => {
+    const elementAction: ClientExtensionAction = {
+      extensionId: 'ext', id: 'tags', label: 'Edit tags', svgIcon: {items: ''}, target: 'media', placements: ['mediaTile'],
+      action: {element: 'modal-test-popup', after: 'none'}
+    };
+    const popup = (): ModalTestPopup => el().querySelector<ModalTestPopup>('modal-test-popup')!;
+    const openPopup = async (): Promise<void> => {
+      await open(elementAction);
+      // the element is created after its modules loaded
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('should show the element with the media, and post what it submits', async () => {
+      await openPopup();
+
+      expect(el().querySelector('.modal-title')!.textContent).toBe('Edit tags');
+      expect(el().querySelector('form')).toBeNull();
+      expect(popup().context!.items).toEqual([media]);
+
+      await popup().context!.submit({tags: ['lake', 'sea']});
+      fixture.detectChanges();
+
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/tags', {
+        items: ['2024/trip/Árvíztűrő.jpg'],
+        data: {tags: ['lake', 'sea']}
+      });
+      expect(notification.success).toHaveBeenCalled();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should keep the popup open on an error, show it and reject with it', async () => {
+      network.postJson.mockRejectedValueOnce(new Error('No tags given'));
+      await openPopup();
+
+      await expect(popup().context!.submit({tags: []})).rejects.toThrow('No tags given');
+      fixture.detectChanges();
+
+      expect(el().querySelector('.alert-danger')!.textContent).toContain('No tags given');
+      expect(popup()).not.toBeNull();
+
+      // the next submit works
+      await popup().context!.submit({tags: ['lake']});
+      fixture.detectChanges();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should close without running the action', async () => {
+      await openPopup();
+
+      popup().context!.close();
+      fixture.detectChanges();
+
+      expect(el().querySelector('.modal')).toBeNull();
+      expect(network.postJson).not.toHaveBeenCalled();
+    });
   });
 
   it('should do nothing for an indicator', async () => {

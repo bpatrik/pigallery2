@@ -120,7 +120,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       ...this.getAuthMWs(minRole),
       async (req: Request, res: Response, next: NextFunction) => {
         try {
-          const body = (req.body ?? {}) as Partial<UIActionRequestBody<unknown>>;
+          const body = (req.body ?? {}) as Partial<UIActionRequestBody>;
           const items = body.items;
           if (!Array.isArray(items) || items.length === 0 || items.some(i => typeof i !== 'string')) {
             throw new ExtensionError(400, 'items must be a non-empty list of media paths');
@@ -147,6 +147,35 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       },
       RenderingMWs.renderResult
     );
+  }
+
+  /**
+   * The route of the client files of an extension (see UIExtension.addClientModule): serves a file only if `getFile`
+   * returns it for the requested path and the user's role. Anything else is a 404, also a file the role may not load.
+   * Not part of the extension API.
+   * @param root - the extension folder
+   * @param getFile - the declared file (relative to root) of the requested path, or undefined
+   */
+  public clientFileResponse(root: string, getFile: (relativePath: string, role: UserRoles) => string | undefined): string {
+    const paths = ['/ui/files/*path'];
+    return this.register(paths,
+      ...this.getAuthMWs(UserRoles.LimitedGuest),
+      (req: Request, res: Response) => {
+        // the segments of the wildcard, already decoded
+        const segments = req.params['path'] as unknown as string[];
+        // the file name comes from the extension's declarations, never from the request
+        const file = Array.isArray(segments) ? getFile(segments.join('/'), RequestSession.getContext(req).user.role) : undefined;
+        if (!file) {
+          res.sendStatus(404);
+          return;
+        }
+        // ETag and Last-Modified, so the browser revalidates instead of downloading the file again
+        res.sendFile(file, {root, dotfiles: 'deny'}, (err) => {
+          if (err && !res.headersSent) {
+            res.sendStatus(404);
+          }
+        });
+      });
   }
 
   public jsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionRequest) => unknown): string;

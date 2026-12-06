@@ -1,6 +1,6 @@
 import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
-import {MediaDimension} from '../MediaDTO';
+import {MediaDimension, MediaDTO} from '../MediaDTO';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -147,13 +147,43 @@ export interface UIActionBase {
 }
 
 /**
+ * What a click on an action does, as the browser gets it: the built-in form popup (or none), see {@link UIFormActionRunDTO},
+ * or the extension's custom element, see {@link UIElementActionRunDTO}. Never both.
+ */
+export type UIActionRunDTO = UIFormActionRunDTO | UIElementActionRunDTO;
+
+/**
+ * A click runs the handler after the form popup, or straight away without `form`.
+ */
+export interface UIFormActionRunDTO {
+  form?: UIFormDTO;
+  element?: never;
+  after?: UIActionAfter;
+}
+
+/**
+ * A click shows the extension's custom element as the popup; it submits the data of the handler.
+ */
+export interface UIElementActionRunDTO {
+  /** The tag of the extension's custom element. */
+  element: string;
+  form?: never;
+  after?: UIActionAfter;
+}
+
+/**
  * An action as the browser gets it. Without `action`, it is only an indicator (not clickable).
  */
 export interface UIActionDTO extends UIActionBase {
-  action?: {
-    form?: UIFormDTO;
-    after?: UIActionAfter;
-  };
+  action?: UIActionRunDTO;
+}
+
+/**
+ * A client module of an extension, as the browser gets it.
+ */
+export interface UIClientModuleDTO {
+  /** Relative to the api path, with a version that changes with the file, e.g. '/extension/my-ext/ui/files/client/index.js?v=1700000000000'. */
+  url: string;
 }
 
 /**
@@ -162,12 +192,42 @@ export interface UIActionDTO extends UIActionBase {
 export interface UIExtensionDTO {
   extensionId: string;
   actions: UIActionDTO[];
+  /** The client modules the user may load: they define the custom elements of the extension. */
+  modules: UIClientModuleDTO[];
 }
 
 /**
- * The body of the route that runs an action: the media paths (relative to the media folder) and the form data.
+ * What the custom element of an action's popup gets as its `context` property.
+ * @typeParam D - what the element submits; the handler gets it as `data`
  */
-export interface UIActionRequestBody<D = UIFormData> {
+export interface UIActionElementContext<D = unknown> {
+  /** The media the action runs on. Always a list: one item from a media tile. */
+  items: MediaDTO[];
+  /**
+   * Runs the action's handler on the server with `data`, then the action's `after`, and closes the popup.
+   * On an error the popup stays open and shows it, and the promise rejects with the server's message.
+   */
+  submit(data: D): Promise<void>;
+  /** Closes the popup without running the action. */
+  close(): void;
+}
+
+/**
+ * The body of the route that runs an action: `POST <apiPath>/extension/<extensionId>/ui/action/<actionId>`.
+ * The app sends it after a click (and the popup); extensions don't call the route themselves.
+ */
+export interface UIActionRequestBody {
+  /**
+   * The paths of the media to run the action on, relative to the media folder (e.g. '2024/trip/lake.jpg').
+   * A list, so the same route serves every place a button can be: a media tile sends one item,
+   * a later placement for several selected photos sends all of them in one request.
+   * The server checks them as a whole (the request fails if the user may not see one of them),
+   * then calls the handler once per item.
+   */
   items: string[];
-  data: D;
+  /**
+   * What the popup sent, the same for every item: the form's {@link UIFormData}, what the custom element submitted,
+   * or `{}` without a popup. It comes from the browser: the handler must check it.
+   */
+  data: unknown;
 }

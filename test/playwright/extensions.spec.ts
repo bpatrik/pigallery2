@@ -1,5 +1,6 @@
 // The actions of extensions on the media tiles (#1318), with the e2e extension of test/playwright/fixtures/extensions/e2e-ui:
-// a form action ('Add a note', for users) and an indicator (for everyone), both only on the photo of 'extension actions'.
+// a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
+// and an indicator (for everyone), all only on the photo of 'extension actions'.
 import {APIRequestContext, expect, Page, test} from '@playwright/test';
 import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, notLoggedIn} from './helpers';
 
@@ -10,6 +11,18 @@ const tile = (page: Page) => page.locator('app-gallery-grid-photo').filter({has:
 const noteButton = (page: Page) => tile(page).getByRole('button', {name: 'Add a note'});
 const indicator = (page: Page) => tile(page).getByRole('img', {name: 'E2E indicator'});
 const modal = (page: Page) => page.locator('app-extension-action-modal .modal');
+const popupButton = (page: Page) => tile(page).getByRole('button', {name: 'Write a note'});
+const notePopup = (page: Page) => modal(page).locator('e2e-ui-note-popup');
+// the requests of client module files
+const moduleRequests = (page: Page): string[] => {
+  const urls: string[] = [];
+  page.on('request', r => {
+    if (r.url().includes('/ui/files/')) {
+      urls.push(r.url());
+    }
+  });
+  return urls;
+};
 
 const openDir = async (page: Page): Promise<void> => {
   await page.goto('/gallery/' + encodeURIComponent(DIR));
@@ -62,6 +75,42 @@ test.describe('Extension actions', () => {
     await expect(modal(page)).toHaveCount(0);
   });
 
+  test('Admin should run an action with a custom element popup, and see its error', async ({page}) => {
+    const requested = moduleRequests(page);
+    await openDir(page);
+    await tile(page).hover();
+    // the module loads with the first popup, not with the page
+    expect(requested).toEqual([]);
+    await popupButton(page).click();
+
+    await expect(modal(page).locator('.modal-title')).toHaveText('Write a note');
+    // the element got the media in its context
+    await expect(notePopup(page).getByText('Media: ' + PHOTO)).toBeVisible();
+    expect(requested).toHaveLength(1);
+    expect(requested[0]).toMatch(/\/pgapi\/extension\/e2e-ui\/ui\/files\/client\/note-popup\.js\?v=\d+$/);
+    const note = notePopup(page).getByLabel('Note');
+    const save = notePopup(page).getByRole('button', {name: 'Save the note'});
+
+    // an error keeps the popup open: the app shows it, and the element's submit() rejects with it
+    await note.fill('fail');
+    await save.click();
+    await expect(modal(page).locator('.alert-danger')).toContainText('The e2e extension refuses this note');
+    await expect(notePopup(page).getByRole('alert')).toHaveText('The popup got: The e2e extension refuses this note');
+
+    const text = 'Árvíztűrő popup note ' + Date.now();
+    await note.fill(text);
+    await save.click();
+    await expect(modal(page)).toHaveCount(0);
+    expect(await runs(page)).toContainEqual({user: 'admin', media: PHOTO, note: text});
+
+    // the element can close the popup; the module is not loaded again
+    await tile(page).hover();
+    await popupButton(page).click();
+    await notePopup(page).getByRole('button', {name: 'Cancel'}).click();
+    await expect(modal(page)).toHaveCount(0);
+    expect(requested).toHaveLength(1);
+  });
+
   test('Other photos should not get the buttons', async ({page}) => {
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();
@@ -100,15 +149,22 @@ test.describe('Extension actions', () => {
 
     // a sharing link is a LimitedGuest: it sees the indicator, but not the action that needs a user
     test('Guest should only see the actions of their role', async ({page}) => {
+      const requested = moduleRequests(page);
       await page.goto('/share/' + sharingKey);
       await expect(tile(page)).toBeVisible();
       await expect(indicator(page)).toBeVisible();
       await tile(page).hover();
       await expect(noteButton(page)).toHaveCount(0);
+      await expect(popupButton(page)).toHaveCount(0);
 
       const res = await page.request.get('/pgapi/extension/ui-config');
       await expectApiOk(res, 'getting the UI config');
-      expect(((await res.json()).result as { actions: { id: string }[] }[]).flatMap(e => e.actions.map(a => a.id))).toEqual(['indicator']);
+      const configs = (await res.json()).result as { actions: { id: string }[], modules: unknown[] }[];
+      expect(configs.flatMap(e => e.actions.map(a => a.id))).toEqual(['indicator']);
+      // nor the client module of the popup it can't open
+      expect(configs.flatMap(e => e.modules)).toEqual([]);
+      expect(requested).toEqual([]);
+      expect((await page.request.get('/pgapi/extension/e2e-ui/ui/files/client/note-popup.js')).status()).toBe(404);
       // the server refuses the action too
       const run = await page.request.post('/pgapi/extension/e2e-ui/ui/action/note', {data: {items: [DIR + '/' + PHOTO], data: {}}});
       expect(run.status()).toBe(403);

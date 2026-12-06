@@ -1,9 +1,11 @@
 import {Component, computed, inject, linkedSignal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {IClientMediaFields, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
+import {IClientMediaFields, UIActionElementContext, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
 import {FaceRegion} from '../../../../../common/entities/PhotoDTO';
-import {ExtensionActionModalData, ExtensionActionService} from '../../../model/extension-action.service';
+import {ExtensionActionModalData, ExtensionActionService} from '../extension-action.service';
 import {Utils} from '../../../../../common/Utils';
+import {ElementComponent} from '../element/element.component';
+import {NgTemplateOutlet} from '@angular/common';
 
 type FieldValue = string | number | boolean;
 type InputType = 'text' | 'number' | 'datetime-local';
@@ -62,7 +64,7 @@ const setPath = <T extends object>(obj: T | undefined, path: string, value: unkn
 };
 
 /**
- * The form popup of the actions of extensions. One for the whole app.
+ * The popup of the actions of extensions: the built-in form or the extension's custom element. One for the whole app.
  */
 @Component({
   selector: 'app-extension-action-modal',
@@ -71,7 +73,7 @@ const setPath = <T extends object>(obj: T | undefined, path: string, value: unkn
   },
   templateUrl: './action-modal.component.html',
   styleUrl: './action-modal.component.css',
-  imports: [FormsModule]
+  imports: [FormsModule, ElementComponent, NgTemplateOutlet]
 })
 export class ActionModalComponent {
   private extensionActionService = inject(ExtensionActionService);
@@ -130,6 +132,24 @@ export class ActionModalComponent {
       body: form?.body ?? '',
       submitLabel: form?.submitLabel || $localize`Execute`,
       mediaName: modal.media.name
+    };
+  });
+
+  /** The custom element of the open action, with the context it gets; null for a form popup. */
+  readonly elementPopup = computed((): { extensionId: string, tag: string, context: UIActionElementContext } | null => {
+    const modal = this.modal();
+    const tag = modal?.action.action?.element;
+    if (!modal || !tag) {
+      return null;
+    }
+    return {
+      extensionId: modal.action.extensionId,
+      tag,
+      context: {
+        items: [modal.media],
+        submit: (data: unknown) => this.extensionActionService.submit(data),
+        close: () => this.close()
+      }
     };
   });
 
@@ -238,7 +258,8 @@ export class ActionModalComponent {
         ...(fields.keywords ? {keywords: fields.keywords.filter(k => k.trim() !== '')} : {})
       }
     };
-    this.extensionActionService.submit(cleaned).catch(console.error);
+    // the popup shows the error
+    this.extensionActionService.submit(cleaned).catch(() => undefined);
   }
 
   setField(id: ScalarField, value: string): void {

@@ -1,0 +1,4 @@
+/* the custom element of an extension, e.g. the popup of an action */
+:host {
+  display: block;
+}

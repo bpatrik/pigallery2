@@ -18,6 +18,7 @@ import {ExtensionError} from '../../../../src/common/entities/extension/Extensio
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
+import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
 import {UIActionDTO, UIExtensionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
 import {UIAction} from '../../../../src/backend/model/extension/IExtension';
@@ -447,6 +448,153 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
   });
 
+  describe('client modules', () => {
+    const ACCENTED_MODULE = 'client/árvíztűrő.js';
+    const anonymous = (): ReturnType<typeof request.agent> => request.agent(server.Server); // no close(): it would close the server of every agent
+    const getFile = (agent: ReturnType<typeof request.agent>, p: string) => agent.get(url('/ui/files/' + p));
+    const moduleUrls = async (agent: ReturnType<typeof request.agent>): Promise<string[]> =>
+      ((await agent.get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[])
+        .find(c => c.extensionId === 'route-test')?.modules.map(m => m.url) ?? [];
+
+    before(() => {
+      extErrors.length = 0;
+      // the folder of the test's extension object: its own files and some that must never be served
+      const folder = path.join(ProjectPath.ExtensionFolder, 'route-test');
+      const files: Record<string, string> = {
+        'server.js': 'module.exports.init = async () => {};',
+        'package.json': '{"name": "route-test"}',
+        '.env': 'SECRET=1',
+        'client/popup.js': 'export const popup = 1;',
+        'client/guests.mjs': 'export const guests = 1;',
+        'client/undeclared.js': 'export const undeclared = 1;',
+        [ACCENTED_MODULE]: 'export const accented = 1;',
+        'node_modules/lib/index.js': 'export const lib = 1;'
+      };
+      for (const [file, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(folder, file)), {recursive: true});
+        fs.writeFileSync(path.join(folder, file), content);
+      }
+      ext.ui.addClientModule('client/popup.js');
+      ext.ui.addClientModule('./client/guests.mjs', {minRole: UserRoles.LimitedGuest});
+      ext.ui.addClientModule(ACCENTED_MODULE, {minRole: UserRoles.Admin});
+      ext.ui.addAction(action('popup', {action: {element: 'route-test-popup', handler: () => undefined}}));
+      expect(extErrors).to.deep.equal([]);
+    });
+
+    it('should serve a declared module as JavaScript with an ETag', async () => {
+      const res = await getFile(agents[admin.name], 'client/popup.js');
+      expect(res.status).to.equal(200);
+      expect(res.headers['content-type']).to.match(/javascript/);
+      expect(res.text).to.equal('export const popup = 1;');
+      expect(res.headers['etag']).to.be.a('string');
+      const again = await getFile(agents[admin.name], 'client/popup.js').set('If-None-Match', res.headers['etag']);
+      expect(again.status).to.equal(304);
+      expect((await getFile(agents[admin.name], encodeURI(ACCENTED_MODULE))).text).to.equal('export const accented = 1;');
+    });
+
+    it('should not serve anything else of the extension folder', async () => {
+      for (const p of ['server.js', 'package.json', '.env', 'client/undeclared.js', 'client', 'node_modules/lib/index.js',
+        'client/../server.js', 'client/%2e%2e/server.js', '..%2fserver.js', '../../../package.json', 'missing.js']) {
+        expect((await getFile(agents[admin.name], p)).status, p).to.equal(404);
+      }
+    });
+
+    it('should serve and list nothing without a session', async () => {
+      expect((await getFile(anonymous(), 'client/popup.js')).status).to.equal(401);
+      expect(await moduleUrls(anonymous())).to.deep.equal([]);
+    });
+
+    it('should serve and list each user only the modules of their role', async () => {
+      const urls = await moduleUrls(agents[admin.name]);
+      expect(urls.map(u => u.replace(/\?v=\d+$/, ''))).to.deep.equal(['/extension/route-test/ui/files/client/popup.js',
+        '/extension/route-test/ui/files/client/guests.mjs', '/extension/route-test/ui/files/' + encodeURI(ACCENTED_MODULE)]);
+      expect(urls.every(u => /\?v=\d+$/.test(u))).to.be.true;
+      expect(await moduleUrls(agents[restricted.name])).to.deep.equal(urls.slice(0, 2));
+      expect(await moduleUrls(agents[sharingGuest.name])).to.deep.equal(urls.slice(1, 2));
+
+      expect((await getFile(agents[restricted.name], 'client/popup.js')).status).to.equal(200);
+      expect((await getFile(agents[restricted.name], encodeURI(ACCENTED_MODULE))).status).to.equal(404);
+      expect((await getFile(agents[sharingGuest.name], 'client/guests.mjs')).status).to.equal(200);
+      expect((await getFile(agents[sharingGuest.name], 'client/popup.js')).status).to.equal(404);
+    });
+
+    it('should send the element of an action', async () => {
+      const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[];
+      const popup = configs.find(c => c.extensionId === 'route-test')!.actions.find(a => a.id === 'popup');
+      expect(popup!.action).to.deep.equal({after: 'none', element: 'route-test-popup'});
+    });
+
+    it('should log and skip invalid modules and elements', async () => {
+      const invalidModules: [unknown, unknown, string][] = [
+        [42, undefined, 'must be a string'],
+        ['/client/popup.js', undefined, 'relative'],
+        ['../route-test/client/popup.js', undefined, 'relative'],
+        ['client/../client/popup.js', undefined, 'relative'],
+        ['client\\popup.js', undefined, 'relative'],
+        ['C:/client/popup.js', undefined, 'relative'],
+        ['client/.hidden.js', undefined, 'relative'],
+        ['package.json', undefined, '.js or .mjs'],
+        ['client/missing.js', undefined, 'does not exist'],
+        ['client/popup.js', undefined, 'already added'],
+        ['client/undeclared.js', {minRole: 42}, 'minRole'],
+        ['client/undeclared.js', 'admin', 'options']
+      ];
+      for (const [p, options, message] of invalidModules) {
+        extErrors.length = 0;
+        ext.ui.addClientModule(p as string, options as { minRole: UserRoles });
+        expect(extErrors, message).to.have.lengthOf(1);
+        expect(extErrors[0], message).to.contain('Skipping client module').and.to.contain(message);
+      }
+      for (const element of ['popup', 'Route-Test-Popup', '1-popup', 'route test-popup', 42]) {
+        extErrors.length = 0;
+        ext.ui.addAction(action('bad-element', {action: {element: element as string, handler: () => undefined}}));
+        expect(extErrors[0], String(element)).to.contain('action.element must be a custom element name');
+      }
+      extErrors.length = 0;
+      // a plain JS extension can still send it
+      // @ts-expect-error -- the types reject element and form together
+      ext.ui.addAction(action('element-and-form', {action: {element: 'route-test-x', form: {}, handler: () => undefined}}));
+      expect(extErrors[0]).to.contain('can\'t be used together');
+      expect((await moduleUrls(agents[admin.name]))).to.have.lengthOf(3);
+      expect((await getFile(agents[admin.name], 'client/undeclared.js')).status).to.equal(404);
+    });
+  });
+
+  describe('album events', () => {
+    // what the deleteAlbum handlers saw: the album name in before (still in the DB), the id in after
+    const seen: string[] = [];
+
+    before(() => {
+      ext.events.gallery.AlbumManager.deleteAlbum.before(async (input) => {
+        const album = await (await SQLConnection.getConnection()).getRepository(SavedSearchEntity).findOneBy({id: input[0]});
+        seen.push('before: ' + (album?.name ?? 'missing'));
+        return input;
+      });
+      ext.events.gallery.AlbumManager.deleteAlbum.after(async ({input}) => {
+        seen.push('after: ' + input[0]);
+      });
+    });
+
+    it('should tell the extension before and after an album is deleted, but not after a failed delete', async () => {
+      const om = ObjectManagers.getInstance();
+      await om.AlbumManager.addSavedSearch('album to delete', {type: SearchQueryTypes.keyword, value: 'x'} as TextSearch);
+      await om.AlbumManager.addSavedSearch('locked album', {type: SearchQueryTypes.keyword, value: 'y'} as TextSearch, true);
+      const repo = (await SQLConnection.getConnection()).getRepository(SavedSearchEntity);
+      const id = (await repo.findOneByOrFail({name: 'album to delete'})).id;
+      const lockedId = (await repo.findOneByOrFail({name: 'locked album'})).id;
+
+      const res = await agents[admin.name].delete(Config.Server.apiPath + '/albums/' + id);
+      expect(res.body.error).to.equal(null);
+      expect(seen).to.deep.equal(['before: album to delete', 'after: ' + id]);
+
+      // a locked album can't be deleted: no after
+      seen.length = 0;
+      const locked = await agents[admin.name].delete(Config.Server.apiPath + '/albums/' + lockedId);
+      expect(locked.body.error).to.not.equal(null);
+      expect(seen).to.deep.equal(['before: locked album']);
+    });
+  });
+
   describe('session', () => {
 
     it('should give the callback the session of the request', async () => {
@@ -662,6 +810,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       const extPath = path.join(ProjectPath.ExtensionFolder, id);
       fs.mkdirSync(path.join(extPath, 'node_modules'), {recursive: true});
       fs.writeFileSync(path.join(extPath, 'package.json'), JSON.stringify({name: id}));
+      fs.writeFileSync(path.join(extPath, 'client.js'), 'export const client = 1;');
       fs.writeFileSync(path.join(extPath, 'server.js'), `
 const {Entity, PrimaryGeneratedColumn, Column} = require('typeorm');
 class CleanUpNote {}
@@ -670,6 +819,7 @@ Column({type: 'text'})(CleanUpNote.prototype, 'text');
 Entity('clean_up_note')(CleanUpNote);
 module.exports.init = async (ext) => {
   await ext.db.setExtensionTables([CleanUpNote]);
+  ext.ui.addClientModule('client.js');
   ext.RESTApi.post.jsonResponse(['/note'], ${UserRoles.User}, async () => {
     const repo = (await ext.db.getSQLConnection()).getRepository(CleanUpNote);
     await repo.save({text: 'note'});
@@ -689,10 +839,13 @@ module.exports.init = async (ext) => {
       await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
     });
 
+    const getClientModule = () => agents[admin.name].get(Config.Server.apiPath + '/extension/' + id + '/ui/files/client.js');
+
     it('should keep one entity class of a table across reloads and remove it when the extension is switched off', async () => {
       writeExtension();
       await reload();
       await reload();
+      expect((await getClientModule()).status).to.equal(200);
 
       expect(tableClasses()).to.equal(1);
       const conn = await SQLConnection.getConnection();
@@ -704,6 +857,7 @@ module.exports.init = async (ext) => {
       await saveExtensionSettings(id, {enabled: false});
       expect(isLoaded(id)).to.be.false;
       expect(tableClasses()).to.equal(0);
+      expect((await getClientModule()).status, 'the client module of a switched off extension').to.equal(404);
 
       // switched on again: the table and its row are still there
       await saveExtensionSettings(id, {enabled: true});
