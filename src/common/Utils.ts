@@ -317,6 +317,14 @@ export class Utils {
       .replace(new RegExp('/+', 'g'), '/');
   }
 
+  /**
+   * True for a single, plain file or folder name: not empty, not '.' or '..', and no '/', '\' or NUL in it.
+   * Use it to check a name from outside (a request, an upload, an extension) before it becomes part of a path.
+   */
+  public static isPlainPathSegment(name: unknown): boolean {
+    return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\\0]/.test(name);
+  }
+
   static concatUrls(...args: string[]): string {
     let url = '';
     for (const item of args) {
