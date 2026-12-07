@@ -197,10 +197,59 @@ export interface UIExtensionDTO {
 }
 
 /**
- * What the custom element of an action's popup gets as its `context` property.
+ * A text in several languages, by locale (e.g. `{en: 'Add a tag', de: 'Tag hinzufügen'}`), or one text for every language.
+ */
+export type LocalizedText = string | Record<string, string>;
+
+/**
+ * What every custom element of an extension gets in its `context`: who uses the app, in which language,
+ * and helpers to reach the extension's own routes and the app.
+ */
+export interface ExtensionClientContext {
+  /** The version of the context. It only grows when a member changes in a way that breaks existing elements. */
+  apiVersion: 1;
+  /** The id of your extension. */
+  extensionId: string;
+  /** Who uses the app; null if nobody is logged in. A sharing link is a `LimitedGuest`. */
+  user: { id: number, name: string, role: UserRoles } | null;
+  /** The language of the app, e.g. 'en' or 'de'. */
+  locale: string;
+  /**
+   * The text in the app's language: its locale (e.g. 'pt-BR'), then its language ('pt'), then 'en', then the first one.
+   */
+  t(text: LocalizedText): string;
+  /**
+   * Your extension's routes (see `extension.RESTApi`). Paths are relative to them: `api.getJson('/stats')` calls
+   * `<apiPath>/extension/<extensionId>/stats`. A convenience, not a sandbox: your module runs with the user's rights in the app.
+   */
+  api: {
+    /** The url of a route, e.g. for an `<img src>` or `fetch()`. */
+    url(path: string): string;
+    /** Resolves with the route's result; rejects with the server's error message. */
+    getJson<T = unknown>(path: string, query?: Record<string, unknown>): Promise<T>;
+    /** Posts `body` as JSON; resolves with the route's result, rejects with the server's error message. */
+    postJson<T = unknown>(path: string, body?: unknown): Promise<T>;
+  };
+  /**
+   * Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with '/',
+   * without the app's base url. Resolves with false if the navigation was cancelled; rejects for any other url.
+   */
+  navigate(url: string): Promise<boolean>;
+  /** Shows a message in the corner of the app, like the app's own ones. */
+  toast: {
+    success(text: string): void;
+    info(text: string): void;
+    warning(text: string): void;
+    error(text: string): void;
+  };
+}
+
+/**
+ * What the custom element of an action's popup gets as its `context` property: the shared {@link ExtensionClientContext} and the popup's own members.
+ * `navigate()` closes the popup once the new page is open.
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
-export interface UIActionElementContext<D = unknown> {
+export interface UIActionElementContext<D = unknown> extends ExtensionClientContext {
   /** The media the action runs on. Always a list: one item from a media tile. */
   items: MediaDTO[];
   /**

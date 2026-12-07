@@ -290,6 +290,24 @@ The app shows the popup frame (header and close button) with your element in it,
 | `items` | The media (`MediaDTO`) the action runs on. Always a list; one item from a media tile. |
 | `submit(data)` | Posts `data` to the action's route: the same role and access checks as the form, then your handler gets it as `data`. On success the app runs `after` and closes the popup. On an error the popup stays open and shows the message, and the promise rejects with it. |
 | `close()` | Closes the popup without running the action. |
+| `user`, `locale`, `t()`, `api`, `navigate()`, `toast`, ... | The shared context of every element, see below. `navigate()` also closes the popup once the new page is open. |
+
+The shared context (`ExtensionClientContext`) lets your element talk to your own routes and to the app:
+
+| Member | What it is |
+|---|---|
+| `apiVersion` | `1`. It only grows when a member changes in a way that breaks existing elements. |
+| `extensionId` | The id of your extension. |
+| `user` | `{id, name, role}` of who uses the app (a sharing link is a `LimitedGuest`), or `null`. |
+| `locale` | The language of the app, e.g. `'en'` or `'pt-BR'`. |
+| `t(text)` | Picks the text for the app's language from `{en: 'Add a tag', de: 'Tag hinzufügen'}`: the locale, then its language (`pt`), then `en`, then the first one. A plain string comes back as it is. |
+| `api.getJson(path, query?)`, `api.postJson(path, body?)` | Call your extension's routes (`extension.RESTApi`), relative to them: `api.getJson('/suggest', {q})` calls `/pgapi/extension/<extensionId>/suggest`. They resolve with the route's result and reject with the server's error message. |
+| `api.url(path)` | The url of one of your routes, e.g. for an `<img src>` or `fetch()`. |
+| `navigate(path)` | Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with `/`, without the app's base url. Any other url is rejected. |
+| `toast.success/info/warning/error(text)` | Shows a message in the corner of the app, like the app's own ones. |
+
+`api` is a convenience, not a sandbox: your module runs in the app with the rights of the user. Check every request on the server,
+with the route's `minRole` and `extension.gallery` for media.
 
 - The context is there before your element is connected; render from the `context` setter.
 - Use Shadow DOM, so your CSS and the app's don't affect each other. Bootstrap's CSS variables (`--bs-body-color`, ...)
@@ -346,7 +364,7 @@ const styleUrl = new URL('./assets/style.css', import.meta.url).href;    // e.g.
 
 `server.ts` compiles to CommonJS, but client modules are ES modules, so give them their own `client/tsconfig.json`
 (`"module": "ES2022"`, `"lib": ["ES2022", "DOM"]`) and build both: `"build": "tsc && tsc -p client"`.
-The kit has the type of the context: `import type {UIActionElementContext} from 'pigallery2-extension-kit';`.
+The kit has the types of the context: `import type {UIActionElementContext, ExtensionClientContext, LocalizedText} from 'pigallery2-extension-kit';`.
 
 ### The handler
 

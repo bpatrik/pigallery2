@@ -87,6 +87,8 @@ test.describe('Extension actions', () => {
     // the element got the media in its context, and its helper and stylesheet from its assets folder
     await expect(notePopup(page).getByText('Media: ' + PHOTO)).toBeVisible();
     await expect(notePopup(page).locator('.media')).toHaveCSS('font-style', 'italic');
+    // and the shared context: the user, the translated label (getByLabel below)
+    await expect(notePopup(page).getByText('Signed in as admin')).toBeVisible();
     const popupModule = (): string[] => requested.filter(u => u.includes('note-popup.js'));
     expect(popupModule()).toHaveLength(1);
     expect(requested.map(u => new URL(u).pathname.replace(/^.*\/ui\/files\//, '')).sort())
@@ -110,6 +112,8 @@ test.describe('Extension actions', () => {
     // the element can close the popup; the module is not loaded again
     await tile(page).hover();
     await popupButton(page).click();
+    // it suggests the earlier notes from the extension's own route (through context.api)
+    await expect(notePopup(page).locator(`datalist option[value="${text}"]`)).toHaveCount(1);
     await notePopup(page).getByRole('button', {name: 'Cancel'}).click();
     await expect(modal(page)).toHaveCount(0);
     expect(popupModule()).toHaveLength(1);
