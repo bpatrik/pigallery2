@@ -18,6 +18,7 @@ import {IUIExtension, UIAction} from './IExtension';
 import {ExtensionActionUtils} from '../../../common/ExtensionActionUtils';
 import {ExpressRouterWrapper} from './ExpressRouterWrapper';
 import {ProjectPath} from '../../ProjectPath';
+import {Utils} from '../../../common/Utils';
 
 const PLACEMENTS: UIActionPlacement[] = ['mediaTile'];
 const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
@@ -30,28 +31,33 @@ const ID = /^[A-Za-z0-9_-]+$/;
 const ELEMENT = /^[a-z][a-z0-9._-]*-[a-z0-9._-]*$/;
 const MODULE_FILE = /\.m?js$/;
 
-/** A client module, see addClientModule. */
-interface ClientModule {
-  /** Relative to the extension folder, with '/' separators. */
+/** A client module or a folder of client assets, see addClientModule and addClientAssets. */
+interface ClientFiles {
+  kind: 'module' | 'assets';
+  /** Relative to the extension folder, with '/' separators and no trailing '/'. */
   path: string;
   minRole: UserRoles;
-  /** Changes with the file, so the browser gets the new one after an update. */
+  /** Changes with the file, so the browser gets the new module after an update. */
   version: number;
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 // the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
 const isOptional = <T>(v: T | undefined, check: (v: T) => boolean): boolean => v === undefined || check(v);
+/** A path of client files: plain names with '/' separators (no '..'), and no dotfiles (e.g. .env). */
+const isClientPath = (p: string): boolean => p.split('/').every(s => Utils.isPlainPathSegment(s) && !s.startsWith('.'));
 
 export class UIExtension<C> implements IUIExtension<C> {
   /** The valid actions, in the order they were added. */
   public readonly actions: UIAction<unknown>[] = [];
-  /** The valid client modules, in the order they were added. */
-  private readonly modules: ClientModule[] = [];
+  /** The valid client modules and assets folders, in the order they were added. */
+  private readonly clientFiles: ClientFiles[] = [];
   private readonly routes: ExpressRouterWrapper;
 
   constructor(private readonly extensionObject: ExtensionObject<C>) {
     this.routes = new ExpressRouterWrapper(extensionObject.uiRouter, extensionObject.extensionId, extensionObject.Logger);
+    // one route serves all client files of the extension; what a role may load is checked per request
+    this.routes.get.clientFileResponse(this.folder, (file, role) => this.findClientFile(file, role));
   }
 
   /**
@@ -212,22 +218,11 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   public addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void {
-    const error = this.validateModule(relativePath, options);
-    if (error) {
-      this.extensionObject.Logger.error(`Skipping client module ${isString(relativePath) ? relativePath : ''}: ${error}`);
-      return;
-    }
-    const p = relativePath.replace(/^\.\//, '');
-    if (this.modules.length === 0) {
-      // one route serves every module; the role of each is checked per request
-      this.routes.get.clientFileResponse(this.folder, (file, role) =>
-        this.modules.find(m => m.path === file && role >= m.minRole)?.path);
-    }
-    this.modules.push({
-      path: p,
-      minRole: options?.minRole ?? UserRoles.User,
-      version: Math.floor(fs.statSync(path.join(this.folder, p)).mtimeMs)
-    });
+    this.addClientFiles('module', relativePath, options);
+  }
+
+  public addClientAssets(relativePath: string, options?: { minRole?: UserRoles }): void {
+    this.addClientFiles('assets', relativePath, options);
   }
 
   /**
@@ -255,8 +250,8 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (role === undefined) {
       return [];
     }
-    return this.modules.filter(m => role >= m.minRole).map(m => ({
-      url: ExtensionActionUtils.clientFilePath(this.extensionObject.extensionId, m.path) + '?v=' + m.version
+    return this.clientFiles.filter(c => c.kind === 'module' && role >= c.minRole).map(c => ({
+      url: ExtensionActionUtils.clientFilePath(this.extensionObject.extensionId, c.path) + '?v=' + c.version
     }));
   }
 
@@ -265,23 +260,52 @@ export class UIExtension<C> implements IUIExtension<C> {
     return path.join(ProjectPath.ExtensionFolder, this.extensionObject.folder);
   }
 
+  private addClientFiles(kind: ClientFiles['kind'], relativePath: string, options: { minRole?: UserRoles } | undefined): void {
+    // tolerate a leading './' and trailing '/': './client/assets/' is stored as 'client/assets'
+    const p = isString(relativePath) ? relativePath.replace(/^\.\//, '').replace(/\/+$/, '') : relativePath;
+    const error = this.validateClientFiles(kind, p, options);
+    if (error) {
+      this.extensionObject.Logger.error(`Skipping client ${kind} ${isString(relativePath) ? relativePath : ''}: ${error}`);
+      return;
+    }
+    this.clientFiles.push({
+      kind, path: p, minRole: options?.minRole ?? UserRoles.User,
+      version: Math.floor(fs.statSync(path.join(this.folder, p)).mtimeMs)
+    });
+  }
+
   /**
-   * Why the module is invalid, or null if it is valid.
+   * The requested file if the role may load it: a module by its path, any other file only inside an assets folder.
+   * @param file - the requested path, relative to the extension folder
+   * @param role - the role of the user who asks: only modules and assets folders whose `minRole` it reaches count
    */
-  private validateModule(relativePath: string, options: { minRole?: UserRoles } | undefined): string | null {
-    if (!isString(relativePath)) {
+  private findClientFile(file: string, role: UserRoles): string | undefined {
+    const allowed = this.clientFiles.some(c => role >= c.minRole &&
+      (c.kind === 'module' ? file === c.path : file.startsWith(c.path + '/') && isClientPath(file)));
+    return allowed ? file : undefined;
+  }
+
+  /**
+   * Why the module or assets folder is invalid, or null if it is valid.
+   */
+  private validateClientFiles(kind: ClientFiles['kind'], p: string, options: { minRole?: UserRoles } | undefined): string | null {
+    if (!isString(p)) {
       return 'the path must be a string';
     }
-    const p = relativePath.replace(/^\.\//, '');
-    // no absolute paths, no '..', no dotfiles (e.g. .env), no backslashes or drive letters: only plain relative paths
-    if (p.split('/').some(s => s === '' || s.startsWith('.') || /[\\\0:]/.test(s))) {
+    if (p === '') {
+      return 'the extension folder itself can\'t be served';
+    }
+    if (!isClientPath(p)) {
       return 'the path must be relative to the extension folder, with / separators and no empty, . or .. parts or dotfiles';
     }
-    if (!MODULE_FILE.test(p)) {
+    if (kind === 'module' && !MODULE_FILE.test(p)) {
       return 'a client module must be a .js or .mjs file';
     }
-    if (this.modules.some(m => m.path === p)) {
-      return 'the module was already added';
+    if (kind === 'assets' && p === 'node_modules') {
+      return 'node_modules can\'t be served as a whole: declare the folder of the library, e.g. node_modules/some-lib/dist';
+    }
+    if (this.clientFiles.some(c => c.kind === kind && c.path === p)) {
+      return 'it was already added';
     }
     if (options !== undefined && (!options || typeof options !== 'object')) {
       return 'options must be an object';
@@ -289,13 +313,12 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (!isOptional(options?.minRole, r => typeof r === 'number' && UserRoles[r] !== undefined)) {
       return 'options.minRole must be a UserRoles value';
     }
+    let stat: fs.Stats;
     try {
-      if (!fs.statSync(path.join(this.folder, p)).isFile()) {
-        return 'it is not a file';
-      }
+      stat = fs.statSync(path.join(this.folder, p));
     } catch {
-      return 'the file does not exist';
+      return 'it does not exist';
     }
-    return null;
+    return (kind === 'module' ? stat.isFile() : stat.isDirectory()) ? null : `it is not a ${kind === 'module' ? 'file' : 'folder'}`;
   }
 }

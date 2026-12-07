@@ -461,6 +461,18 @@ export interface IUIExtension<_C> {
    * @param options - minRole: the lowest role that gets the module. Default: `User`, so sharing links don't get it.
    */
   addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void;
+
+  /**
+   * Serves the files of a folder of the extension to the browser, next to the client modules: e.g. CSS, images,
+   * code-split chunks of a module, or a library's ES module build inside `node_modules` (e.g. 'node_modules/some-lib/dist').
+   * The URLs mirror the extension folder, so a module reaches them with relative URLs:
+   * `import './chunk.js'` or `new URL('./assets/logo.png', import.meta.url)`.
+   * Only files inside the folder are served (no dotfiles), and only to logged-in users with at least `minRole`.
+   * The extension folder itself and `node_modules` as a whole can't be declared. An invalid folder is logged and skipped.
+   * @param relativePath - path of the folder inside the extension folder, with '/' separators, e.g. 'client/assets'
+   * @param options - minRole: the lowest role that gets the files. Default: `User`, so sharing links don't get them.
+   */
+  addClientAssets(relativePath: string, options?: { minRole?: UserRoles }): void;
 }
 
 export interface IExtensionConfigInit<C> {

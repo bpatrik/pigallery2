@@ -84,10 +84,14 @@ test.describe('Extension actions', () => {
     await popupButton(page).click();
 
     await expect(modal(page).locator('.modal-title')).toHaveText('Write a note');
-    // the element got the media in its context
+    // the element got the media in its context, and its helper and stylesheet from its assets folder
     await expect(notePopup(page).getByText('Media: ' + PHOTO)).toBeVisible();
-    expect(requested).toHaveLength(1);
-    expect(requested[0]).toMatch(/\/pgapi\/extension\/e2e-ui\/ui\/files\/client\/note-popup\.js\?v=\d+$/);
+    await expect(notePopup(page).locator('.media')).toHaveCSS('font-style', 'italic');
+    const popupModule = (): string[] => requested.filter(u => u.includes('note-popup.js'));
+    expect(popupModule()).toHaveLength(1);
+    expect(requested.map(u => new URL(u).pathname.replace(/^.*\/ui\/files\//, '')).sort())
+      .toEqual(['client/assets/note-popup.css', 'client/assets/texts.js', 'client/note-popup.js']);
+    expect(popupModule()[0]).toMatch(/\/pgapi\/extension\/e2e-ui\/ui\/files\/client\/note-popup\.js\?v=\d+$/);
     const note = notePopup(page).getByLabel('Note');
     const save = notePopup(page).getByRole('button', {name: 'Save the note'});
 
@@ -108,7 +112,7 @@ test.describe('Extension actions', () => {
     await popupButton(page).click();
     await notePopup(page).getByRole('button', {name: 'Cancel'}).click();
     await expect(modal(page)).toHaveCount(0);
-    expect(requested).toHaveLength(1);
+    expect(popupModule()).toHaveLength(1);
   });
 
   test('Other photos should not get the buttons', async ({page}) => {

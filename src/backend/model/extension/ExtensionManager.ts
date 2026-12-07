@@ -1,4 +1,5 @@
 import {ProjectPath} from '../../ProjectPath';
+import {Utils} from '../../../common/Utils';
 import {Config} from '../../../common/config/private/Config';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -139,7 +140,7 @@ export class ExtensionManager implements IObjectManager {
 
     // the folder name comes from the repository's id, not from the request
     const folder = extension.id;
-    if (!ExtensionManager.isFolderName(folder)) {
+    if (!Utils.isPlainPathSegment(folder)) {
       throw new Error(`Invalid extension id: ${folder}`);
     }
 
@@ -261,7 +262,7 @@ export class ExtensionManager implements IObjectManager {
       throw new Error('Extensions are disabled');
     }
 
-    if (!ExtensionManager.isFolderName(configKey)) {
+    if (!Utils.isPlainPathSegment(configKey)) {
       throw new Error(`Invalid extension config key: ${configKey}`);
     }
 
@@ -315,14 +316,6 @@ export class ExtensionManager implements IObjectManager {
         delete require.cache[key];
       }
     }
-  }
-
-  /**
-   * An extension folder is a single, plain folder name inside the extension folder.
-   */
-  private static isFolderName(name: string): boolean {
-    return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' &&
-      !/[/\\\0]/.test(name);
   }
 
   /**

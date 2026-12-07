@@ -531,7 +531,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         ['../route-test/client/popup.js', undefined, 'relative'],
         ['client/../client/popup.js', undefined, 'relative'],
         ['client\\popup.js', undefined, 'relative'],
-        ['C:/client/popup.js', undefined, 'relative'],
+        ['C:/client/popup.js', undefined, 'does not exist'], // only a folder named 'C:' inside the extension folder
         ['client/.hidden.js', undefined, 'relative'],
         ['package.json', undefined, '.js or .mjs'],
         ['client/missing.js', undefined, 'does not exist'],
@@ -592,6 +592,96 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       const locked = await agents[admin.name].delete(Config.Server.apiPath + '/albums/' + lockedId);
       expect(locked.body.error).to.not.equal(null);
       expect(seen).to.deep.equal(['before: locked album']);
+    });
+  });
+
+  describe('client assets', () => {
+    const ACCENTED_ASSET = 'client/assets/img/Árvíztűrő tükörfúrógép.svg';
+    const getFile = (agent: ReturnType<typeof request.agent>, p: string) => agent.get(url('/ui/files/' + p));
+
+    before(() => {
+      extErrors.length = 0;
+      const folder = path.join(ProjectPath.ExtensionFolder, 'route-test');
+      const files: Record<string, string> = {
+        'client/assets/style.css': 'p { color: red; }',
+        [ACCENTED_ASSET]: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        'client/assets/.env': 'SECRET=2',
+        'client/assets/.hidden/secret.css': 'p {}',
+        'client/assets-other/other.css': 'p {}',
+        'client/guest-assets/guest.css': 'p { color: blue; }',
+        'client/file.txt': 'not a folder',
+        'node_modules/lib/package.json': '{"name": "lib"}',
+        'node_modules/lib/dist/lib.js': 'export const dist = 1;'
+      };
+      for (const [file, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(folder, file)), {recursive: true});
+        fs.writeFileSync(path.join(folder, file), content);
+      }
+      ext.ui.addClientAssets('client/assets/');
+      ext.ui.addClientAssets('node_modules/lib/dist');
+      ext.ui.addClientAssets('./client/guest-assets', {minRole: UserRoles.LimitedGuest});
+      expect(extErrors).to.deep.equal([]);
+    });
+
+    it('should serve the files inside a declared folder, with their content type and an ETag', async () => {
+      const css = await getFile(agents[admin.name], 'client/assets/style.css');
+      expect(css.status).to.equal(200);
+      expect(css.headers['content-type']).to.match(/^text\/css/);
+      expect(css.text).to.equal('p { color: red; }');
+      expect(css.headers['etag']).to.be.a('string');
+      const svg = await getFile(agents[admin.name], encodeURI(ACCENTED_ASSET));
+      expect(svg.status).to.equal(200);
+      expect(svg.headers['content-type']).to.match(/^image\/svg\+xml/);
+      // a library's build inside node_modules
+      const lib = await getFile(agents[admin.name], 'node_modules/lib/dist/lib.js');
+      expect(lib.status).to.equal(200);
+      expect(lib.headers['content-type']).to.match(/javascript/);
+    });
+
+    it('should not serve dotfiles, files outside the folders or the folders themselves', async () => {
+      for (const p of ['client/assets', 'client/assets/', 'client/assets/.env', 'client/assets/.hidden/secret.css',
+        'client/assets/../popup.js', 'client/assets/../../server.js', 'client/assets/%2e%2e/%2e%2e/server.js',
+        'client/assets%2f..%2f..%2fserver.js', 'client/assets-other/other.css', 'client/file.txt', 'client/assets/missing.css',
+        'node_modules/lib/package.json', 'node_modules/lib/index.js', 'node_modules/lib/dist/../package.json']) {
+        expect((await getFile(agents[admin.name], p)).status, p).to.equal(404);
+      }
+    });
+
+    it('should serve each user only the folders of their role, and nothing without a session', async () => {
+      expect((await getFile(agents[restricted.name], 'client/assets/style.css')).status).to.equal(200);
+      expect((await getFile(agents[sharingGuest.name], 'client/assets/style.css')).status).to.equal(404);
+      expect((await getFile(agents[sharingGuest.name], 'client/guest-assets/guest.css')).status).to.equal(200);
+      // no close(): it would close the server of every agent
+      expect((await getFile(request.agent(server.Server), 'client/guest-assets/guest.css')).status).to.equal(401);
+    });
+
+    it('should log and skip invalid folders', async () => {
+      const invalid: [unknown, unknown, string][] = [
+        [42, undefined, 'must be a string'],
+        ['', undefined, 'extension folder itself'],
+        ['./', undefined, 'extension folder itself'],
+        ['/', undefined, 'extension folder itself'],
+        ['.', undefined, 'relative'],
+        ['/client/assets', undefined, 'relative'],
+        ['../route-test/client/assets', undefined, 'relative'],
+        ['client/../client/assets', undefined, 'relative'],
+        ['client/assets/.hidden', undefined, 'relative'],
+        ['client\\assets', undefined, 'relative'],
+        ['node_modules', undefined, 'node_modules can\'t be served as a whole'],
+        ['node_modules/', undefined, 'node_modules can\'t be served as a whole'],
+        ['client/assets', undefined, 'already added'],
+        ['client/missing', undefined, 'does not exist'],
+        ['client/file.txt', undefined, 'not a folder'],
+        ['client/assets-other', {minRole: 42}, 'minRole']
+      ];
+      for (const [p, options, message] of invalid) {
+        extErrors.length = 0;
+        ext.ui.addClientAssets(p as string, options as { minRole: UserRoles });
+        expect(extErrors, message).to.have.lengthOf(1);
+        expect(extErrors[0], message).to.contain('Skipping client assets').and.to.contain(message);
+      }
+      expect((await getFile(agents[admin.name], 'client/assets-other/other.css')).status).to.equal(404);
+      expect((await getFile(agents[admin.name], 'server.js')).status).to.equal(404);
     });
   });
 
@@ -811,6 +901,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       fs.mkdirSync(path.join(extPath, 'node_modules'), {recursive: true});
       fs.writeFileSync(path.join(extPath, 'package.json'), JSON.stringify({name: id}));
       fs.writeFileSync(path.join(extPath, 'client.js'), 'export const client = 1;');
+      fs.mkdirSync(path.join(extPath, 'assets'), {recursive: true});
+      fs.writeFileSync(path.join(extPath, 'assets', 'style.css'), 'p {}');
       fs.writeFileSync(path.join(extPath, 'server.js'), `
 const {Entity, PrimaryGeneratedColumn, Column} = require('typeorm');
 class CleanUpNote {}
@@ -819,6 +911,7 @@ Column({type: 'text'})(CleanUpNote.prototype, 'text');
 Entity('clean_up_note')(CleanUpNote);
 module.exports.init = async (ext) => {
   await ext.db.setExtensionTables([CleanUpNote]);
+  ext.ui.addClientAssets('assets');
   ext.ui.addClientModule('client.js');
   ext.RESTApi.post.jsonResponse(['/note'], ${UserRoles.User}, async () => {
     const repo = (await ext.db.getSQLConnection()).getRepository(CleanUpNote);
@@ -840,12 +933,14 @@ module.exports.init = async (ext) => {
     });
 
     const getClientModule = () => agents[admin.name].get(Config.Server.apiPath + '/extension/' + id + '/ui/files/client.js');
+    const getClientAsset = () => agents[admin.name].get(Config.Server.apiPath + '/extension/' + id + '/ui/files/assets/style.css');
 
     it('should keep one entity class of a table across reloads and remove it when the extension is switched off', async () => {
       writeExtension();
       await reload();
       await reload();
       expect((await getClientModule()).status).to.equal(200);
+      expect((await getClientAsset()).status).to.equal(200);
 
       expect(tableClasses()).to.equal(1);
       const conn = await SQLConnection.getConnection();
@@ -858,6 +953,7 @@ module.exports.init = async (ext) => {
       expect(isLoaded(id)).to.be.false;
       expect(tableClasses()).to.equal(0);
       expect((await getClientModule()).status, 'the client module of a switched off extension').to.equal(404);
+      expect((await getClientAsset()).status, 'the client assets of a switched off extension').to.equal(404);
 
       // switched on again: the table and its row are still there
       await saveExtensionSettings(id, {enabled: true});

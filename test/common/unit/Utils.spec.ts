@@ -77,6 +77,20 @@ describe('Utils', () => {
     })
   })
 
+  describe('isPlainPathSegment', () => {
+    it('should accept a single file or folder name, also with accents and dots', () => {
+      for (const name of ['photo.jpg', 'Árvíztűrő tükörfúrógép', '.env', 'a..b', 'C:']) {
+        expect(Utils.isPlainPathSegment(name), name).to.be.true;
+      }
+    });
+
+    it('should reject empty, . and .., separators, NUL and non-strings', () => {
+      for (const name of ['', '.', '..', 'a/b', '../a', 'a\\b', '\\', 'a\0b', undefined, null, 42]) {
+        expect(Utils.isPlainPathSegment(name), String(name)).to.be.false;
+      }
+    });
+  });
+
   describe('xmpExifGpsCoordinateToDecimalDegrees', () => {
     it('should parse coordinates', () => {
       expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('47,30N')).to.be.equal(47.5);

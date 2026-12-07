@@ -310,13 +310,39 @@ extension.ui.addClientModule('client/guest-popup.js', {minRole: UserRoles.Limite
 A client module is a JavaScript ES module (`.js` or `.mjs`) inside your extension folder. The app loads all modules of your
 extension the first time one of your elements is needed, once per page.
 
-- Only the declared files are served, nothing else of your extension folder (`server.js`, `config.js`, `node_modules`, ...),
+- Only the declared files (and asset folders, see below) are served, nothing else of your extension folder (`server.js`, `config.js`, `node_modules`, ...),
   and only to logged-in users with at least `minRole` (default `User`, so sharing links don't get them).
   Give an element popup's action and its module the same `minRole`. Don't put secrets in them.
 - The browser can't resolve bare imports like `import 'lit'`: bundle the module into one file
-  (e.g. `esbuild client/index.ts --bundle --format=esm --outfile=client/index.js`).
+  (e.g. `esbuild client/index.ts --bundle --format=esm --outfile=client/index.js`), or serve the library's
+  ES module build as assets (see below) and import it with a relative URL.
 - After you update your extension, users get the new version on the next page reload.
 - The module is served at `/pgapi/extension/<extensionId>/ui/files/<path>`.
+
+### Client files: `extension.ui.addClientAssets()`
+
+Everything else your modules need (CSS, images, fonts, code-split chunks, a library's build) goes in a folder that you declare:
+
+```ts
+extension.ui.addClientAssets('client/assets');                // for User and above
+extension.ui.addClientAssets('node_modules/hls.js/dist');     // a library from your node_modules
+extension.ui.addClientAssets('client/guest', {minRole: UserRoles.LimitedGuest}); // also for sharing links
+```
+
+The URLs mirror your extension folder, so a module reaches these files with URLs relative to itself:
+
+```js
+// client/index.js
+import {formatTags} from './assets/tags.js';                              // a chunk or helper
+import Hls from '../node_modules/hls.js/dist/hls.mjs';                    // a library's self-contained ES module build
+const styleUrl = new URL('./assets/style.css', import.meta.url).href;    // e.g. for a <link rel="stylesheet"> in your Shadow DOM
+```
+
+- Every file inside the folder is served, also in its subfolders, but no dotfiles (e.g. `.env`). Keep secrets out of it.
+- The extension folder itself and `node_modules` as a whole can't be declared: declare the folder of the library you need.
+  A library's file only works in the browser if it doesn't import other packages by name.
+- Like modules, the files go only to logged-in users with at least `minRole` (default `User`). The browser revalidates them
+  with their ETag, so it gets a changed file on the next page load.
 
 `server.ts` compiles to CommonJS, but client modules are ES modules, so give them their own `client/tsconfig.json`
 (`"module": "ES2022"`, `"lib": ["ES2022", "DOM"]`) and build both: `"build": "tsc && tsc -p client"`.

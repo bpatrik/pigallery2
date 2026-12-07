@@ -1,5 +1,5 @@
 // A plain-JS extension for the e2e tests (no package.json, so nothing gets installed): a form action, an action
-// with a custom element popup (client/note-popup.js), an indicator and a REST route. Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder),
+// with a custom element popup (client/note-popup.js and its assets folder), an indicator and a REST route. Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder),
 // so the other tests don't see them. The handler changes nothing in the DB: it only remembers its runs for the route.
 
 const KEYWORD = 'e2e-extension-actions';
@@ -45,6 +45,8 @@ module.exports.init = async (extension) => {
 
   // the same with the extension's own popup: a custom element of a client module
   extension.ui.addClientModule('client/note-popup.js');
+  // its helper and stylesheet
+  extension.ui.addClientAssets('client/assets');
   extension.ui.addAction({
     id: 'popup-note',
     label: 'Write a note',

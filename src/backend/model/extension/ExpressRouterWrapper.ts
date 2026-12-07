@@ -150,11 +150,11 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
   }
 
   /**
-   * The route of the client files of an extension (see UIExtension.addClientModule): serves a file only if `getFile`
+   * The route of the client files of an extension (see UIExtension.addClientModule and addClientAssets): serves a file only if `getFile`
    * returns it for the requested path and the user's role. Anything else is a 404, also a file the role may not load.
    * Not part of the extension API.
    * @param root - the extension folder
-   * @param getFile - the declared file (relative to root) of the requested path, or undefined
+   * @param getFile - the declared module, or the file inside a declared assets folder (relative to root), of the requested path; or undefined
    */
   public clientFileResponse(root: string, getFile: (relativePath: string, role: UserRoles) => string | undefined): string {
     const paths = ['/ui/files/*path'];
@@ -163,7 +163,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       (req: Request, res: Response) => {
         // the segments of the wildcard, already decoded
         const segments = req.params['path'] as unknown as string[];
-        // the file name comes from the extension's declarations, never from the request
+        // a module is served by its declared name; a file of an assets folder only as a plain path inside it, and `root` keeps it in the extension folder
         const file = Array.isArray(segments) ? getFile(segments.join('/'), RequestSession.getContext(req).user.role) : undefined;
         if (!file) {
           res.sendStatus(404);
