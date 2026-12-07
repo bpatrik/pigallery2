@@ -10,7 +10,7 @@ Write for users, keep it short, link issues and PRs in full: [#1234](https://git
 - The failed login log lines quote the user name and the sharing key (`for user:"admin"`), so a user name can't fake a log line. Fail2Ban filters that match up to the IP keep working [#519](https://github.com/bpatrik/pigallery2/issues/519)
 
 ## Main new features
-- Extensions can bring their own popup for their buttons: a custom element in plain JavaScript (no Angular needed) gets the photo and sends its data to the extension. Its CSS, images and libraries can come along too. Only the files and folders an extension declares are served, and only to logged-in users [#1273](https://github.com/bpatrik/pigallery2/issues/1273)
+- Extensions can bring their own popup for their buttons: a custom element in plain JavaScript (no Angular needed) gets the photo and sends its data to the extension. It can call the extension's own routes (e.g. for suggestions), show messages, open pages of the app and follow the app's language. Its CSS, images and libraries can come along too. Only the files and folders an extension declares are served, and only to logged-in users [#1273](https://github.com/bpatrik/pigallery2/issues/1273)
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135)
 
 ## Under the hood

@@ -6,6 +6,7 @@ import {ExtensionActionModalData, ExtensionActionService} from '../extension-act
 import {Utils} from '../../../../../common/Utils';
 import {ElementComponent} from '../element/element.component';
 import {NgTemplateOutlet} from '@angular/common';
+import {ExtensionContextService} from '../extension-context.service';
 
 type FieldValue = string | number | boolean;
 type InputType = 'text' | 'number' | 'datetime-local';
@@ -77,6 +78,7 @@ const setPath = <T extends object>(obj: T | undefined, path: string, value: unkn
 })
 export class ActionModalComponent {
   private extensionActionService = inject(ExtensionActionService);
+  private extensionContextService = inject(ExtensionContextService);
 
   readonly modal = this.extensionActionService.modal;
   readonly error = this.extensionActionService.error;
@@ -142,10 +144,20 @@ export class ActionModalComponent {
     if (!modal || !tag) {
       return null;
     }
+    const shared = this.extensionContextService.create(modal.action.extensionId);
     return {
       extensionId: modal.action.extensionId,
       tag,
       context: {
+        ...shared,
+        // the popup would cover the new page
+        navigate: async (url: string) => {
+          const done = await shared.navigate(url);
+          if (done) {
+            this.close();
+          }
+          return done;
+        },
         items: [modal.media],
         submit: (data: unknown) => this.extensionActionService.submit(data),
         close: () => this.close()

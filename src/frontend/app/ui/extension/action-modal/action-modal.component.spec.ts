@@ -8,6 +8,7 @@ import {ClientExtensionAction} from '../extension.service';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {UIActionElementContext, UIFormDTO} from '../../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionModuleService} from '../extension-module.service';
+import {ExtensionContextService} from '../extension-context.service';
 
 /** The custom element popup of the tests: it keeps its context, so the test can submit through it. */
 class ModalTestPopup extends HTMLElement {
@@ -24,6 +25,7 @@ describe('ActionModalComponent', () => {
   let network: { postJson: ReturnType<typeof vi.fn> };
   let notification: { success: ReturnType<typeof vi.fn>, error: ReturnType<typeof vi.fn> };
   let contentLoader: { reloadCurrentContent: ReturnType<typeof vi.fn> };
+  let navigate: ReturnType<typeof vi.fn>;
 
   const media = {
     name: 'Árvíztűrő.jpg',
@@ -41,6 +43,7 @@ describe('ActionModalComponent', () => {
     network = {postJson: vi.fn(() => Promise.resolve('ok'))};
     notification = {success: vi.fn(), error: vi.fn()};
     contentLoader = {reloadCurrentContent: vi.fn(() => Promise.resolve())};
+    navigate = vi.fn(() => Promise.resolve(true));
     await TestBed.configureTestingModule({
       imports: [ActionModalComponent],
       providers: [
@@ -48,6 +51,7 @@ describe('ActionModalComponent', () => {
         {provide: NotificationService, useValue: notification},
         {provide: ContentLoaderService, useValue: contentLoader},
         {provide: ExtensionModuleService, useValue: {whenElementDefined: () => Promise.resolve()}},
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({apiVersion: 1, extensionId, locale: 'en', navigate})}},
       ],
     }).compileComponents();
     service = TestBed.inject(ExtensionActionService);
@@ -263,6 +267,9 @@ describe('ActionModalComponent', () => {
       expect(el().querySelector('.modal-title')!.textContent).toBe('Edit tags');
       expect(el().querySelector('form')).toBeNull();
       expect(popup().context!.items).toEqual([media]);
+      // and the shared context of the extension's elements
+      expect(popup().context!.extensionId).toBe('ext');
+      expect(popup().context!.apiVersion).toBe(1);
 
       await popup().context!.submit({tags: ['lake', 'sea']});
       fixture.detectChanges();
@@ -288,6 +295,20 @@ describe('ActionModalComponent', () => {
       // the next submit works
       await popup().context!.submit({tags: ['lake']});
       fixture.detectChanges();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should close after navigating to another page, not when the navigation was cancelled', async () => {
+      await openPopup();
+
+      navigate.mockResolvedValueOnce(false);
+      await expect(popup().context!.navigate('/gallery/')).resolves.toBe(false);
+      fixture.detectChanges();
+      expect(el().querySelector('.modal')).not.toBeNull();
+
+      await expect(popup().context!.navigate('/search/lake')).resolves.toBe(true);
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenLastCalledWith('/search/lake');
       expect(el().querySelector('.modal')).toBeNull();
     });
 
