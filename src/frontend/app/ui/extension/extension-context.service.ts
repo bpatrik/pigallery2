@@ -8,7 +8,7 @@ import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
 
 /**
- * Builds the context that the custom elements of extensions get: the user, the language and helpers for the
+ * Builds the context that the client modules and elements of extensions get: the user, the language and helpers for the
  * extension's routes, the app's pages and toasts.
  */
 @Injectable({
@@ -45,17 +45,20 @@ export class ExtensionContextService {
   }
 
   /**
-   * The context of an extension's elements. It reads the current user, so a `computed()` that calls it
-   * gives a new context after a login or logout.
+   * The context of an extension's elements and modules. Its `user` is always the current one.
    */
   public create(extensionId: string): ExtensionClientContext {
-    const user = this.authService.user();
+    const authService = this.authService;
     const apiPath = (path: string): string => ExtensionContextService.apiPath(extensionId, path);
     return {
       apiVersion: 1,
       extensionId,
-      // only these: the session's user has more (e.g. its allow and block lists)
-      user: user ? {id: user.id, name: user.name, role: user.role} : null,
+      // read when used: a module keeps its context across logins (only a role change reloads the page)
+      get user() {
+        const user = authService.user();
+        // only these: the session's user has more (e.g. its id and its allow and block lists)
+        return user ? {name: user.name, role: user.role} : null;
+      },
       locale: this.locale,
       t: (text) => ExtensionContextService.translate(text, this.locale),
       api: {

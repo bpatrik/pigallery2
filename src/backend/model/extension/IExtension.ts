@@ -453,14 +453,26 @@ export interface IUIExtension<_C> {
   addAction<D = UIFormData>(action: UIAction<D>): void;
 
   /**
-   * Serves a JavaScript ES module of the extension to the browser, e.g. one that defines the custom element
-   * of an action's popup (`action.element`). The app loads the modules of an extension the first time one of its elements is needed.
+   * Runs a JavaScript ES module of the extension in the browser, on every page: code without its own UI, like an Angular service.
+   * Its default export is a class that implements `ExtensionModule`: the app loads it when the app starts
+   * (after the login, never on the login page), creates it and calls its `onInit(context)` once. Keep it small.
    * Only the declared files are served, and only to logged-in users with at least `minRole`; nothing else of the extension folder.
    * An invalid module (e.g. not a .js or .mjs file inside the extension folder) is logged and skipped.
-   * @param relativePath - path of the file inside the extension folder, with '/' separators, e.g. 'client/index.js'
+   * @param relativePath - path of the file inside the extension folder, with '/' separators, e.g. 'client/start.js'
    * @param options - minRole: the lowest role that gets the module. Default: `User`, so sharing links don't get it.
    */
   addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void;
+
+  /**
+   * Serves a JavaScript ES module of the extension that shows something, like an Angular component: e.g. an action's popup.
+   * Its default export is a class that implements `ExtensionElement`. The app loads it the first time it is needed
+   * (e.g. the first click on the action) and creates a new instance for every use; a module that nothing uses never loads.
+   * Served like {@link addClientModule}: only to logged-in users with at least `minRole`. An invalid file is logged and skipped.
+   * @param relativePath - path of the file inside the extension folder, with '/' separators, e.g. 'client/popup.js'
+   * @param options - minRole: the lowest role that gets the element. Default: `User`, so sharing links don't get it.
+   * @returns the element, e.g. for `action.element`
+   */
+  addClientElement(relativePath: string, options?: { minRole?: UserRoles }): ClientElementRef;
 
   /**
    * Serves the files of a folder of the extension to the browser, next to the client modules: e.g. CSS, images,
@@ -473,6 +485,14 @@ export interface IUIExtension<_C> {
    * @param options - minRole: the lowest role that gets the files. Default: `User`, so sharing links don't get them.
    */
   addClientAssets(relativePath: string, options?: { minRole?: UserRoles }): void;
+}
+
+/**
+ * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element`.
+ */
+export interface ClientElementRef {
+  /** Relative to the extension folder. */
+  readonly path: string;
 }
 
 export interface IExtensionConfigInit<C> {
@@ -550,7 +570,7 @@ export interface MediaActionArgs<D = UIFormData> {
  */
 export interface UIAction<D = UIFormData> extends UIActionBase {
   /**
-   * What a click does: the built-in form popup (or none), or your own custom element as the popup. Never both.
+   * What a click does: the built-in form popup (or none), or your own element as the popup. Never both.
    * Without it, the button is only an indicator.
    */
   action?: UIFormActionRun<D> | UIElementActionRun<D>;
@@ -586,15 +606,14 @@ export interface UIFormActionRun<D = UIFormData> extends UIActionRunBase<D> {
 }
 
 /**
- * A click shows your custom element as the popup; what it submits arrives as `data`.
+ * A click shows your element as the popup; what it submits arrives as `data`.
  */
 export interface UIElementActionRun<D = unknown> extends UIActionRunBase<D> {
   /**
-   * The tag of your custom element (from a module of {@link IUIExtension.addClientModule}).
-   * It gets a `UIActionElementContext` as its `context` property.
-   * The tag must be a valid custom element name (lowercase, with a '-'); prefix it with your extension's name.
+   * The element: what {@link IUIExtension.addClientElement} returned. Its default export is an
+   * `ExtensionElement<UIActionElementEnvironment<D>>`. Users who see the action must reach the element's `minRole`.
    */
-  element: string;
+  element: ClientElementRef;
   /** Not with `element`: see {@link UIFormActionRun}. */
   form?: never;
 }

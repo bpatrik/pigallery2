@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.json",
-  "include": ["**/*.ts", "../../playwright.config.ts"],
+  "include": ["**/*.ts", "**/*.mts", "../../playwright.config.ts",
+    // the global typings of the backend: the e2e extensions use its types
+    "../../src/backend/middlewares/customtypings/*.d.ts"],
   // the root tsconfig excludes this folder
   "exclude": [],
   "compilerOptions": {

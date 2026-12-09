@@ -12,7 +12,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - The failed login log lines quote the user name and the sharing key (`for user:"admin"`), so a user name can't fake a log line. Fail2Ban filters that match up to the IP keep working [#519](https://github.com/bpatrik/pigallery2/issues/519) [3.8.1-edge]
 
 ## Main new features
-- Extensions can bring their own popup for their buttons: a custom element in plain JavaScript (no Angular needed) gets the photo and sends its data to the extension. It can call the extension's own routes (e.g. for suggestions), show messages, open pages of the app and follow the app's language. Its CSS, images and libraries can come along too. Only the files and folders an extension declares are served, and only to logged-in users [#1273](https://github.com/bpatrik/pigallery2/issues/1273) [3.9.3-edge]
+- Extensions can bring their own popup for their buttons: a small class in plain JavaScript or TypeScript (no Angular needed) with its own HTML and CSS gets the photo and sends its data to the extension. It can call the extension's own routes (e.g. for suggestions), show messages, open pages of the app and follow the app's language. Extensions can also run their own code when the app starts; admins get a notification when it fails. Its CSS, images and libraries can come along too. Only the files and folders an extension declares are served, and only to logged-in users [#1273](https://github.com/bpatrik/pigallery2/issues/1273) [3.9.4-edge]
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135) [3.8.1-edge]
 
 ## Under the hood

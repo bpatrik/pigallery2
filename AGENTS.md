@@ -103,7 +103,8 @@ Use reasonable deadlines: usually nothing should run for more than 3 minutes, so
   run against your DB. `E2E_PORT=8091 npm run test-e2e` runs it on another port (e.g. in parallel git worktrees). Single file: `npm run test-e2e -- share`; debugging: `npm run test-e2e-ui` (UI mode), or `--trace on` + `npx playwright show-trace`.
   It covers login (wrong password, deep links, logout, a session that ends while the app is open), gallery (filters, blog, map, lightbox, video, URL deep links),
   folder navigation, search, faces, albums, sharing (incl. its expiry and who may share), zip downloads, the photo frame, the random link, the admin page (settings, jobs, users), extension actions and error paths.
-  The e2e server loads the plain-JS extension of `test/playwright/fixtures/extensions` (its buttons only show in `media/extension actions`).
+  The e2e server loads the TypeScript extension of `test/playwright/fixtures/extensions` (its buttons only show in `media/extension actions`).
+  `playwright.config.ts` type-checks and transpiles it first (`fixtures/extensions/build.ts`: `.ts` → CommonJS `.js`, client `.mts` → `.mjs`), so a type error fails the run.
   The `mobile` project (Pixel 7, real touch events; `swipe()`, `pinch()`, `doubleTap()` of `helpers.ts`) runs `lightbox.spec.ts` and `navigation.spec.ts`;
   `mobile-sanity` runs the sanity tests tagged `@sanity` on the same phone. Set a desktop viewport with `test.use(desktopViewport(...))`
   (a phone keeps its own), and use helpers that handle the phone navbar (tabs and Share are in the menu: `expectNavbar`, `clickNavbarTab`).
@@ -209,6 +210,8 @@ The app is zoneless and every component is `OnPush`: a view only updates after a
 or an input change. A plain field set from a timer, promise or third-party callback never renders.
 State read in templates is a signal; derived state is `computed()`/`linkedSignal()`. HTTP, timers and router events stay RxJS,
 bridged with `toObservable()`/`toSignal()` (to await a signal: `firstValueFrom(toObservable(...))`).
+A service that a component only injects to get it running has an explicit `start()` that the component calls, not a side effect
+of its constructor: an injected field that nothing uses is confusing.
 Templates don't call methods: values a template needs, also per item of an `@for`, are computed in the component's `.ts`
 (e.g. a `computed()` that maps the list to `{item, link}` rows). A new pipe only for a transform that several templates use;
 never for logic used in one place.

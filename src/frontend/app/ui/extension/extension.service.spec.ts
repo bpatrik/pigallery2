@@ -18,7 +18,10 @@ describe('ExtensionService', () => {
       // a later placement is not a media tile action
       {id: 'elsewhere', label: 'x', svgIcon: {items: ''}, target: 'media', placements: ['lightbox' as 'mediaTile']}
     ],
-    modules: [{url: '/extension/ext/ui/files/' + id + '.js?v=1'}]
+    modules: [
+      {kind: 'element', path: id + '.js', url: '/extension/ext/ui/files/' + id + '.js?v=1'},
+      {kind: 'module', path: 'start.js', url: '/extension/ext/ui/files/start.js?v=1'}
+    ]
   }];
 
   beforeEach(() => {
@@ -44,7 +47,10 @@ describe('ExtensionService', () => {
     await Promise.resolve();
     expect(network.getJson).toHaveBeenCalledWith('/extension/ui-config');
     expect(service.mediaTileActions().map(a => [a.extensionId, a.id])).toEqual([['ext', 'for-user']]);
-    expect([...service.moduleUrls()]).toEqual([['ext', ['/extension/ext/ui/files/for-user.js?v=1']]]);
+    expect(service.modules()).toEqual([
+      {extensionId: 'ext', kind: 'element', path: 'for-user.js', url: '/extension/ext/ui/files/for-user.js?v=1'},
+      {extensionId: 'ext', kind: 'module', path: 'start.js', url: '/extension/ext/ui/files/start.js?v=1'}
+    ]);
 
     network.getJson.mockResolvedValueOnce([]);
     user.set(null);
@@ -52,7 +58,7 @@ describe('ExtensionService', () => {
     await Promise.resolve();
     expect(network.getJson).toHaveBeenCalledTimes(2);
     expect(service.mediaTileActions()).toEqual([]);
-    expect(service.moduleUrls().size).toBe(0);
+    expect(service.modules()).toEqual([]);
   });
 
   // the service starts with the first tile, which may come after the login on the login page (that brought no actions)

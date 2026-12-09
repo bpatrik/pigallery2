@@ -7,6 +7,7 @@ import {errorMessage} from '../../../../common/entities/Error';
 import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
 import {ContentLoaderService} from '../gallery/contentLoader.service';
+import {NavigationService} from '../../model/navigation.service';
 import {ClientExtensionAction} from './extension.service';
 
 export interface ExtensionActionModalData {
@@ -17,7 +18,7 @@ export interface ExtensionActionModalData {
 type FieldValue = string | number | boolean;
 
 /**
- * Runs the actions of extensions, through their popup (form or custom element) if they have one.
+ * Runs the actions of extensions, through their popup (form or element) if they have one.
  */
 @Injectable({
   providedIn: 'root'
@@ -25,7 +26,7 @@ type FieldValue = string | number | boolean;
 export class ExtensionActionService {
   private networkService = inject(NetworkService);
   private notificationService = inject(NotificationService);
-  // the app component creates this service on start: the gallery's content loader only when an action reloads it
+  // the app component creates this service on start: the gallery's content loader (and the navigation) only when an action needs them
   private injector = inject(Injector);
 
   private readonly modalData = signal<ExtensionActionModalData | null>(null);
@@ -61,7 +62,7 @@ export class ExtensionActionService {
   }
 
   /**
-   * Runs the action of the open popup with the data of its form or custom element.
+   * Runs the action of the open popup with the data of its form or element.
    * On success the popup closes; on an error it stays open with the message, and the promise rejects with it.
    */
   public async submit(data: unknown): Promise<void> {
@@ -116,7 +117,7 @@ export class ExtensionActionService {
         await this.injector.get(ContentLoaderService).reloadCurrentContent().catch(console.error);
         break;
       case 'reloadSite':
-        window.location.reload();
+        this.injector.get(NavigationService).reloadPage();
         break;
     }
   }
