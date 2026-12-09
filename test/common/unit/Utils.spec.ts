@@ -104,4 +104,16 @@ describe('Utils', () => {
       expect(Utils.xmpExifGpsCoordinateToDecimalDegrees([12, 3, 4] as any)).to.be.equal(undefined);
     });
   });
+
+  it('should compare versions', () => {
+    expect(Utils.compareVersions('3.9.0', '3.9.0')).to.be.equal(0);
+    expect(Utils.compareVersions('3.9.4-edge', '3.9.4-edge')).to.be.equal(0);
+    expect(Utils.compareVersions('3.10.0', '3.9.0')).to.be.greaterThan(0);
+    expect(Utils.compareVersions('3.9.4-edge', '3.9.3-edge')).to.be.greaterThan(0);
+    expect(Utils.compareVersions('3.9.0-edge', '3.8.0')).to.be.greaterThan(0);
+    expect(Utils.compareVersions('3.9.0-edge', '3.9.0')).to.be.lessThan(0);
+    expect(Utils.compareVersions('3.9.0-rc.1', '3.9.0-edge')).to.be.greaterThan(0);
+    expect(Utils.compareVersions('3.9.0-rc.10', '3.9.0-rc.2')).to.be.greaterThan(0);
+    expect(Utils.compareVersions('3.9.0', '3.9.0-rc.1')).to.be.greaterThan(0);
+  });
 });
