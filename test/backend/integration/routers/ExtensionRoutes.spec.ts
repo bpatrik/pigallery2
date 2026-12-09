@@ -21,7 +21,7 @@ import {MediaEntity} from '../../../../src/backend/model/database/enitites/Media
 import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
 import {UIActionDTO, UIExtensionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
-import {UIAction} from '../../../../src/backend/model/extension/IExtension';
+import {ClientElementRef, UIAction} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
 import AdmZip from 'adm-zip';
 import {ConfigClassBuilder} from 'typeconfig/node';
@@ -474,10 +474,11 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         fs.mkdirSync(path.dirname(path.join(folder, file)), {recursive: true});
         fs.writeFileSync(path.join(folder, file), content);
       }
-      ext.ui.addClientModule('client/popup.js');
+      // './' is tolerated, also in what the actions get
+      const popup = ext.ui.addClientElement('./client/popup.js');
       ext.ui.addClientModule('./client/guests.mjs', {minRole: UserRoles.LimitedGuest});
-      ext.ui.addClientModule(ACCENTED_MODULE, {minRole: UserRoles.Admin});
-      ext.ui.addAction(action('popup', {action: {element: 'route-test-popup', handler: () => undefined}}));
+      ext.ui.addClientElement(ACCENTED_MODULE, {minRole: UserRoles.Admin});
+      ext.ui.addAction(action('popup', {action: {element: popup, handler: () => undefined}}));
       expect(extErrors).to.deep.equal([]);
     });
 
@@ -509,6 +510,10 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(urls.map(u => u.replace(/\?v=\d+$/, ''))).to.deep.equal(['/extension/route-test/ui/files/client/popup.js',
         '/extension/route-test/ui/files/client/guests.mjs', '/extension/route-test/ui/files/' + encodeURI(ACCENTED_MODULE)]);
       expect(urls.every(u => /\?v=\d+$/.test(u))).to.be.true;
+      const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[];
+      const modules = configs.find(c => c.extensionId === 'route-test')!.modules;
+      expect(modules.map(m => m.path)).to.deep.equal(['client/popup.js', 'client/guests.mjs', ACCENTED_MODULE]);
+      expect(modules.map(m => m.kind)).to.deep.equal(['element', 'module', 'element']);
       expect(await moduleUrls(agents[restricted.name])).to.deep.equal(urls.slice(0, 2));
       expect(await moduleUrls(agents[sharingGuest.name])).to.deep.equal(urls.slice(1, 2));
 
@@ -518,10 +523,10 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect((await getFile(agents[sharingGuest.name], 'client/popup.js')).status).to.equal(404);
     });
 
-    it('should send the element of an action', async () => {
+    it('should send the element of an action as the path of its module', async () => {
       const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[];
       const popup = configs.find(c => c.extensionId === 'route-test')!.actions.find(a => a.id === 'popup');
-      expect(popup!.action).to.deep.equal({after: 'none', element: 'route-test-popup'});
+      expect(popup!.action).to.deep.equal({after: 'none', element: 'client/popup.js'});
     });
 
     it('should log and skip invalid modules and elements', async () => {
@@ -535,28 +540,45 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         ['client/.hidden.js', undefined, 'relative'],
         ['package.json', undefined, '.js or .mjs'],
         ['client/missing.js', undefined, 'does not exist'],
+        // a file is a module or an element, not both
         ['client/popup.js', undefined, 'already added'],
+        ['client/guests.mjs', undefined, 'already added'],
         ['client/undeclared.js', {minRole: 42}, 'minRole'],
         ['client/undeclared.js', 'admin', 'options']
       ];
       for (const [p, options, message] of invalidModules) {
-        extErrors.length = 0;
-        ext.ui.addClientModule(p as string, options as { minRole: UserRoles });
-        expect(extErrors, message).to.have.lengthOf(1);
-        expect(extErrors[0], message).to.contain('Skipping client module').and.to.contain(message);
+        for (const kind of ['module', 'element'] as const) {
+          extErrors.length = 0;
+          if (kind === 'module') {
+            ext.ui.addClientModule(p as string, options as { minRole: UserRoles });
+          } else {
+            ext.ui.addClientElement(p as string, options as { minRole: UserRoles });
+          }
+          expect(extErrors, message).to.have.lengthOf(1);
+          expect(extErrors[0], message).to.contain('Skipping client ' + kind).and.to.contain(message);
+        }
       }
-      for (const element of ['popup', 'Route-Test-Popup', '1-popup', 'route test-popup', 42]) {
+      // a tag (the old API), a module (not an element), the ref of a skipped element
+      const skipped = ext.ui.addClientElement('client/missing.js');
+      extErrors.length = 0;
+      for (const element of ['route-test-popup', {path: 'client/guests.mjs'}, skipped, 42, null]) {
         extErrors.length = 0;
-        ext.ui.addAction(action('bad-element', {action: {element: element as string, handler: () => undefined}}));
-        expect(extErrors[0], String(element)).to.contain('action.element must be a custom element name');
+        ext.ui.addAction(action('bad-element', {action: {element: element as ClientElementRef, handler: () => undefined}}));
+        expect(extErrors[0], JSON.stringify(element)).to.contain('action.element must be what extension.ui.addClientElement() returned');
       }
+      // users of the action could not load the element
+      extErrors.length = 0;
+      const adminsOnly = ext.ui.addClientElement('client/undeclared.js', {minRole: UserRoles.Admin});
+      ext.ui.addAction(action('low-role', {action: {element: adminsOnly, handler: () => undefined}}));
+      expect(extErrors[0]).to.contain('lower than the minRole of its element');
+      ext.ui.addAction(action('admin-role', {when: {minRole: UserRoles.Admin}, action: {element: adminsOnly, handler: () => undefined}}));
+      expect(extErrors).to.have.lengthOf(1);
       extErrors.length = 0;
       // a plain JS extension can still send it
       // @ts-expect-error -- the types reject element and form together
       ext.ui.addAction(action('element-and-form', {action: {element: 'route-test-x', form: {}, handler: () => undefined}}));
       expect(extErrors[0]).to.contain('can\'t be used together');
-      expect((await moduleUrls(agents[admin.name]))).to.have.lengthOf(3);
-      expect((await getFile(agents[admin.name], 'client/undeclared.js')).status).to.equal(404);
+      expect((await moduleUrls(agents[admin.name]))).to.have.lengthOf(4);
     });
   });
 

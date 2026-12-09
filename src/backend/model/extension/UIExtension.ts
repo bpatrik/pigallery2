@@ -14,7 +14,7 @@ import {
   UIWhen
 } from '../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../common/entities/UserDTO';
-import {IUIExtension, UIAction} from './IExtension';
+import {ClientElementRef, IUIExtension, UIAction} from './IExtension';
 import {ExtensionActionUtils} from '../../../common/ExtensionActionUtils';
 import {ExpressRouterWrapper} from './ExpressRouterWrapper';
 import {ProjectPath} from '../../ProjectPath';
@@ -27,13 +27,11 @@ const FORM_FIELDS: IClientMediaFields[] = ['title', 'caption', 'cameraData', 'po
   'creationDate', 'creationDateOffset', 'bitRate', 'duration', 'fileSize', 'fps'];
 const FIELD_TYPES: UIFormField['type'][] = ['string', 'number', 'boolean'];
 const ID = /^[A-Za-z0-9_-]+$/;
-// a valid custom element name: lowercase, starts with a letter and has a '-'
-const ELEMENT = /^[a-z][a-z0-9._-]*-[a-z0-9._-]*$/;
 const MODULE_FILE = /\.m?js$/;
 
-/** A client module or a folder of client assets, see addClientModule and addClientAssets. */
+/** A client module, element or a folder of client assets, see addClientModule, addClientElement and addClientAssets. */
 interface ClientFiles {
-  kind: 'module' | 'assets';
+  kind: UIClientModuleDTO['kind'] | 'assets';
   /** Relative to the extension folder, with '/' separators and no trailing '/'. */
   path: string;
   minRole: UserRoles;
@@ -42,6 +40,10 @@ interface ClientFiles {
 }
 
 const isString = (v: unknown): v is string => typeof v === 'string';
+/** A module or an element: one JavaScript file, not a folder of assets. */
+const isCode = (kind: ClientFiles['kind']): boolean => kind !== 'assets';
+/** Tolerates a leading './' and trailing '/': './client/assets/' is 'client/assets'. */
+const normalizeClientPath = (p: string): string => p.replace(/^\.\//, '').replace(/\/+$/, '');
 // the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
 const isOptional = <T>(v: T | undefined, check: (v: T) => boolean): boolean => v === undefined || check(v);
 /** A path of client files: plain names with '/' separators (no '..'), and no dotfiles (e.g. .env). */
@@ -133,9 +135,6 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (!isOptional(action.invalidateDirectory, v => typeof v === 'boolean')) {
       return 'action.invalidateDirectory must be a boolean';
     }
-    if (!isOptional(action.element, e => isString(e) && ELEMENT.test(e))) {
-      return 'action.element must be a custom element name: lowercase letters, digits, ., - and _, starting with a letter and with a -';
-    }
     if (action.element !== undefined && action.form !== undefined) {
       return 'action.element and action.form can\'t be used together';
     }
@@ -187,7 +186,7 @@ export class UIExtension<C> implements IUIExtension<C> {
   private static toRunDTO(run: NonNullable<UIAction<unknown>['action']>): UIActionRunDTO {
     const after = run.after ?? 'none';
     if (run.element !== undefined) {
-      return {after, element: run.element};
+      return {after, element: run.element.path};
     }
     const form = run.form;
     return {
@@ -206,7 +205,7 @@ export class UIExtension<C> implements IUIExtension<C> {
 
   public addAction<D>(action: UIAction<D>): void {
     const a = action as UIAction<unknown>;
-    const error = UIExtension.validate(a, this.actions);
+    const error = UIExtension.validate(a, this.actions) ?? this.validateElement(a);
     if (error) {
       this.extensionObject.Logger.error(`Skipping action ${isString(a?.id) ? a.id : ''}: ${error}`);
       return;
@@ -219,6 +218,12 @@ export class UIExtension<C> implements IUIExtension<C> {
 
   public addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void {
     this.addClientFiles('module', relativePath, options);
+  }
+
+  public addClientElement(relativePath: string, options?: { minRole?: UserRoles }): ClientElementRef {
+    this.addClientFiles('element', relativePath, options);
+    // also for an invalid element: an action that uses it is then skipped, with its own log line
+    return {path: isString(relativePath) ? normalizeClientPath(relativePath) : ''};
   }
 
   public addClientAssets(relativePath: string, options?: { minRole?: UserRoles }): void {
@@ -244,13 +249,16 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   /**
-   * The client modules that a user with the role may load. None without a role (e.g. the login page).
+   * The client modules and elements that a user with the role may load. None without a role (e.g. the login page).
    */
   public getModuleDTOs(role: UserRoles | undefined): UIClientModuleDTO[] {
     if (role === undefined) {
       return [];
     }
-    return this.clientFiles.filter(c => c.kind === 'module' && role >= c.minRole).map(c => ({
+    return this.clientFiles.filter((c): c is ClientFiles & { kind: UIClientModuleDTO['kind'] } =>
+      isCode(c.kind) && role >= c.minRole).map(c => ({
+      kind: c.kind,
+      path: c.path,
       url: ExtensionActionUtils.clientFilePath(this.extensionObject.extensionId, c.path) + '?v=' + c.version
     }));
   }
@@ -261,8 +269,7 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   private addClientFiles(kind: ClientFiles['kind'], relativePath: string, options: { minRole?: UserRoles } | undefined): void {
-    // tolerate a leading './' and trailing '/': './client/assets/' is stored as 'client/assets'
-    const p = isString(relativePath) ? relativePath.replace(/^\.\//, '').replace(/\/+$/, '') : relativePath;
+    const p = isString(relativePath) ? normalizeClientPath(relativePath) : relativePath;
     const error = this.validateClientFiles(kind, p, options);
     if (error) {
       this.extensionObject.Logger.error(`Skipping client ${kind} ${isString(relativePath) ? relativePath : ''}: ${error}`);
@@ -275,20 +282,40 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   /**
-   * The requested file if the role may load it: a module by its path, any other file only inside an assets folder.
+   * Why the element of the action is invalid, or null if it is valid (or it has none).
+   */
+  private validateElement(action: UIAction<unknown>): string | null {
+    // from a plain JS extension it may be anything
+    const element = action.action?.element as Partial<ClientElementRef> | null | undefined;
+    if (element === undefined) {
+      return null;
+    }
+    const files = this.clientFiles.find(c => c.kind === 'element' && c.path === element?.path);
+    if (!files) {
+      return 'action.element must be what extension.ui.addClientElement() returned (for a valid element)';
+    }
+    if (UIExtension.minRole(action) < files.minRole) {
+      return 'action.element: when.minRole of the action is lower than the minRole of its element, so some users could not open it';
+    }
+    return null;
+  }
+
+  /**
+   * The requested file if the role may load it: a module or element by its path, any other file only inside an assets folder.
    * @param file - the requested path, relative to the extension folder
-   * @param role - the role of the user who asks: only modules and assets folders whose `minRole` it reaches count
+   * @param role - the role of the user who asks: only modules, elements and assets folders whose `minRole` it reaches count
    */
   private findClientFile(file: string, role: UserRoles): string | undefined {
     const allowed = this.clientFiles.some(c => role >= c.minRole &&
-      (c.kind === 'module' ? file === c.path : file.startsWith(c.path + '/') && isClientPath(file)));
+      (isCode(c.kind) ? file === c.path : file.startsWith(c.path + '/') && isClientPath(file)));
     return allowed ? file : undefined;
   }
 
   /**
-   * Why the module or assets folder is invalid, or null if it is valid.
+   * Why the module, element or assets folder is invalid, or null if it is valid.
    */
   private validateClientFiles(kind: ClientFiles['kind'], p: string, options: { minRole?: UserRoles } | undefined): string | null {
+    const code = isCode(kind);
     if (!isString(p)) {
       return 'the path must be a string';
     }
@@ -298,13 +325,14 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (!isClientPath(p)) {
       return 'the path must be relative to the extension folder, with / separators and no empty, . or .. parts or dotfiles';
     }
-    if (kind === 'module' && !MODULE_FILE.test(p)) {
-      return 'a client module must be a .js or .mjs file';
+    if (code && !MODULE_FILE.test(p)) {
+      return `a client ${kind} must be a .js or .mjs file`;
     }
-    if (kind === 'assets' && p === 'node_modules') {
+    if (!code && p === 'node_modules') {
       return 'node_modules can\'t be served as a whole: declare the folder of the library, e.g. node_modules/some-lib/dist';
     }
-    if (this.clientFiles.some(c => c.kind === kind && c.path === p)) {
+    // a file is either a module or an element
+    if (this.clientFiles.some(c => isCode(c.kind) === code && c.path === p)) {
       return 'it was already added';
     }
     if (options !== undefined && (!options || typeof options !== 'object')) {
@@ -319,6 +347,6 @@ export class UIExtension<C> implements IUIExtension<C> {
     } catch {
       return 'it does not exist';
     }
-    return (kind === 'module' ? stat.isFile() : stat.isDirectory()) ? null : `it is not a ${kind === 'module' ? 'file' : 'folder'}`;
+    return (code ? stat.isFile() : stat.isDirectory()) ? null : `it is not a ${code ? 'file' : 'folder'}`;
   }
 }

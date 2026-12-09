@@ -216,7 +216,8 @@
             "lintFilePatterns": [
               "src/**/*.ts",
               "src/**/*.html",
-              "test/**/*.ts"
+              "test/**/*.ts",
+              "test/**/*.mts"
             ]
           }
         }

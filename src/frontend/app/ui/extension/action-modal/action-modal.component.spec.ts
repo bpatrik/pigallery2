@@ -1,4 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {Router, provideRouter} from '@angular/router';
 import {ActionModalComponent} from './action-modal.component';
 import {ExtensionActionService} from '../extension-action.service';
 import {NetworkService} from '../../../model/network/network.service';
@@ -6,17 +7,26 @@ import {NotificationService} from '../../../model/notification.service';
 import {ContentLoaderService} from '../../gallery/contentLoader.service';
 import {ClientExtensionAction} from '../extension.service';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
-import {UIActionElementContext, UIFormDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {
+  ExtensionClientContext,
+  ExtensionElement,
+  UIActionElementEnvironment,
+  UIFormDTO
+} from '../../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionModuleService} from '../extension-module.service';
 import {ExtensionContextService} from '../extension-context.service';
 
-/** The custom element popup of the tests: it keeps its context, so the test can submit through it. */
-class ModalTestPopup extends HTMLElement {
-  context?: UIActionElementContext<{ tags: string[] }>;
-}
+type TagsEnvironment = UIActionElementEnvironment<{ tags: string[] }>;
 
-if (!customElements.get('modal-test-popup')) {
-  customElements.define('modal-test-popup', ModalTestPopup);
+/** The element popup of the tests: it keeps what it got, so the test can submit through it. */
+class ModalTestPopup implements ExtensionElement<TagsEnvironment> {
+  static last: { context: ExtensionClientContext, ui: TagsEnvironment } | null = null;
+  readonly tag = 'modal-test-popup';
+  readonly template = '<p>tags</p>';
+
+  onInit(context: ExtensionClientContext, ui: TagsEnvironment): void {
+    ModalTestPopup.last = {context, ui};
+  }
 }
 
 describe('ActionModalComponent', () => {
@@ -25,7 +35,6 @@ describe('ActionModalComponent', () => {
   let network: { postJson: ReturnType<typeof vi.fn> };
   let notification: { success: ReturnType<typeof vi.fn>, error: ReturnType<typeof vi.fn> };
   let contentLoader: { reloadCurrentContent: ReturnType<typeof vi.fn> };
-  let navigate: ReturnType<typeof vi.fn>;
 
   const media = {
     name: 'Árvíztűrő.jpg',
@@ -43,15 +52,19 @@ describe('ActionModalComponent', () => {
     network = {postJson: vi.fn(() => Promise.resolve('ok'))};
     notification = {success: vi.fn(), error: vi.fn()};
     contentLoader = {reloadCurrentContent: vi.fn(() => Promise.resolve())};
-    navigate = vi.fn(() => Promise.resolve(true));
+    ModalTestPopup.last = null;
     await TestBed.configureTestingModule({
       imports: [ActionModalComponent],
       providers: [
         {provide: NetworkService, useValue: network},
         {provide: NotificationService, useValue: notification},
         {provide: ContentLoaderService, useValue: contentLoader},
-        {provide: ExtensionModuleService, useValue: {whenElementDefined: () => Promise.resolve()}},
-        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({apiVersion: 1, extensionId, locale: 'en', navigate})}},
+        {
+          provide: ExtensionModuleService,
+          useValue: {getElement: () => Promise.resolve(ModalTestPopup)}
+        },
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({apiVersion: 1, extensionId, locale: 'en'})}},
+        provideRouter([{path: 'gallery', canActivate: [() => false], children: []}, {path: '**', children: []}]),
       ],
     }).compileComponents();
     service = TestBed.inject(ExtensionActionService);
@@ -248,15 +261,15 @@ describe('ActionModalComponent', () => {
     expect(notification.error).toHaveBeenCalledWith(expect.stringContaining('Nope'));
   });
 
-  describe('custom element popup', () => {
+  describe('element popup', () => {
     const elementAction: ClientExtensionAction = {
       extensionId: 'ext', id: 'tags', label: 'Edit tags', svgIcon: {items: ''}, target: 'media', placements: ['mediaTile'],
-      action: {element: 'modal-test-popup', after: 'none'}
+      action: {element: 'client/tags.js', after: 'none'}
     };
-    const popup = (): ModalTestPopup => el().querySelector<ModalTestPopup>('modal-test-popup')!;
+    const popup = (): { context: ExtensionClientContext, ui: TagsEnvironment } => ModalTestPopup.last!;
     const openPopup = async (): Promise<void> => {
       await open(elementAction);
-      // the element is created after its modules loaded
+      // the element is created after its module loaded
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -266,12 +279,13 @@ describe('ActionModalComponent', () => {
 
       expect(el().querySelector('.modal-title')!.textContent).toBe('Edit tags');
       expect(el().querySelector('form')).toBeNull();
-      expect(popup().context!.items).toEqual([media]);
-      // and the shared context of the extension's elements
-      expect(popup().context!.extensionId).toBe('ext');
-      expect(popup().context!.apiVersion).toBe(1);
+      expect(el().querySelector('modal-test-popup')!.shadowRoot!.textContent).toBe('tags');
+      expect(popup().ui.items).toEqual([media]);
+      // and the shared context of the extension
+      expect(popup().context.extensionId).toBe('ext');
+      expect(popup().context.apiVersion).toBe(1);
 
-      await popup().context!.submit({tags: ['lake', 'sea']});
+      await popup().ui.submit({tags: ['lake', 'sea']});
       fixture.detectChanges();
 
       expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/tags', {
@@ -286,36 +300,35 @@ describe('ActionModalComponent', () => {
       network.postJson.mockRejectedValueOnce(new Error('No tags given'));
       await openPopup();
 
-      await expect(popup().context!.submit({tags: []})).rejects.toThrow('No tags given');
+      await expect(popup().ui.submit({tags: []})).rejects.toThrow('No tags given');
       fixture.detectChanges();
 
       expect(el().querySelector('.alert-danger')!.textContent).toContain('No tags given');
-      expect(popup()).not.toBeNull();
+      expect(el().querySelector('modal-test-popup')).not.toBeNull();
 
       // the next submit works
-      await popup().context!.submit({tags: ['lake']});
+      await popup().ui.submit({tags: ['lake']});
       fixture.detectChanges();
       expect(el().querySelector('.modal')).toBeNull();
     });
 
-    it('should close after navigating to another page, not when the navigation was cancelled', async () => {
+    it('should close when another page opens, not when the navigation was cancelled', async () => {
+      const router = TestBed.inject(Router);
       await openPopup();
 
-      navigate.mockResolvedValueOnce(false);
-      await expect(popup().context!.navigate('/gallery/')).resolves.toBe(false);
+      await expect(router.navigateByUrl('/gallery')).resolves.toBe(false);
       fixture.detectChanges();
       expect(el().querySelector('.modal')).not.toBeNull();
 
-      await expect(popup().context!.navigate('/search/lake')).resolves.toBe(true);
+      await expect(router.navigateByUrl('/search/lake')).resolves.toBe(true);
       fixture.detectChanges();
-      expect(navigate).toHaveBeenLastCalledWith('/search/lake');
       expect(el().querySelector('.modal')).toBeNull();
     });
 
     it('should close without running the action', async () => {
       await openPopup();
 
-      popup().context!.close();
+      popup().ui.close();
       fixture.detectChanges();
 
       expect(el().querySelector('.modal')).toBeNull();

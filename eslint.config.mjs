@@ -89,7 +89,8 @@ export default tseslint.config(
     }
   },
   {
-    files: ["test/**/*.ts"],
+    // .mts: the client modules of the e2e extension (ES modules)
+    files: ["test/**/*.ts", "test/**/*.mts"],
     extends: [
       eslint.configs.recommended,
       ...tseslint.configs.recommended,
@@ -108,7 +109,7 @@ export default tseslint.config(
     }
   },
   {
-    files: ["**/*.ts"],
+    files: ["**/*.ts", "**/*.mts"],
     rules: {
       // the common setup from the typescript-eslint docs: `_` marks an intentionally unused name,
       // and `const {a, ...rest} = x` may drop `a`. Last, so the presets above don't reset the options.

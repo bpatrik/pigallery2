@@ -21,6 +21,11 @@ export class NavigationService {
   // whether the app has shown a page yet (the first navigation can still be on its way, e.g. waiting for a guard)
   public readonly hasNavigated = computed((): boolean => this.router.lastSuccessfulNavigation() !== null);
 
+  /** Loads the page again from the server. */
+  public reloadPage(): void {
+    window.location.reload();
+  }
+
   public isLoginPage(): boolean {
     return (
       // with or without the url to return to

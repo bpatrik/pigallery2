@@ -1,12 +1,14 @@
 import {Component, computed, inject, linkedSignal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
-import {IClientMediaFields, UIActionElementContext, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
+import {NavigationEnd, Router} from '@angular/router';
+import {filter} from 'rxjs';
+import {IClientMediaFields, UIActionElementEnvironment, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
 import {FaceRegion} from '../../../../../common/entities/PhotoDTO';
 import {ExtensionActionModalData, ExtensionActionService} from '../extension-action.service';
 import {Utils} from '../../../../../common/Utils';
 import {ElementComponent} from '../element/element.component';
 import {NgTemplateOutlet} from '@angular/common';
-import {ExtensionContextService} from '../extension-context.service';
 
 type FieldValue = string | number | boolean;
 type InputType = 'text' | 'number' | 'datetime-local';
@@ -65,7 +67,8 @@ const setPath = <T extends object>(obj: T | undefined, path: string, value: unkn
 };
 
 /**
- * The popup of the actions of extensions: the built-in form or the extension's custom element. One for the whole app.
+ * The popup of the actions of extensions: the built-in form or the extension's element. One for the whole app.
+ * It closes when another page opens: it would cover it.
  */
 @Component({
   selector: 'app-extension-action-modal',
@@ -78,7 +81,6 @@ const setPath = <T extends object>(obj: T | undefined, path: string, value: unkn
 })
 export class ActionModalComponent {
   private extensionActionService = inject(ExtensionActionService);
-  private extensionContextService = inject(ExtensionContextService);
 
   readonly modal = this.extensionActionService.modal;
   readonly error = this.extensionActionService.error;
@@ -137,27 +139,19 @@ export class ActionModalComponent {
     };
   });
 
-  /** The custom element of the open action, with the context it gets; null for a form popup. */
-  readonly elementPopup = computed((): { extensionId: string, tag: string, context: UIActionElementContext } | null => {
+  /** The element of the open action, with what it gets besides its root; null for a form popup. */
+  readonly elementPopup = computed((): {
+    extensionId: string, module: string, environment: Omit<UIActionElementEnvironment, 'root'>
+  } | null => {
     const modal = this.modal();
-    const tag = modal?.action.action?.element;
-    if (!modal || !tag) {
+    const module = modal?.action.action?.element;
+    if (!modal || !module) {
       return null;
     }
-    const shared = this.extensionContextService.create(modal.action.extensionId);
     return {
       extensionId: modal.action.extensionId,
-      tag,
-      context: {
-        ...shared,
-        // the popup would cover the new page
-        navigate: async (url: string) => {
-          const done = await shared.navigate(url);
-          if (done) {
-            this.close();
-          }
-          return done;
-        },
+      module,
+      environment: {
         items: [modal.media],
         submit: (data: unknown) => this.extensionActionService.submit(data),
         close: () => this.close()
@@ -230,6 +224,10 @@ export class ActionModalComponent {
           return value !== null && value !== undefined && value !== '';
       }
     }));
+
+  constructor() {
+    inject(Router).events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => this.close());
+  }
 
   private static isObjectField(id: IClientMediaFields): id is ObjectField {
     return (OBJECT_FIELDS as IClientMediaFields[]).includes(id);

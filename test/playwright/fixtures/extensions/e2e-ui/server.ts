@@ -1,0 +1,87 @@
+// The e2e extension, in TypeScript like a real one: the e2e run type-checks and transpiles it (see ../build.ts).
+// No package.json, so nothing gets installed; its types and the two values it needs come from the app's sources
+// (a real extension gets them from pigallery2-extension-kit).
+// It has a form action, an action with its own element popup (client/note-popup.mts and its assets folder),
+// a client module (client/start.mts), an indicator and a REST route. Its buttons only show on the photos tagged
+// 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
+// The handlers change nothing in the DB: they only remember their runs for the route.
+import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
+import type {IClientSVGIconConfig, IMetadataFilter} from '../../../../../src/common/entities/extension/IClientUIConfig';
+import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
+import {UserRoles} from '../../../../../src/common/entities/UserDTO';
+import type {NoteRun, PopupNote} from './client/types.mjs';
+
+const KEYWORD = 'e2e-extension-actions';
+const icon: IClientSVGIconConfig = {viewBox: '0 0 512 512', items: '<path d="M64 64h384v384H64z"/>'};
+const onTestPhoto: IMetadataFilter[] = [{field: 'keywords', comparator: 'contains', value: KEYWORD}];
+
+export const init = async (extension: IExtensionObject): Promise<void> => {
+  const runs: NoteRun[] = [];
+
+  extension.ui.addAction({
+    id: 'note',
+    label: 'Add a note',
+    svgIcon: icon,
+    target: 'media',
+    placements: ['mediaTile'],
+    when: {media: 'photo', metadata: onTestPhoto},
+    action: {
+      form: {
+        header: 'Add a note',
+        body: 'The note is only remembered by the e2e extension.',
+        submitLabel: 'Save note',
+        customFields: [{id: 'note', label: 'Note', type: 'string', required: true, keepValue: true}]
+      },
+      invalidateDirectory: false,
+      handler: ({media, data, user}) => {
+        const note = String(data.customFields?.['note'] ?? '');
+        if (note === 'fail') {
+          throw new ExtensionError(422, 'The e2e extension refuses this note');
+        }
+        runs.push({user: user.name, media: media.name, note});
+      }
+    }
+  });
+
+  // the same with the extension's own popup: a client element
+  const notePopup = extension.ui.addClientElement('client/note-popup.mjs');
+  // its helper and stylesheet
+  extension.ui.addClientAssets('client/assets');
+  // a client module: runs when the app starts, it only marks the page
+  extension.ui.addClientModule('client/start.mjs');
+  extension.ui.addAction<PopupNote>({
+    id: 'popup-note',
+    label: 'Write a note',
+    svgIcon: icon,
+    target: 'media',
+    placements: ['mediaTile'],
+    when: {media: 'photo', metadata: onTestPhoto},
+    action: {
+      element: notePopup,
+      invalidateDirectory: false,
+      handler: ({media, data, user}) => {
+        // it comes from the browser: check it
+        if (typeof data?.note !== 'string') {
+          throw new ExtensionError(400, 'No note');
+        }
+        if (data.note === 'fail') {
+          throw new ExtensionError(422, 'The e2e extension refuses this note');
+        }
+        runs.push({user: user.name, media: media.name, note: data.note});
+      }
+    }
+  });
+
+  // visible to everyone who sees the photo, also to sharing links
+  extension.ui.addAction({
+    id: 'indicator',
+    label: 'E2E indicator',
+    svgIcon: icon,
+    target: 'media',
+    placements: ['mediaTile'],
+    alwaysVisible: true,
+    when: {metadata: onTestPhoto}
+  });
+
+  extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);
+};

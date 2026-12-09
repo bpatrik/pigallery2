@@ -239,13 +239,12 @@ Without a `form` (or an `element`, see below), a click runs the handler right aw
 
 ### Your own popup: `action.element`
 
-When the form is not enough (tag pills, suggestions, your own checks), show your own
-[custom element](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements) instead.
-Write it in plain JavaScript, or with any library that builds custom elements (Lit, Svelte, Angular Elements, ...).
+When the form is not enough (tag pills, suggestions, your own checks), show your own element instead:
+a client element: a JavaScript module whose default export is a class that implements `ExtensionElement`.
 
 ```ts
 // server.ts
-extension.ui.addClientModule('client/tag-editor.js');      // defines the element, see "Client modules"
+const tagEditor = extension.ui.addClientElement('client/tag-editor.mjs');  // see "Client code"
 extension.ui.addAction({
   id: 'tags',
   label: 'Edit tags',
@@ -253,7 +252,7 @@ extension.ui.addAction({
   target: 'media',
   placements: ['mediaTile'],
   action: {
-    element: 'myext-tag-editor',                          // instead of `form`
+    element: tagEditor,                                   // instead of `form`: what addClientElement returned
     after: 'reloadContent',
     handler: async ({media, data, repository}: MediaActionArgs<{ tags: string[] }>) => {
       media.metadata.keywords = data.tags.map(String);    // data comes from the browser: check it
@@ -263,42 +262,49 @@ extension.ui.addAction({
 });
 ```
 
-```js
-// client/tag-editor.js
-class TagEditor extends HTMLElement {
-  set context(ctx) {                    // a UIActionElementContext
-    const root = this.shadowRoot ?? this.attachShadow({mode: 'open'});
-    root.innerHTML = '<input><button type="button">Save</button><p class="error"></p>';
-    const input = root.querySelector('input');
-    input.value = (ctx.items[0].metadata.keywords ?? []).join(', ');
-    root.querySelector('button').onclick = async () => {
+```ts
+// client/tag-editor.mts (built to .mjs)
+import type {ExtensionClientContext, ExtensionElement, UIActionElementEnvironment} from 'pigallery2-extension-kit';
+
+type Tags = { tags: string[] };
+
+export default class TagEditor implements ExtensionElement<UIActionElementEnvironment<Tags>> {
+  readonly tag = 'myext-tag-editor';                      // the element's name in the page, e.g. for themes
+  readonly template = '<input><button type="button">Save</button><p class="error"></p>';
+  readonly styles = new URL('./assets/tag-editor.css', import.meta.url);   // or CSS text
+
+  onInit(context: ExtensionClientContext, ui: UIActionElementEnvironment<Tags>): void {
+    const input = ui.root.querySelector('input')!;
+    input.value = (ui.items[0].metadata.keywords ?? []).join(', ');
+    ui.root.querySelector('button')!.onclick = async () => {
       try {
-        await ctx.submit({tags: input.value.split(',').map(t => t.trim())});
+        await ui.submit({tags: input.value.split(',').map(t => t.trim())});
       } catch (e) {
-        root.querySelector('.error').textContent = e.message;   // e.g. the message of your ExtensionError
+        ui.root.querySelector('.error')!.textContent = (e as Error).message;   // e.g. the message of your ExtensionError
       }
     };
   }
 }
-customElements.define('myext-tag-editor', TagEditor);
 ```
 
-The app shows the popup frame (header and close button) with your element in it, and sets its `context` property:
+The app shows the popup frame (header and close button) with your element in it. For every popup it creates a new instance of your class,
+adds an element named `tag` with your `styles` and `template` in its Shadow DOM, then calls `onInit(context, ui)`:
+`context` is the shared context of your extension (see below), `ui` what the popup gives your element:
 
 | Member | What it is |
 |---|---|
+| `root` | The Shadow DOM of your element, with your `template` and `styles` already in it. |
 | `items` | The media (`MediaDTO`) the action runs on. Always a list; one item from a media tile. |
 | `submit(data)` | Posts `data` to the action's route: the same role and access checks as the form, then your handler gets it as `data`. On success the app runs `after` and closes the popup. On an error the popup stays open and shows the message, and the promise rejects with it. |
 | `close()` | Closes the popup without running the action. |
-| `user`, `locale`, `t()`, `api`, `navigate()`, `toast`, ... | The shared context of every element, see below. `navigate()` also closes the popup once the new page is open. |
 
-The shared context (`ExtensionClientContext`) lets your element talk to your own routes and to the app:
+The shared context (`ExtensionClientContext`), the same for every module and element of your extension, lets them talk to your own routes and to the app:
 
 | Member | What it is |
 |---|---|
-| `apiVersion` | `1`. It only grows when a member changes in a way that breaks existing elements. |
+| `apiVersion` | `1`. It only grows when a member changes in a way that breaks existing modules. |
 | `extensionId` | The id of your extension. |
-| `user` | `{id, name, role}` of who uses the app (a sharing link is a `LimitedGuest`), or `null`. |
+| `user` | `{name, role}` of who uses the app right now (a sharing link is a `LimitedGuest`), or `null`. Your routes get the full user from the session. |
 | `locale` | The language of the app, e.g. `'en'` or `'pt-BR'`. |
 | `t(text)` | Picks the text for the app's language from `{en: 'Add a tag', de: 'Tag hinzufügen'}`: the locale, then its language (`pt`), then `en`, then the first one. A plain string comes back as it is. |
 | `api.getJson(path, query?)`, `api.postJson(path, body?)` | Call your extension's routes (`extension.RESTApi`), relative to them: `api.getJson('/suggest', {q})` calls `/pgapi/extension/<extensionId>/suggest`. They resolve with the route's result and reject with the server's error message. |
@@ -309,37 +315,64 @@ The shared context (`ExtensionClientContext`) lets your element talk to your own
 `api` is a convenience, not a sandbox: your module runs in the app with the rights of the user. Check every request on the server,
 with the route's `minRole` and `extension.gallery` for media.
 
-- The context is there before your element is connected; render from the `context` setter.
-- Use Shadow DOM, so your CSS and the app's don't affect each other. Bootstrap's CSS variables (`--bs-body-color`, ...)
-  pass into it, so your popup can follow the light or dark theme.
-- Set user data with `textContent`, never `innerHTML`.
-- `element` and `form` can't be used together (TypeScript rejects it; at runtime the action is logged and skipped). The tag must be a valid custom element name (lowercase, with a `-`)
-  and unique across all extensions: prefix it with your extension's name. If two extensions define the same tag,
-  the browser rejects the second definition, so that module fails.
-- If the module fails to load, or doesn't define the element within 10 seconds, the popup says so and the error is in the browser console.
+- `onInit` may be async; if it throws or rejects, the popup says that this part could not be loaded, and the error is in the browser console.
+  `onDestroy()` (optional) runs when the popup closes. The popup also closes when another page opens (e.g. after `context.navigate()`).
+- `template` is static markup. Set user data in `onInit` with `textContent`, never with `innerHTML`.
+- Your `styles` only apply inside your element, and the app's CSS doesn't reach in. Bootstrap's CSS variables (`--bs-body-color`, ...)
+  do, so your popup can follow the light or dark theme. A `styles` url must be in a declared assets folder (see "Client files").
+- `tag` must be a valid custom element name (lowercase, with a `-`) and unique across all extensions: start it with your extension's name,
+  not with `app-` (the app's own elements use it). If the name is invalid, the element fails.
+  It is only a name (e.g. for themes): don't define it as a custom element yourself.
+- A library that builds custom elements (Lit, ...) still works: define your element in the file and put its tag into the `template`.
+- `element` and `form` can't be used together (TypeScript rejects it; at runtime the action is logged and skipped). `element` must be what
+  `addClientElement()` returned, for an element whose `minRole` the action's users reach; otherwise the action is logged and skipped.
 
-### Client modules: `extension.ui.addClientModule()`
+### Client code: `extension.ui.addClientModule()` and `addClientElement()`
 
 ```ts
-extension.ui.addClientModule('client/tag-editor.js');                                  // for User and above
-extension.ui.addClientModule('client/guest-popup.js', {minRole: UserRoles.LimitedGuest}); // also for sharing links
+extension.ui.addClientModule('client/start.mjs');                                          // runs on every page, for User and above
+const tagEditor = extension.ui.addClientElement('client/tag-editor.mjs');                  // loaded at first use
+extension.ui.addClientElement('client/guest-popup.mjs', {minRole: UserRoles.LimitedGuest}); // also for sharing links
 ```
 
-A client module is a JavaScript ES module (`.js` or `.mjs`) inside your extension folder. The app loads all modules of your
-extension the first time one of your elements is needed, once per page.
+Both are JavaScript ES modules (`.js` or `.mjs`) inside your extension folder whose default export is a class.
+Like Angular's services and components, there are two kinds, and a file is only one of them:
+
+- A **client element** (`addClientElement`, the class implements `ExtensionElement`): something the app shows, e.g. your popup (see above).
+  The app loads it the first time it is needed (e.g. the first click on the action whose `element` it is)
+  and creates a new instance for every use; an element that nothing uses never loads.
+- A **client module** (`addClientModule`, the class implements `ExtensionModule`): code without its own UI. The app loads it
+  when the app starts, creates it once per page and calls `onInit(context)` (it may be async):
+
+```ts
+// client/start.mts
+import type {ExtensionClientContext, ExtensionModule} from 'pigallery2-extension-kit';
+
+export default class Start implements ExtensionModule {
+  onInit(context: ExtensionClientContext): void {
+    console.log(`Hello ${context.user?.name}`);
+  }
+}
+```
+
+- A client module loads on every page after the login (never on the login page, and only for users with at least `minRole`), so keep it small.
+- Code that ran can't be unloaded: when a user with another role logs in after the app loaded any extension code,
+  the app reloads the page, so they get the modules of their role. A logout, or a login with the same role, doesn't reload:
+  `context.user` is always the current user, so read it when you need it rather than keeping it from `onInit`.
+- A module or element that fails to load (or whose `onInit` fails) is logged in the browser console, and admins get one notification per page.
+  Only that extension's parts are missing; the rest of the app keeps working.
 
 - Only the declared files (and asset folders, see below) are served, nothing else of your extension folder (`server.js`, `config.js`, `node_modules`, ...),
-  and only to logged-in users with at least `minRole` (default `User`, so sharing links don't get them).
-  Give an element popup's action and its module the same `minRole`. Don't put secrets in them.
+  and only to logged-in users with at least `minRole` (default `User`, so sharing links don't get them). Don't put secrets in them.
 - The browser can't resolve bare imports like `import 'lit'`: bundle the module into one file
   (e.g. `esbuild client/index.ts --bundle --format=esm --outfile=client/index.js`), or serve the library's
   ES module build as assets (see below) and import it with a relative URL.
 - After you update your extension, users get the new version on the next page reload.
-- The module is served at `/pgapi/extension/<extensionId>/ui/files/<path>`.
+- The file is served at `/pgapi/extension/<extensionId>/ui/files/<path>`.
 
 ### Client files: `extension.ui.addClientAssets()`
 
-Everything else your modules need (CSS, images, fonts, code-split chunks, a library's build) goes in a folder that you declare:
+Everything else your modules and elements need (CSS, images, fonts, code-split chunks, a library's build) goes in a folder that you declare:
 
 ```ts
 extension.ui.addClientAssets('client/assets');                // for User and above
@@ -353,7 +386,7 @@ The URLs mirror your extension folder, so a module reaches these files with URLs
 // client/index.js
 import {formatTags} from './assets/tags.js';                              // a chunk or helper
 import Hls from '../node_modules/hls.js/dist/hls.mjs';                    // a library's self-contained ES module build
-const styleUrl = new URL('./assets/style.css', import.meta.url).href;    // e.g. for a <link rel="stylesheet"> in your Shadow DOM
+const logoUrl = new URL('./assets/logo.png', import.meta.url).href;      // e.g. for an <img src>
 ```
 
 - Every file inside the folder is served, also in its subfolders, but no dotfiles (e.g. `.env`). Keep secrets out of it.
@@ -364,7 +397,10 @@ const styleUrl = new URL('./assets/style.css', import.meta.url).href;    // e.g.
 
 `server.ts` compiles to CommonJS, but client modules are ES modules, so give them their own `client/tsconfig.json`
 (`"module": "ES2022"`, `"lib": ["ES2022", "DOM"]`) and build both: `"build": "tsc && tsc -p client"`.
-The kit has the types of the context: `import type {UIActionElementContext, ExtensionClientContext, LocalizedText} from 'pigallery2-extension-kit';`.
+The kit has the types: `ExtensionModule` and `ExtensionElement<E>` for the default export
+(with `UIActionElementEnvironment<D>`, your popup's `onInit` gets its `ui` and `submit()` takes what your handler expects),
+`ExtensionClientContext`, `ExtensionElementEnvironment` and `LocalizedText`.
+The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a complete example in TypeScript.
 
 ### The handler
 
@@ -522,7 +558,7 @@ current value; if you only read a setting in `init`, a change takes effect after
 - **Logs:** everything the app skipped (an invalid action, a route with a bad path) is in the server log, with the reason.
 - **Errors in the browser:** only an `ExtensionError` message reaches the user. Log the details on the server.
 - **Examples:** the [sample extension](https://github.com/bpatrik/pigallery2-sample-extension) (TypeScript, every API),
-  and the app's e2e test extension `test/playwright/fixtures/extensions/e2e-ui/server.js` (plain JS, a form action, an indicator and a route).
+  and the app's e2e test extension `test/playwright/fixtures/extensions/e2e-ui` (TypeScript: a form action, an element popup, a client module, an indicator and a route).
 - **Types:** the full API with comments is in
   [IExtension.ts](https://github.com/bpatrik/pigallery2/blob/master/src/backend/model/extension/IExtension.ts)
   and [IClientUIConfig.ts](https://github.com/bpatrik/pigallery2/blob/master/src/common/entities/extension/IClientUIConfig.ts).

@@ -150,7 +150,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
   }
 
   /**
-   * The route of the client files of an extension (see UIExtension.addClientModule and addClientAssets): serves a file only if `getFile`
+   * The route of the client files of an extension (see UIExtension.addClientModule, addClientElement and addClientAssets): serves a file only if `getFile`
    * returns it for the requested path and the user's role. Anything else is a 404, also a file the role may not load.
    * Not part of the extension API.
    * @param root - the extension folder

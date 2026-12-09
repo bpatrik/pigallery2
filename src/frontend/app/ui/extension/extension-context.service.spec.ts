@@ -47,7 +47,10 @@ describe('ExtensionContextService', () => {
     expect(ctx.apiVersion).toBe(1);
     expect(ctx.extensionId).toBe('my-ext');
     expect(ctx.locale).toBe('de');
-    expect(ctx.user).toEqual({id: 7, name: 'Árvíztűrő', role: UserRoles.User});
+    expect(ctx.user).toEqual({name: 'Árvíztűrő', role: UserRoles.User});
+    // always the current user
+    user.set(null);
+    expect(ctx.user).toBeNull();
   });
 
   it('should translate to the locale, its language, English or the first text', () => {

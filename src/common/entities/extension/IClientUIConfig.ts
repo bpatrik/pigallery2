@@ -148,7 +148,7 @@ export interface UIActionBase {
 
 /**
  * What a click on an action does, as the browser gets it: the built-in form popup (or none), see {@link UIFormActionRunDTO},
- * or the extension's custom element, see {@link UIElementActionRunDTO}. Never both.
+ * or the extension's element, see {@link UIElementActionRunDTO}. Never both.
  */
 export type UIActionRunDTO = UIFormActionRunDTO | UIElementActionRunDTO;
 
@@ -162,10 +162,10 @@ export interface UIFormActionRunDTO {
 }
 
 /**
- * A click shows the extension's custom element as the popup; it submits the data of the handler.
+ * A click shows the extension's element as the popup; it submits the data of the handler.
  */
 export interface UIElementActionRunDTO {
-  /** The tag of the extension's custom element. */
+  /** The path of the element's client module, as {@link UIClientModuleDTO.path}. */
   element: string;
   form?: never;
   after?: UIActionAfter;
@@ -179,10 +179,14 @@ export interface UIActionDTO extends UIActionBase {
 }
 
 /**
- * A client module of an extension, as the browser gets it.
+ * A client module or element of an extension, as the browser gets it.
  */
 export interface UIClientModuleDTO {
-  /** Relative to the api path, with a version that changes with the file, e.g. '/extension/my-ext/ui/files/client/index.js?v=1700000000000'. */
+  /** A module ({@link ExtensionModule}) loads when the app starts; an element ({@link ExtensionElement}) the first time it is needed. */
+  kind: 'module' | 'element';
+  /** Relative to the extension folder, e.g. 'client/popup.mjs': how actions refer to an element. */
+  path: string;
+  /** Relative to the api path, with a version that changes with the file, e.g. '/extension/my-ext/ui/files/client/popup.js?v=1700000000000'. */
   url: string;
 }
 
@@ -192,7 +196,7 @@ export interface UIClientModuleDTO {
 export interface UIExtensionDTO {
   extensionId: string;
   actions: UIActionDTO[];
-  /** The client modules the user may load: they define the custom elements of the extension. */
+  /** The client modules and elements the user may load. */
   modules: UIClientModuleDTO[];
 }
 
@@ -202,16 +206,16 @@ export interface UIExtensionDTO {
 export type LocalizedText = string | Record<string, string>;
 
 /**
- * What every custom element of an extension gets in its `context`: who uses the app, in which language,
- * and helpers to reach the extension's own routes and the app.
+ * What every client module and element of an extension gets as the first argument of its `onInit`: who uses the app, in which language,
+ * and helpers to reach the extension's own routes and the app. The same for modules and elements.
  */
 export interface ExtensionClientContext {
   /** The version of the context. It only grows when a member changes in a way that breaks existing elements. */
   apiVersion: 1;
   /** The id of your extension. */
   extensionId: string;
-  /** Who uses the app; null if nobody is logged in. A sharing link is a `LimitedGuest`. */
-  user: { id: number, name: string, role: UserRoles } | null;
+  /** Who uses the app right now (it changes with a login or logout); null if nobody is logged in. A sharing link is a `LimitedGuest`. */
+  user: { name: string, role: UserRoles } | null;
   /** The language of the app, e.g. 'en' or 'de'. */
   locale: string;
   /**
@@ -245,11 +249,78 @@ export interface ExtensionClientContext {
 }
 
 /**
- * What the custom element of an action's popup gets as its `context` property: the shared {@link ExtensionClientContext} and the popup's own members.
- * `navigate()` closes the popup once the new page is open.
+ * A client module of an extension (see `extension.ui.addClientModule()`), like an Angular service: code without its own UI
+ * that runs on every page. The default export of the file is a class that implements it. The app creates it once,
+ * when the app starts (after the login), and calls `onInit`, e.g.
+ * ```ts
+ * export default class Hello implements ExtensionModule {
+ *   onInit(context: ExtensionClientContext): void {
+ *     console.log(`Hello ${context.user?.name}`);
+ *   }
+ * }
+ * ```
+ * Code that shows something is an {@link ExtensionElement}.
+ */
+export interface ExtensionModule {
+  /**
+   * Called once with the context of the extension. If it throws (or rejects), the module counts as failed.
+   */
+  onInit?(context: ExtensionClientContext): void | Promise<void>;
+}
+
+/**
+ * What the app gives an element besides the shared context: where it is shown.
+ */
+export interface ExtensionElementEnvironment {
+  /** The element's Shadow DOM: `template` and `styles` are already in it. */
+  root: ShadowRoot;
+}
+
+/**
+ * A client element of an extension (see `extension.ui.addClientElement()`), like an Angular component: it shows something,
+ * e.g. the popup of an action (`action.element`). The default export of the file is a class that implements it.
+ * The app loads it the first time it is needed and creates a new instance for every use: it adds an element named `tag`
+ * to the page, puts `styles` and `template` into its Shadow DOM, then calls `onInit(context, environment)`,
+ * and `onDestroy()` when it removes it.
+ * For an action's popup that submits a note:
+ * ```ts
+ * export default class NotePopup implements ExtensionElement<UIActionElementEnvironment<{note: string}>> {
+ *   readonly tag = 'notes-note-popup';
+ *   readonly template = '<input><button>Save</button>';
+ *   readonly styles = new URL('./assets/note-popup.css', import.meta.url);
+ *   onInit(context: ExtensionClientContext, ui: UIActionElementEnvironment<{note: string}>): void {
+ *     ui.root.querySelector('button')!.onclick = () => ui.submit({note: ui.root.querySelector('input')!.value});
+ *   }
+ * }
+ * ```
+ * @typeParam E - what the place that shows the element gives: {@link UIActionElementEnvironment} in an action's popup
+ */
+export interface ExtensionElement<E extends ExtensionElementEnvironment = ExtensionElementEnvironment> {
+  /**
+   * The name of the element in the page, e.g. for themes: a valid custom element name (lowercase, with a '-'),
+   * unique across all extensions. Start it with your extension's name (not 'app-': the app's own elements use it).
+   * The app doesn't define it as a custom element, and neither should you.
+   */
+  readonly tag: string;
+  /**
+   * Static markup of the element. Put user data into it in `onInit` with `textContent`, not into the template.
+   */
+  readonly template: string;
+  /** CSS of the element: the CSS text, or the url of a file (declared with `addClientAssets`). It only applies inside the element. */
+  readonly styles?: string | URL;
+  /**
+   * Called once per use, after the element is in the page. If it throws (or rejects), the element counts as failed.
+   */
+  onInit?(context: ExtensionClientContext, environment: E): void | Promise<void>;
+  /** Called when the app removes the element, e.g. when the popup closes. */
+  onDestroy?(): void;
+}
+
+/**
+ * What the element of an action's popup gets besides the shared context. The popup closes when the app opens another page.
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
-export interface UIActionElementContext<D = unknown> extends ExtensionClientContext {
+export interface UIActionElementEnvironment<D = unknown> extends ExtensionElementEnvironment {
   /** The media the action runs on. Always a list: one item from a media tile. */
   items: MediaDTO[];
   /**
@@ -275,7 +346,7 @@ export interface UIActionRequestBody {
    */
   items: string[];
   /**
-   * What the popup sent, the same for every item: the form's {@link UIFormData}, what the custom element submitted,
+   * What the popup sent, the same for every item: the form's {@link UIFormData}, what the element submitted,
    * or `{}` without a popup. It comes from the browser: the handler must check it.
    */
   data: unknown;

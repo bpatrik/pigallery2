@@ -8,11 +8,11 @@
     </ng-template>
     <div class="modal-dialog">
       @if (elementPopup(); as popup) {
-        <!-- the extension's element: no form around it, it submits through its context -->
+        <!-- the extension's element: no form around it, it submits through its environment -->
         <div class="modal-content">
           <ng-container [ngTemplateOutlet]="header"/>
           <div class="modal-body">
-            <app-extension-element [extensionId]="popup.extensionId" [tag]="popup.tag" [context]="popup.context"/>
+            <app-extension-element [extensionId]="popup.extensionId" [module]="popup.module" [environment]="popup.environment"/>
             @if (error(); as error) {
               <div class="alert alert-danger mt-3 mb-0" role="alert">
                 <span i18n>Action failed: {{ error }}</span>

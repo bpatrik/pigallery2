@@ -63,3 +63,6 @@ test2.*
 /playwright/.cache/
 /test/playwright/.auth/
 /test/playwright/screenshots/
+# the e2e extensions are TypeScript: test/playwright/fixtures/extensions/build.ts transpiles them
+test/playwright/fixtures/extensions/**/*.js
+test/playwright/fixtures/extensions/**/*.mjs
