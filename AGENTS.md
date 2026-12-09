@@ -251,6 +251,7 @@ Pitfalls seen so far:
   `/admin/release-notes`. Don't put it into the bundle, headers or other non-admin responses.
 - **Release notes**: a user-visible change (feature, behaviour change, and above all a breaking change: DB rebuild, config,
   extension API) adds a short line to `RELEASE_NOTES.md` in the same change. Best effort: the release checklist reviews it.
+  End the line with the `package.json` version (` [3.9.4-edge]`); retag a line you reword. Edge admins get the "What's new" popup for lines newer than they confirmed.
   Admins read that file in the app, so write it for users.
 - Build app URLs with `Config.Server.getAppUrl()` / `getApiUrl()` / `getPublicUrl()` (they handle `urlBase` and `publicUrl`);
   don't concat `urlBase`, `apiPath` or `publicUrl` by hand.

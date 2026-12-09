@@ -506,6 +506,31 @@ export class Utils {
     return out;
   }
 
+  /**
+   * Compares app versions like semver does, for the forms the app uses: 3.9.0 > 3.9.0-rc.1 > 3.9.0-edge > 3.8.0.
+   * Negative if a is older, positive if a is newer, 0 if they are the same.
+   */
+  public static compareVersions(a: string, b: string): number {
+    const [aCore, aPre = ''] = a.split(/-(.*)/s);
+    const [bCore, bPre = ''] = b.split(/-(.*)/s);
+    const aParts = aCore.split('.').map(Number);
+    const bParts = bCore.split('.').map(Number);
+    for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+      const diff = (aParts[i] || 0) - (bParts[i] || 0);
+      if (diff !== 0) {
+        return diff;
+      }
+    }
+    if (aPre === bPre) {
+      return 0;
+    }
+    // a prerelease comes before its release
+    if (!aPre || !bPre) {
+      return aPre ? -1 : 1;
+    }
+    return aPre.localeCompare(bPre, 'en', {numeric: true});
+  }
+
   // Serialize LightBoxTitleTexts values to a canonical comma-separated list of enum key names (lowercase)
   public static serializeEnumNames(values: number[], enumType: Record<number, string>): string {
     if (!values || values.length === 0) {
