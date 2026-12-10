@@ -194,7 +194,7 @@ test.describe('Extension actions', () => {
       await expect(noteButton(page)).toHaveCount(0);
       await expect(popupButton(page)).toHaveCount(0);
 
-      const res = await page.request.get('/pgapi/extension/ui-config');
+      const res = await page.request.get('/pgapi/extensions/ui-config');
       await expectApiOk(res, 'getting the UI config');
       const configs = (await res.json()).result as { actions: { id: string }[], modules: unknown[] }[];
       expect(configs.flatMap(e => e.actions.map(a => a.id))).toEqual(['indicator']);

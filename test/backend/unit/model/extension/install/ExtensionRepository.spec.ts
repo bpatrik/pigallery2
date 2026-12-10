@@ -1,9 +1,9 @@
 import {expect} from 'chai';
 import { readFile } from 'node:fs/promises';
-import {ExtensionRepository} from '../../../../../src/backend/model/extension/ExtensionRepository';
-import {ProjectPath} from '../../../../../src/backend/ProjectPath';
+import {ExtensionRepository} from '../../../../../../src/backend/model/extension/install/ExtensionRepository';
+import {ProjectPath} from '../../../../../../src/backend/ProjectPath';
 import path = require('node:path');
-import {TestHelper} from '../../../../TestHelper';
+import {TestHelper} from '../../../../../TestHelper';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
@@ -45,5 +45,35 @@ describe('ExtensionRepository', () => {
 
     expect(extensions).to.have.length(1);
     expect(extensions[0].url).to.equal('https://example.com/plain');
+  });
+
+  it('should find the table also with other spacing or indented', () => {
+    const text = `# Pigallery2 extension repository
+
+  | **Name** | **Url** | **Readme** | **Download** |
+  |:---:|:---:|:---:|:---:|
+  | Spaced extension | [spaced](https://example.com/spaced) | [README.md](https://example.com/readme) | [main.zip](https://example.com/main.zip) |`;
+    const extensions = (new ExtensionRepository()).repoMD(text);
+
+    expect(extensions.map(e => e.id)).to.deep.equal(['spaced-extension']);
+    expect(extensions[0].zipUrl).to.equal('https://example.com/main.zip');
+  });
+
+  it('should list nothing without the table, not the lines of the file', () => {
+    const text = `# Pigallery2 extension repository
+
+The extensions moved.`;
+
+    expect((new ExtensionRepository()).repoMD(text)).to.deep.equal([]);
+  });
+
+  it('should stop at the end of the table', () => {
+    const text = `|     **Name**     | **Url** | **Readme** | **Download** |   |
+|:----------------:|:--------:|:----------:|:------------:|---|
+| Manual extension | [manual](https://example.com/manual) | [README.md](https://example.com/readme) | |   |
+
+Some notes after the table.`;
+
+    expect((new ExtensionRepository()).repoMD(text).map(e => e.id)).to.deep.equal(['manual-extension']);
   });
 });

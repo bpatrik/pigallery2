@@ -2,12 +2,13 @@ import {expect} from 'chai';
 import express from 'express';
 import * as http from 'node:http';
 import {AddressInfo} from 'node:net';
-import {ExpressRouterWrapper} from '../../../../../src/backend/model/extension/ExpressRouterWrapper';
-import {ILogger} from '../../../../../src/backend/Logger';
-import {UserRoles} from '../../../../../src/common/entities/UserDTO';
-import {TestHelper} from '../../../../TestHelper';
-import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
-import {ErrorCodes} from '../../../../../src/common/entities/Error';
+import {ExpressRouterWrapper} from '../../../../../../src/backend/model/extension/object/ExpressRouterWrapper';
+import {ILogger} from '../../../../../../src/backend/Logger';
+import {UserRoles} from '../../../../../../src/common/entities/UserDTO';
+import {TestHelper} from '../../../../../TestHelper';
+import {ExtensionError} from '../../../../../../src/common/entities/extension/ExtensionError';
+import {ErrorCodes} from '../../../../../../src/common/entities/Error';
+import {Config} from '../../../../../../src/common/config/private/Config';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
@@ -45,7 +46,8 @@ describe('ExpressRouterWrapper', () => {
       req.session = {context: {user: {name: 'admin', role: UserRoles.Admin}}} as express.Request['session'];
       next();
     });
-    app.use(router);
+    // the dispatcher of ExtensionManager hands the extension's router the urls without its id
+    app.use('/test-ext', router);
     server = app.listen(0, '127.0.0.1');
     await new Promise<void>(resolve => server.once('listening', () => resolve()));
     port = (server.address() as AddressInfo).port;
@@ -256,5 +258,24 @@ describe('ExpressRouterWrapper', () => {
     for (const p of ['/raw-old', '/raw-public/a.jpg', '/raw-use/a.jpg']) {
       expect((await request('GET', '/test-ext' + p)).status, p).to.equal(404);
     }
+  });
+
+  describe('url', () => {
+    afterEach(TestHelper.resetConfig);
+
+    it('should build the public url of a route, with the url base and the id encoded', () => {
+      Config.Server.publicUrl = 'https://photos.example.com/';
+      Config.Server.urlBase = '/gallery';
+      const odd = new ExpressRouterWrapper(express.Router(), 'Árvíz #1', logger);
+
+      expect(api.url('/stats')).to.equal('https://photos.example.com/gallery' + Config.Server.apiPath + '/extension/test-ext/stats');
+      expect(odd.url('stats')).to.equal('https://photos.example.com/gallery' + Config.Server.apiPath + '/extension/%C3%81rv%C3%ADz%20%231/stats');
+    });
+
+    it('should build a host relative url without a public url', () => {
+      Config.Server.publicUrl = '';
+
+      expect(api.url('/stats')).to.equal(Config.Server.apiPath + '/extension/test-ext/stats');
+    });
   });
 });

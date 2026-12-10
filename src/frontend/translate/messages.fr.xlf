@@ -5490,7 +5490,7 @@
         <source>The browser code of the extension <x id="extensionId" equiv-text="extensionId"/> failed. The rest of the app works; the details are in the browser console.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/extension-module.service.ts</context>
-          <context context-type="linenumber">142</context>
+          <context context-type="linenumber">119</context>
         </context-group>
         <target>The browser code of the extension <x id="extensionId" equiv-text="extensionId"/> failed. The rest of the app works; the details are in the browser console.</target>
       </trans-unit>
@@ -8015,11 +8015,19 @@
         </context-group>
         <target>Redémarrer</target>
       </trans-unit>
+      <trans-unit id="7057296628438451302" datatype="html">
+        <source>The urls of this extension start with <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code class=&quot;user-select-all&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ extensionUrl }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+        <target>The urls of this extension start with <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code class=&quot;user-select-all&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ extensionUrl }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
+      </trans-unit>
       <trans-unit id="1167814139360386006" datatype="html">
         <source>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">162,163</context>
         </context-group>
         <target>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</target>
       </trans-unit>
@@ -8027,7 +8035,7 @@
         <source>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">164,165</context>
         </context-group>
         <target>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</target>
       </trans-unit>
@@ -8035,7 +8043,7 @@
         <source>Can't save: invalid form.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">167</context>
+          <context context-type="linenumber">169</context>
         </context-group>
         <target>Impossible d'enregistrer : formulaire invalide.</target>
       </trans-unit>
@@ -8043,7 +8051,7 @@
         <source>Can't save: not changed.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">170</context>
+          <context context-type="linenumber">172</context>
         </context-group>
         <target>Impossible d'enregistrer : aucune modification.</target>
       </trans-unit>
@@ -8051,7 +8059,7 @@
         <source>Can't save: saving in progress.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">173</context>
+          <context context-type="linenumber">175</context>
         </context-group>
         <target>Impossible d'enregistrer : enregistrement en cours.</target>
       </trans-unit>
@@ -8059,7 +8067,7 @@
         <source>Click to save.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">175</context>
+          <context context-type="linenumber">177</context>
         </context-group>
         <target>Cliquez pour enregistrer.</target>
       </trans-unit>
@@ -8067,7 +8075,7 @@
         <source>settings saved</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">339</context>
+          <context context-type="linenumber">342</context>
         </context-group>
         <target>paramètres enregistrés</target>
       </trans-unit>
@@ -8075,15 +8083,15 @@
         <source>Success</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">340</context>
+          <context context-type="linenumber">343</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">408</context>
+          <context context-type="linenumber">419</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">427</context>
+          <context context-type="linenumber">438</context>
         </context-group>
         <target>Succès</target>
       </trans-unit>
@@ -8091,7 +8099,7 @@
         <source>Extension deleted successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">407</context>
+          <context context-type="linenumber">418</context>
         </context-group>
         <target>Extension supprimée</target>
       </trans-unit>
@@ -8099,7 +8107,7 @@
         <source>Failed to delete extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">412</context>
+          <context context-type="linenumber">423</context>
         </context-group>
         <target>Échec de la suppression de l'extension</target>
       </trans-unit>
@@ -8107,7 +8115,7 @@
         <source>Extension reloaded successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">426</context>
+          <context context-type="linenumber">437</context>
         </context-group>
         <target>Extension rechargée</target>
       </trans-unit>
@@ -8115,7 +8123,7 @@
         <source>Failed to reload extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">431</context>
+          <context context-type="linenumber">442</context>
         </context-group>
         <target>Échec du rechargement de l'extension</target>
       </trans-unit>

@@ -10,7 +10,7 @@ import {ProjectionAwareManager} from './ProjectionAwareManager';
 import {NotificationManager} from '../NotifocationManager';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 
 const LOG_TAG = '[AlbumManager]';
 

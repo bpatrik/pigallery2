@@ -16,6 +16,7 @@ import {TAGS} from '../../../../../common/config/public/ClientConfig';
 import {JobDTOUtils} from '../../../../../common/entities/job/JobDTO';
 import {JobProgressDTO} from '../../../../../common/entities/job/JobProgressDTO';
 import {ServerExtensionsEntryConfig} from '../../../../../common/config/private/subconfigs/ServerExtensionsConfig';
+import {Config} from '../../../../../common/config/public/Config';
 
 describe('TemplateComponent', () => {
   type Settings = IWebConfigClassPrivate<TAGS> & WebConfig;
@@ -187,6 +188,20 @@ describe('TemplateComponent', () => {
         extensionSettings({appVersionRange: '', appVersionMatches: true}),
         extensionSettings({appVersionRange: '<4', appVersionMatches: false, enabled: false})
       )).toEqual([undefined, undefined, undefined]);
+    });
+
+    it('should show where the urls of the extension start, with its id (folder name) encoded', () => {
+      const publicUrl = Config.Server.publicUrl;
+      Config.Server.publicUrl = 'https://photos.example.com';
+      try {
+        const {component, settingsService} = setUp('Extensions');
+        settingsService.settings.set(extensionSettings({}));
+        const extensions = subStates(component.states())['extensions'];
+        expect(subStates(extensions)['old-ext'].extensionUrl)
+          .toBe('https://photos.example.com' + Config.Server.getAppUrl(Config.Server.apiPath, '/extension/old-ext') + '/');
+      } finally {
+        Config.Server.publicUrl = publicUrl;
+      }
     });
   });
 });

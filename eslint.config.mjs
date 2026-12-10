@@ -83,7 +83,8 @@ export default tseslint.config(
   },
   {
     // routers list the static middlewares of the *MWs classes, which don't use `this`
-    files: ["src/backend/routes/**/*.ts", "src/backend/model/extension/ExpressRouterWrapper.ts"],
+    files: ["src/backend/routes/**/*.ts", "src/backend/model/extension/object/ExpressRouterWrapper.ts",
+      "src/backend/model/extension/object/ExtensionRouteRegistrar.ts", "src/backend/model/extension/object/ui/UIRoutes.ts"],
     rules: {
       '@typescript-eslint/unbound-method': 'off',
     }
@@ -140,6 +141,20 @@ export default tseslint.config(
     files: ["test/**/*.ts", "src/**/*.spec.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    // the parts of the extension object are reached through the object, which only ExtensionManager creates.
+    // The base rule, so it doesn't replace the node: paths of @typescript-eslint/no-restricted-imports above.
+    files: ["src/**/*.ts"],
+    ignores: ["src/backend/model/extension/object/**", "src/backend/model/extension/ExtensionManager.ts"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [{
+          group: ["**/model/extension/object/**", "**/extension/object/**"],
+          message: "Only ExtensionManager and the extension object itself use model/extension/object; go through the ExtensionObject.",
+        }],
+      }],
     },
   },
 );

@@ -10,17 +10,24 @@ export const ExtensionActionUtils = {
   defaultMinRole: (clickable: boolean): UserRoles => clickable ? UserRoles.User : UserRoles.LimitedGuest,
 
   /**
+   * The routes of an extension, relative to the api path: '/extension/<extensionId>', the id encoded.
+   * The id is the extension's folder name, so it may have any character a folder name has.
+   */
+  extensionPath: (extensionId: string): string =>
+    '/extension/' + encodeURIComponent(extensionId),
+
+  /**
    * The route that runs an action, relative to the api path.
    */
   actionPath: (extensionId: string, actionId: string): string =>
-    '/extension/' + extensionId + '/ui/action/' + actionId,
+    ExtensionActionUtils.extensionPath(extensionId) + '/ui/action/' + actionId,
 
   /**
    * The route that serves a client file of an extension, relative to the api path.
    * @param relativePath - inside the extension folder, with '/' separators
    */
   clientFilePath: (extensionId: string, relativePath: string): string =>
-    '/extension/' + extensionId + '/ui/files/' + relativePath.split('/').map(encodeURIComponent).join('/'),
+    ExtensionActionUtils.extensionPath(extensionId) + '/ui/files/' + relativePath.split('/').map(encodeURIComponent).join('/'),
 
   /**
    * True if every given part of `when` matches the media and the role.

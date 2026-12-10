@@ -12,7 +12,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 |---|---|---|
 | `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
 | `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
-| `RESTApi.get/post/put/delete/use` | Your own urls under `/pgapi/extension/<extensionId>/`. | [REST API](#rest-api-extensionrestapi) |
+| `RESTApi.get/post/put/delete/use`, `RESTApi.url` | Your own urls under `/pgapi/extension/<extensionId>/`, and the full url of one of them. | [REST API](#rest-api-extensionrestapi) |
 | `gallery` | Media, folders, persons and albums, only what the user may see. | [Gallery data](#gallery-data-extensiongallery) |
 | `events.gallery.*` | `before`/`after` hooks around the app's own steps (scanning, metadata, thumbnails, covers, ...). | [Events](#events-extensionevents) |
 | `db` | Your own database tables. | [Database](#database-extensiondb) |
@@ -60,7 +60,10 @@ extensions/myextension/
   package.json    <- the app versions it supports; extra npm packages
 ```
 
-- The folder name is the extension's id in the settings. The name shown in logs comes from `package.json`, or the folder name without one.
+- The folder name is the extension's id (`extension.extensionId`): its key in the settings and the first segment of its urls
+  (`/pgapi/extension/<extensionId>/`). It may contain any character a folder name can; urls encode it.
+  Renaming the folder changes the urls and starts the extension with new settings.
+  The name shown in logs comes from `package.json`, or the folder name without one.
 - With a `package.json` but no `node_modules`, the app runs `npm install --omit=dev` before loading the extension.
   Dev dependencies (TypeScript, type packages) are not installed on the server.
 - The app loads `server.js` with `require()`, so it must be CommonJS.
@@ -147,7 +150,7 @@ export const cleanUp = async (extension: IExtensionObject<MyConfig>): Promise<vo
   On start, the other extensions still load; on reload, install or switching it on, the admin gets the error.
 - If `cleanUp` throws, the app logs it and still removes everything you registered.
 - Registering through an extension object after its `cleanUp` (e.g. from a timer you didn't stop) is logged and skipped.
-- `extension.extensionId` is unique (a second extension with the same name gets a suffix); `extension.extensionName` is the name.
+- `extension.extensionId` is the folder name, so it is unique; `extension.extensionName` is the name (two extensions may share it).
 
 ## Who sees what
 
@@ -415,7 +418,12 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
 
 ## REST API: `extension.RESTApi`
 
-Routes live under `/pgapi/extension/<extensionId>/`. Every method (`get`, `post`, `put`, `delete`, `use`) offers:
+Routes live under `/pgapi/extension/<extensionId>/`. Don't write these urls yourself: they change with the folder name and the app's url settings.
+On the server, `extension.RESTApi.url('/stats')` gives the full url of a route (with the public url of the app, if set),
+e.g. for a link in a message or a callback url for another service; in the browser, use `context.api`.
+Admins find where the urls of an extension start on its card in the settings.
+
+Every method (`get`, `post`, `put`, `delete`, `use`) offers:
 
 ```ts
 // JSON response: the return value is sent back

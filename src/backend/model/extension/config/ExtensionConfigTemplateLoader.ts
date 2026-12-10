@@ -1,12 +1,12 @@
-import {PrivateConfigClass} from '../../../common/config/private/PrivateConfigClass';
+import {PrivateConfigClass} from '../../../../common/config/private/PrivateConfigClass';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
-import {ProjectPath} from '../../ProjectPath';
-import {Utils} from '../../../common/Utils';
+import {ServerExtensionsEntryConfig} from '../../../../common/config/private/subconfigs/ServerExtensionsConfig';
+import {ProjectPath} from '../../../ProjectPath';
+import {Utils} from '../../../../common/Utils';
 import {GenericConfigType} from 'typeconfig/common';
-import {IServerExtensionConfig} from './IExtension';
-import {ExtensionAppVersion} from './ExtensionAppVersion';
+import {IServerExtensionConfig} from '../IExtension';
+import {ExtensionAppVersion} from '../install/ExtensionAppVersion';
 
 // no Logger: it imports the Config, which loads this class
 const LOG_TAG = '[ExtensionConfigTemplateLoader]';

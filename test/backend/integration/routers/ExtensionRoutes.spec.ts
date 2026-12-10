@@ -215,8 +215,6 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     // initDB already started the managers with the extensions off; the server starts them again
     await ObjectManagers.reset();
     server = new Server(false);
-    // the extension API is mounted on the app of Server.instance (init gets there after its first await)
-    Server.instance = server;
     await server.onStarted.wait();
 
     const om = ObjectManagers.getInstance();
@@ -224,9 +222,9 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     await om.IndexingManager.indexDirectory(HIDDEN_DIR, true);
     await om.IndexingManager.indexDirectory(SHARED_DIR, true);
     await om.AlbumManager.addSavedSearch(HIDDEN_ALBUM, {type: SearchQueryTypes.person, value: 'Bambi'} as TextSearch);
-    ext =(om.ExtensionManager as unknown as {
-      createUniqueExtensionObject: (name: string, folder: string) => IExtensionObject<void>
-    }).createUniqueExtensionObject('route-test', 'route-test');
+    ext = (om.ExtensionManager as unknown as {
+      createExtensionObject: (id: string, name: string, module: object) => IExtensionObject<void>
+    }).createExtensionObject('route-test', 'route-test', {});
     ext.Logger.error = (...args: unknown[]) => {
       extErrors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
     };
@@ -263,7 +261,6 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
   after(async () => {
     Object.values(agents).forEach(a => a.close());
-    Server.instance = null;
     await sqlHelper.clearDB();
   });
 
@@ -493,7 +490,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     const runAction = (user: TestUser, id: string, items: unknown, data: unknown = {}) =>
       post(user, '/ui/action/' + id, {items, data});
     const uiConfig = async (agent: ReturnType<typeof request.agent>): Promise<UIExtensionDTO[]> =>
-      (await agent.get(Config.Server.apiPath + '/extension/ui-config')).body.result;
+      (await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result;
     const actionIds = (configs: UIExtensionDTO[]): string[] =>
       configs.find(c => c.extensionId === 'route-test')?.actions.map(a => a.id) ?? [];
     // the UIExtensionConfigs that index.html injects
@@ -637,7 +634,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     const anonymous = (): ReturnType<typeof request.agent> => request.agent(server.Server); // no close(): it would close the server of every agent
     const getFile = (agent: ReturnType<typeof request.agent>, p: string) => agent.get(url('/ui/files/' + p));
     const moduleUrls = async (agent: ReturnType<typeof request.agent>): Promise<string[]> =>
-      ((await agent.get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[])
+      ((await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[])
         .find(c => c.extensionId === 'route-test')?.modules.map(m => m.url) ?? [];
 
     before(() => {
@@ -694,7 +691,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(urls.map(u => u.replace(/\?v=\d+$/, ''))).to.deep.equal(['/extension/route-test/ui/files/client/popup.js',
         '/extension/route-test/ui/files/client/guests.mjs', '/extension/route-test/ui/files/' + encodeURI(ACCENTED_MODULE)]);
       expect(urls.every(u => /\?v=\d+$/.test(u))).to.be.true;
-      const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[];
+      const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[];
       const modules = configs.find(c => c.extensionId === 'route-test')!.modules;
       expect(modules.map(m => m.path)).to.deep.equal(['client/popup.js', 'client/guests.mjs', ACCENTED_MODULE]);
       expect(modules.map(m => m.kind)).to.deep.equal(['element', 'module', 'element']);
@@ -708,7 +705,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
 
     it('should send the element of an action as the path of its module', async () => {
-      const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extension/ui-config')).body.result as UIExtensionDTO[];
+      const configs = (await agents[admin.name].get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[];
       const popup = configs.find(c => c.extensionId === 'route-test')!.actions.find(a => a.id === 'popup');
       expect(popup!.action).to.deep.equal({after: 'none', element: 'client/popup.js'});
     });
@@ -1047,8 +1044,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
   });
 
-  const isLoaded = (id: string): boolean =>
-    Object.values(ObjectManagers.getInstance().ExtensionManager.extObjects).some(o => o.folder === id);
+  const isLoaded = (id: string): boolean => ObjectManagers.getInstance().ExtensionManager.loaded.has(id);
   // saves the Extensions settings like the settings page does
   const saveExtensionSettings = async (id: string, entry: Record<string, unknown>): Promise<void> => {
     const settings = JSON.parse(JSON.stringify(ConfigClassBuilder.attachPrivateInterface(Config.Extensions).toJSON()));
@@ -1061,17 +1057,19 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     // the repository lists the extension, the download is the zip of the test
     const offerExtension = (id: string, range: string): void => {
       const em = ObjectManagers.getInstance().ExtensionManager;
-      em.repository.getExtensionList = async (): Promise<ExtensionListItem[]> =>
+      em.installer.repository.getExtensionList = async (): Promise<ExtensionListItem[]> =>
         [{id, name: id, zipUrl: 'http://localhost:1/' + id + '.zip'}];
-      (em as unknown as { downloadFile: (url: string, out: string) => Promise<void> }).downloadFile = async (url, out) => {
+      (em.installer as unknown as { downloadFile: (url: string, out: string) => Promise<void> }).downloadFile = async (url, out) => {
         const zip = new AdmZip();
         zip.addFile(id + '/package.json', Buffer.from(JSON.stringify({name: id, engines: {pigallery2: range}})));
-        zip.addFile(id + '/server.js', Buffer.from('module.exports.init = async () => {};'));
+        // logs its init and cleanUp, see installLog
+        zip.addFile(id + '/server.js', Buffer.from('module.exports.init = async () => { (global.__installLog ??= []).push("init"); };\n' +
+          'module.exports.cleanUp = async () => { global.__installLog.push("cleanUp"); };'));
         zip.addFile(id + '/node_modules/', Buffer.alloc(0)); // no npm install
         zip.writeZip(out);
       };
     };
-    const install = (id: string) => agents[admin.name].post(Config.Server.apiPath + '/extension/install').send({id});
+    const install = (id: string) => agents[admin.name].post(Config.Server.apiPath + '/admin/extensions/install').send({id});
     const settingsOf = async (id: string): Promise<{ enabled: boolean, appVersionRange: string, appVersionMatches: boolean }> =>
       (await agents[admin.name].get(Config.Server.apiPath + '/settings')).body.result.Extensions.extensions[id];
 
@@ -1098,7 +1096,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       await saveExtensionSettings(id, {enabled: false});
       expect(isLoaded(id)).to.be.false;
 
-      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+      await agents[admin.name].post(Config.Server.apiPath + '/admin/extensions/delete').send({path: id});
     });
 
     it('should install and load an extension for this app version without a warning', async () => {
@@ -1111,7 +1109,26 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(isLoaded(id)).to.be.true;
       expect(await settingsOf(id)).to.include({appVersionRange: '>=1.0.0-0', appVersionMatches: true});
 
-      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+      await agents[admin.name].post(Config.Server.apiPath + '/admin/extensions/delete').send({path: id});
+    });
+
+    it('should replace the running extension when it is installed again, not run a second copy', async () => {
+      const id = 'install-twice';
+      offerExtension(id, '>=1.0.0-0');
+
+      (global as any).__installLog = [];
+
+      await install(id);
+      const res = await install(id);
+
+      expect(res.body.error).to.equal(null);
+      expect((global as any).__installLog).to.deep.equal(['init', 'cleanUp', 'init']);
+      expect([...ObjectManagers.getInstance().ExtensionManager.loaded.keys()].filter(k => k.startsWith(id))).to.deep.equal([id]);
+
+      await agents[admin.name].post(Config.Server.apiPath + '/admin/extensions/delete').send({path: id});
+      expect(isLoaded(id)).to.be.false;
+      expect((global as any).__installLog).to.deep.equal(['init', 'cleanUp', 'init', 'cleanUp']);
+      delete (global as any).__installLog;
     });
   });
 
@@ -1145,13 +1162,13 @@ module.exports.init = async (ext) => {
       Config.Extensions.extensions.addProperty(id, {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig(id));
     };
     const reload = async (): Promise<void> => {
-      const res = await agents[admin.name].post(Config.Server.apiPath + '/extension/reload').send({path: id});
+      const res = await agents[admin.name].post(Config.Server.apiPath + '/admin/extensions/reload').send({path: id});
       expect(res.body.error, 'reload').to.equal(null);
     };
     const tableClasses = (): number => SQLConnection.getEntries().filter(e => e.name === 'CleanUpNote').length;
 
     after(async () => {
-      await agents[admin.name].post(Config.Server.apiPath + '/extension/delete').send({path: id});
+      await agents[admin.name].post(Config.Server.apiPath + '/admin/extensions/delete').send({path: id});
     });
 
     const getClientModule = () => agents[admin.name].get(Config.Server.apiPath + '/extension/' + id + '/ui/files/client.js');

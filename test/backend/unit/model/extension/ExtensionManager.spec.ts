@@ -6,13 +6,14 @@ import * as http from 'node:http';
 import {AddressInfo} from 'node:net';
 import {ServerExtensionsEntryConfig} from '../../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
 import {ExtensionManager} from '../../../../../src/backend/model/extension/ExtensionManager';
-import {ExtensionEvent} from '../../../../../src/backend/model/extension/ExtensionEvent';
+import {ExtensionEvent} from '../../../../../src/backend/model/extension/events/ExtensionEvent';
+import {extensionEvents} from '../../../../../src/backend/model/extension/events/ExtensionEvents';
 import {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import {TestHelper} from '../../../../TestHelper';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {ExtensionListItem} from '../../../../../src/common/entities/extension/ExtensionListItem';
-import {ExtensionAppVersion} from '../../../../../src/backend/model/extension/ExtensionAppVersion';
+import {ExtensionAppVersion} from '../../../../../src/backend/model/extension/install/ExtensionAppVersion';
 import {Logger} from '../../../../../src/backend/Logger';
 import {MessengerRepository} from '../../../../../src/backend/model/messenger/MessengerRepository';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
@@ -30,14 +31,97 @@ declare const it: any;
 describe('ExtensionManager', () => {
   before(TestHelper.resetConfig);
 
-  it('should give every extension with the same name its own object', () => {
-    const em = new ExtensionManager();
-    const create = (folder: string): IExtensionObject<unknown> => (em as any).createUniqueExtensionObject('sample', folder);
+  describe('extension id', () => {
+    const tmpDir = path.join(__dirname, 'tmp_ext_id');
+    const extFolder = path.join(tmpDir, 'extensions');
+    // a folder name with characters that are Express path syntax (and allowed in folder names on Windows too)
+    const ODD_FOLDER = 'Árvíz #1 {x} (y)';
+    let origExtFolder: string;
+    let origError: typeof Logger.error;
+    let errors: string[];
+    let server: http.Server;
+    let baseUrl: string;
+    let em: ExtensionManager;
 
-    const ids = ['a', 'b', 'c', 'd'].map((folder) => create(folder).extensionId);
+    // answers its id and name on /ping
+    const writeExtension = (folder: string, name: string): void => {
+      fs.mkdirSync(path.join(extFolder, folder, 'node_modules'), {recursive: true});
+      fs.writeFileSync(path.join(extFolder, folder, 'package.json'), JSON.stringify({name}));
+      fs.writeFileSync(path.join(extFolder, folder, 'server.js'), `
+module.exports.init = async (ext) => {
+  ext.RESTApi.get.rawMiddleware(['ping'], 0, (req, res) => res.send(ext.extensionId + ' ' + ext.extensionName));
+};
+`);
+      Config.Extensions.extensions.addProperty(folder, {type: ServerExtensionsEntryConfig}, new ServerExtensionsEntryConfig(folder));
+    };
 
-    expect(ids).to.deep.equal(['sample', 'sample_2', 'sample_3', 'sample_4']);
-    expect(Object.values(em.extObjects).map((o) => o.folder)).to.deep.equal(['a', 'b', 'c', 'd']);
+    const ping = async (id: string): Promise<string> => {
+      const res = await fetch(baseUrl + '/' + encodeURIComponent(id) + '/ping');
+      return res.status + ' ' + await res.text();
+    };
+
+    beforeEach(async () => {
+      origExtFolder = ProjectPath.ExtensionFolder;
+      ProjectPath.ExtensionFolder = extFolder;
+      Config.Extensions.enabled = true;
+      errors = [];
+      origError = Logger.error;
+      Logger.error = (...args: unknown[]): void => {
+        errors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+      };
+      em = new ExtensionManager();
+      const app = express();
+      app.use((req, res, next) => em.handleRequest(req, res, next));
+      app.use((req, res) => res.status(404).send('not found'));
+      server = app.listen(0);
+      await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+      baseUrl = 'http://localhost:' + (server.address() as AddressInfo).port;
+    });
+
+    afterEach(async () => {
+      await em.cleanUp();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      Logger.error = origError;
+      ProjectPath.ExtensionFolder = origExtFolder;
+      for (const key of [...Config.Extensions.extensions.keys()]) {
+        Config.Extensions.extensions.removeProperty(key);
+      }
+      fs.rmSync(tmpDir, {recursive: true, force: true});
+    });
+
+    after(TestHelper.resetConfig);
+
+    it('should use the folder name as the id, also for extensions with the same name', async () => {
+      writeExtension('a', 'sample');
+      writeExtension('b', 'sample');
+
+      await (em as any).loadAll();
+
+      expect([...em.loaded.keys()]).to.deep.equal(['a', 'b']);
+      expect(await ping('a')).to.equal('200 a sample');
+      expect(await ping('b')).to.equal('200 b sample');
+    });
+
+    it('should reach the routes of an extension whose folder name has any character', async () => {
+      writeExtension(ODD_FOLDER, 'odd');
+
+      await (em as any).loadAll();
+
+      expect(await ping(ODD_FOLDER)).to.equal('200 ' + ODD_FOLDER + ' odd');
+      expect(await ping('Árvíz #1')).to.equal('404 not found');
+    });
+
+    it('should load an extension with any folder name, also names that the app used for its own extension routes', async () => {
+      writeExtension('list', 'list');
+      writeExtension('ui-config', 'ui-config');
+
+      await (em as any).loadAll();
+
+      expect([...em.loaded.keys()]).to.deep.equal(['list', 'ui-config']);
+      expect(await ping('list')).to.equal('200 list list');
+      expect(await ping('ui-config')).to.equal('200 ui-config ui-config');
+      expect(errors).to.deep.equal([]);
+    });
   });
 
   describe('request-provided extension names', () => {
@@ -84,7 +168,7 @@ describe('ExtensionManager', () => {
     it('should not install an extension into a folder outside of the extension folder', async () => {
       const em = new ExtensionManager();
       for (const id of ['../victim', '..', 'a/b', 'a\\b']) {
-        em.repository.getExtensionList = async (): Promise<ExtensionListItem[]> =>
+        em.installer.repository.getExtensionList = async (): Promise<ExtensionListItem[]> =>
           [{id, name: id, zipUrl: 'http://localhost:1/ext.zip'} as ExtensionListItem];
         await expectError(() => em.installExtension(id), 'Invalid extension');
       }
@@ -142,10 +226,12 @@ module.exports.cleanUp = async () => {
       server = app.listen(0);
       await new Promise<void>((resolve) => server.once('listening', () => resolve()));
       baseUrl = 'http://localhost:' + (server.address() as AddressInfo).port;
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
     });
 
     afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       ProjectPath.ExtensionFolder = origExtFolder;
       fs.rmSync(tmpDir, {recursive: true, force: true});
@@ -175,7 +261,7 @@ module.exports.cleanUp = async () => {
       await em.reloadExtension(folder);
       (global as any).__extReloadLog = [];
 
-      await (em.events.gallery.DiskManager.excludeDir as ExtensionEvent<[{name: string, parentDirRelativeName: string, parentDirAbsoluteName: string}], boolean>)
+      await (extensionEvents.gallery.DiskManager.excludeDir as ExtensionEvent<[{name: string, parentDirRelativeName: string, parentDirAbsoluteName: string}], boolean>)
         .triggerBefore([{name: 'a', parentDirRelativeName: '', parentDirAbsoluteName: ''}], {stopPropagation: false});
 
       expect(log()).to.deep.equal(['event v2']);
@@ -240,7 +326,9 @@ module.exports.cleanUp = async () => {
       em = new ExtensionManager();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
       Logger.warn = origWarn;
       Logger.info = origInfo;
       ProjectPath.ExtensionFolder = origExtFolder;
@@ -253,7 +341,7 @@ module.exports.cleanUp = async () => {
 
     it('should load an extension without a package.json, with an info log', async () => {
       writeExtension(null, {packageJson: false});
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal(['init']);
       expect(infos.join('\n')).to.contain(`"${folder}" doesn't declare the app versions`);
       expect(warnings).to.deep.equal([]);
@@ -261,7 +349,7 @@ module.exports.cleanUp = async () => {
 
     it('should load an extension without a range, with an info log', async () => {
       writeExtension(null);
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal(['init']);
       expect(infos.join('\n')).to.contain(`"${folder}" doesn't declare the app versions`);
       expect(warnings).to.deep.equal([]);
@@ -269,16 +357,16 @@ module.exports.cleanUp = async () => {
 
     it('should load an extension whose range matches, without a warning', async () => {
       writeExtension('>=4.0.0-0 <5');
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal(['init']);
       expect(warnings).to.deep.equal([]);
     });
 
     it('should not load an extension whose range does not match, and not run npm install for it', async () => {
       writeExtension('>=3.0.0-0 <4', {nodeModules: false});
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal([]);
-      expect(Object.keys(em.extObjects)).to.deep.equal([]);
+      expect([...em.loaded.keys()]).to.deep.equal([]);
       expect(fs.existsSync(path.join(extPath, 'node_modules'))).to.be.false;
       expect(fs.existsSync(path.join(extPath, 'package-lock.json'))).to.be.false;
       expect(warnings.join('\n')).to.contain(`Not loading extension "${folder}": it supports app versions ">=3.0.0-0 <4", this is 4.1.0`);
@@ -288,7 +376,7 @@ module.exports.cleanUp = async () => {
 
     it('should not load an extension with an invalid range', async () => {
       writeExtension('version four');
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal([]);
       expect(warnings.join('\n')).to.contain('"version four" is not a valid semver range');
     });
@@ -312,38 +400,38 @@ module.exports.cleanUp = async () => {
     it('should load a prerelease build of the app', async () => {
       Config.Environment.appVersion = '4.1.0-edge';
       writeExtension('>=4.0.0-0 <5');
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal(['init']);
     });
 
     it('should load an extension whose range does not match if the admin turned it on anyway, with a warning', async () => {
       writeExtension('>=3.0.0-0 <4');
       conf().ignoreAppVersion = true;
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal(['init']);
       expect(warnings.join('\n')).to.contain(`Loading extension "${folder}" although it supports app versions ">=3.0.0-0 <4", this is 4.1.0`);
     });
 
     it('should load an extension as soon as its load anyway setting is turned on, and unload it when it is switched off', async () => {
       writeExtension('>=3.0.0-0 <4');
-      await (em as any).initExtensions();
-      expect(Object.keys(em.extObjects)).to.deep.equal([]);
+      await (em as any).loadAll();
+      expect([...em.loaded.keys()]).to.deep.equal([]);
 
       let before = ExtensionManager.getLoadSettings();
       conf().ignoreAppVersion = true;
       await em.applyLoadSettings(before);
       expect(inits()).to.deep.equal(['init']);
-      expect(Object.values(em.extObjects).map(o => o.folder)).to.deep.equal([folder]);
+      expect([...em.loaded.keys()]).to.deep.equal([folder]);
 
       before = ExtensionManager.getLoadSettings();
       conf().enabled = false;
       await em.applyLoadSettings(before);
-      expect(Object.keys(em.extObjects)).to.deep.equal([]);
+      expect([...em.loaded.keys()]).to.deep.equal([]);
     });
 
     it('should not reload an extension whose load settings did not change', async () => {
       writeExtension('>=4.0.0-0 <5');
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       expect(inits()).to.deep.equal(['init']);
 
       await em.applyLoadSettings(ExtensionManager.getLoadSettings());
@@ -353,7 +441,7 @@ module.exports.cleanUp = async () => {
 
     it('should check the range again on reload', async () => {
       writeExtension('>=3.0.0-0 <4');
-      await (em as any).initSingleExtension(folder);
+      await (em as any).load(folder);
       expect(inits()).to.deep.equal([]);
 
       writeExtension('>=4.0.0-0 <5');
@@ -421,13 +509,13 @@ module.exports.cleanUp = async () => {
     };
 
     const excludeDir = (): ExtensionEvent<unknown[], unknown> =>
-      em.events.gallery.DiskManager.excludeDir as unknown as ExtensionEvent<unknown[], unknown>;
+      extensionEvents.gallery.DiskManager.excludeDir as unknown as ExtensionEvent<unknown[], unknown>;
     const handlerCount = (event: ExtensionEvent<unknown[], unknown>): number => (event as any).beforeHandlers.length;
     const actions = (): unknown[] => em.getUIExtensionConfigs({user: {role: UserRoles.Admin}} as SessionContext);
     const conf = (): ServerExtensionsEntryConfig => Config.Extensions.extensions[folder] as ServerExtensionsEntryConfig;
 
     const expectNothingLeft = (event: ExtensionEvent<unknown[], unknown>): void => {
-      expect(Object.values(em.extObjects).map(o => o.folder), 'extension objects').to.not.include(folder);
+      expect([...em.loaded.keys()], 'extension objects').to.not.include(folder);
       expect(handlerCount(event), 'event handlers').to.equal(0);
       expect(MessengerRepository.Instance.get(MESSENGER), 'messenger').to.be.undefined;
       expect(actions(), 'UI actions').to.deep.equal([]);
@@ -448,7 +536,9 @@ module.exports.cleanUp = async () => {
       em = new ExtensionManager();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
       Logger.error = origError;
       ProjectPath.ExtensionFolder = origExtFolder;
       for (const name of [folder, other]) {
@@ -467,14 +557,14 @@ module.exports.cleanUp = async () => {
     after(TestHelper.resetConfig);
 
     it('should register one of everything', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       expect(handlerCount(excludeDir())).to.equal(1);
       expect(MessengerRepository.Instance.get(MESSENGER)).to.not.be.undefined;
       expect(actions()).to.have.length(1);
     });
 
     it('should leave nothing registered after the extension is switched off', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       const before = ExtensionManager.getLoadSettings();
       conf().enabled = false;
 
@@ -485,7 +575,7 @@ module.exports.cleanUp = async () => {
     });
 
     it('should leave one of everything registered after a reload', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       await em.reloadExtension(folder);
       expect(handlerCount(excludeDir())).to.equal(1);
       expect(MessengerRepository.Instance.get(MESSENGER)).to.not.be.undefined;
@@ -493,7 +583,7 @@ module.exports.cleanUp = async () => {
     });
 
     it('should leave nothing registered after the manager is cleaned up, also with the extensions switched off', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       const event = excludeDir();
       Config.Extensions.enabled = false;
 
@@ -503,7 +593,7 @@ module.exports.cleanUp = async () => {
     });
 
     it('should remove everything and log the error when the cleanUp of the extension throws', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       opts().failCleanUp = true;
       const before = ExtensionManager.getLoadSettings();
       conf().enabled = false;
@@ -515,7 +605,7 @@ module.exports.cleanUp = async () => {
     });
 
     it('should still load the new code on reload when the cleanUp of the extension throws', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       opts().failCleanUp = true;
 
       await em.reloadExtension(folder);
@@ -528,17 +618,17 @@ module.exports.cleanUp = async () => {
       writeExtension(other);
       opts().failInit = true;
 
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
 
       expectNothingLeft(excludeDir());
       // the extension gets its cleanUp, to undo what it started itself
       expect(opts().log).to.deep.equal(['init ' + folder, 'cleanUp ' + folder, 'init ' + other]);
-      expect(Object.values(em.extObjects).map(o => o.folder)).to.deep.equal([other]);
+      expect([...em.loaded.keys()]).to.deep.equal([other]);
       expect(errors.join('\n')).to.contain('init failed');
     });
 
     it('should report a failing init on reload to the admin, with nothing left registered', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       opts().failInit = true;
 
       let err: Error | null = null;
@@ -553,7 +643,7 @@ module.exports.cleanUp = async () => {
     });
 
     it('should ignore what the extension registers after it was cleaned up, with a log', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       const ext = opts().ext!;
       const event = excludeDir();
       await em.reloadExtension(folder);
@@ -571,7 +661,7 @@ module.exports.cleanUp = async () => {
 
     it('should clean up a messenger that the extension added twice', async () => {
       opts().messengerTwice = true;
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       expect(MessengerRepository.Instance.getAll().filter(m => m.Name === MESSENGER)).to.have.length(1);
 
       await em.cleanUp();
@@ -584,7 +674,7 @@ module.exports.cleanUp = async () => {
       const email = MessengerRepository.Instance.get('Email');
       expect(email).to.not.be.undefined;
       opts().messengerName = 'Email';
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
 
       expect(MessengerRepository.Instance.get('Email')).to.equal(email);
       expect(errors.join('\n')).to.contain('Skipping messenger Email');
@@ -594,7 +684,7 @@ module.exports.cleanUp = async () => {
     });
 
     it('should tell the extension the version of the app', async () => {
-      await (em as any).initExtensions();
+      await (em as any).loadAll();
       expect(opts().ext!.apiVersion).to.equal('4.1.0');
     });
   });

@@ -61,7 +61,7 @@ export class ExtensionService {
       return;
     }
     const id = ++this.requestId;
-    const configs = await this.networkService.getJson<UIExtensionDTO[]>('/extension/ui-config');
+    const configs = await this.networkService.getJson<UIExtensionDTO[]>('/extensions/ui-config');
     // a later request (e.g. login right after logout) wins
     if (id === this.requestId) {
       this.configs.set(configs ?? []);

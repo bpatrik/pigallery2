@@ -45,7 +45,7 @@ describe('ExtensionService', () => {
     user.set({role: UserRoles.User});
     TestBed.tick();
     await Promise.resolve();
-    expect(network.getJson).toHaveBeenCalledWith('/extension/ui-config');
+    expect(network.getJson).toHaveBeenCalledWith('/extensions/ui-config');
     expect(service.mediaTileActions().map(a => [a.extensionId, a.id])).toEqual([['ext', 'for-user']]);
     expect(service.modules()).toEqual([
       {extensionId: 'ext', kind: 'element', path: 'for-user.js', url: '/extension/ext/ui/files/for-user.js?v=1'},

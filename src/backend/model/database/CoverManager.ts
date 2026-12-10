@@ -11,7 +11,7 @@ import {Utils} from '../../../common/Utils';
 import {CoverPhotoDTO} from '../../../common/entities/PhotoDTO';
 import {Logger} from '../../Logger';
 import {SearchManager} from './SearchManager';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import {SessionContext} from '../SessionContext';
 import {ProjectedDirectoryCacheEntity} from './enitites/ProjectedDirectoryCacheEntity';
 import {SortByTypes} from '../../../common/entities/SortingMethods';

@@ -1,7 +1,7 @@
-import {IExtensionDB} from './IExtension';
-import {SQLConnection} from '../database/SQLConnection';
+import {IExtensionDB} from '../IExtension';
+import {SQLConnection} from '../../database/SQLConnection';
 import {DataSource} from 'typeorm';
-import {ILogger} from '../../Logger';
+import {ILogger} from '../../../Logger';
 import {ExtensionResourceTracker} from './ExtensionResourceTracker';
 
 export class ExtensionDB implements IExtensionDB {

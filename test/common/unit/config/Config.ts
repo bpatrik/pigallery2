@@ -1,6 +1,6 @@
 import {expect} from 'chai';
 import {ConfigClassBuilder} from 'typeconfig/node';
-import {ExtensionConfigWrapper} from '../../../../src/backend/model/extension/ExtensionConfigWrapper';
+import {ExtensionConfigWrapper} from '../../../../src/backend/model/extension/config/ExtensionConfigWrapper';
 import {TestHelper} from '../../../TestHelper';
 import * as fs from 'node:fs';
 

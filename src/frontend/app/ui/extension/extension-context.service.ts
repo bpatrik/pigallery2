@@ -4,6 +4,7 @@ import {ExtensionClientContext, LocalizedText} from '../../../../common/entities
 import {MediaDTO} from '../../../../common/entities/MediaDTO';
 import {Config} from '../../../../common/config/public/Config';
 import {Utils} from '../../../../common/Utils';
+import {ExtensionActionUtils} from '../../../../common/ExtensionActionUtils';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
@@ -42,7 +43,7 @@ export class ExtensionContextService {
     if (typeof path !== 'string') {
       throw new Error(`The path of an api call of the extension ${extensionId} must be a string`);
     }
-    return Utils.concatUrls('/extension', extensionId, path);
+    return Utils.concatUrls(ExtensionActionUtils.extensionPath(extensionId), path);
   }
 
   /**
