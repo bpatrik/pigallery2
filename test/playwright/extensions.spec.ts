@@ -1,7 +1,7 @@
 // The actions of extensions on the media tiles (#1318), with the e2e extension of test/playwright/fixtures/extensions/e2e-ui:
 // a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
-// that marks every page with the user it started for.
+// that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
 import {APIRequestContext, expect, Page, test} from '@playwright/test';
 import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn} from './helpers';
 
@@ -95,6 +95,11 @@ test.describe('Extension actions', () => {
     await expect(notePopup(page).locator('.media')).toHaveCSS('font-style', 'italic');
     // and the shared context: the user, the translated label (getByLabel below)
     await expect(notePopup(page).getByText('Signed in as admin')).toBeVisible();
+    // the media routes, through context.api.mediaUrl and mediaPath
+    const badge = notePopup(page).getByRole('img', {name: 'Badge'});
+    await expect(badge).toHaveAttribute('src', /\/pgapi\/extension\/e2e-ui\/badge\/extension%20actions\/action%20photo\.jpg\/teal$/);
+    await expect.poll(() => badge.evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : 0)).toBe(40);
+    await expect(notePopup(page).getByText('Folder: ' + DIR)).toBeVisible();
     const popupModule = (): string[] => requested().filter(u => u.includes('note-popup.mjs'));
     expect(popupModule()).toHaveLength(1);
     expect(requested().map(u => new URL(u).pathname.replace(/^.*\/ui\/files\//, '')).sort())
@@ -200,6 +205,20 @@ test.describe('Extension actions', () => {
       // the server refuses the action too
       const run = await page.request.post('/pgapi/extension/e2e-ui/ui/action/note', {data: {items: [DIR + '/' + PHOTO], data: {}}});
       expect(run.status()).toBe(403);
+    });
+
+    test('Guest should only reach the media routes of the media in the sharing', async ({page}) => {
+      await page.goto('/share/' + sharingKey);
+      await expect(tile(page)).toBeVisible();
+      const info = await page.request.get('/pgapi/extension/e2e-ui/media-info/' + encodeURIComponent(DIR) + '/' + encodeURIComponent(PHOTO));
+      await expectApiOk(info, 'getting the media info');
+      expect((await info.json()).result).toEqual({name: PHOTO, folder: DIR});
+      const badge = await page.request.get('/pgapi/extension/e2e-ui/badge/' + encodeURIComponent(DIR) + '/' + encodeURIComponent(PHOTO) + '/teal');
+      expect(badge.status()).toBe(200);
+      expect(badge.headers()['content-type']).toContain('image/svg+xml');
+      // a photo outside the sharing is like a missing one
+      expect((await page.request.get('/pgapi/extension/e2e-ui/media-info/wild-1.jpg')).status()).toBe(404);
+      expect((await page.request.get('/pgapi/extension/e2e-ui/badge/wild-1.jpg/teal')).status()).toBe(404);
     });
   });
 });

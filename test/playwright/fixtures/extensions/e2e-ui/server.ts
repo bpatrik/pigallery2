@@ -2,7 +2,7 @@
 // No package.json, so nothing gets installed; its types and the two values it needs come from the app's sources
 // (a real extension gets them from pigallery2-extension-kit).
 // It has a form action, an action with its own element popup (client/note-popup.mts and its assets folder),
-// a client module (client/start.mts), an indicator and a REST route. Its buttons only show on the photos tagged
+// a client module (client/start.mts), an indicator, a REST route and two media routes that the popup uses. Its buttons only show on the photos tagged
 // 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The handlers change nothing in the DB: they only remember their runs for the route.
 import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
@@ -14,6 +14,7 @@ import type {NoteRun, PopupNote} from './client/types.mjs';
 const KEYWORD = 'e2e-extension-actions';
 const icon: IClientSVGIconConfig = {viewBox: '0 0 512 512', items: '<path d="M64 64h384v384H64z"/>'};
 const onTestPhoto: IMetadataFilter[] = [{field: 'keywords', comparator: 'contains', value: KEYWORD}];
+const escapeXml = (text: string): string => text.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 export const init = async (extension: IExtensionObject): Promise<void> => {
   const runs: NoteRun[] = [];
@@ -84,4 +85,18 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
   });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);
+
+  // media routes: the app checks that the user may see the media of the url (also a sharing link)
+  extension.RESTApi.get.mediaJsonResponse(['/media-info/*mediaPath'], UserRoles.LimitedGuest, false, ({media}) =>
+    ({name: media.name, folder: media.directory.name}));
+  // a generated image for the media, e.g. for an <img src>
+  extension.RESTApi.get.mediaRawResponse(['/badge/*mediaPath/:color'], UserRoles.LimitedGuest, ({media, params, res}) => {
+    // from the url: check it before it goes into the SVG
+    const color = params['color'];
+    if (!/^[a-z]+$/.test(color)) {
+      throw new ExtensionError(400, 'Unknown color');
+    }
+    res.type('image/svg+xml').send('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">' +
+      `<title>${escapeXml(media.name)}</title><rect width="40" height="20" fill="${color}"/></svg>`);
+  });
 };

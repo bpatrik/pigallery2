@@ -212,6 +212,11 @@ describe('ExpressRouterWrapper', () => {
     expect(() => api.get.mediaJsonResponse(['/thumb/:size/*mediaPath', '/hls/*mediaPath/:file', '/opt/*mediaPath{/:file}'],
       UserRoles.User, false, noop)).to.not.throw();
     expect(() => api.get.mediaRawResponse(['/hls-raw/*mediaPath/:file'], UserRoles.User, noopRaw)).to.not.throw();
+    // their params are plain strings (no other wildcard)
+    expect(() => api.get.mediaJsonResponse(['/str/*mediaPath/:file'], UserRoles.User, false, ({params}): string => params['file'].trim()))
+      .to.not.throw();
+    expect(() => api.get.mediaRawResponse(['/str-raw/*mediaPath/:file'], UserRoles.User, ({params}): void => void params['file'].trim()))
+      .to.not.throw();
     expect(errors).to.have.lengthOf(10);
   });
 

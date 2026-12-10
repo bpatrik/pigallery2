@@ -15,6 +15,7 @@ export default class NotePopup implements ExtensionElement<UIActionElementEnviro
   readonly tag = 'e2e-ui-note-popup';
   readonly template = `
     <p class="media"></p>
+    <p><img class="badge" alt="Badge"> <span class="folder"></span></p>
     <p class="user"></p>
     <label><span class="label"></span> <input name="note" list="earlier-notes"></label>
     <datalist id="earlier-notes"></datalist>
@@ -29,6 +30,11 @@ export default class NotePopup implements ExtensionElement<UIActionElementEnviro
     find('.media').textContent = mediaText(ui.items);
     find('.user').textContent = 'Signed in as ' + (context.user?.name ?? '');
     find('.label').textContent = context.t({de: 'Notiz', en: 'Note'});
+    // the extension's media routes: an image and data of the media
+    find<HTMLImageElement>('.badge').src = context.api.mediaUrl('/badge', ui.items[0], 'teal');
+    context.api.getJson<{ folder: string }>(context.api.mediaPath('/media-info', ui.items[0])).then(info => {
+      find('.folder').textContent = 'Folder: ' + info.folder;
+    }).catch((e: Error) => context.toast.error('Could not load the media info: ' + e.message));
     // suggestions from the extension's own route
     context.api.getJson<NoteRun[]>('/runs').then(runs => {
       find('datalist').replaceChildren(...runs.map(r => Object.assign(document.createElement('option'), {value: r.note})));

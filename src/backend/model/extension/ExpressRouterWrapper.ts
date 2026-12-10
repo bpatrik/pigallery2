@@ -79,7 +79,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       ExpressRouteWrapper.checkSegmentParams,
       async (req: Request, res: Response, next: NextFunction) => {
         try {
-          const request = this.request(req, true);
+          const request = this.mediaRequest(req);
           const media = await ExpressRouteWrapper.loadMedia(req, request.session);
           const repository = new ExtensionMediaRepository(RequestSession.getContext(req), true);
           let result: unknown;
@@ -108,7 +108,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       ExpressRouteWrapper.checkSegmentParams,
       async (req: Request, res: Response, next: NextFunction) => {
         try {
-          const request = this.request(req, true);
+          const request = this.mediaRequest(req);
           const media = await ExpressRouteWrapper.loadMedia(req, request.session);
           // from the DB, still checked: the file path must not leave the media folder
           const fullPath = ProjectPath.resolveInImageFolder(path.join(media.directory.path, media.directory.name, media.name));
@@ -300,6 +300,14 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       user: context?.user,
       session: context ? ExtensionSessions.wrap(context) : undefined
     } as ExtensionRequest;
+  }
+
+  /**
+   * The request of a media route: checkSegmentParams already let only single path segments through, so every param is a string.
+   */
+  private mediaRequest(req: Request): ExtensionRequest & { params: Record<string, string> } {
+    const request = this.request(req, true);
+    return {...request, params: request.params as Record<string, string>};
   }
 
   /**

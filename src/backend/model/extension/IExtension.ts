@@ -174,9 +174,14 @@ export type ExtensionPublicRequest<B = unknown> = Omit<ExtensionRequest<B>, 'use
 
 /**
  * What a media route callback gets: the media of the `*mediaPath` of the url, already checked against what the user may see
- * (projection: allow and block lists, sharing). `params` has the other params of the path, not `mediaPath`.
+ * (projection: allow and block lists, sharing).
  */
 export interface ExtensionMediaRequest extends ExtensionRequest {
+  /**
+   * The other params of the path, e.g. `file` of `/hls/*mediaPath/:file`: always one string each (a single path segment),
+   * as a media route has no other wildcard. An optional param that is not in the url is missing.
+   */
+  params: Record<string, string>;
   media: MediaEntity;
   /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
   repository: IExtensionMediaRepository;
@@ -187,6 +192,11 @@ export interface ExtensionMediaRequest extends ExtensionRequest {
  * Express `req` and `res` to answer with.
  */
 export interface ExtensionMediaRawRequest extends ExtensionRequest {
+  /**
+   * The other params of the path, e.g. `file` of `/hls/*mediaPath/:file`: always one string each (a single path segment),
+   * as a media route has no other wildcard. An optional param that is not in the url is missing.
+   */
+  params: Record<string, string>;
   media: MediaEntity;
   /** The absolute path of the media file, inside the media folder. The file may be gone since the last indexing. */
   fullPath: string;
