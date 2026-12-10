@@ -903,6 +903,22 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(restrictedSession.projectionKey).to.be.a('string').and.to.not.equal(adminSession.projectionKey);
       expect((await get(sharingGuest)).role).to.equal(UserRoles.LimitedGuest);
     });
+
+    it('should give background work a system session that sees everything', async () => {
+      const system = ext.gallery.systemSession();
+      expect(system.user).to.deep.equal({id: 0, name: 'system', role: UserRoles.Admin});
+      // no projection, like the admin
+      expect(system.projectionKey).to.equal((await agents[admin.name].get(url('/session'))).body.result.projectionKey);
+      expect(Object.isFrozen(system) && Object.isFrozen(system.user)).to.be.true;
+
+      // also what the block lists of the restricted user and the sharing hide
+      expect((await ext.gallery.getMediaList(system, ['secret.jpg', HIDDEN_DIR + '/Portrait.jpg', SHARED_DIR + '/shared.jpg']))
+        .map(m => m.name)).to.deep.equal(['secret.jpg', 'Portrait.jpg', 'shared.jpg']);
+      expect((await ext.gallery.getDirectory(system, HIDDEN_DIR)).media.map(m => m.name)).to.deep.equal(['Portrait.jpg']);
+      expect((await ext.gallery.getMediaRepository(system).find()).map(m => m.name)).to.include.members(['secret.jpg', 'Portrait.jpg']);
+      expect((await ext.gallery.getPersons(system)).map(p => p.name)).to.include('Bambi');
+      expect((await ext.gallery.getAlbums(system)).map(a => a.name)).to.include(HIDDEN_ALBUM);
+    });
   });
 
   describe('gallery.getMediaList', () => {

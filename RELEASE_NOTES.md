@@ -20,6 +20,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ## Under the hood
 
 ## Further changes
+- Extensions can run background work on the whole gallery (e.g. tag every new photo), not only for the user of a request [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.5-edge]
 - Extensions can react when an album is deleted (`extension.events.gallery.AlbumManager.deleteAlbum`), e.g. to clean up what they stored for it [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.2-edge]
 - Extensions can declare the app versions they support (`"engines": {"pigallery2": ">=4.0.0-0 <5"}` in their `package.json`). The app doesn't load an extension on another version and says why in the log and in the extension's settings, where "Load on any app version" loads it anyway. An extension without a range loads as before. Switching an extension on or off in its settings now applies on save, without a restart [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.1-edge]
 - An extension that fails to start is logged and skipped, and the other extensions still load. Reloading, switching off or deleting an extension now removes everything it registered, also if its own clean up fails (its routes, buttons and messengers stayed before); its tables are no longer registered twice after a reload. An extension can no longer replace a messenger of the app or of another extension. Extensions can read the app version as `extension.apiVersion` [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.1-edge]

@@ -177,7 +177,7 @@ returns what that user may see. The handlers of UI actions and media routes get 
 
 !!! warning
     Some APIs skip these checks and are marked DANGEROUS in the typings: `extension._app`, `db.getSQLConnection()`,
-    `db._getAllTables()`, `RESTApi.*.rawMiddleware()` and public routes (`minRole: null`).
+    `db._getAllTables()`, `RESTApi.*.rawMiddleware()`, `gallery.systemSession()` and public routes (`minRole: null`).
     Use them only for data that every allowed user may see, or check the access yourself.
 
 !!! note
@@ -501,6 +501,20 @@ All methods take the `session` of the request and only return what that user may
 The repository only touches media the user may see. `save` writes the `metadata` of existing media (persons follow
 `metadata.faces`), `delete` removes media from the DB only (the next indexing adds them back).
 Every call takes at most 1000 media and fails as a whole if one of them is hidden or missing.
+
+Background work that no user started (e.g. a scheduled job, or an event handler that tags every new photo) has no request
+and so no session. `extension.gallery.systemSession()` gives it one that sees every media, folder, person and album:
+the user `system` (id 0, Admin), without allow or block lists.
+
+```ts
+const session = extension.gallery.systemSession();
+const repository = extension.gallery.getMediaRepository(session);
+const favourites = await repository.find({metadata: {rating: 5}}, {take: 100});
+```
+
+!!! warning
+    DANGEROUS: never use the system session to answer a request or to send data to a client: it would show the user
+    media they may not see. Use the `session` of the request there.
 
 ## Events: `extension.events`
 

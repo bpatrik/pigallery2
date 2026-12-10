@@ -234,6 +234,14 @@ export interface IExtensionMediaRepository {
  */
 export interface IExtensionGallery {
   /**
+   * A session that sees every media, directory, person and album: no allow or block lists, no sharing.
+   * Its user is `system` (id 0) with the Admin role. For background work that no user started, e.g. a scheduled
+   * job or an event handler that tags every new photo. Use the session of the request everywhere else.
+   * DANGEROUS: never use it to answer a request or to send data to a client: it would show the user media they may not see.
+   */
+  systemSession(): ExtensionSession;
+
+  /**
    * The media at the path (relative to the media folder, e.g. `2024/trip/photo.jpg`).
    * Throws an {@link ExtensionError} 404 if it does not exist or the user may not see it.
    */
