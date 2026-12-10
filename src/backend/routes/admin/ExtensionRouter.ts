@@ -5,9 +5,11 @@ import {Config} from '../../../common/config/private/Config';
 import {RenderingMWs} from '../../middlewares/RenderingMWs';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {ExtensionMWs} from '../../middlewares/admin/ExtensionMWs';
+import {EXTENSION_API_PATH} from '../../model/extension/ExtensionApiPath';
 
 /**
- * The app's own routes of the extensions. Not under EXTENSION_API_PATH: that belongs to the extensions' own routes.
+ * The routes of the extensions: their own routes under EXTENSION_API_PATH, and the app's routes for them
+ * (ui config, admin), which stay out of EXTENSION_API_PATH so any folder name can be an extension id.
  */
 export class ExtensionRouter {
   public static route(app: Express): void {
@@ -16,6 +18,15 @@ export class ExtensionRouter {
     this.addExtensionInstall(app);
     this.addExtensionReload(app);
     this.addExtensionDelete(app);
+    this.addExtensionRoutes(app);
+  }
+
+  // the extensions' own routes; each checks the session and role itself (minRole)
+  private static addExtensionRoutes(app: Express): void {
+    app.use(
+      EXTENSION_API_PATH,
+      ExtensionMWs.handleExtensionRequest
+    );
   }
 
   // also for guests and the login page: it is filtered by the role of the session

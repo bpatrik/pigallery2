@@ -4,13 +4,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {IObjectManager} from '../database/IObjectManager';
 import {Logger} from '../../Logger';
-import {IExtensionEvents, IServerExtension} from './IExtension';
-import {Server} from '../../server';
-import {ExtensionEvent} from './events/ExtensionEvent';
+import {IServerExtension} from './IExtension';
 import * as express from 'express';
 import {SQLConnection} from '../database/SQLConnection';
 import {ExtensionObject} from './object/ExtensionObject';
-import {ExtensionDecoratorObject} from './events/ExtensionDecorator';
+import {extensionEvents} from './events/ExtensionEvents';
 import * as util from 'node:util';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
 import {ExtensionConfigTemplateLoader} from './config/ExtensionConfigTemplateLoader';
@@ -18,7 +16,6 @@ import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig
 import {SessionContext} from '../SessionContext';
 import {ExtensionAppVersion} from './install/ExtensionAppVersion';
 import {ExtensionInstallResultDTO} from '../../../common/entities/extension/ExtensionInstallResultDTO';
-import {EXTENSION_API_PATH} from './ExtensionApiPath';
 import {ExtensionInstaller} from './install/ExtensionInstaller';
 
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
@@ -36,15 +33,7 @@ interface LoadedExtension {
  */
 export class ExtensionManager implements IObjectManager {
 
-  /**
-   * The manager that serves the extension REST API.
-   * The app mounts the API only once (ObjectManagers creates a new manager on every reset), and this is where it goes.
-   */
-  private static active: ExtensionManager | null = null;
-  private static mountedApps = new WeakSet<express.Express>();
-
   public readonly installer = new ExtensionInstaller();
-  events!: IExtensionEvents; // set by initEvents(), which the constructor calls
   /** The running extensions, by id. */
   public readonly loaded = new Map<string, LoadedExtension>();
   /**
@@ -70,29 +59,17 @@ export class ExtensionManager implements IObjectManager {
     step();
   });
 
-  constructor() {
-    this.initEvents();
-  }
-
   public async init(): Promise<void> {
     await this.unloadAll();
-    this.initEvents();
     if (!Config.Extensions.enabled) {
       return;
-    }
-    ExtensionManager.active = this;
-    const app = Server.instance?.app;
-    if (app && !ExtensionManager.mountedApps.has(app)) {
-      ExtensionManager.mountedApps.add(app);
-      app.use(EXTENSION_API_PATH, (req, res, next) =>
-        ExtensionManager.active ? ExtensionManager.active.handleRequest(req, res, next) : next());
     }
     await this.loadAll();
   }
 
   /**
-   * Passes the request (relative to EXTENSION_API_PATH) to the routes of the extension its first segment names.
-   * The routes of an unloaded extension are gone with its object.
+   * Passes the request (relative to EXTENSION_API_PATH, see ExtensionRouter) to the routes of the extension
+   * its first segment names. The routes of an unloaded extension are gone with its object.
    */
   public handleRequest(req: express.Request, res: express.Response, next: express.NextFunction): void {
     this.dispatcher(req, res, next);
@@ -100,11 +77,7 @@ export class ExtensionManager implements IObjectManager {
 
   public async cleanUp(): Promise<void> {
     // no check of Extensions.enabled: the extensions may have been switched off since they loaded
-    this.initEvents(); // reset events
     await this.unloadAll();
-    if (ExtensionManager.active === this) {
-      ExtensionManager.active = null;
-    }
   }
 
   /**
@@ -222,44 +195,11 @@ export class ExtensionManager implements IObjectManager {
     }
   }
 
-  private initEvents(): void {
-    this.events = {
-      gallery: {
-        AlbumManager: {
-          deleteAlbum: new ExtensionEvent()
-        },
-        MetadataLoader: {
-          loadPhotoMetadata: new ExtensionEvent(),
-          loadVideoMetadata: new ExtensionEvent()
-        },
-        CoverManager: {
-          getCoverForDirectory: new ExtensionEvent(),
-          getCoverForAlbum: new ExtensionEvent(),
-        },
-        ProjectedCacheManager: {
-          invalidateDirectoryCache: new ExtensionEvent(),
-          getCacheForDirectory: new ExtensionEvent()
-        },
-        DiskManager: {
-          excludeDir: new ExtensionEvent(),
-          scanDirectory: new ExtensionEvent()
-        },
-        ImageRenderer: {
-          render: new ExtensionEvent()
-        },
-        VideoConverter: {
-          convert: new ExtensionEvent()
-        }
-      }
-    };
-    ExtensionDecoratorObject.init(this.events);
-  }
-
   /**
    * The object of an extension, which it gets in its init. Kept until the extension is unloaded.
    */
   private createExtensionObject(id: string, name: string, module: Partial<IServerExtension<unknown>>): ExtensionObject<unknown> {
-    const object = new ExtensionObject<unknown>(id, name, this.events);
+    const object = new ExtensionObject<unknown>(id, name, extensionEvents);
     this.loaded.set(id, {object, module});
     return object;
   }

@@ -7,6 +7,7 @@ import {AddressInfo} from 'node:net';
 import {ServerExtensionsEntryConfig} from '../../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
 import {ExtensionManager} from '../../../../../src/backend/model/extension/ExtensionManager';
 import {ExtensionEvent} from '../../../../../src/backend/model/extension/events/ExtensionEvent';
+import {extensionEvents} from '../../../../../src/backend/model/extension/events/ExtensionEvents';
 import {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import {TestHelper} from '../../../../TestHelper';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
@@ -229,6 +230,8 @@ module.exports.cleanUp = async () => {
     });
 
     afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       ProjectPath.ExtensionFolder = origExtFolder;
       fs.rmSync(tmpDir, {recursive: true, force: true});
@@ -258,7 +261,7 @@ module.exports.cleanUp = async () => {
       await em.reloadExtension(folder);
       (global as any).__extReloadLog = [];
 
-      await (em.events.gallery.DiskManager.excludeDir as ExtensionEvent<[{name: string, parentDirRelativeName: string, parentDirAbsoluteName: string}], boolean>)
+      await (extensionEvents.gallery.DiskManager.excludeDir as ExtensionEvent<[{name: string, parentDirRelativeName: string, parentDirAbsoluteName: string}], boolean>)
         .triggerBefore([{name: 'a', parentDirRelativeName: '', parentDirAbsoluteName: ''}], {stopPropagation: false});
 
       expect(log()).to.deep.equal(['event v2']);
@@ -323,7 +326,9 @@ module.exports.cleanUp = async () => {
       em = new ExtensionManager();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
       Logger.warn = origWarn;
       Logger.info = origInfo;
       ProjectPath.ExtensionFolder = origExtFolder;
@@ -504,7 +509,7 @@ module.exports.cleanUp = async () => {
     };
 
     const excludeDir = (): ExtensionEvent<unknown[], unknown> =>
-      em.events.gallery.DiskManager.excludeDir as unknown as ExtensionEvent<unknown[], unknown>;
+      extensionEvents.gallery.DiskManager.excludeDir as unknown as ExtensionEvent<unknown[], unknown>;
     const handlerCount = (event: ExtensionEvent<unknown[], unknown>): number => (event as any).beforeHandlers.length;
     const actions = (): unknown[] => em.getUIExtensionConfigs({user: {role: UserRoles.Admin}} as SessionContext);
     const conf = (): ServerExtensionsEntryConfig => Config.Extensions.extensions[folder] as ServerExtensionsEntryConfig;
@@ -531,7 +536,9 @@ module.exports.cleanUp = async () => {
       em = new ExtensionManager();
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
       Logger.error = origError;
       ProjectPath.ExtensionFolder = origExtFolder;
       for (const name of [folder, other]) {

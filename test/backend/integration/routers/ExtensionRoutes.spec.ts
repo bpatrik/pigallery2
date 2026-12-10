@@ -215,8 +215,6 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     // initDB already started the managers with the extensions off; the server starts them again
     await ObjectManagers.reset();
     server = new Server(false);
-    // the extension API is mounted on the app of Server.instance (init gets there after its first await)
-    Server.instance = server;
     await server.onStarted.wait();
 
     const om = ObjectManagers.getInstance();
@@ -263,7 +261,6 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
   after(async () => {
     Object.values(agents).forEach(a => a.close());
-    Server.instance = null;
     await sqlHelper.clearDB();
   });
 

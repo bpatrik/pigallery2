@@ -1,14 +1,6 @@
 import {IExtensionEvent, IExtensionEvents} from '../IExtension';
 import {ExtensionEvent} from './ExtensionEvent';
-
-export class ExtensionDecoratorObject {
-  public static events: IExtensionEvents;
-
-  static init(events: IExtensionEvents) {
-    this.events = events;
-  }
-
-}
+import {extensionEvents} from './ExtensionEvents';
 
 export const ExtensionDecorator = <I extends unknown[], O>(fn: (ee: IExtensionEvents) => IExtensionEvent<I, O>) => {
   return (
@@ -22,11 +14,7 @@ export const ExtensionDecorator = <I extends unknown[], O>(fn: (ee: IExtensionEv
       return descriptor;
     }
     descriptor.value = async function(...args: I) {
-      if (!ExtensionDecoratorObject.events) {
-        return await targetMethod.apply(this, args);
-      }
-
-      const event = fn(ExtensionDecoratorObject.events) as ExtensionEvent<I, O>;
+      const event = fn(extensionEvents) as ExtensionEvent<I, O>;
       const eventObj = {stopPropagation: false};
       const input = await event.triggerBefore(args, eventObj);
 

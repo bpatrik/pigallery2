@@ -185,8 +185,10 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
 - **Extension backend layout** (`model/extension/`): `object/` is the extension object and everything it hands out (sub-APIs, UI, routes);
   only `ExtensionManager` imports from it (ESLint enforces it). `events/` holds the hook points the core managers use,
   `install/` the repository, installing and the app version check, `config/` the config templates. `IExtension.ts` stays put: the kit ships its path.
-  An extension's only id is its folder name (config key, `extensionId`, first url segment). The manager's dispatcher matches it,
-  so routes are registered without it; urls encode it (`ExtensionActionUtils.extensionPath`).
+  An extension's only id is its folder name (config key, `extensionId`, first url segment). `ExtensionRouter` mounts the
+  extension routes; the manager's dispatcher matches the id, so routes are registered without it; urls encode it
+  (`ExtensionActionUtils.extensionPath`). The events (`events/ExtensionEvents.ts`) are one set for the whole app:
+  a test that starts an `ExtensionManager` must `cleanUp()` it, or its handlers stay for the next tests.
 - **Extension clean up**: the app undoes everything an extension registers through its extension object
   (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
   changes through `_app`) is the extension author's job in `cleanUp`.
