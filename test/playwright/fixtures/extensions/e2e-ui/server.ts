@@ -1,10 +1,11 @@
 // The e2e extension, in TypeScript like a real one: the e2e run type-checks and transpiles it (see ../build.ts).
 // No package.json, so nothing gets installed; its types and the two values it needs come from the app's sources
 // (a real extension gets them from pigallery2-extension-kit).
-// It has a form action, an action with its own element popup (client/note-popup.mts and its assets folder),
-// a client module (client/start.mts), an indicator, a REST route and two media routes that the popup uses. Its buttons only show on the photos tagged
-// 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
-// The handlers change nothing in the DB: they only remember their runs for the route.
+// It has a form action (also in the lightbox's top bar), an action with its own element popup (client/note-popup.mts and its assets folder;
+// also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses.
+// Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
+// The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
+// add and remove the keyword 'e2e-marked' in the DB, and reload the content.
 import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import type {IClientSVGIconConfig, IMetadataFilter} from '../../../../../src/common/entities/extension/IClientUIConfig';
 import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
@@ -12,6 +13,7 @@ import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import type {NoteRun, PopupNote} from './client/types.mjs';
 
 const KEYWORD = 'e2e-extension-actions';
+const MARKED = 'e2e-marked';
 const icon: IClientSVGIconConfig = {viewBox: '0 0 512 512', items: '<path d="M64 64h384v384H64z"/>'};
 const onTestPhoto: IMetadataFilter[] = [{field: 'keywords', comparator: 'contains', value: KEYWORD}];
 const escapeXml = (text: string): string => text.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -24,7 +26,7 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     label: 'Add a note',
     svgIcon: icon,
     target: 'media',
-    placements: ['mediaTile'],
+    placements: {mediaTile: {}, lightbox: {}},
     when: {media: 'photo', metadata: onTestPhoto},
     action: {
       form: {
@@ -55,7 +57,7 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     label: 'Write a note',
     svgIcon: icon,
     target: 'media',
-    placements: ['mediaTile'],
+    placements: {mediaTile: {}, infoPanel: {}},
     when: {media: 'photo', metadata: onTestPhoto},
     action: {
       element: notePopup,
@@ -79,9 +81,40 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     label: 'E2E indicator',
     svgIcon: icon,
     target: 'media',
-    placements: ['mediaTile'],
-    alwaysVisible: true,
+    placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar'}, infoPanel: {}},
     when: {metadata: onTestPhoto}
+  });
+
+  // a toggle: `when` shows the one that fits the keywords; after the reload the lightbox stays on the photo and shows the other one
+  extension.ui.addAction({
+    id: 'mark',
+    label: 'Mark',
+    svgIcon: icon,
+    target: 'media',
+    placements: {lightbox: {}, infoPanel: {}},
+    when: {media: 'photo', metadata: [...onTestPhoto, {field: 'keywords', comparator: '!contains', value: MARKED}]},
+    action: {
+      after: 'reloadContent',
+      handler: async ({media, repository}) => {
+        media.metadata.keywords = [...(media.metadata.keywords ?? []), MARKED];
+        await repository.save(media);
+      }
+    }
+  });
+  extension.ui.addAction({
+    id: 'unmark',
+    label: 'Unmark',
+    svgIcon: icon,
+    target: 'media',
+    placements: {lightbox: {}, infoPanel: {}},
+    when: {media: 'photo', metadata: [...onTestPhoto, {field: 'keywords', comparator: 'contains', value: MARKED}]},
+    action: {
+      after: 'reloadContent',
+      handler: async ({media, repository}) => {
+        media.metadata.keywords = (media.metadata.keywords ?? []).filter(k => k !== MARKED);
+        await repository.save(media);
+      }
+    }
   });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);

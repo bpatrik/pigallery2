@@ -54,6 +54,9 @@ extensions/<name>/
   `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
+- **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the
+  browser only. If the handler relies on them (e.g. photos only), it checks them again. The same action may be in several
+  `placements` (an object: `{mediaTile: {show?}, lightbox: {smallScreen?, bigScreen?}, infoPanel: {}}`): one handler serves all of them.
 - **Input:** `data`, `body`, `query` and `params` come from the browser. Validate them. Never use a param as a file path:
   `extension.paths.resolveInside(folder, file)` returns `null` if it would leave `folder`.
 - **Errors for users:** `throw new ExtensionError(status, message)` (kit). Plain JS without the kit:
@@ -99,7 +102,7 @@ module.exports.init = async (extension) => {
     label: 'Mark as favourite',
     svgIcon: {items: '<polygon points="256,32 318,190 488,190 350,292 402,456 256,358 110,456 162,292 24,190 194,190"/>'},
     target: 'media',
-    placements: ['mediaTile'],
+    placements: {mediaTile: {}},
     when: {media: 'photo', metadata: [{field: 'keywords', comparator: '!contains', value: 'favourite'}]},
     action: {
       after: 'reloadContent',

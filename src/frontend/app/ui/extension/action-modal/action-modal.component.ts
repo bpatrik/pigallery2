@@ -73,7 +73,7 @@ const setPath = <T extends object>(obj: T | undefined, path: string, value: unkn
 @Component({
   selector: 'app-extension-action-modal',
   host: {
-    '(document:keydown.escape)': 'close()'
+    '(document:keydown.escape)': 'onEscape($event)'
   },
   templateUrl: './action-modal.component.html',
   styleUrl: './action-modal.component.css',
@@ -245,6 +245,16 @@ export class ActionModalComponent {
         return false;
       default:
         return '';
+    }
+  }
+
+  /**
+   * Closes the popup. The key is handled: the page under it (e.g. the lightbox) doesn't close too.
+   */
+  onEscape(event: Event): void {
+    if (this.modal()) {
+      event.preventDefault();
+      this.close();
     }
   }
 

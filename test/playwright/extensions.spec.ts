@@ -1,4 +1,4 @@
-// The actions of extensions on the media tiles (#1318), with the e2e extension of test/playwright/fixtures/extensions/e2e-ui:
+// The actions of extensions on the media tiles, in the lightbox and its info panel (#1318), with the e2e extension of test/playwright/fixtures/extensions/e2e-ui:
 // a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
@@ -219,6 +219,79 @@ test.describe('Extension actions', () => {
       // a photo outside the sharing is like a missing one
       expect((await page.request.get('/pgapi/extension/e2e-ui/media-info/wild-1.jpg')).status()).toBe(404);
       expect((await page.request.get('/pgapi/extension/e2e-ui/badge/wild-1.jpg/teal')).status()).toBe(404);
+    });
+  });
+
+  // the same actions in the lightbox's top bar and its info panel; the phone's menu is in lightbox.spec.ts
+  test.describe('in the lightbox', () => {
+    const topBar = (page: Page) => page.locator('app-lightbox-controls .controls-top');
+    const infoPanel = (page: Page) => page.locator('app-info-panel');
+    const shownPhoto = (page: Page): string | null => new URL(page.url()).searchParams.get('p');
+    const openLightbox = async (page: Page): Promise<void> => {
+      await openDir(page);
+      await tile(page).locator('.photo-link').click();
+      await expect(topBar(page).getByRole('button', {name: 'Add a note'})).toBeVisible();
+    };
+
+    test('Admin should run the actions of the top bar and the info panel, with the popup over the lightbox', async ({page}) => {
+      await openLightbox(page);
+      // each only where it asked to be
+      await expect(topBar(page).getByRole('img', {name: 'E2E indicator'})).toBeVisible();
+      await expect(topBar(page).getByRole('button', {name: 'Write a note'})).toHaveCount(0);
+
+      await topBar(page).getByRole('button', {name: 'Add a note'}).click();
+      await expect(modal(page).locator('.modal-title')).toHaveText('Add a note');
+      // the keys are the popup's: typing 'i' or 'f' doesn't open the info panel or full screen
+      const note = modal(page).getByLabel('Note');
+      await note.fill('');
+      await note.pressSequentially('if');
+      await expect(note).toHaveValue('if');
+      await expect(infoPanel(page)).toHaveCount(0);
+      // Escape closes only the popup
+      await page.keyboard.press('Escape');
+      await expect(modal(page)).toHaveCount(0);
+      await expect(topBar(page)).toBeVisible();
+
+      await topBar(page).getByRole('button', {name: 'Add a note'}).click();
+      const text = 'Lightbox note ' + Date.now();
+      await modal(page).getByLabel('Note').fill(text);
+      // a click on it would fail if the lightbox covered the popup
+      await modal(page).getByRole('button', {name: 'Save note'}).click();
+      await expect(modal(page)).toHaveCount(0);
+      expect(await runs(page)).toContainEqual({user: 'admin', media: PHOTO, note: text});
+      await expect(topBar(page)).toBeVisible();
+      expect(shownPhoto(page)).toBe(PHOTO);
+
+      // the info panel shows its buttons with their labels
+      await page.keyboard.press('i');
+      await expect(infoPanel(page).getByText('E2E indicator')).toBeVisible();
+      await expect(infoPanel(page).getByRole('button', {name: 'Add a note'})).toHaveCount(0);
+      await infoPanel(page).getByRole('button', {name: 'Write a note'}).click();
+      await expect(notePopup(page).getByText('Media: ' + PHOTO)).toBeVisible();
+      await notePopup(page).getByRole('button', {name: 'Cancel'}).click();
+      await expect(modal(page)).toHaveCount(0);
+      await expect(infoPanel(page)).toBeVisible();
+    });
+
+    test('Admin should stay on the photo after an action that reloads the content, and see the buttons of its new data', async ({page}) => {
+      await openLightbox(page);
+      await page.keyboard.press('i');
+      const marked = infoPanel(page).locator('.keywords').getByText('e2e-marked');
+
+      await topBar(page).getByRole('button', {name: 'Mark', exact: true}).click();
+      await expect(page.locator('app-toast-card').filter({hasText: 'Action completed successfully'})).toBeVisible();
+      // `when` sees the new keyword: the other button of the toggle shows, in both places
+      await expect(topBar(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
+      await expect(topBar(page).getByRole('button', {name: 'Mark', exact: true})).toHaveCount(0);
+      await expect(infoPanel(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
+      await expect(marked).toBeVisible();
+      expect(shownPhoto(page)).toBe(PHOTO);
+
+      // back as it was, for the other tests
+      await infoPanel(page).getByRole('button', {name: 'Unmark'}).click();
+      await expect(topBar(page).getByRole('button', {name: 'Mark', exact: true})).toBeVisible();
+      await expect(marked).toHaveCount(0);
+      expect(shownPhoto(page)).toBe(PHOTO);
     });
   });
 });

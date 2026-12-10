@@ -2771,7 +2771,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
         <target>Mostra sempre le didascalie</target>
       </trans-unit>
@@ -2791,7 +2791,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">103,104</context>
+          <context context-type="linenumber">144,145</context>
         </context-group>
         <target>Mostra sempre i volti</target>
       </trans-unit>
@@ -2827,7 +2827,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">159,160</context>
         </context-group>
         <target>Ripeti la presentazione</target>
       </trans-unit>
@@ -5036,6 +5036,10 @@
           <context context-type="linenumber">6</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">194</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/release-notes/release-notes-popup.component.html</context>
           <context context-type="linenumber">8</context>
         </context-group>
@@ -5690,7 +5694,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">129</context>
         </context-group>
         <target>tasto: c</target>
       </trans-unit>
@@ -5960,20 +5964,33 @@
         <source>info key: i</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">20</context>
+          <context context-type="linenumber">42</context>
         </context-group>
         <target state="translated">tasto per info: premi i</target>
         <target>informazioni, tasto: i</target>
+      </trans-unit>
+      <trans-unit id="314315645942131479" datatype="html">
+        <source>Info</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">3,4</context>
+        </context-group>
+        <target state="translated">Info</target>
+        <target>Informazioni</target>
       </trans-unit>
       <trans-unit id="4199727168861044300" datatype="html">
         <source>toggle fullscreen, key: f</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">50</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">60</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.html</context>
@@ -5986,19 +6003,43 @@
         <target state="translated">vai a schermo intero: premi f</target>
         <target>schermo intero, tasto: f</target>
       </trans-unit>
+      <trans-unit id="935797500101146847" datatype="html">
+        <source>Exit full screen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">50</context>
+        </context-group>
+        <target>Exit full screen</target>
+      </trans-unit>
+      <trans-unit id="4088802997354529592" datatype="html">
+        <source>Full screen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+        <target>Full screen</target>
+      </trans-unit>
+      <trans-unit id="8110367050267853536" datatype="html">
+        <source>More options</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">70</context>
+        </context-group>
+        <target>More options</target>
+      </trans-unit>
       <trans-unit id="3099741642167775297" datatype="html">
         <source>Download</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">103</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">63,64</context>
+          <context context-type="linenumber">104,105</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">73</context>
+          <context context-type="linenumber">114</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/navigator/navigator.gallery.component.html</context>
@@ -6010,7 +6051,7 @@
         <source>Slideshow playback speed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>Velocità della presentazione</target>
       </trans-unit>
@@ -6018,7 +6059,7 @@
         <source>Slideshow speed:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">115,116</context>
         </context-group>
         <target>Velocità della presentazione:</target>
       </trans-unit>
@@ -6026,7 +6067,7 @@
         <source>key: a</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">144</context>
         </context-group>
         <target>tasto: a</target>
       </trans-unit>
@@ -6034,11 +6075,11 @@
         <source>key: l</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">118</context>
+          <context context-type="linenumber">159</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">176</context>
         </context-group>
         <target>tasto: l</target>
       </trans-unit>
@@ -6046,7 +6087,7 @@
         <source>Loop videos</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">176,177</context>
         </context-group>
         <target>Ripeti i video</target>
       </trans-unit>
@@ -6054,7 +6095,7 @@
         <source>close, key: Escape</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">153</context>
+          <context context-type="linenumber">194</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.html</context>
@@ -6067,7 +6108,7 @@
         <source>Zoom out, key: '-'</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">300,301</context>
         </context-group>
         <target state="translated">Rimpiccolisci immagine: premi -</target>
         <target>Riduci, tasto: '-'</target>
@@ -6076,7 +6117,7 @@
         <source>Zoom in, key: '+'</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">266,267</context>
+          <context context-type="linenumber">307,308</context>
         </context-group>
         <target state="translated">Ingrandisci immagine: premi +</target>
         <target>Ingrandisci, tasto: '+'</target>
@@ -6085,7 +6126,7 @@
         <source>Pause</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">279</context>
+          <context context-type="linenumber">320</context>
         </context-group>
         <target>Pausa</target>
       </trans-unit>
@@ -6093,7 +6134,7 @@
         <source>Auto play</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">285</context>
+          <context context-type="linenumber">326</context>
         </context-group>
         <target>Riproduzione automatica</target>
       </trans-unit>
@@ -6101,7 +6142,7 @@
         <source>Start over from the first photo (key: right arrow)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">72</context>
         </context-group>
         <target>Ricomincia dalla prima foto (tasto: freccia destra)</target>
       </trans-unit>
@@ -6109,7 +6150,7 @@
         <source>key: right arrow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">63</context>
+          <context context-type="linenumber">73</context>
         </context-group>
         <target state="translated">tasto: freccia destra</target>
         <target>tasto: freccia destra</target>
@@ -6118,7 +6159,7 @@
         <source>Jump to the last photo (key: left arrow)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">75</context>
         </context-group>
         <target>Jump to the last photo (key: left arrow)</target>
       </trans-unit>
@@ -6126,7 +6167,7 @@
         <source>key: left arrow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">76</context>
         </context-group>
         <target state="translated">tasto: freccia sinistra</target>
         <target>tasto: freccia sinistra</target>
@@ -6135,7 +6176,7 @@
         <source>This file is not available anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">353</context>
+          <context context-type="linenumber">376</context>
         </context-group>
         <target>Questo file non è più disponibile.</target>
       </trans-unit>
@@ -6143,11 +6184,11 @@
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">428</context>
+          <context context-type="linenumber">451</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">97</context>
+          <context context-type="linenumber">108</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/navigator/navigator.gallery.component.ts</context>
@@ -6159,20 +6200,11 @@
         </context-group>
         <target>Home</target>
       </trans-unit>
-      <trans-unit id="314315645942131479" datatype="html">
-        <source>Info</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">3,4</context>
-        </context-group>
-        <target state="translated">Info</target>
-        <target>Informazioni</target>
-      </trans-unit>
       <trans-unit id="770516408014371538" datatype="html">
         <source>Title and description of the media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">9,10</context>
+          <context context-type="linenumber">30,31</context>
         </context-group>
         <target>Titolo e descrizione del media</target>
       </trans-unit>
@@ -6180,7 +6212,7 @@
         <source>Title and caption</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">12</context>
+          <context context-type="linenumber">33</context>
         </context-group>
         <target>Titolo e didascalia</target>
       </trans-unit>
@@ -6188,7 +6220,7 @@
         <source>File information and properties</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">65</context>
         </context-group>
         <target>Informazioni e proprietà del file</target>
       </trans-unit>
@@ -6196,7 +6228,7 @@
         <source>File information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">67</context>
         </context-group>
         <target>Informazioni sul file</target>
       </trans-unit>
@@ -6204,7 +6236,7 @@
         <source>Filename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">49</context>
+          <context context-type="linenumber">70</context>
         </context-group>
         <target>Nome del file</target>
       </trans-unit>
@@ -6212,7 +6244,7 @@
         <source>Image dimensions in pixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">74</context>
         </context-group>
         <target>Dimensioni dell'immagine in pixel</target>
       </trans-unit>
@@ -6220,7 +6252,7 @@
         <source>Megapixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">57</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <target>Megapixel</target>
       </trans-unit>
@@ -6228,7 +6260,7 @@
         <source>File size on disk</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
         <target>Dimensione del file sul disco</target>
       </trans-unit>
@@ -6236,7 +6268,7 @@
         <source>Companion video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="linenumber">90</context>
         </context-group>
         <target>Video associato</target>
       </trans-unit>
@@ -6244,7 +6276,7 @@
         <source>Live Photo video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">71</context>
+          <context context-type="linenumber">92</context>
         </context-group>
         <target>Video della Live Photo</target>
       </trans-unit>
@@ -6252,7 +6284,7 @@
         <source>Video filename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">95</context>
         </context-group>
         <target>Nome del file video</target>
       </trans-unit>
@@ -6260,7 +6292,7 @@
         <source>Video dimensions in pixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">100,101</context>
         </context-group>
         <target>Dimensioni del video in pixel</target>
       </trans-unit>
@@ -6268,7 +6300,7 @@
         <source>Video file size on disk</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">84,85</context>
+          <context context-type="linenumber">105,106</context>
         </context-group>
         <target>Dimensione del file video sul disco</target>
       </trans-unit>
@@ -6276,7 +6308,7 @@
         <source>Video duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">89,90</context>
+          <context context-type="linenumber">110,111</context>
         </context-group>
         <target>Durata del video</target>
       </trans-unit>
@@ -6284,7 +6316,7 @@
         <source>When this photo or video was taken</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">120</context>
         </context-group>
         <target>Quando è stata scattata questa foto o girato questo video</target>
       </trans-unit>
@@ -6292,7 +6324,7 @@
         <source>Creation date and time</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">101</context>
+          <context context-type="linenumber">122</context>
         </context-group>
         <target>Data e ora di creazione</target>
       </trans-unit>
@@ -6300,7 +6332,7 @@
         <source>Click to search for media from the same date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">104</context>
+          <context context-type="linenumber">125</context>
         </context-group>
         <target>Fai clic per cercare media della stessa data</target>
       </trans-unit>
@@ -6308,7 +6340,7 @@
         <source>Detailed time information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
         <target>Informazioni dettagliate sull'orario</target>
       </trans-unit>
@@ -6316,7 +6348,7 @@
         <source>Video technical information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
         <target>Informazioni tecniche del video</target>
       </trans-unit>
@@ -6324,7 +6356,7 @@
         <source>Video properties</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">151</context>
         </context-group>
         <target>Proprietà del video</target>
       </trans-unit>
@@ -6332,7 +6364,7 @@
         <source>How long the video is</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">138</context>
+          <context context-type="linenumber">159</context>
         </context-group>
         <target>Quanto dura il video</target>
       </trans-unit>
@@ -6340,7 +6372,7 @@
         <source>duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">139</context>
+          <context context-type="linenumber">160</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/progress/job-progress.settings.component.html</context>
@@ -6353,7 +6385,7 @@
         <source>Frames per second - video smoothness</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">144</context>
+          <context context-type="linenumber">165</context>
         </context-group>
         <target>Fotogrammi al secondo - fluidità del video</target>
       </trans-unit>
@@ -6361,7 +6393,7 @@
         <source>Data rate - video quality indicator</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">149</context>
+          <context context-type="linenumber">170</context>
         </context-group>
         <target>Velocità dei dati - indicatore della qualità del video</target>
       </trans-unit>
@@ -6369,7 +6401,7 @@
         <source>bit rate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">171</context>
         </context-group>
         <target state="translated">bit rate</target>
         <target>bitrate</target>
@@ -6378,7 +6410,7 @@
         <source>Camera and lens information used to take this photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">182</context>
         </context-group>
         <target>Informazioni su fotocamera e obiettivo usati per scattare questa foto</target>
       </trans-unit>
@@ -6386,7 +6418,7 @@
         <source>Camera information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">163</context>
+          <context context-type="linenumber">184</context>
         </context-group>
         <target>Informazioni sulla fotocamera</target>
       </trans-unit>
@@ -6394,7 +6426,7 @@
         <source>ISO sensitivity - higher values for darker conditions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
         <target>Sensibilità ISO - valori più alti per ambienti più bui</target>
       </trans-unit>
@@ -6402,7 +6434,7 @@
         <source>Aperture - lower numbers mean more background blur</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">197,198</context>
         </context-group>
         <target>Apertura - numeri più bassi significano sfondo più sfocato</target>
       </trans-unit>
@@ -6410,7 +6442,7 @@
         <source>Shutter speed - how long the sensor was exposed to light</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">202,203</context>
         </context-group>
         <target>Tempo di esposizione - per quanto tempo il sensore è stato esposto alla luce</target>
       </trans-unit>
@@ -6418,7 +6450,7 @@
         <source>Focal length - zoom level of the lens</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">187</context>
+          <context context-type="linenumber">208</context>
         </context-group>
         <target>Lunghezza focale - livello di zoom dell'obiettivo</target>
       </trans-unit>
@@ -6426,7 +6458,7 @@
         <source>Specific lens model used</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">192</context>
+          <context context-type="linenumber">213</context>
         </context-group>
         <target>Modello di obiettivo usato</target>
       </trans-unit>
@@ -6434,7 +6466,7 @@
         <source>Keywords and people tags associated with this media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">220</context>
+          <context context-type="linenumber">241</context>
         </context-group>
         <target>Parole chiave e tag delle persone associati a questo media</target>
       </trans-unit>
@@ -6442,7 +6474,7 @@
         <source>Keywords and people</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">222</context>
+          <context context-type="linenumber">243</context>
         </context-group>
         <target>Parole chiave e persone</target>
       </trans-unit>
@@ -6450,7 +6482,7 @@
         <source>Location information where this media was captured</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">249,250</context>
+          <context context-type="linenumber">270,271</context>
         </context-group>
         <target>Informazioni sul luogo in cui è stato ripreso questo media</target>
       </trans-unit>
@@ -6458,7 +6490,7 @@
         <source>Location information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">252</context>
+          <context context-type="linenumber">273</context>
         </context-group>
         <target>Informazioni sul luogo</target>
       </trans-unit>
@@ -6466,7 +6498,7 @@
         <source>Click location parts to search for media from the same area</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">276,277</context>
         </context-group>
         <target>Fai clic sulle parti del luogo per cercare media della stessa zona</target>
       </trans-unit>
@@ -6474,7 +6506,7 @@
         <source>Click GPS coordinates to search for nearby media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">272</context>
+          <context context-type="linenumber">293</context>
         </context-group>
         <target>Fai clic sulle coordinate GPS per cercare media nelle vicinanze</target>
       </trans-unit>
@@ -6500,7 +6532,7 @@
         <source>The photo is not available anymore. Showing the first one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">369</context>
+          <context context-type="linenumber">406</context>
         </context-group>
         <target>La foto non è più disponibile. Viene mostrata la prima.</target>
       </trans-unit>

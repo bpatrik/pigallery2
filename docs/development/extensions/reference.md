@@ -33,7 +33,7 @@ module.exports.init = async (extension) => {
     label: 'Say hello',
     svgIcon: {items: '<circle cx="256" cy="256" r="200"/>'},
     target: 'media',
-    placements: ['mediaTile'],
+    placements: {mediaTile: {}},
     action: {
       form: {customFields: [{id: 'name', label: 'Your name', type: 'string', required: true}]},
       handler: async ({media, data}) => {
@@ -45,7 +45,7 @@ module.exports.init = async (extension) => {
 ```
 
 Load it with the reload button (↻) next to the extension on the admin page, or restart the app.
-The app logs why it skipped anything you got wrong, e.g. `Skipping action hello: placements must be a non-empty list of mediaTile`.
+The app logs why it skipped anything you got wrong, e.g. `Skipping action hello: placements must be an object with at least one of mediaTile, lightbox, infoPanel, e.g. {mediaTile: {}}`.
 
 ## Project setup
 
@@ -178,8 +178,9 @@ returns what that user may see. The handlers of UI actions and media routes get 
 
 ## UI actions: `extension.ui.addAction()`
 
-An action is a button on the media tiles of the gallery. The app draws it, opens the popup, sends the request,
-checks the role and what the user may see, calls your handler once per media, and refreshes the folder.
+An action is a button on the media tiles of the gallery, in the lightbox (the full-size view) or in its info panel.
+The app draws it, opens the popup, sends the request, checks the role and what the user may see, calls your handler
+once per media, and refreshes the folder.
 
 ```ts
 extension.ui.addAction({
@@ -187,9 +188,11 @@ extension.ui.addAction({
   label: 'Add keyword',                // tooltip, screen-reader label, popup header
   svgIcon: {viewBox: '0 0 512 512', items: '<path d="..."/>'}, // e.g. from fontawesome.com; viewBox defaults to '0 0 512 512'
   target: 'media',
-  placements: ['mediaTile'],
+  placements: {                       // where the button shows, and how: see below
+    mediaTile: {show: 'hover'},        // on the tiles, on hover
+    lightbox: {smallScreen: 'menu', bigScreen: 'topBar'} // in the lightbox: in its ☰ menu on a phone, else in its top bar
+  },
   when: {media: 'photo'},              // optional, see below
-  alwaysVisible: false,                // true: shown all the time, not only on hover
   action: {                            // without it, the button is only an indicator (not clickable)
     form: {
       header: 'Add a keyword',
@@ -207,6 +210,25 @@ extension.ui.addAction({
 });
 ```
 
+### Where a button shows: `placements`
+
+An object with one key per place, and that place's options as its value (`{}` for the defaults); the button shows nowhere else.
+One handler and one route serve all of them.
+
+| Place | Where | Options | `when` is checked against |
+|---|---|---|---|
+| `mediaTile` | An icon on the tile in the grid. | `show`: `'hover'` (default) only while the mouse is over the tile, so not on phones; `'always'` all the time, e.g. a badge. | The media of the tile. |
+| `lightbox` | An icon in the top bar of the lightbox, or an item with icon and label in its ☰ menu. | `smallScreen`: on small screens (below 768px, e.g. phones), `'menu'` (default) or `'topBar'`. `bigScreen`: on bigger ones, `'topBar'` (default) or `'menu'`. | The media shown, again on next and previous. |
+| `infoPanel` | A button with icon and label at the top of the lightbox's info panel (key `i`). | none yet | The media shown, again on next and previous. |
+
+E.g. `{mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar'}}` is a badge that never hides.
+
+A place the app doesn't know (e.g. of a later version) is logged and dropped; the action needs at least one it knows.
+While a popup is open in the lightbox, the slideshow pauses; it goes on when the popup closes. Full screen stays on.
+
+`after: 'reloadContent'` with the lightbox open: it stays on the same media and shows its new data (and buttons).
+If the media is not in the content anymore, it shows the next one (the last one, if it was the last); if nothing is left, it closes.
+
 ### When a button shows: `when`
 
 | Key | Meaning |
@@ -216,6 +238,7 @@ extension.ui.addAction({
 | `metadata` | A list of filters that must all match, e.g. `[{field: 'rating', comparator: '>=', value: 4}]`. `field` is a path in the metadata (`cameraData.model`, `keywords`, ...); comparators: `>=`, `<=`, `==`, `contains`, `!contains`. |
 
 The browser only gets the actions that the user's role may see (never your handler), and gets them again after login and logout.
+`media` and `metadata` only hide the button: the server checks the role and that the user may see the media, so check the rest in your handler.
 
 ### The popup: `action.form`
 
@@ -240,7 +263,7 @@ extension.ui.addAction({
   label: 'Edit tags',
   svgIcon: {items: '<path d="..."/>'},
   target: 'media',
-  placements: ['mediaTile'],
+  placements: {mediaTile: {}},
   action: {
     element: tagEditor,                                   // instead of `form`: what addClientElement returned
     after: 'reloadContent',

@@ -22,6 +22,10 @@ import {FullScreenService} from '../../fullscreen.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
 import {GridMedia} from '../../grid/GridMedia';
 import {PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
+import {ExtensionService} from '../../../extension/extension.service';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
+import {ExtensionActionService} from '../../../extension/extension-action.service';
+import {UserRoles} from '../../../../../../common/entities/UserDTO';
 
 import {Config} from '../../../../../../common/config/public/Config';
 import {GalleryLightboxMediaComponent} from '../media/media.lightbox.gallery.component';
@@ -69,7 +73,20 @@ class MockFullScreenService {
   }
 }
 
+// the actions of extensions: none unless a test sets them
+class MockExtensionService {
+  readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
+  readonly lightboxActions = signal<ClientExtensionAction[]>([]);
+  readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
+}
+
+class MockExtensionActionService {
+  readonly modal = signal<object | null>(null);
+  click = vi.fn((): Promise<void> => Promise.resolve());
+}
+
 class MockAuthenticationService {
+  readonly user = signal<{ role: UserRoles } | null>({role: UserRoles.Admin});
   readonly canDownload = signal(true);
 
   canSearch() {
@@ -103,6 +120,8 @@ describe('ControlsLightboxComponent - cursor visibility', () => {
         {provide: LightboxService, useClass: MockLightboxService},
         {provide: FullScreenService, useClass: MockFullScreenService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: NotificationService, useClass: MockNotificationService},
         provideRouter([]),
       ],
@@ -199,6 +218,8 @@ describe('ControlsLightboxComponent', () => {
         {provide: LightboxService, useClass: MockLightboxService},
         {provide: FullScreenService, useClass: MockFullScreenService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: NotificationService, useClass: MockNotificationService},
         provideRouter([]),
       ],
@@ -537,6 +558,166 @@ describe('ControlsLightboxComponent', () => {
       expect(query('.controls-bottom-left-title')!.classList).toContain('controls-nodim');
       key('c');
       expect(query('.controls-bottom-left-title')!.classList).not.toContain('controls-nodim');
+    });
+  });
+
+  describe('actions of extensions', () => {
+    let extensions: MockExtensionService;
+    let extensionActionService: MockExtensionActionService;
+    let clicked: ReturnType<typeof vi.fn<(action: ClientExtensionAction) => void>>;
+
+    const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
+      extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
+      target: 'media', placements: {lightbox: {}}, action: {after: 'none'}, ...extra
+    });
+    const topBarButtons = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.controls-top .extension-action'));
+    const openMenu = async (): Promise<void> => {
+      // the toggle button does not open the menu in jsdom
+      fixture.debugElement.query(By.directive(BsDropdownDirective)).injector.get(BsDropdownDirective).show();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+      extensionActionService = TestBed.inject(ExtensionActionService) as unknown as MockExtensionActionService;
+      extensions.lightboxActions.set([
+        action('everywhere'),
+        action('videos-only', {when: {media: 'video'}}),
+        action('favorites', {when: {metadata: [{field: 'keywords', comparator: 'contains', value: 'favorite'}]}}),
+        action('indicator', {action: undefined})
+      ]);
+      create();
+      clicked = vi.fn<(action: ClientExtensionAction) => void>();
+      component.extensionAction.subscribe(clicked);
+    });
+
+    it('should show the matching ones as buttons in the top bar, hidden on small screens', () => {
+      const buttons = topBarButtons();
+      expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(['Label of everywhere', 'Label of indicator']);
+      expect(buttons[0].tagName).toBe('BUTTON');
+      expect(buttons[0].classList).toContain('d-none');
+      expect(buttons[0].classList).toContain('d-md-inline-block');
+      // an indicator is not clickable
+      expect(buttons[1].tagName).toBe('SPAN');
+
+      buttons[0].click();
+      expect(clicked).toHaveBeenCalledWith(extensions.lightboxActions()[0]);
+    });
+
+    it('should check `when` again for the next photo', () => {
+      const favorite = photo('favorite.jpg');
+      favorite.media.metadata.keywords = ['favorite'];
+      fixture.componentRef.setInput('activePhoto', favorite);
+      fixture.detectChanges();
+
+      expect(topBarButtons().map(b => b.getAttribute('aria-label'))).toEqual(['Label of everywhere', 'Label of favorites', 'Label of indicator']);
+    });
+
+    it('should list them in the menu with their labels, only on small screens', async () => {
+      await openMenu();
+      const items = Array.from(fixture.nativeElement.querySelectorAll('.dropdown-menu .extension-action-item')) as HTMLElement[];
+      expect(items.map(i => i.textContent!.trim())).toEqual(['Label of everywhere', 'Label of indicator']);
+      expect(items[0].closest('li')!.classList).toContain('d-md-none');
+
+      items[0].click();
+      expect(clicked).toHaveBeenCalledWith(extensions.lightboxActions()[0]);
+      items[1].click();
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
+    it('should put each one into the top bar or the menu per screen size, as its smallScreen and bigScreen say', async () => {
+      extensions.lightboxActions.set([
+        action('default'),
+        action('top-bar', {placements: {lightbox: {smallScreen: 'topBar'}}}),
+        action('menu', {placements: {lightbox: {smallScreen: 'menu', bigScreen: 'menu'}}}),
+        action('swapped', {placements: {lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}}})
+      ]);
+      fixture.detectChanges();
+      const classes = (els: HTMLElement[], label: (e: HTMLElement) => string): Record<string, string> =>
+        Object.fromEntries(els.map(e => [label(e), [...e.classList].filter(c => c.startsWith('d-')).sort().join(' ')]));
+
+      expect(classes(topBarButtons(), b => b.getAttribute('aria-label')!)).toEqual({
+        'Label of default': 'd-md-inline-block d-none',
+        'Label of top-bar': '',
+        'Label of swapped': 'd-md-none'
+      });
+
+      await openMenu();
+      const items = Array.from(fixture.nativeElement.querySelectorAll('.dropdown-menu .extension-action-item')) as HTMLElement[];
+      expect(classes(items.map(i => i.closest('li')!), li => li.textContent!.trim())).toEqual({
+        'Label of default': 'd-md-none',
+        'Label of menu': '',
+        'Label of swapped': 'd-md-block d-none'
+      });
+      // the divider shows on both sizes: both have items
+      expect(fixture.nativeElement.querySelector('.dropdown-menu li[role="separator"]').className).toBe('');
+    });
+
+    it('should not show the menu divider where the menu has no extension items', async () => {
+      extensions.lightboxActions.set([action('top-bar', {placements: {lightbox: {smallScreen: 'topBar'}}})]);
+      fixture.detectChanges();
+      await openMenu();
+      expect(fixture.nativeElement.querySelector('.dropdown-menu li[role="separator"]')).toBeNull();
+    });
+
+    it('should leave the keys to the popup while it is open', () => {
+      setNavigation({hasPrev: true, hasNext: true});
+      const closed = vi.fn();
+      component.closed.subscribe(closed);
+      extensionActionService.modal.set({});
+
+      key('ArrowRight');
+      key('f');
+      key('Escape');
+      expect(next).not.toHaveBeenCalled();
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('should leave an Escape to the popup that handled it', () => {
+      const closed = vi.fn();
+      component.closed.subscribe(closed);
+      const escape = new KeyboardEvent('keydown', {key: 'Escape', cancelable: true});
+      escape.preventDefault();
+      window.dispatchEvent(escape);
+      expect(closed).not.toHaveBeenCalled();
+    });
+
+    it('should not play the video on space when a button has the focus', () => {
+      const video = new GridMedia({name: 'clip.mp4', directory: {name: 'Vacation', path: './'},
+        metadata: {size: {width: 1920, height: 1080}, creationDate: 0, fileSize: 1, duration: 1, bitRate: 1, fps: 30}} as never, 300, 200, 0);
+      const playPause = vi.fn();
+      fixture.componentRef.setInput('mediaElement', {
+        playPause, paused: () => true, muted: () => false, videoProgress: () => 0, videoVolume: () => 1
+      } as unknown as GalleryLightboxMediaComponent);
+      fixture.componentRef.setInput('activePhoto', video);
+      fixture.detectChanges();
+
+      topBarButtons()[0].dispatchEvent(new KeyboardEvent('keydown', {key: ' ', bubbles: true}));
+      expect(playPause).not.toHaveBeenCalled();
+
+      key(' ');
+      expect(playPause).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('top bar', () => {
+    beforeEach(create);
+
+    it('should have real buttons with a label, for the keyboard and screen readers', () => {
+      const buttons = Array.from(fixture.nativeElement.querySelectorAll('.controls-top .control-button')) as HTMLElement[];
+      expect(buttons.map(b => [b.tagName, b.getAttribute('aria-label')])).toEqual([
+        ['BUTTON', 'Info'], ['BUTTON', 'Full screen'], ['BUTTON', 'More options'], ['BUTTON', 'Close']
+      ]);
+      expect(buttons.every(b => b.getAttribute('tabindex') === null)).toBe(true);
+    });
+
+    it('should not take the focus on a mouse click, so Space still goes to the video', () => {
+      const info = query('.controls-top button[aria-label="Info"]')!;
+      const mousedown = new MouseEvent('mousedown', {bubbles: true, cancelable: true});
+      info.dispatchEvent(mousedown);
+      expect(mousedown.defaultPrevented).toBe(true);
     });
   });
 });

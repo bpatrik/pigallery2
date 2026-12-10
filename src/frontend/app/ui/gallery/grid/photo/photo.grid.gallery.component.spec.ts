@@ -243,7 +243,7 @@ describe('GalleryPhotoComponent - actions', () => {
 
   const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
     extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
-    target: 'media', placements: ['mediaTile'], action: {after: 'none'}, ...extra
+    target: 'media', placements: {mediaTile: {}}, action: {after: 'none'}, ...extra
   });
 
   beforeEach(async () => {
@@ -270,7 +270,7 @@ describe('GalleryPhotoComponent - actions', () => {
   const labels = (): (string | null)[] => buttons().map(b => b.getAttribute('aria-label'));
 
   it('should show the always visible actions first, the others only while hovered', () => {
-    extensions.mediaTileActions.set([action('hover'), action('always', {alwaysVisible: true}), action('hover2')]);
+    extensions.mediaTileActions.set([action('hover'), action('always', {placements: {mediaTile: {show: 'always'}}}), action('hover2')]);
     fixture.detectChanges();
     expect(labels()).toEqual(['Label of always']);
 
@@ -284,17 +284,17 @@ describe('GalleryPhotoComponent - actions', () => {
 
   it('should show only the actions whose when matches', () => {
     extensions.mediaTileActions.set([
-      action('rated', {alwaysVisible: true, when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
-      action('unrated', {alwaysVisible: true, when: {metadata: [{field: 'rating', comparator: '<=', value: 1}]}}),
-      action('videos', {alwaysVisible: true, when: {media: 'video'}}),
-      action('admins', {alwaysVisible: true, when: {minRole: UserRoles.Admin}}),
+      action('rated', {placements: {mediaTile: {show: 'always'}}, when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
+      action('unrated', {placements: {mediaTile: {show: 'always'}}, when: {metadata: [{field: 'rating', comparator: '<=', value: 1}]}}),
+      action('videos', {placements: {mediaTile: {show: 'always'}}, when: {media: 'video'}}),
+      action('admins', {placements: {mediaTile: {show: 'always'}}, when: {minRole: UserRoles.Admin}}),
     ]);
     fixture.detectChanges();
     expect(labels()).toEqual(['Label of rated']);
   });
 
   it('should run a clickable action with the media', () => {
-    extensions.mediaTileActions.set([action('run', {alwaysVisible: true})]);
+    extensions.mediaTileActions.set([action('run', {placements: {mediaTile: {show: 'always'}}})]);
     fixture.detectChanges();
     const button = buttons()[0];
     expect(button.tagName).toBe('BUTTON');
@@ -303,7 +303,7 @@ describe('GalleryPhotoComponent - actions', () => {
   });
 
   it('should show an indicator that is not a button', () => {
-    extensions.mediaTileActions.set([action('indicator', {alwaysVisible: true, action: undefined})]);
+    extensions.mediaTileActions.set([action('indicator', {placements: {mediaTile: {show: 'always'}}, action: undefined})]);
     fixture.detectChanges();
     const indicator = buttons()[0];
     expect(indicator.tagName).toBe('SPAN');

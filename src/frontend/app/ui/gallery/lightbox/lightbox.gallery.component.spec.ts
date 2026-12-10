@@ -2,6 +2,10 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {signal} from '@angular/core';
 import {ActivatedRoute, Router} from '@angular/router';
 import {BehaviorSubject} from 'rxjs';
+import {ExtensionService} from '../../extension/extension.service';
+import type {ClientExtensionAction} from '../../extension/extension.service';
+import {ExtensionActionService} from '../../extension/extension-action.service';
+import {UserRoles} from '../../../../../common/entities/UserDTO';
 
 import {GalleryLightboxComponent, LightboxGrid, LightboxGridTile, LightboxStates} from './lightbox.gallery.component';
 import {FullScreenService} from '../fullscreen.service';
@@ -71,7 +75,20 @@ class MockQueryService {
   }
 }
 
+// the actions of extensions: none unless a test sets them
+class MockExtensionService {
+  readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
+  readonly lightboxActions = signal<ClientExtensionAction[]>([]);
+  readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
+}
+
+class MockExtensionActionService {
+  readonly modal = signal<object | null>(null);
+  click = vi.fn((): Promise<void> => Promise.resolve());
+}
+
 class MockAuthenticationService {
+  readonly user = signal<{ role: UserRoles } | null>({role: UserRoles.Admin});
   canSearch() {
     return true;
   }
@@ -186,6 +203,8 @@ describe('GalleryLightboxComponent', () => {
         {provide: ActivatedRoute, useValue: mockActivatedRoute},
         {provide: PiTitleService, useClass: MockPiTitleService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: NotificationService, useClass: MockNotificationService},
       ]
     }).compileComponents();
@@ -373,18 +392,57 @@ describe('GalleryLightboxComponent', () => {
     expect(component.activePhoto()!.media).toBe(many[29]);
   });
 
-  it('should show the first photo with a toast when the open photo is gone, and keep the slideshow playing', async () => {
+  it('should show the next photo when the open photo is gone, and keep the slideshow playing', async () => {
     await openPhoto('photo2.jpg', {[QueryParams.gallery.lightbox.playback]: 'true'});
 
-    // the fresh listing replaces the cached one
+    // the fresh listing replaces the cached one (e.g. after an extension action with after: 'reloadContent')
     grid.media.set([photos[0], photos[2]]);
     await settle();
 
-    expect(notifications.info).toHaveBeenCalledTimes(1);
-    expect(photoParam()).toBe('photo1.jpg');
-    expect(component.activePhoto()!.media).toBe(photos[0]);
+    // the user saw the photo go: no toast
+    expect(notifications.info).not.toHaveBeenCalled();
+    expect(photoParam()).toBe('photo3.jpg');
+    expect(component.activePhoto()!.media).toBe(photos[2]);
     expect(component.status()).toBe(LightboxStates.Open);
     expect(component.slideShowRunning()).toBe(true);
+  });
+
+  it('should show the new last photo when the open last photo is gone', async () => {
+    await openPhoto('photo3.jpg');
+
+    grid.media.set([photos[0], photos[1]]);
+    await settle();
+
+    expect(photoParam()).toBe('photo2.jpg');
+    expect(component.activePhoto()!.media).toBe(photos[1]);
+  });
+
+  it('should show the next photo when the open photo is gone after the content was loading', async () => {
+    await openPhoto('photo2.jpg');
+
+    grid.media.set(null);
+    await settle();
+    grid.media.set([photos[0], photos[2]]);
+    await settle();
+
+    expect(photoParam()).toBe('photo3.jpg');
+    expect(component.activePhoto()!.media).toBe(photos[2]);
+  });
+
+  it('should show the new data of the open photo after a reload, without moving', async () => {
+    await openPhoto('photo2.jpg');
+    grid.revealMedia.mockClear();
+
+    const reloaded = photos.map(p => ({...p, metadata: {...p.metadata, keywords: ['new']}}));
+    grid.media.set(reloaded);
+    await settle();
+
+    expect(photoParam()).toBe('photo2.jpg');
+    expect(component.activePhoto()!.media).toBe(reloaded[1]);
+    expect(component.status()).toBe(LightboxStates.Open);
+    // no new zoom-in from the tile
+    expect(grid.revealMedia).not.toHaveBeenCalled();
+    expect(notifications.info).not.toHaveBeenCalled();
   });
 
   it('should show the first photo with a toast for a link to a photo that is not there', async () => {
@@ -582,6 +640,71 @@ describe('GalleryLightboxComponent', () => {
 
     expect(grid.revealMedia).not.toHaveBeenCalled();
     expect(component.status()).toBe(LightboxStates.Closed);
+  });
+
+  describe('actions of extensions', () => {
+    const action = (id: string, run: ClientExtensionAction['action']): ClientExtensionAction => ({
+      extensionId: 'ext', id, label: id, svgIcon: {items: ''}, target: 'media', placements: {lightbox: {}}, action: run
+    });
+
+    it('should pause the slideshow while the popup of the shown photo is open, and go on after it closed', async () => {
+      await openPhoto('photo2.jpg', {[QueryParams.gallery.lightbox.playback]: 'true'});
+      const fullScreen = TestBed.inject(FullScreenService) as unknown as MockFullScreenService;
+      const actions = TestBed.inject(ExtensionActionService) as unknown as MockExtensionActionService;
+      actions.click.mockImplementation(() => {
+        actions.modal.set({});
+        return Promise.resolve();
+      });
+      const withForm = action('form', {after: 'none', form: {}});
+
+      const done = component.onExtensionAction(withForm);
+      await settle();
+      expect(actions.click).toHaveBeenCalledWith(withForm, photos[1]);
+      expect(component.slideShowRunning()).toBe(false);
+      // the whole page is in full screen: the popup shows there too
+      expect(fullScreen.exitFullScreen).not.toHaveBeenCalled();
+
+      actions.modal.set(null);
+      await settle();
+      await done;
+      expect(component.slideShowRunning()).toBe(true);
+    });
+
+    it('should not go on with the slideshow if the lightbox closed while the popup was open', async () => {
+      await openPhoto('photo2.jpg', {[QueryParams.gallery.lightbox.playback]: 'true'});
+      const actions = TestBed.inject(ExtensionActionService) as unknown as MockExtensionActionService;
+      actions.click.mockImplementation(() => {
+        actions.modal.set({});
+        return Promise.resolve();
+      });
+
+      const done = component.onExtensionAction(action('form', {after: 'none', form: {}}));
+      await settle();
+      component.hide();
+      actions.modal.set(null);
+      await settle();
+      await done;
+      expect(component.slideShowRunning()).toBe(false);
+    });
+
+    it('should put the whole page into full screen, so the popups show there too', () => {
+      const fullScreen = TestBed.inject(FullScreenService) as unknown as MockFullScreenService;
+      component.toggleFullscreen();
+      expect(fullScreen.showFullScreen).toHaveBeenCalledWith(document.documentElement);
+    });
+
+    it('should run an action without a popup straight away, without pausing', async () => {
+      await openPhoto('photo2.jpg', {[QueryParams.gallery.lightbox.playback]: 'true'});
+      const fullScreen = TestBed.inject(FullScreenService) as unknown as MockFullScreenService;
+      const actions = TestBed.inject(ExtensionActionService) as unknown as MockExtensionActionService;
+      const direct = action('direct', {after: 'reloadContent'});
+
+      await component.onExtensionAction(direct);
+
+      expect(component.slideShowRunning()).toBe(true);
+      expect(fullScreen.exitFullScreen).not.toHaveBeenCalled();
+      expect(actions.click).toHaveBeenCalledWith(direct, photos[1]);
+    });
   });
 
   it('should release the scroll lock and full screen when destroyed while open', () => {

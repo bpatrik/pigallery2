@@ -40,7 +40,7 @@ module.exports.init = async (extension) => {
     label: 'Mark as favourite',                  // shown when you hover the button
     svgIcon: {items: '<polygon points="256,32 318,190 488,190 350,292 402,456 256,358 110,456 162,292 24,190 194,190"/>'},
     target: 'media',                             // it works on photos and videos ...
-    placements: ['mediaTile'],                   // ... and sits on their tiles in the gallery
+    placements: {mediaTile: {}, lightbox: {}},   // ... and sits on their tiles and at the top of the full-size view
     when: {
       media: 'photo',                            // only on photos
       metadata: [{field: 'keywords', comparator: '!contains', value: 'favourite'}]  // that aren't favourites yet
@@ -72,10 +72,11 @@ What it does, line by line:
 2. Press the reload button (↻) next to it, or restart the app (e.g. `docker restart pigallery2`).
 3. Open a folder in the gallery and move the mouse over a photo: a star button appears.
    Click it, and the photo gets the `favourite` keyword. Search for `favourite` to see all of them.
+   Open a photo: the star is also at the top of the full-size view (in its ☰ menu on a phone).
 
 !!! note "Nothing shows up?"
     Look at the app's log (`docker logs pigallery2`). The app writes there why it skipped something,
-    e.g. `Skipping action mark-favourite: placements must be a non-empty list of mediaTile`, and every error of your code.
+    e.g. `Skipping action mark-favourite: placements must be an object with at least one of mediaTile, lightbox, infoPanel, e.g. {mediaTile: {}}`, and every error of your code.
 
 ## Step 4: show which photos are favourites
 
@@ -88,8 +89,7 @@ inside `init`:
     label: 'Favourite',
     svgIcon: {items: '<polygon points="256,32 318,190 488,190 350,292 402,456 256,358 110,456 162,292 24,190 194,190"/>'},
     target: 'media',
-    placements: ['mediaTile'],
-    alwaysVisible: true,                         // show it all the time, not only on hover
+    placements: {mediaTile: {show: 'always'}},   // show it all the time, not only on hover
     when: {metadata: [{field: 'keywords', comparator: 'contains', value: 'favourite'}]}
   });
 ```

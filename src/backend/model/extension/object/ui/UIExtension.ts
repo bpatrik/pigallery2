@@ -47,13 +47,12 @@ export class UIExtension<C> implements IUIExtension<C> {
       label: action.label,
       svgIcon: {viewBox: action.svgIcon.viewBox, items: action.svgIcon.items},
       target: action.target,
-      placements: [...action.placements],
+      placements: UIActionValidation.knownPlacements(action.placements),
       when: {
         minRole: UIActionValidation.minRole(action),
         media: when?.media,
         metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value}))
       },
-      alwaysVisible: action.alwaysVisible,
       action: action.action ? UIExtension.toRunDTO(action.action) : undefined
     };
   }
@@ -85,6 +84,11 @@ export class UIExtension<C> implements IUIExtension<C> {
       this.extensionObject.Logger.error(`Skipping action ${isString(a?.id) ? a.id : ''}: ${error}`);
       return;
     }
+    const unknown = UIActionValidation.unknownPlacements(a);
+    if (unknown.length > 0) {
+      this.extensionObject.Logger.warn(`Action ${a.id}: skipping the placements this version doesn't know: ${unknown.join(', ')}`);
+    }
+    // toDTO() sends only the known placements
     this.actions.push(a);
     if (a.action) {
       this.routes.action(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);

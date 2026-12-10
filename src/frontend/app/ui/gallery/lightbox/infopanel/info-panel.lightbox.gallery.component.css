@@ -63,3 +63,23 @@
 .keywords .oi-person {
   margin-right: 2px;
 }
+
+/* the actions of extensions: they wrap, also a long label (e.g. in other languages) */
+.extension-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 10px 16px 0 16px;
+}
+
+.extension-action {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.extension-indicator {
+  padding: 0.25rem 0;
+}

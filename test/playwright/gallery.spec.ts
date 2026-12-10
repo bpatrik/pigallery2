@@ -52,9 +52,12 @@ const expectGalleryLooksRight = async (page: Page, navbar: NavbarExpectation): P
     .filter({hasText: 'Alvin the Squirrel'}), 'faces link to their search').toBeAttached();
   await expectLightboxPhoto(page, 'IMG_5910.jpg');
   await expectNoHorizontalScroll(page, 'lightbox');
+  // no buttons of extensions on a photo that didn't ask for them (the e2e extension's are on its own photo only)
+  await expect.soft(page.locator('app-lightbox-controls .extension-action'), 'no extension buttons').toHaveCount(0);
   // the info panel links its keywords to a search
   await page.keyboard.press('i');
   await expect.soft(page.locator('app-info-panel .keywords a').filter({hasText: 'Berkley'})).toBeVisible();
+  await expect.soft(page.locator('app-info-panel .extension-actions'), 'no extension buttons in the info panel').toHaveCount(0);
   await page.locator('app-info-panel .btn-close').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('app-gallery-lightbox-media img')).toHaveCount(0);

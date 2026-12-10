@@ -182,9 +182,7 @@ a {
 }
 
 .media-button-icon {
-  width: 18px;
-  height: 18px;
-  fill: var(--overlay-color);
+  font-size: 18px;
   color: var(--overlay-color);
 }
 

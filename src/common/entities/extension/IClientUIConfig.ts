@@ -123,9 +123,53 @@ export interface UIFormData {
 
 /** What an action works on. Later releases add more. */
 export type UIActionTarget = 'media';
-/** Where an action's button appears. Later releases add more (e.g. the lightbox). */
-export type UIActionPlacement = 'mediaTile';
-/** What the app does after the action succeeded. */
+/**
+ * Where an action's button appears, with the options of each place. A place that is not listed shows nothing.
+ * | place       | where                                                                       | `when` is checked against                 |
+ * |-------------|-----------------------------------------------------------------------------|-------------------------------------------|
+ * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
+ * | `lightbox`  | an icon in the top bar of the lightbox (the full-size view), or an item in its ☰ menu | the media shown, again on next / previous |
+ * | `infoPanel` | a button with icon and label at the top of the lightbox's info panel        | the media shown, again on next / previous |
+ *
+ * E.g. `{mediaTile: {show: 'always'}, lightbox: {}}`: always on the tiles, and in the lightbox (in its menu on a phone).
+ * The same action may be in several places: one handler and one route serve all of them.
+ * An unknown place (e.g. of a later version) is logged and dropped; the action needs at least one known place.
+ */
+export interface UIActionPlacements {
+  mediaTile?: UIMediaTilePlacement;
+  lightbox?: UILightboxPlacement;
+  infoPanel?: UIInfoPanelPlacement;
+}
+
+export interface UIMediaTilePlacement {
+  /** `hover` (default): only while the mouse is over the tile or it has the focus, so not on phones; `always`: all the time, e.g. a badge. */
+  show?: 'hover' | 'always';
+}
+
+/**
+ * `topBar`: an icon in the lightbox's top bar; `menu`: an item with icon and label in its ☰ menu.
+ */
+export type UILightboxSpot = 'topBar' | 'menu';
+
+export interface UILightboxPlacement {
+  /** On small screens (below 768px, e.g. phones), where the top bar has little room. Default: `menu`. */
+  smallScreen?: UILightboxSpot;
+  /** On bigger screens (768px and up). Default: `topBar`. */
+  bigScreen?: UILightboxSpot;
+}
+
+/** No options yet: the info panel always shows its buttons. */
+export type UIInfoPanelPlacement = Record<string, never>;
+
+/** A place a button can be in: a key of {@link UIActionPlacements}. */
+export type UIActionPlacement = keyof UIActionPlacements;
+/**
+ * What the app does after the action succeeded:
+ * - `none`: nothing more (a success message shows anyway).
+ * - `reloadContent`: reloads the folder or search that is open. An open lightbox stays on the same media with its new data;
+ *   if the media is not there anymore, it shows the next one (the last one, if it was the last); if nothing is left, it closes.
+ * - `reloadSite`: reloads the whole page.
+ */
 export type UIActionAfter = 'none' | 'reloadContent' | 'reloadSite';
 
 /**
@@ -139,11 +183,9 @@ export interface UIActionBase {
   /** Icon of the button, e.g. from https://fontawesome.com */
   svgIcon: IClientSVGIconConfig;
   target: UIActionTarget;
-  /** Where the button appears; nothing appears where the action doesn't ask for it. */
-  placements: UIActionPlacement[];
+  /** Where the button appears, and how in each place; nothing appears where the action doesn't ask for it. */
+  placements: UIActionPlacements;
   when?: UIWhen;
-  /** Media tiles: always shown, not only on hover. */
-  alwaysVisible?: boolean;
 }
 
 /**
@@ -341,7 +383,7 @@ export interface ExtensionElement<E extends ExtensionElementEnvironment = Extens
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
 export interface UIActionElementEnvironment<D = unknown> extends ExtensionElementEnvironment {
-  /** The media the action runs on. Always a list: one item from a media tile. */
+  /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel. */
   items: MediaDTO[];
   /**
    * Runs the action's handler on the server with `data`, then the action's `after`, and closes the popup.
@@ -359,7 +401,7 @@ export interface UIActionElementEnvironment<D = unknown> extends ExtensionElemen
 export interface UIActionRequestBody {
   /**
    * The paths of the media to run the action on, relative to the media folder (e.g. '2024/trip/lake.jpg').
-   * A list, so the same route serves every place a button can be: a media tile sends one item,
+   * A list, so the same route serves every place a button can be: a media tile, the lightbox and the info panel send one item,
    * a later placement for several selected photos sends all of them in one request.
    * The server checks them as a whole (the request fails if the user may not see one of them),
    * then calls the handler once per item.

@@ -3,6 +3,7 @@ import {
   MetadataFilterComparator,
   UIActionAfter,
   UIActionPlacement,
+  UIActionPlacements,
   UIFormDTO,
   UIFormField,
   UIWhen
@@ -12,7 +13,7 @@ import {UIAction} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {Utils} from '../../../../../common/Utils';
 
-const PLACEMENTS: UIActionPlacement[] = ['mediaTile'];
+const PLACEMENTS: UIActionPlacement[] = ['mediaTile', 'lightbox', 'infoPanel'];
 const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
 const COMPARATORS: MetadataFilterComparator[] = ['>=', '<=', '==', 'contains', '!contains'];
 const FORM_FIELDS: IClientMediaFields[] = ['title', 'caption', 'cameraData', 'positionData', 'faces', 'keywords', 'size',
@@ -23,6 +24,7 @@ const ID = /^[A-Za-z0-9_-]+$/;
 // the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
 export const isString = (v: unknown): v is string => typeof v === 'string';
 export const isOptional = <T>(v: T | undefined, check: (v: T) => boolean): boolean => v === undefined || check(v);
+export const isPlainObject = (v: unknown): v is object => !!v && typeof v === 'object' && !Array.isArray(v);
 export const isUserRole = (r: unknown): boolean => typeof r === 'number' && UserRoles[r] !== undefined;
 /** Tolerates a leading './' and trailing '/': './client/assets/' is 'client/assets'. */
 export const normalizeClientPath = (p: string): string => p.replace(/^\.\//, '').replace(/\/+$/, '');
@@ -39,6 +41,31 @@ export class UIActionValidation {
    */
   public static minRole(action: UIAction<unknown>): UserRoles {
     return action.when?.minRole ?? ExtensionActionUtils.defaultMinRole(!!action.action);
+  }
+
+  /**
+   * The placements of the action that this version doesn't know (e.g. of a later version): they are dropped with a warning.
+   */
+  public static unknownPlacements(action: UIAction<unknown>): string[] {
+    return isPlainObject(action?.placements) ?
+      Object.keys(action.placements).filter(p => !PLACEMENTS.includes(p as UIActionPlacement)) : [];
+  }
+
+  /**
+   * The placements of a valid action without the unknown ones, as a copy with only the known options.
+   */
+  public static knownPlacements(placements: UIActionPlacements): UIActionPlacements {
+    const known: UIActionPlacements = {};
+    if (placements.mediaTile) {
+      known.mediaTile = {show: placements.mediaTile.show};
+    }
+    if (placements.lightbox) {
+      known.lightbox = {smallScreen: placements.lightbox.smallScreen, bigScreen: placements.lightbox.bigScreen};
+    }
+    if (placements.infoPanel) {
+      known.infoPanel = {};
+    }
+    return known;
   }
 
   /**
@@ -64,15 +91,33 @@ export class UIActionValidation {
     if (action.target !== 'media') {
       return 'target must be \'media\'';
     }
-    if (!Array.isArray(action.placements) || action.placements.length === 0 ||
-      action.placements.some(p => !PLACEMENTS.includes(p))) {
-      return 'placements must be a non-empty list of ' + PLACEMENTS.join(', ');
-    }
-    if (!isOptional(action.alwaysVisible, v => typeof v === 'boolean')) {
-      return 'alwaysVisible must be a boolean';
-    }
-    return UIActionValidation.validateWhen(action.when) ??
+    return UIActionValidation.validatePlacements(action) ?? UIActionValidation.validateWhen(action.when) ??
       (action.action === undefined ? null : UIActionValidation.validateAction(action.action));
+  }
+
+  private static validatePlacements(action: UIAction<unknown>): string | null {
+    if ('alwaysVisible' in action) {
+      return 'alwaysVisible was replaced by placements.mediaTile.show and placements.lightbox.smallScreen / bigScreen';
+    }
+    const placements = action.placements;
+    // the unknown ones (e.g. of a later version) are dropped, see unknownPlacements(): one known placement is enough
+    if (!isPlainObject(placements) || !PLACEMENTS.some(p => placements[p] !== undefined)) {
+      return 'placements must be an object with at least one of ' + PLACEMENTS.join(', ') + ', e.g. {mediaTile: {}}';
+    }
+    for (const p of PLACEMENTS) {
+      if (!isOptional(placements[p], isPlainObject)) {
+        return `placements.${p} must be an object, e.g. {}`;
+      }
+    }
+    if (!isOptional(placements.mediaTile?.show, s => s === 'hover' || s === 'always')) {
+      return 'placements.mediaTile.show must be \'hover\' or \'always\'';
+    }
+    for (const size of ['smallScreen', 'bigScreen'] as const) {
+      if (!isOptional(placements.lightbox?.[size], s => s === 'menu' || s === 'topBar')) {
+        return `placements.lightbox.${size} must be 'menu' or 'topBar'`;
+      }
+    }
+    return null;
   }
 
   private static validateWhen(when: UIWhen | undefined): string | null {
