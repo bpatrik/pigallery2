@@ -126,12 +126,24 @@ describe('GalleryGridScrollLabelComponent', () => {
     expect(thumbCenter(), 'above the button at the bottom').toBeCloseTo(innerHeight - 15 - thumb / 2);
   });
 
-  it('should hide after the scrolling stopped', async () => {
+  it('should fade out after the scrolling stopped', async () => {
     scroll(250);
-    expect(label()).not.toBeNull();
-    await vi.advanceTimersByTimeAsync(1500);
+    expect(label()?.classList.contains('hidden')).toBe(false);
+    await vi.advanceTimersByTimeAsync(1100);
+    fixture.detectChanges();
+    expect(label()?.classList.contains('hidden'), 'the CSS fades it out').toBe(true);
+    await vi.advanceTimersByTimeAsync(300);
     fixture.detectChanges();
     expect(label()).toBeNull();
+  });
+
+  it('should come back when the page scrolls while it fades out', async () => {
+    scroll(250);
+    await vi.advanceTimersByTimeAsync(1100);
+    scroll(300);
+    await vi.advanceTimersByTimeAsync(300);
+    fixture.detectChanges();
+    expect(label()?.classList.contains('hidden')).toBe(false);
   });
 
   it('should show the label of the sorting service', () => {
@@ -305,6 +317,60 @@ describe('GalleryGridScrollLabelComponent', () => {
       await vi.advanceTimersByTimeAsync(1500);
       fixture.detectChanges();
       expect(label()).toBeNull();
+    });
+
+    describe('the timeline', () => {
+      const rail = (): HTMLElement | null => fixture.nativeElement.querySelector('.scroll-rail');
+
+      it('should show the years and months of the photos next to the handle while ordered by date', () => {
+        sortingService.scrollLabelFn = {
+          ...sortingService.scrollLabelFn!,
+          month: (m: MediaDTO) => new Date(m.metadata.creationDate).getUTCFullYear() * 12 + new Date(m.metadata.creationDate).getUTCMonth()
+        };
+        // the handle in the middle: its label is not on the labels of the timeline
+        scroll(5000);
+        expect(rail()?.classList.contains('hidden'), 'a seek').toBe(false);
+        expect([...rail()?.querySelectorAll('.rail-label:not(.sub)') ?? []].map(l => l.textContent?.trim())).toEqual(['2021']);
+        const dots = [...rail()?.querySelectorAll<HTMLElement>('.rail-dot') ?? []];
+        expect(dots.map(d => d.classList.contains('main')), 'June starts the year, March is a month of it').toEqual([false, true]);
+        expect(parseFloat(dots[0].style.top), 'March is after June (newest first)').toBeGreaterThan(parseFloat(dots[1].style.top));
+      });
+
+      it('should show the groups of any other order', () => {
+        // the mock labels are not dates: one dot per label
+        scroll(5000);
+        expect([...rail()?.querySelectorAll('.rail-label') ?? []].map(l => l.textContent?.trim())).toEqual(['June 2021', 'March 2021']);
+      });
+
+      it('should not be there while the page is only scrolled a bit, like while reading', () => {
+        scroll(250);
+        scroll(500);
+        expect(label()).not.toBeNull();
+        expect(rail()).toBeNull();
+      });
+
+      it('should fade in once the page scrolled a screen, stay, and fade out with the label', async () => {
+        scroll(250);
+        expect(rail(), 'less than a screen').toBeNull();
+        scroll(250 + window.innerHeight);
+        expect(rail()?.classList.contains('hidden'), 'the CSS fades it in').toBe(false);
+        scroll(260 + window.innerHeight);
+        expect(rail(), 'a slow scroll after it does not hide it').not.toBeNull();
+
+        await vi.advanceTimersByTimeAsync(2000);
+        fixture.detectChanges();
+        expect(rail()?.classList.contains('hidden'), 'the CSS fades it out').toBe(true);
+        await vi.advanceTimersByTimeAsync(300);
+        fixture.detectChanges();
+        expect(rail()).toBeNull();
+      });
+
+      it('should be there at once when the handle is grabbed', () => {
+        scroll(250);
+        component.onHandlePointerDown(pointer(110));
+        fixture.detectChanges();
+        expect(rail()?.classList.contains('hidden')).toBe(false);
+      });
     });
 
     it('should not be a handle on a short page', () => {

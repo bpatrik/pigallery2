@@ -11,6 +11,16 @@
     gap: 0.5rem;
     pointer-events: none;
     white-space: nowrap;
+    transition: opacity 0.3s ease-in-out;
+}
+
+/* a while after the scroll stopped: it fades out, then it is removed */
+.scroll-label.hidden {
+    opacity: 0;
+}
+
+.scroll-label.hidden .scroll-handle {
+    pointer-events: none;
 }
 
 .scroll-badge {
@@ -71,4 +81,81 @@
     background-color: var(--bs-primary);
     border-color: var(--bs-primary);
     color: #fff;
+}
+
+/* the timeline next to the scrollbar (or the handle): fades in once the page is sought, fades out with the label */
+.scroll-rail {
+    --rail-right: 8px;
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: 6rem;
+    z-index: 9;
+    pointer-events: none;
+    transition: opacity 0.3s ease-in-out;
+    animation: rail-fade-in 0.3s ease-in-out;
+}
+
+/* in the middle of the handle, at the edge of the screen */
+.scroll-rail.touch {
+    --rail-right: 14px;
+}
+
+.scroll-rail.hidden {
+    opacity: 0;
+}
+
+@keyframes rail-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.rail-line {
+    position: absolute;
+    right: var(--rail-right);
+    width: 1px;
+    background-color: var(--bs-border-color);
+}
+
+.rail-dot {
+    position: absolute;
+    right: calc(var(--rail-right) + 0.5px - var(--r));
+    width: calc(2 * var(--r));
+    height: calc(2 * var(--r));
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background-color: var(--bs-secondary-color);
+}
+
+.rail-dot.main {
+    background-color: var(--bs-body-color);
+}
+
+/* on a pill like the label, so it is readable on the photos */
+.rail-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    max-width: 10rem;
+    right: calc(var(--rail-right) + 8px);
+    transform: translateY(-50%);
+    padding: 0 0.375rem;
+    border-radius: 0.5rem;
+    background-color: var(--bs-body-bg);
+    color: var(--bs-body-color);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+
+/* the months: quieter than their year */
+.rail-label.sub {
+    color: var(--bs-secondary-color);
+    font-size: 0.6875rem;
+}
+
+/* a long label (e.g. a folder name) stays short */
+.rail-label .trim {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
