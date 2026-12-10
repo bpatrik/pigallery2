@@ -79,6 +79,13 @@ describe('ExtensionContextService', () => {
     expect(ctx.api.url('/thumb?id=1')).toBe('/myGallery/' + Config.Server.apiPath.replace(/^\//, '') + '/extension/my-ext/thumb?id=1');
   });
 
+  it('should encode the id of the extension: it is a folder name, which may have any character', async () => {
+    const ctx = create('Árvíz #1 {x}\\y');
+
+    await ctx.api.getJson('/suggest');
+    expect(network.getJson).toHaveBeenCalledWith('/extension/%C3%81rv%C3%ADz%20%231%20%7Bx%7D%5Cy/suggest', undefined);
+  });
+
   it('should build the paths and urls of media routes, every segment encoded', async () => {
     Config.Server.urlBase = '/myGallery';
     const ctx = create();

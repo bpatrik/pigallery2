@@ -153,6 +153,9 @@
                   }
                 </div>
                 <div class="mt-2  headerless-sub-category-content">
+                  @if (rStates?.value.__state[ck].extensionUrl; as extensionUrl) {
+                    <p class="small text-body-secondary text-break" i18n>The urls of this extension start with <code class="user-select-all">{{ extensionUrl }}</code></p>
+                  }
                   @if (rStates?.value.__state[ck].extensionAppVersion; as appVersion) {
                     <div class="alert alert-warning" role="alert">
                       @if (appVersion.loadedAnyway) {

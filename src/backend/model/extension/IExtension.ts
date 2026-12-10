@@ -429,6 +429,8 @@ export interface IExtensionRESTRoute {
 /**
  * Your own routes, under `/pgapi/extension/<extensionId>/`, by HTTP method.
  * E.g. `RESTApi.get.jsonResponse(['/stats'], UserRoles.User, ({session}) => ...)` answers `GET /pgapi/extension/<extensionId>/stats`.
+ * Don't write these urls yourself: use {@link IExtensionRESTApi.url} here and `context.api` in client code.
+ * The id is your folder name, so the urls change with it.
  */
 export interface IExtensionRESTApi {
   /** Every method, like Express's `router.use` (it also matches longer paths). No media routes: they need a method. */
@@ -441,6 +443,15 @@ export interface IExtensionRESTApi {
   put: IExtensionRESTRoute;
   /** Routes for `DELETE`. */
   delete: IExtensionRESTRoute;
+
+  /**
+   * The url of one of your routes, e.g. for a link in a message or a callback url for another service:
+   * `url('/stats')` is `<publicUrl>/pgapi/extension/<extensionId>/stats`, with the app's url base and your id encoded.
+   * Without the app's public url setting (Server.publicUrl) it is relative to the host (`/pgapi/extension/...`).
+   * Build it when you need it: it changes if the admin renames your folder or changes these settings.
+   * @param path a path of your routes, with its params filled in (encode them yourself)
+   */
+  url(path: string): string;
 }
 
 export interface IExtensionDB {
@@ -493,13 +504,13 @@ export interface IExtensionMessengers {
 
 export interface IExtensionObject<C = void> {
   /**
-   * The id of the extension: in its urls (`/pgapi/extension/<extensionId>/`) and settings. Usually its name;
-   * a second extension with the same name gets a suffix.
+   * The id of the extension: its folder name. It is its key in the settings and the first segment of its urls
+   * (`/pgapi/extension/<extensionId>/`, encoded). Unique, and it only changes if the admin renames the folder.
    */
   extensionId: string,
 
   /**
-   * The name of the extension: `name` of its package.json, or its folder name. Shown in the logs.
+   * The name of the extension: `name` of its package.json, or its folder name. Two extensions may have the same name.
    */
   extensionName: string,
 

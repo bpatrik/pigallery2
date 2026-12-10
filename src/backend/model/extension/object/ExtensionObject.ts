@@ -31,25 +31,23 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
   /** The routes of the UI actions. They come before {@link router}, so the extension's own routes can't shadow them. */
   public readonly uiRouter = express.Router();
   /**
-   * Undoes what the extension registered, see ExtensionManager.cleanUpSingleExtension.
+   * Undoes what the extension registered, see ExtensionManager.unload.
    * The routers, UI actions and client modules above need no undo: they go away with this object.
    */
   public readonly resources: ExtensionResourceTracker;
 
   /**
-   * @param extensionId - Unique ID used internally to track this extension instance (may have _1, _2 suffix if name collision occurs)
-   * @param extensionName - Display name of the extension (typically from package.json)
-   * @param folder - Folder name where the extension is stored (also used as config key in Config.Extensions.extensions)
+   * @param extensionId - the id of the extension: its folder name, also its config key and the first segment of its urls
+   * @param extensionName - the name of the extension for the logs: name of its package.json, or its folder name
    * @param events - Extension events for hooking into gallery functionality
    */
   constructor(public readonly extensionId: string,
               public readonly extensionName: string,
-              public readonly folder: string,
               events: IExtensionEvents) {
     const logger = createLoggerWrapper(`[Extension][${extensionId}]`);
     this.resources = new ExtensionResourceTracker(logger);
     this._app = new ExtensionApp();
-    this.config = new ExtensionConfig<C>(folder);
+    this.config = new ExtensionConfig<C>(extensionId);
     this.db = new ExtensionDB(logger, this.resources);
     this.paths = ProjectPath;
     this.Logger = logger;

@@ -24,6 +24,8 @@ import {MediaEntity} from '../../database/enitites/MediaEntity';
 import {ExtensionError} from '../../../../common/entities/extension/ExtensionError';
 import {ProjectPath} from '../../../ProjectPath';
 import {ExtensionRouteMethod, ExtensionRouteRegistrar} from './ExtensionRouteRegistrar';
+import {Config} from '../../../../common/config/private/Config';
+import {ExtensionActionUtils} from '../../../../common/ExtensionActionUtils';
 
 // the wildcard param of the media path in the media routes (see ExtensionMediaRoutePath)
 const MEDIA_PATH_PARAM = 'mediaPath';
@@ -56,6 +58,13 @@ export class ExpressRouterWrapper implements IExtensionRESTApi {
 
   get delete() {
     return new ExpressRouteWrapper(this.registrar, 'delete');
+  }
+
+  public url(path: string): string {
+    if (typeof path !== 'string') {
+      throw new Error('The path of RESTApi.url() must be a string');
+    }
+    return Config.Server.getPublicUrl(Config.Server.apiPath, ExtensionActionUtils.extensionPath(this.registrar.name), path);
   }
 
 }

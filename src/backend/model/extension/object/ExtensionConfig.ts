@@ -5,7 +5,7 @@ import {ServerExtensionsEntryConfig} from '../../../../common/config/private/sub
 export class ExtensionConfig<C> implements IExtensionConfig<C> {
 
   /**
-   * @param configKey - The key used in Config.Extensions.extensions map (matches the extension's folder name)
+   * @param configKey - the extension id: its key in Config.Extensions.extensions (and its folder name)
    */
   constructor(private readonly configKey: string) {
   }

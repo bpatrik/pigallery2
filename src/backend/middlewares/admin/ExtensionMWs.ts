@@ -21,8 +21,7 @@ export class ExtensionMWs {
     next: NextFunction
   ): Promise<void> {
     try {
-      // Use the new wrapper function to get extensions with installed status
-      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.getExtensionListWithInstallStatus();
+      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.installer.getExtensionList();
       return next();
     } catch (err) {
       if (err instanceof Error) {

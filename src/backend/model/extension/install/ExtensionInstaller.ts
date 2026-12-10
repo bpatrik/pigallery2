@@ -11,7 +11,6 @@ import {Logger} from '../../../Logger';
 import {ExtensionRepository} from './ExtensionRepository';
 import {ExtensionListItem} from '../../../../common/entities/extension/ExtensionListItem';
 import {ExtensionConfigWrapper} from '../config/ExtensionConfigWrapper';
-import {isReservedExtensionId} from '../ExtensionApiPath';
 
 const LOG_TAG = '[ExtensionInstaller]';
 
@@ -23,15 +22,12 @@ export class ExtensionInstaller {
   public readonly repository = new ExtensionRepository();
 
   /**
-   * Throws for an id that can't be the folder of an extension.
+   * Throws for an id that can't be the folder of an extension: one that would reach outside the extension folder.
    * @param id - the extension id, which is its folder name (and its config key)
    */
   public static checkId(id: string): void {
     if (!Utils.isPlainPathSegment(id)) {
       throw new Error(`Invalid extension id: ${id}`);
-    }
-    if (isReservedExtensionId(id)) {
-      throw new Error(`"${id}" can't be the folder name of an extension: the app's own extension routes use it.`);
     }
   }
 

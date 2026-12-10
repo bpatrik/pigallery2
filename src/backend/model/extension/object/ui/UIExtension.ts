@@ -138,9 +138,9 @@ export class UIExtension<C> implements IUIExtension<C> {
     }));
   }
 
-  /** The folder of the extension. */
+  /** The folder of the extension: its id is the folder name. */
   private get folder(): string {
-    return path.join(ProjectPath.ExtensionFolder, this.extensionObject.folder);
+    return path.join(ProjectPath.ExtensionFolder, this.extensionObject.extensionId);
   }
 
   private addClientFiles(kind: ClientFiles['kind'], relativePath: string, options: { minRole?: UserRoles } | undefined): void {

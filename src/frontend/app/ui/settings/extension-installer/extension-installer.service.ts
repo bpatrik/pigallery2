@@ -11,18 +11,18 @@ export class ExtensionInstallerService {
 
 
   public getExtensions(): Promise<ExtensionListItem[]> {
-    return this.networkService.getJson('/extension/list');
+    return this.networkService.getJson('/admin/extensions/list');
   }
 
   public installExtension(extensionId: string): Promise<ExtensionInstallResultDTO> {
-    return this.networkService.postJson('/extension/install', {id: extensionId});
+    return this.networkService.postJson('/admin/extensions/install', {id: extensionId});
   }
 
   public reloadExtension(extensionPath: string): Promise<void> {
-    return this.networkService.postJson('/extension/reload', {path: extensionPath});
+    return this.networkService.postJson('/admin/extensions/reload', {path: extensionPath});
   }
 
   public deleteExtension(extensionPath: string): Promise<void> {
-    return this.networkService.postJson('/extension/delete', {path: extensionPath});
+    return this.networkService.postJson('/admin/extensions/delete', {path: extensionPath});
   }
 }

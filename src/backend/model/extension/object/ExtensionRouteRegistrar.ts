@@ -7,12 +7,12 @@ import {Utils} from '../../../../common/Utils';
 import {ExtensionError} from '../../../../common/entities/extension/ExtensionError';
 import {ErrorCodes, ErrorDTO} from '../../../../common/entities/Error';
 import {Message} from '../../../../common/entities/Message';
-import {EXTENSION_API_PATH} from '../ExtensionApiPath';
+import {extensionApiPath} from '../ExtensionApiPath';
 
 export type ExtensionRouteMethod = 'get' | 'use' | 'put' | 'post' | 'delete';
 
 /**
- * Registers routes on the router of one extension, under `<apiPath>/extension/<name>/`:
+ * Registers routes on the router of one extension (its urls are `<apiPath>/extension/<name>/...`):
  * what the REST API of the extensions (ExpressRouterWrapper) and the UI routes (UIRoutes) share.
  * Not part of the extension API.
  */
@@ -30,10 +30,10 @@ export class ExtensionRouteRegistrar {
    * @returns the full path, for the logs and the extension
    */
   public register(method: ExtensionRouteMethod, paths: readonly string[], ...handlers: express.RequestHandler[]): string {
-    const fullPaths = this.fullPaths(paths);
+    const routePaths = this.routePaths(paths);
     const p = this.apiPath(paths);
     try {
-      this.router[method](fullPaths, ...handlers);
+      this.router[method](routePaths, ...handlers);
     } catch (e) {
       // usually a path in the Express 4 syntax
       this.logger.error(`Skipping ${method} ${p}: the route could not be registered (${(e as Error).message}). ` +
@@ -44,8 +44,11 @@ export class ExtensionRouteRegistrar {
     return p;
   }
 
+  /**
+   * The paths of the routes under the extension's urls, e.g. '/pgapi/extension/my-ext/stats': for the logs and the extension.
+   */
   public apiPath(paths: readonly string[]): string {
-    return EXTENSION_API_PATH + this.fullPaths(paths).join(',');
+    return extensionApiPath(this.name, this.routePaths(paths).join(','));
   }
 
   /**
@@ -71,7 +74,11 @@ export class ExtensionRouteRegistrar {
     next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, `[${this.name}] Error during processing`));
   }
 
-  private fullPaths(paths: readonly string[]): string[] {
-    return paths.map(p => (Utils.concatUrls('/' + this.name + '/' + p)));
+  /**
+   * The paths as the extension's router gets them: without the extension id, which the dispatcher of
+   * ExtensionManager matches, so the id never goes through Express' path syntax.
+   */
+  private routePaths(paths: readonly string[]): string[] {
+    return paths.map(p => Utils.concatUrls('/' + p) || '/');
   }
 }

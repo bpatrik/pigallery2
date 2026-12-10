@@ -13,6 +13,8 @@ import {FormsModule, UntypedFormControl} from '@angular/forms';
 import {IWebConfigClassPrivate} from 'typeconfig/common';
 import {TAGS} from '../../../../../common/config/public/ClientConfig';
 import {Utils} from '../../../../../common/Utils';
+import {Config} from '../../../../../common/config/public/Config';
+import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {WebConfigClassBuilder} from 'typeconfig/web';
 import {errorMessage, isErrorDTO} from '../../../../../common/entities/Error';
@@ -269,6 +271,7 @@ export class TemplateComponent implements OnInit, ISettingsComponent {
       }
     }
     st.extensionAppVersion = st.isExtension ? this.extensionAppVersion(st) : undefined;
+    st.extensionUrl = st.isExtension ? this.extensionUrl(st) : undefined;
 
     if (st.isConfigType && st.value) {
       for (const k of Object.keys(subStates(st))) {
@@ -382,6 +385,14 @@ export class TemplateComponent implements OnInit, ISettingsComponent {
       return false;
     }
     return propPath.substring(0, propPath.lastIndexOf('.')) == 'Extensions.extensions';
+  }
+
+  // The id of an extension is its folder name (path); the urls of the running app, not of unsaved settings.
+  private extensionUrl(c: RecursiveState): string {
+    const id = String(subStates(c)['path']?.value ?? '');
+    const url = Config.Server.getPublicUrl(Config.Server.apiPath, ExtensionActionUtils.extensionPath(id)) + '/';
+    // without a public url it is host relative
+    return new URL(url, window.location.origin).href;
   }
 
   // The server sets appVersionRange and appVersionMatches on every config load (they are never saved).

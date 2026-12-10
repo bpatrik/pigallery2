@@ -69,6 +69,9 @@ extensions/<name>/
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
   custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
+- **Urls:** never write `/pgapi/extension/...` yourself. Use `extension.RESTApi.url(path)` on the server and
+  `context.api.url/getJson/postJson/mediaUrl/mediaPath` in the browser: the id in the url is the folder name,
+  which the admin chooses.
 - **Unicode:** paths, keywords and names may contain any characters. Encode url segments with `encodeURIComponent`
   (or use `context.api.mediaUrl/mediaPath` in the browser).
 
