@@ -130,17 +130,26 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
   };
 
   const registerRoutes = (): void => {
-    ext.RESTApi.post.mediaJsonResponse(['/media'], UserRoles.LimitedGuest, false, ({media, session}) => {
+    ext.RESTApi.post.mediaJsonResponse(['/media/*mediaPath'], UserRoles.LimitedGuest, false, ({media, session}) => {
       calls.push(session.user.name + ': ' + media.name);
     });
-    ext.RESTApi.post.mediaJsonResponse(['/media-error'], UserRoles.LimitedGuest, false, () => {
+    ext.RESTApi.get.mediaJsonResponse(['/info/*mediaPath'], UserRoles.LimitedGuest, false, ({media, params, query, body}) => {
+      calls.push(media.name);
+      return {name: media.name, directory: media.directory.name, params, query, body};
+    });
+    ext.RESTApi.get.mediaJsonResponse(['/thumb/:size/*mediaPath', '/hls/*mediaPath/:file', '/opt/*mediaPath{/:file}'],
+      UserRoles.LimitedGuest, false, ({media, params}) => {
+        calls.push(media.name + ' ' + JSON.stringify(params));
+        return params;
+      });
+    ext.RESTApi.post.mediaJsonResponse(['/media-error/*mediaPath'], UserRoles.LimitedGuest, false, () => {
       throw new ExtensionError(422, 'Not rated yet');
     });
-    ext.RESTApi.post.mediaJsonResponse(['/media-crash'], UserRoles.LimitedGuest, false, () => {
+    ext.RESTApi.post.mediaJsonResponse(['/media-crash/*mediaPath'], UserRoles.LimitedGuest, false, () => {
       throw new Error('boom internals');
     });
-    ext.RESTApi.post.mediaJsonResponse(['/tag'], UserRoles.User, false, async ({media, body, repository}) => {
-      const fields = body.data.customFields as { caption: string, person: string };
+    ext.RESTApi.post.mediaJsonResponse(['/tag/*mediaPath'], UserRoles.User, false, async ({media, body, repository}) => {
+      const fields = (body as { data: { customFields: { caption: string, person: string } } }).data.customFields;
       media.metadata.caption = fields.caption;
       media.metadata.faces = [{name: fields.person, box: {left: 1, top: 1, width: 1, height: 1}}];
       await repository.save(media);
@@ -244,7 +253,11 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
   const url = (p: string): string => Config.Server.apiPath + '/extension/route-test' + p;
   const post = (user: TestUser, p: string, body: unknown) => agents[user.name].post(url(p)).send(body as object);
-  const postMedia = (user: TestUser, media: string | undefined) => post(user, '/media', {media, data: {}});
+  // a media path in the url, as the app's own media urls encode it
+  const mediaUrl = (media: string): string => media.split('/').map(encodeURIComponent).join('/');
+  const postMedia = (user: TestUser, media: string) => post(user, '/media/' + mediaUrl(media), {data: {}});
+  // without encoding, e.g. a raw '..'
+  const getRaw = (user: TestUser, p: string) => agents[user.name].get(url(p));
   const mediaId = async (name: string): Promise<number> =>
     (await (await SQLConnection.getConnection()).getRepository(MediaEntity).findOneByOrFail({name})).id;
 
@@ -276,20 +289,81 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
     it('should not reach anything outside the media folder', async () => {
       for (const media of ['../visible.jpg', SHARED_DIR + '/../../visible.jpg', '../../package.json']) {
-        expect((await postMedia(admin, media)).status, media).to.be.oneOf([400, 404]);
+        expect((await postMedia(admin, media)).status, media).to.equal(404);
+      }
+      for (const p of ['/info/../visible.jpg', '/info/..%2Fvisible.jpg', '/info/' + encodeURIComponent(SHARED_DIR) + '/..%2F..%2Fvisible.jpg',
+        '/info/%2E%2E/%2E%2E/package.json', '/info/..%5Cvisible.jpg']) {
+        expect((await getRaw(admin, p)).status, p).to.equal(404);
       }
       expect(calls).to.deep.equal([]);
     });
 
     it('should answer 404 for a missing media, without calling back', async () => {
       expect((await postMedia(admin, 'missing.jpg')).status).to.equal(404);
-      expect((await postMedia(admin, undefined)).status).to.equal(404);
-      expect((await post(admin, '/media', {})).status).to.equal(404);
+      expect((await postMedia(admin, HIDDEN_DIR)).status).to.equal(404);
+      expect((await post(admin, '/media', {media: 'visible.jpg'})).status).to.equal(404);
+      expect((await post(admin, '/media/', {media: 'visible.jpg'})).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should work on GET, with the media path, params, query and body', async () => {
+      const res = await getRaw(admin, '/info/' + mediaUrl(SHARED_DIR + '/shared.jpg') + '?sort=%C3%A9');
+      expect(res.status).to.equal(200);
+      expect(res.body.result).to.deep.equal({name: 'shared.jpg', directory: SHARED_DIR, params: {}, query: {sort: 'é'}, body: {}});
+      expect(calls).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should find non-ASCII and encoded media paths, like the app\'s own media urls', async () => {
+      expect((await getRaw(admin, '/info/' + mediaUrl(ACCENTED))).body.result.name).to.equal(ACCENTED);
+      // %2F joins like a '/'
+      expect((await getRaw(admin, '/info/' + encodeURIComponent(SHARED_DIR + '/shared.jpg'))).body.result.name).to.equal('shared.jpg');
+      expect(calls).to.deep.equal([ACCENTED, 'shared.jpg']);
+    });
+
+    it('should pass the params around the media path', async () => {
+      expect((await getRaw(admin, '/thumb/300/' + mediaUrl(ACCENTED))).body.result).to.deep.equal({size: '300'});
+      expect((await getRaw(admin, '/hls/' + mediaUrl(SHARED_DIR + '/shared.jpg') + '/index.m3u8')).body.result).to.deep.equal({file: 'index.m3u8'});
+      expect((await getRaw(admin, '/hls/visible.jpg/%C3%A1rv%C3%ADz%20seg%201.ts')).body.result).to.deep.equal({file: 'árvíz seg 1.ts'});
+      expect((await getRaw(admin, '/opt/visible.jpg')).body.result).to.deep.equal({});
+      expect(calls).to.have.lengthOf(4);
+    });
+
+    it('should answer 404 for a param that is not a single path segment', async () => {
+      for (const file of ['..', '.', '%2E%2E', '..%2Fsecret.jpg', '..%2F..%2Fpackage.json', 'a%2Fb', 'a%5Cb', '%5C', '%00', 'x%00.ts']) {
+        expect((await getRaw(admin, '/hls/visible.jpg/' + file)).status, file).to.equal(404);
+      }
+      expect((await getRaw(admin, '/thumb/..%2F..%2F/visible.jpg')).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should not call back with a media hidden through a param', async () => {
+      // the param can't move the media path: it's a single segment
+      expect((await getRaw(restricted, '/hls/' + mediaUrl(HIDDEN_DIR + '/Portrait.jpg') + '/index.m3u8')).status).to.equal(404);
+      expect((await getRaw(restricted, '/hls/secret.jpg/index.m3u8')).status).to.equal(404);
+      expect((await getRaw(sharingGuest, '/hls/visible.jpg/index.m3u8')).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should need a login and the minRole', async () => {
+      const anonymous = request.agent(server.Server);
+      expect((await anonymous.get(url('/info/visible.jpg'))).status).to.equal(401);
+      expect((await post(sharingGuest, '/tag/' + mediaUrl(SHARED_DIR + '/shared.jpg'), {data: {customFields: {caption: 'x', person: 'y'}}}))
+        .status).to.equal(403);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should log and skip a media route with the media path in the body (before 4.0)', async () => {
+      // a compiled extension of the old API: the types don't stop it
+      const oldPaths: string[] = ['/old-rate'];
+      ext.RESTApi.post.mediaJsonResponse(oldPaths, UserRoles.User, false, ({media}) => calls.push(media.name));
+      expect(extErrors).to.have.lengthOf(1);
+      expect(extErrors[0]).to.contain('/extension/route-test/old-rate').and.to.contain('body.media');
+      expect((await post(admin, '/old-rate', {media: 'visible.jpg', data: {}})).status).to.equal(404);
       expect(calls).to.deep.equal([]);
     });
 
     it('should send the status and message of an ExtensionError', async () => {
-      const res = await post(admin, '/media-error', {media: 'visible.jpg', data: {}});
+      const res = await post(admin, '/media-error/visible.jpg', {data: {}});
       expect(res.status).to.equal(422);
       expect(res.body.error.message).to.equal('Not rated yet');
       expect(res.body.error.code).to.equal(ErrorCodes.GENERAL_ERROR);
@@ -297,7 +371,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
 
     it('should log other errors with the extension and answer with a generic 500', async () => {
-      const res = await post(admin, '/media-crash', {media: 'visible.jpg', data: {}});
+      const res = await post(admin, '/media-crash/visible.jpg', {data: {}});
       expect(res.status).to.equal(500);
       expect(JSON.stringify(res.body)).to.not.contain('boom internals');
       expect(extErrors).to.have.lengthOf(1);
@@ -812,7 +886,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         .createQueryBuilder('face').innerJoin('face.media', 'media').innerJoinAndSelect('face.person', 'person')
         .where('media.name = :name', {name}).getMany()).map(f => f.person.name);
       const tag = (caption: string, person: string) =>
-        post(restricted, '/tag', {media: ACCENTED, data: {customFields: {caption, person}}});
+        post(restricted, '/tag/' + mediaUrl(ACCENTED), {data: {customFields: {caption, person}}});
 
       expect((await tag('First caption', 'Alice Smith')).status).to.equal(200);
       let media = await conn.getRepository(MediaEntity).findOneByOrFail({name: ACCENTED});

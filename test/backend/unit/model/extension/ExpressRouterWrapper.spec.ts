@@ -95,7 +95,7 @@ describe('ExpressRouterWrapper', () => {
     // @ts-expect-error unnamed wildcard
     expect(() => api.get.rawMiddleware(['/old/*'], null, noop)).to.not.throw();
     // @ts-expect-error unnamed wildcard in the middle
-    expect(() => api.post.mediaJsonResponse(['/ok', '/old/*/x'], null, false, noop)).to.not.throw();
+    expect(() => api.post.mediaJsonResponse(['/ok/*mediaPath', '/old/*/x'], null, false, noop)).to.not.throw();
   });
 
   it('should log and skip paths that Express 5 can not parse', async () => {
@@ -161,27 +161,72 @@ describe('ExpressRouterWrapper', () => {
     // @ts-expect-error the callbacks before 4.0 took (params, body, user)
     expect(() => api.get.jsonResponse(['/positional-type'], null, (params: unknown, body: unknown) => body)).to.not.throw();
     // @ts-expect-error the media callbacks before 4.0 took (params, body, user, media, repository)
-    expect(() => api.post.mediaJsonResponse(['/positional-media-type'], UserRoles.User, false, (params: unknown, body: unknown) => body)).to.not.throw();
+    expect(() => api.post.mediaJsonResponse(['/positional-media-type/*mediaPath'], UserRoles.User, false, (params: unknown, body: unknown) => body)).to.not.throw();
   });
 
   it('should log and skip a positional callback', async () => {
     // a compiled extension of the old API: the types don't stop it
     const positional = ((params: unknown, body: unknown) => ({params, body})) as unknown as () => unknown;
     expect(() => api.get.jsonResponse(['/positional'], null, positional)).to.not.throw();
-    expect(() => api.post.mediaJsonResponse(['/positional-media'], UserRoles.User, false, positional)).to.not.throw();
+    expect(() => api.post.mediaJsonResponse(['/positional-media/*mediaPath'], UserRoles.User, false, positional)).to.not.throw();
 
     expect(errors).to.have.lengthOf(2);
     expect(errors[0]).to.contain('/test-ext/positional').and.to.contain('one object');
     expect(errors[1]).to.contain('/test-ext/positional-media').and.to.contain('one object');
     expect((await request('GET', '/test-ext/positional')).status).to.equal(404);
-    expect((await request('POST', '/test-ext/positional-media', {media: 'a.jpg'})).status).to.equal(404);
+    expect((await request('POST', '/test-ext/positional-media/a.jpg')).status).to.equal(404);
   });
 
   it('should log and skip a media route without a minRole', async () => {
-    expect(() => api.post.mediaJsonResponse(['/public-media'], null!, false, () => 'ok')).to.not.throw();
+    expect(() => api.post.mediaJsonResponse(['/public-media/*mediaPath'], null!, false, () => 'ok')).to.not.throw();
 
     expect(errors).to.have.lengthOf(1);
     expect(errors[0]).to.contain('/test-ext/public-media').and.to.contain('minRole');
-    expect((await request('POST', '/test-ext/public-media', {media: 'a.jpg'})).status).to.equal(404);
+    expect((await request('POST', '/test-ext/public-media/a.jpg')).status).to.equal(404);
+  });
+
+  it('should reject a media route without one *mediaPath at compile time', () => {
+    const noop = (): null => null;
+    // @ts-expect-error the media path was body.media before 4.0
+    expect(() => api.post.mediaJsonResponse(['/rate'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error a param, not a wildcard
+    expect(() => api.get.mediaJsonResponse(['/rate/:mediaPath'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error another name
+    expect(() => api.get.mediaJsonResponse(['/rate/*mediaPathX'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error optional
+    expect(() => api.get.mediaJsonResponse(['/rate{/*mediaPath}'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error a second wildcard
+    expect(() => api.get.mediaJsonResponse(['/hls/*mediaPath/*file'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error a wildcard before it
+    expect(() => api.get.mediaJsonResponse(['/*dir/x/*mediaPath'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error one of the paths
+    expect(() => api.get.mediaJsonResponse(['/ok/*mediaPath', '/rate'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error use has no media routes
+    expect(() => api.use.mediaJsonResponse(['/rate/*mediaPath'], UserRoles.User, false, noop)).to.not.throw();
+    // params around it are fine
+    expect(() => api.get.mediaJsonResponse(['/thumb/:size/*mediaPath', '/hls/*mediaPath/:file', '/opt/*mediaPath{/:file}'],
+      UserRoles.User, false, noop)).to.not.throw();
+    expect(errors).to.have.lengthOf(8);
+  });
+
+  it('should log and skip a media route without one *mediaPath', async () => {
+    // a compiled extension of the old API (body.media) or a path that is not a literal: the types don't stop it
+    const invalid: string[][] = [['/old-rate'], ['/param/:mediaPath'], ['/other/*mediaPathX'], ['/optional{/*mediaPath}'],
+      ['/two/*mediaPath/*file'], ['/mixed/*mediaPath', '/mixed-old']];
+    for (const paths of invalid) {
+      expect(() => api.post.mediaJsonResponse(paths, UserRoles.User, false, () => 'ok')).to.not.throw();
+    }
+    const use = api.use as unknown as ExpressRouterWrapper['get'];
+    expect(() => use.mediaJsonResponse(['/use/*mediaPath'], UserRoles.User, false, () => 'ok')).to.not.throw();
+
+    expect(errors).to.have.lengthOf(7);
+    for (let i = 0; i < invalid.length; ++i) {
+      expect(errors[i]).to.contain(invalid[i].at(-1)).and.to.contain('*mediaPath').and.to.contain('body.media');
+    }
+    expect(errors[6]).to.contain('/test-ext/use/*mediaPath').and.to.contain('not use');
+    for (const p of ['/old-rate', '/param/a.jpg', '/other/a.jpg', '/optional/a.jpg', '/two/a.jpg/b', '/mixed/a.jpg', '/mixed-old']) {
+      expect((await request('POST', '/test-ext' + p, {media: 'a.jpg'})).status, p).to.equal(404);
+    }
+    expect((await request('GET', '/test-ext/use/a.jpg')).status).to.equal(404);
   });
 });

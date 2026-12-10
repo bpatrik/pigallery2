@@ -435,14 +435,27 @@ extension.RESTApi.get.jsonResponse(['/stats'], UserRoles.User, async ({params, q
   return {photos: dir.media.length};
 });
 
-// a media route: body.media is the media path, checked like UI actions
-extension.RESTApi.post.mediaJsonResponse(['/rate'], UserRoles.User, false, async ({media, body, repository}) => {
+// a media route: *mediaPath is the media path, checked like UI actions
+// POST /pgapi/extension/<extensionId>/rate/2024/trip/photo.jpg
+extension.RESTApi.post.mediaJsonResponse(['/rate/*mediaPath'], UserRoles.User, false, async ({media, body, repository}) => {
   media.metadata.rating = 5;
   await repository.save(media);
+});
+
+// also on GET, so a link or an <img> can point at a media
+// GET /pgapi/extension/<extensionId>/hls/2024/trip/video.mp4/index.m3u8
+extension.RESTApi.get.mediaJsonResponse(['/hls/*mediaPath/:file'], UserRoles.LimitedGuest, false, ({media, params}) => {
+  return {video: media.name, file: params.file};
 });
 ```
 
 - `minRole` is required. `null` makes a `jsonResponse` route public (no login, no user, no session).
+- A media route (`mediaJsonResponse`) needs one `*mediaPath` wildcard in every path: the media path, relative to the media folder,
+  encoded like the app's own media urls (every segment with `encodeURIComponent`). The callback only runs if the user may see the media
+  (404 otherwise, also for a missing media) and gets it as `media`; its return value is sent back (`'ok'` if it returns nothing).
+  Other params may come before or after it (`/thumb/:size/*mediaPath`, `/hls/*mediaPath/:file`), but no other wildcard.
+  Each of them is one path segment: `.`, `..` and values with `/`, `\` or a NUL get a 404. Still, never use a param as a file path
+  without your own check. Media routes don't work on `use`. Before 4.0, the media path was `body.media`: such a route is logged and skipped.
 - `rawMiddleware(paths, minRole, (req, res, next) => ...)` gives you a plain Express middleware, e.g. to send a file. DANGEROUS: only the role is checked.
 - Paths use the Express 5 syntax: `:name` for a parameter, `*name` for a wildcard, `{...}` for an optional part.
   The TypeScript types reject the Express 4 syntax (`:id?`, regex parameters).
