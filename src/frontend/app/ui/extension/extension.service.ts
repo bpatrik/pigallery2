@@ -1,5 +1,5 @@
-import {Injectable, computed, effect, inject, signal, untracked} from '@angular/core';
-import {UIActionDTO, UIClientModuleDTO, UIExtensionDTO} from '../../../../common/entities/extension/IClientUIConfig';
+import {Injectable, Signal, computed, effect, inject, signal, untracked} from '@angular/core';
+import {UIActionDTO, UIActionPlacement, UIClientModuleDTO, UIExtensionDTO} from '../../../../common/entities/extension/IClientUIConfig';
 import {getInjectedUIExtensionConfigs, getInjectedUser} from '../../model/server-inject';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NetworkService} from '../../model/network/network.service';
@@ -35,10 +35,11 @@ export class ExtensionService {
   private requestId = 0;
 
   /** The actions on media tiles, in the order of the extensions and their actions. */
-  public readonly mediaTileActions = computed((): ClientExtensionAction[] =>
-    this.configs().flatMap(c => c.actions
-      .filter(a => a.target === 'media' && a.placements.includes('mediaTile'))
-      .map(a => ({...a, extensionId: c.extensionId}))));
+  public readonly mediaTileActions = this.mediaActionsAt('mediaTile');
+  /** The actions in the lightbox's top bar (its ☰ menu on small screens). */
+  public readonly lightboxActions = this.mediaActionsAt('lightbox');
+  /** The actions in the lightbox's info panel. */
+  public readonly infoPanelActions = this.mediaActionsAt('infoPanel');
 
   /** The client modules the user may load, in the order of the extensions. */
   public readonly modules = computed((): ClientExtensionModule[] =>
@@ -54,6 +55,16 @@ export class ExtensionService {
       this.loadedFor = role;
       untracked(() => this.reload().catch(console.error));
     });
+  }
+
+  /**
+   * The media actions of the placement, in the order of the extensions and their actions.
+   */
+  private mediaActionsAt(placement: UIActionPlacement): Signal<ClientExtensionAction[]> {
+    return computed((): ClientExtensionAction[] =>
+      this.configs().flatMap(c => c.actions
+        .filter(a => a.target === 'media' && a.placements[placement] !== undefined)
+        .map(a => ({...a, extensionId: c.extensionId}))));
   }
 
   public async reload(): Promise<void> {

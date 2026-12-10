@@ -104,9 +104,10 @@ export class LightboxService implements OnDestroy {
     this.updateQuery(QueryParams.gallery.lightbox.slideshowSpeed, Config.Gallery.Lightbox.slideshowSpeed, speed);
   }
 
-  setPlayback(value: boolean): void {
+  /** Resolves once the url has it. */
+  setPlayback(value: boolean): Promise<void> {
     this.playbackSignal.set(value);
-    this.updateQuery(QueryParams.gallery.lightbox.playback, false, value);
+    return this.updateQuery(QueryParams.gallery.lightbox.playback, false, value);
   }
 
   setFacesAlwaysOn(value: boolean): void {
@@ -133,13 +134,13 @@ export class LightboxService implements OnDestroy {
     this.subscription?.unsubscribe();
   }
 
-  private updateQuery(key: string, defValue: boolean | number | string, newValue: boolean | number | string | null): void {
+  private updateQuery(key: string, defValue: boolean | number | string, newValue: boolean | number | string | null): Promise<void> {
     // for strings: also treat empty string as null
     if (defValue === newValue || (typeof newValue === 'string' && newValue.trim() === '')) {
       newValue = null;
     }
     // Merge this param into the current URL
-    this.router.navigate([], {
+    return this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         [key]: newValue
@@ -147,7 +148,7 @@ export class LightboxService implements OnDestroy {
       queryParamsHandling: 'merge', // keep existing params
       replaceUrl: true, // optional: avoid pushing to the history stack
       state: this.queryService.keepLightboxState(),
-    }).catch(console.error);
+    }).then(() => undefined, console.error);
   }
 
   private parseTitles(param: string | string[]): LightBoxTitleTexts[] {

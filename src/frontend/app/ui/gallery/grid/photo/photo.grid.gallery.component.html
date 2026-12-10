@@ -37,25 +37,23 @@
   <!-- the actions of extensions -->
   @if (extensionActions().length > 0) {
     <div class="media-buttons">
-      @for (row of extensionActions(); track row.action.extensionId + '/' + row.action.id) {
+      @for (row of extensionActions(); track row.key) {
         @if (row.clickable) {
           <button type="button"
             class="media-button"
-            [class.always-visible]="row.action.alwaysVisible"
+            [class.always-visible]="row.pinned"
             [title]="row.action.label"
             [attr.aria-label]="row.action.label"
             (click)="onExtensionActionClick(row.action, $event)">
-            <svg xmlns="http://www.w3.org/2000/svg" class="media-button-icon" fill="currentcolor" aria-hidden="true"
-              [attr.viewBox]="row.viewBox" [innerHtml]="row.action.svgIcon.items | safeHtml"></svg>
+            <app-extension-action-icon class="media-button-icon" [svgIcon]="row.action.svgIcon" />
           </button>
         } @else {
           <!-- an indicator: not clickable -->
           <span class="media-button no-click" role="img"
-            [class.always-visible]="row.action.alwaysVisible"
+            [class.always-visible]="row.pinned"
             [title]="row.action.label"
             [attr.aria-label]="row.action.label">
-            <svg xmlns="http://www.w3.org/2000/svg" class="media-button-icon" fill="currentcolor" aria-hidden="true"
-              [attr.viewBox]="row.viewBox" [innerHtml]="row.action.svgIcon.items | safeHtml"></svg>
+            <app-extension-action-icon class="media-button-icon" [svgIcon]="row.action.svgIcon" />
           </span>
         }
       }

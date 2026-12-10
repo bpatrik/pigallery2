@@ -16,40 +16,81 @@
   <div [class.dim-controls]="controllersDimmed()"
     class="controls controls-top">
     <div class="controls-background rounded-start-bottom">
-      <div role="button" tabindex="-1" class="highlight control-button" (click)="toggleInfoPanel.emit()"
-        title="info key: i" i18n-title>
+      <!-- the actions of extensions; per screen size in the top bar or in the menu (placements.lightbox) -->
+      @for (row of topBarExtensionActions(); track row.key) {
+        @if (row.clickable) {
+          <button type="button" class="highlight control-button top-button extension-action" (mousedown)="$event.preventDefault()"
+            [class]="row.topBarClass"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label"
+            (click)="extensionAction.emit(row.action)">
+            <app-extension-action-icon [svgIcon]="row.action.svgIcon" />
+          </button>
+        } @else {
+          <!-- an indicator: not clickable -->
+          <span class="control-button extension-action no-click" role="img"
+            [class]="row.topBarClass"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label">
+            <app-extension-action-icon [svgIcon]="row.action.svgIcon" />
+          </span>
+        }
+      }
+
+      <!-- real buttons, for the keyboard (Tab) and screen readers; a mouse click doesn't focus them, so Space still plays a video -->
+      <button type="button" class="highlight control-button top-button" (click)="toggleInfoPanel.emit()" (mousedown)="$event.preventDefault()"
+        title="info key: i" i18n-title aria-label="Info" i18n-aria-label>
         <ng-icon name="ionInformationOutline" />
-      </div>
+      </button>
 
       @if (fullScreenService.fullScreenEnabled()) {
-        <div role="button" tabindex="-1"
-          class="highlight control-button"
+        <button type="button"
+          class="highlight control-button top-button" (mousedown)="$event.preventDefault()"
           (click)="toggleFullScreen.emit()"
-          title="toggle fullscreen, key: f" i18n-title>
+          title="toggle fullscreen, key: f" i18n-title aria-label="Exit full screen" i18n-aria-label>
           <ng-icon size="0.85em"
           name="ionContractOutline" />
-        </div>
+        </button>
       }
 
       @if (!fullScreenService.fullScreenEnabled()) {
-        <div role="button" tabindex="-1"
-          class="highlight control-button"
+        <button type="button"
+          class="highlight control-button top-button" (mousedown)="$event.preventDefault()"
           (click)="toggleFullScreen.emit()"
-          title="toggle fullscreen, key: f" i18n-title>
+          title="toggle fullscreen, key: f" i18n-title aria-label="Full screen" i18n-aria-label>
           <ng-icon size="0.85em"
           name="ionExpandOutline" />
-        </div>
+        </button>
       }
 
-      <div class="btn-group" dropdown [insideClick]="true">
+      <div class="btn-group" dropdown [insideClick]="true" #menu="bs-dropdown">
         <button id="button-basic" dropdownToggle type="button"
           class="border-0 highlight control-button"
           data-bs-auto-close="outside"
-          aria-controls="dropdown-basic">
+          aria-controls="dropdown-basic" aria-label="More options" i18n-aria-label>
           <ng-icon size="1.2em" name="ionMenuOutline" />
         </button>
         <ul id="dropdown-basic" *dropdownMenu class="dropdown-menu dropdown-menu-right"
           role="menu" aria-labelledby="button-basic">
+          @for (row of menuExtensionActions(); track row.key) {
+            <li role="menuitem" [class]="row.menuClass">
+              @if (row.clickable) {
+                <button type="button" class="dropdown-item extension-action-item"
+                  (click)="menu.hide(); extensionAction.emit(row.action)">
+                  <app-extension-action-icon class="me-2" [svgIcon]="row.action.svgIcon" />
+                  <span>{{ row.action.label }}</span>
+                </button>
+              } @else {
+                <div class="dropdown-item extension-action-item no-click">
+                  <app-extension-action-icon class="me-2" [svgIcon]="row.action.svgIcon" />
+                  <span>{{ row.action.label }}</span>
+                </div>
+              }
+            </li>
+          }
+          @if (menuExtensionDividerClass() !== null) {
+            <li [class]="menuExtensionDividerClass()" role="separator"><hr class="dropdown-divider"></li>
+          }
           @if (canDownload()) {
             <li role="menuitem">
               @if (activePhoto(); as activePhoto) {
@@ -148,11 +189,11 @@
                 </ul>
               </div>
 
-              <div role="button" tabindex="-1" class="highlight control-button"
+              <button type="button" class="highlight control-button top-button" (mousedown)="$event.preventDefault()"
                 (click)="closeLightbox()"
-                title="close, key: Escape" i18n-title>
+                title="close, key: Escape" i18n-title aria-label="Close" i18n-aria-label>
                 <ng-icon size="1.2em" name="ionCloseOutline" />
-              </div>
+              </button>
             </div>
           </div>
 

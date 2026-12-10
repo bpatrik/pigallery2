@@ -2,6 +2,9 @@ import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {signal} from '@angular/core';
 import {NgIconsModule} from '@ng-icons/core';
 import {ionCalendarOutline, ionImageOutline, ionVideocamOutline} from '@ng-icons/ionicons';
+import {ExtensionService} from '../../../extension/extension.service';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
+import {UserRoles} from '../../../../../../common/entities/UserDTO';
 
 import {InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.component';
 import {QueryService} from '../../../../model/query.service';
@@ -35,7 +38,15 @@ class MockMapService {
   readonly ShortAttributions = '';
 }
 
+// the actions of extensions: none unless a test sets them
+class MockExtensionService {
+  readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
+  readonly lightboxActions = signal<ClientExtensionAction[]>([]);
+  readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
+}
+
 class MockAuthenticationService {
+  readonly user = signal<{ role: UserRoles } | null>({role: UserRoles.Admin});
   canSearch() {
     return false;
   }
@@ -82,6 +93,7 @@ describe('InfoPanelLightboxComponent - Live Photo', () => {
         {provide: QueryService, useClass: MockQueryService},
         {provide: MapService, useClass: MockMapService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
         {provide: ThemeService, useClass: MockThemeService},
         {provide: ContentLoaderService, useClass: MockContentLoaderService},
       ],
@@ -182,7 +194,8 @@ describe('InfoPanelLightboxComponent - non-ASCII metadata', () => {
         provideRouter([]),
         {provide: QueryService, useValue: {params: signal({}), getParams: (): Record<string, string> => ({})}},
         {provide: MapService, useClass: MockMapService},
-        {provide: AuthenticationService, useValue: {canSearch: (): boolean => true}},
+        {provide: AuthenticationService, useValue: {canSearch: (): boolean => true, user: signal({role: UserRoles.Admin})}},
+        {provide: ExtensionService, useClass: MockExtensionService},
         {provide: ThemeService, useClass: MockThemeService},
         {provide: ContentLoaderService, useClass: MockContentLoaderService},
       ],
@@ -230,5 +243,76 @@ describe('InfoPanelLightboxComponent - non-ASCII metadata', () => {
     expect(text(el.querySelector('[title="Click GPS coordinates to search for nearby media"]'))).toMatch(/^35\.\d+, 139\.\d+$/);
     const marker = fixture.componentInstance.markerLayer();
     expect(marker.map(m => m.getLatLng())).toEqual([expect.objectContaining({lat: 35.6586, lng: 139.7454})]);
+  });
+});
+
+describe('InfoPanelLightboxComponent - actions of extensions', () => {
+  let fixture: ComponentFixture<InfoPanelLightboxComponent>;
+  let extensions: MockExtensionService;
+  let auth: MockAuthenticationService;
+
+  const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
+    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
+    target: 'media', placements: {infoPanel: {}}, action: {after: 'none'}, ...extra
+  });
+  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.extension-actions .extension-action'));
+  const setMedia = (media: MediaDTO): void => {
+    fixture.componentRef.setInput('media', media);
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [InfoPanelLightboxComponent, NgIconsModule.withIcons({ionImageOutline, ionVideocamOutline, ionCalendarOutline})],
+      providers: [
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: MapService, useClass: MockMapService},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ThemeService, useClass: MockThemeService},
+        {provide: ContentLoaderService, useClass: MockContentLoaderService},
+      ],
+    }).compileComponents();
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    auth = TestBed.inject(AuthenticationService) as unknown as MockAuthenticationService;
+    extensions.infoPanelActions.set([
+      action('everywhere'),
+      action('rated', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
+      action('for-admins', {when: {minRole: UserRoles.Admin}}),
+      action('indicator', {action: undefined})
+    ]);
+    fixture = TestBed.createComponent(InfoPanelLightboxComponent);
+    setMedia(makePhoto());
+  });
+
+  it('should show the matching ones as buttons with their labels', () => {
+    expect(rows().map(r => [r.tagName, r.textContent!.trim()])).toEqual([
+      ['BUTTON', 'Label of everywhere'],
+      ['BUTTON', 'Label of for-admins'],
+      // an indicator is not clickable
+      ['SPAN', 'Label of indicator']
+    ]);
+  });
+
+  it('should check `when` again for another media and role', () => {
+    setMedia(makePhoto({name: 'rated.jpg', metadata: {size: {width: 1, height: 1}, creationDate: 0, fileSize: 1, rating: 5}}));
+    expect(rows().map(r => r.textContent!.trim())).toContain('Label of rated');
+
+    auth.user.set({role: UserRoles.User});
+    fixture.detectChanges();
+    expect(rows().map(r => r.textContent!.trim())).not.toContain('Label of for-admins');
+  });
+
+  it('should send the clicked action', () => {
+    const clicked = vi.fn();
+    fixture.componentInstance.extensionAction.subscribe(clicked);
+    rows()[0].click();
+    expect(clicked).toHaveBeenCalledWith(extensions.infoPanelActions()[0]);
+  });
+
+  it('should show nothing without actions', () => {
+    extensions.infoPanelActions.set([]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.extension-actions')).toBeNull();
   });
 });

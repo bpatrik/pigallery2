@@ -79,6 +79,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
   // the folders that were invalidated
   const invalidated: string[] = [];
   const extErrors: string[] = [];
+  const extWarnings: string[] = [];
 
   const createGallery = (folder: string): void => {
     fs.mkdirSync(path.join(folder, HIDDEN_DIR), {recursive: true});
@@ -93,7 +94,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
   const icon = {viewBox: '0 0 10 10', items: '<path d="M0 0h10v10z"/>'};
   const action = (id: string, extra: Partial<UIAction> = {}): UIAction => ({
-    id, label: id, svgIcon: icon, target: 'media', placements: ['mediaTile'], ...extra
+    id, label: id, svgIcon: icon, target: 'media', placements: {mediaTile: {}}, ...extra
   });
   const registerActions = (): void => {
     // a '</script>' in a label must not end the script tag of index.html
@@ -113,6 +114,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       action: {invalidateDirectory: false, handler: ({media, session}) => actionCalls.push(session.user.name + ': ' + media.name)}
     }));
     ext.ui.addAction(action('for-admins', {
+      // a later version's placement is dropped, the others stay
+      placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {}} as UIAction['placements'],
       when: {minRole: UserRoles.Admin},
       action: {handler: ({media}) => actionCalls.push(media.name)}
     }));
@@ -227,6 +230,9 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     }).createExtensionObject('route-test', 'route-test', {});
     ext.Logger.error = (...args: unknown[]) => {
       extErrors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+    };
+    ext.Logger.warn = (...args: unknown[]) => {
+      extWarnings.push(args.map(a => String(a)).join(' '));
     };
     registerRoutes();
     // counts the invalidated folders
@@ -570,10 +576,19 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     it('should send only the fields the browser needs', async () => {
       const tag = (await uiConfig(agents[admin.name])).find(c => c.extensionId === 'route-test')!.actions[0];
       expect(tag).to.deep.equal({
-        id: 'tag', label: 'Tag </script><b>', svgIcon: icon, target: 'media', placements: ['mediaTile'],
+        id: 'tag', label: 'Tag </script><b>', svgIcon: icon, target: 'media', placements: {mediaTile: {}},
         when: {minRole: UserRoles.User},
         action: {after: 'none', form: {customFields: [{id: 'note', label: 'Note', type: 'string'}]}}
       } as UIActionDTO);
+    });
+
+    it('should send the lightbox and info panel placements, and drop the unknown ones with a warning', async () => {
+      const forAdmins = (await uiConfig(agents[admin.name])).find(c => c.extensionId === 'route-test')!.actions.find(a => a.id === 'for-admins')!;
+      expect(forAdmins.placements).to.deep.equal({mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, infoPanel: {}});
+      expect(extWarnings.filter(w => w.includes('for-admins'))).to.deep.equal(
+        ['Action for-admins: skipping the placements this version doesn\'t know: folder']);
+      // one route for every placement
+      expect((await runAction(admin, 'for-admins', ['visible.jpg'])).status).to.equal(200);
     });
 
     it('should inject the actions of the role into index.html, with every < escaped', async () => {
@@ -594,9 +609,15 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         [action('no-label', {label: ' '}), 'label'],
         [action('no-icon', {svgIcon: {} as UIAction['svgIcon']}), 'svgIcon'],
         [action('bad-target', {target: 'directory' as 'media'}), 'target'],
-        [action('no-placements', {placements: []}), 'placements'],
-        [action('bad-placement', {placements: ['lightbox' as 'mediaTile']}), 'placements'],
-        [action('bad-visible', {alwaysVisible: 'yes' as unknown as boolean}), 'alwaysVisible'],
+        [action('no-placements', {placements: {}}), 'placements'],
+        [action('bad-placement', {placements: {folder: {}} as UIAction['placements']}), 'placements'],
+        // the list of earlier versions
+        [action('old-placements', {placements: ['mediaTile'] as unknown as UIAction['placements']}), 'placements must be an object'],
+        [action('bad-tile', {placements: {mediaTile: true as unknown as object}}), 'placements.mediaTile must be an object'],
+        [action('bad-show', {placements: {mediaTile: {show: 'never' as 'always'}}}), 'placements.mediaTile.show'],
+        [action('bad-small-screen', {placements: {lightbox: {smallScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.smallScreen'],
+        [action('bad-big-screen', {placements: {lightbox: {bigScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.bigScreen'],
+        [action('old-visible', {alwaysVisible: true} as Partial<UIAction>), 'alwaysVisible was replaced'],
         [action('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
         [action('bad-media', {when: {media: 'image' as 'photo'}}), 'when.media'],
         [action('bad-filter', {when: {metadata: [{field: 'rating', comparator: '>', value: 4} as never]}}), 'when.metadata'],

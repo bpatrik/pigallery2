@@ -575,10 +575,11 @@ export interface IExtensionObject<C = void> {
 
 export interface IUIExtension<_C> {
   /**
-   * Adds a button to the UI, e.g. on the media tiles of the grid.
+   * Adds a button to the UI: on the media tiles of the grid, in the lightbox's top bar, in its info panel, see `UIActionPlacements`.
    * With `action.handler`, a click (after the form popup, if it has `action.form`) runs the handler on the server,
-   * on a route that the app generates. Without `action`, the button is only an indicator (not clickable).
-   * An invalid action is logged and skipped.
+   * on a route that the app generates (one for all placements). Without `action`, the button is only an indicator (not clickable).
+   * `when` only hides the button: the server checks the role and that the user may see the media, the handler the rest.
+   * An invalid action is logged and skipped; an unknown placement is logged and dropped.
    */
   addAction<D = UIFormData>(action: UIAction<D>): void;
 
@@ -695,7 +696,7 @@ export interface MediaActionArgs<D = UIFormData> {
  *   label: 'Add to favorites',
  *   svgIcon: {viewBox: '0 0 512 512', items: '<path d="…"/>'},
  *   target: 'media',
- *   placements: ['mediaTile'],
+ *   placements: {mediaTile: {}, lightbox: {}}, // on the tiles on hover, and in the lightbox's top bar (its menu on a phone)
  *   when: {media: 'photo', metadata: [{field: 'keywords', comparator: '!contains', value: 'favorite'}]},
  *   action: {
  *     after: 'reloadContent',

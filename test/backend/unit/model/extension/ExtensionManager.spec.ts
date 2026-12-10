@@ -491,7 +491,7 @@ module.exports.init = async (ext) => {
   if (opts.messengerTwice) {
     ext.messengers.addMessenger('${MESSENGER}', [], {sendMedia: async () => {}});
   }
-  ext.ui.addAction({id: 'act', label: 'Act', svgIcon: {items: '<path/>'}, target: 'media', placements: ['mediaTile'],
+  ext.ui.addAction({id: 'act', label: 'Act', svgIcon: {items: '<path/>'}, target: 'media', placements: {mediaTile: {}},
     action: {handler: () => {}}});
   if (opts.failInit) {
     throw new Error('init failed');

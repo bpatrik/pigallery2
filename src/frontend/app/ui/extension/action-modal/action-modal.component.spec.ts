@@ -43,7 +43,7 @@ describe('ActionModalComponent', () => {
   } as unknown as MediaDTO;
 
   const action = (id: string, form: UIFormDTO, after: 'none' | 'reloadContent' = 'none'): ClientExtensionAction => ({
-    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: ''}, target: 'media', placements: ['mediaTile'],
+    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: ''}, target: 'media', placements: {mediaTile: {}},
     action: {form, after}
   });
   const noteForm: UIFormDTO = {customFields: [{id: 'note', label: 'Note', type: 'string', keepValue: true}]};
@@ -107,6 +107,22 @@ describe('ActionModalComponent', () => {
       data: {fields: {caption: 'At the sea'}, customFields: {note: 'hello'}}
     });
     expect(notification.success).toHaveBeenCalled();
+    expect(el().querySelector('.modal')).toBeNull();
+  });
+
+  it('should close on Escape and keep the key from the page under it (e.g. the lightbox)', async () => {
+    const closed = new KeyboardEvent('keydown', {key: 'Escape', cancelable: true});
+    document.dispatchEvent(closed);
+    // nothing open: the key is the page's
+    expect(closed.defaultPrevented).toBe(false);
+
+    await open(action('edit', noteForm));
+    const escape = new KeyboardEvent('keydown', {key: 'Escape', cancelable: true});
+    document.dispatchEvent(escape);
+    fixture.detectChanges();
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(service.modal()).toBeNull();
     expect(el().querySelector('.modal')).toBeNull();
   });
 
@@ -263,7 +279,7 @@ describe('ActionModalComponent', () => {
 
   describe('element popup', () => {
     const elementAction: ClientExtensionAction = {
-      extensionId: 'ext', id: 'tags', label: 'Edit tags', svgIcon: {items: ''}, target: 'media', placements: ['mediaTile'],
+      extensionId: 'ext', id: 'tags', label: 'Edit tags', svgIcon: {items: ''}, target: 'media', placements: {mediaTile: {}},
       action: {element: 'client/tags.js', after: 'none'}
     };
     const popup = (): { context: ExtensionClientContext, ui: TagsEnvironment } => ModalTestPopup.last!;
