@@ -61,6 +61,24 @@ describe('ProjectPath', () => {
     });
   });
 
+  describe('resolveInside', () => {
+    // e.g. the cache folder of an extension, with a file name from a request
+    const root = path.resolve(__dirname, 'cache');
+
+    it('should resolve paths inside the root', () => {
+      expect(ProjectPath.resolveInside(root, '')).to.equal(root);
+      expect(ProjectPath.resolveInside(root + path.sep, 'seg 1.ts')).to.equal(path.join(root, 'seg 1.ts'));
+      expect(ProjectPath.resolveInside(root, '/a/b.ts')).to.equal(path.join(root, 'a', 'b.ts'));
+      expect(ProjectPath.resolveInside(root, 'a/../árvíz.ts')).to.equal(path.join(root, 'árvíz.ts'));
+    });
+
+    it('should reject paths outside the root', () => {
+      for (const p of ['..', '../x.ts', 'a/../../x.ts', '../' + path.basename(root) + 'x/a.ts']) {
+        expect(ProjectPath.resolveInside(root, p), p).to.be.null;
+      }
+    });
+  });
+
   describe('DiskManager.scanDirectory', () => {
     it('should refuse to scan outside the image folder', async () => {
       for (const p of ['..', path.join('..', 'other')]) {

@@ -14,6 +14,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 
 ## Main new features
 - Extensions can bring their own popup for their buttons: a small class in plain JavaScript or TypeScript (no Angular needed) with its own HTML and CSS gets the photo and sends its data to the extension. It can call the extension's own routes (e.g. for suggestions), show messages, open pages of the app and follow the app's language. Extensions can also run their own code when the app starts; admins get a notification when it fails. Its CSS, images and libraries can come along too. Only the files and folders an extension declares are served, and only to logged-in users [#1273](https://github.com/bpatrik/pigallery2/issues/1273) [3.9.4-edge]
+- Extensions can stream files for a photo or video, e.g. a converted video, video segments or a generated image, at a url that a link, an image or a video player can use. Users only reach the files of the media they may see [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.5-edge]
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135) [3.8.1-edge]
 
 ## Under the hood

@@ -1,14 +1,17 @@
 import * as express from 'express';
+import * as path from 'node:path';
 import {NextFunction, Request, Response} from 'express';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {AuthenticationMWs} from '../../middlewares/user/AuthenticationMWs';
 import {RenderingMWs} from '../../middlewares/RenderingMWs';
 import {
+  ExtensionMediaRawRequest,
   ExtensionMediaRequest,
   ExtensionMediaRoutePaths,
   ExtensionPublicRequest,
   ExtensionRequest,
   ExtensionRoutePaths,
+  ExtensionSession,
   IExtensionRESTApi,
   IExtensionRESTRoute,
   MediaActionArgs
@@ -25,6 +28,7 @@ import {MediaEntity} from '../database/enitites/MediaEntity';
 import {ExtensionError} from '../../../common/entities/extension/ExtensionError';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {Message} from '../../../common/entities/Message';
+import {ProjectPath} from '../../ProjectPath';
 
 // the wildcard param of the media path in the media routes (see ExtensionMediaRoutePath)
 const MEDIA_PATH_PARAM = 'mediaPath';
@@ -76,9 +80,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       async (req: Request, res: Response, next: NextFunction) => {
         try {
           const request = this.request(req, true);
-          // the segments of the wildcard, decoded and joined with '/'. A path outside the media folder, a missing and
-          // a hidden media are the same 404 (ExtensionError), so paths can't be probed
-          const media = await new ExtensionGallery().getMedia(request.session, RequestParams.getRequired(req, MEDIA_PATH_PARAM));
+          const media = await ExpressRouteWrapper.loadMedia(req, request.session);
           const repository = new ExtensionMediaRepository(RequestSession.getContext(req), true);
           let result: unknown;
           try {
@@ -94,6 +96,39 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
         }
       },
       RenderingMWs.renderResult
+    );
+  }
+
+  public mediaRawResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionMediaRawRequest) => void | Promise<void>): string {
+    if (!this.isObjectCallback(paths, cb) || !this.isMediaRoute(paths, minRole)) {
+      return this.apiPath(paths);
+    }
+    return this.register(paths,
+      ...this.getAuthMWs(minRole),
+      ExpressRouteWrapper.checkSegmentParams,
+      async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          const request = this.request(req, true);
+          const media = await ExpressRouteWrapper.loadMedia(req, request.session);
+          // from the DB, still checked: the file path must not leave the media folder
+          const fullPath = ProjectPath.resolveInImageFolder(path.join(media.directory.path, media.directory.name, media.name));
+          if (!fullPath) {
+            throw new ExtensionError(404, 'Media not found');
+          }
+          // res.sendFile keeps it (it would set a public one), and the callback may set its own
+          res.setHeader('Cache-Control', RenderingMWs.CACHE_CONTROL.revalidate);
+          await cb({...request, media, fullPath, req, res});
+        } catch (e) {
+          if (res.headersSent) {
+            // too late for an error response: cut the connection, so the client doesn't take a partial file as complete
+            this.extLogger.error(`Error in ${this.func} ${this.apiPath(paths)} after the response started:`, e);
+            res.destroy();
+            return;
+          }
+          res.removeHeader('Cache-Control');
+          this.handleError(e, paths, res, next);
+        }
+      }
     );
   }
 
@@ -187,6 +222,14 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
   }
 
   /**
+   * The media of the `*mediaPath` wildcard: its segments, decoded and joined with '/'. A path outside the media folder,
+   * a missing and a hidden media are the same 404 (ExtensionError), so paths can't be probed.
+   */
+  private static loadMedia(req: Request, session: ExtensionSession): Promise<MediaEntity> {
+    return new ExtensionGallery().getMedia(session, RequestParams.getRequired(req, MEDIA_PATH_PARAM));
+  }
+
+  /**
    * The params besides the media path are single path segments: Express decodes them, so `..%2F` would reach the callback as `../`.
    * Answered like a missing media.
    */
@@ -195,7 +238,7 @@ export class ExpressRouteWrapper implements IExtensionRESTRoute {
       if (name === MEDIA_PATH_PARAM || value === undefined) { // an optional param that is not in the url
         continue;
       }
-      if (typeof value !== 'string' || value === '' || value === '.' || value === '..' || /[/\\\0]/.test(value)) {
+      if (!Utils.isPlainPathSegment(value)) {
         res.sendStatus(404);
         return;
       }

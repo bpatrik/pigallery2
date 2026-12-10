@@ -154,6 +154,29 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       media.metadata.faces = [{name: fields.person, box: {left: 1, top: 1, width: 1, height: 1}}];
       await repository.save(media);
     });
+    ext.RESTApi.get.mediaRawResponse(['/raw/*mediaPath'], UserRoles.LimitedGuest, ({media, fullPath, res}) => {
+      calls.push(media.name);
+      res.sendFile(fullPath);
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-cached/*mediaPath'], UserRoles.LimitedGuest, ({fullPath, res}) => {
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      res.sendFile(fullPath);
+    });
+    // e.g. HLS: a playlist or segment generated for the media
+    ext.RESTApi.get.mediaRawResponse(['/hls-raw/*mediaPath/:file'], UserRoles.LimitedGuest, async ({media, params, query, res}) => {
+      calls.push(media.name + ' ' + params['file']);
+      res.type('text/plain').send(media.name + ' ' + params['file'] + ' ' + JSON.stringify(query));
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-error/*mediaPath'], UserRoles.LimitedGuest, async () => {
+      throw new ExtensionError(422, 'Not converted yet');
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-crash/*mediaPath'], UserRoles.LimitedGuest, () => {
+      throw new Error('boom internals');
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-crash-late/*mediaPath'], UserRoles.LimitedGuest, async ({res}) => {
+      res.type('text/plain').write('partial');
+      throw new Error('boom while streaming');
+    });
     ext.RESTApi.get.jsonResponse(['/session'], UserRoles.LimitedGuest, ({session, user, query}) =>
       ({name: session.user.name, role: session.user.role, projectionKey: session.projectionKey, userName: user.name, query}));
     ext.RESTApi.post.jsonResponse(['/list'], UserRoles.LimitedGuest, async ({session, body}) =>
@@ -376,6 +399,93 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(JSON.stringify(res.body)).to.not.contain('boom internals');
       expect(extErrors).to.have.lengthOf(1);
       expect(extErrors[0]).to.contain('/extension/route-test/media-crash').and.to.contain('boom internals');
+    });
+  });
+
+  describe('raw media route', () => {
+    const file = (name: string): Buffer => fs.readFileSync(path.join(ProjectPath.ImageFolder, name));
+    const getBinary = (user: TestUser, p: string, headers: Record<string, string> = {}) => {
+      const r = agents[user.name].get(url(p)).buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+      Object.entries(headers).forEach(([k, v]) => r.set(k, v));
+      return r;
+    };
+
+    it('should stream the media file, revalidated with its ETag', async () => {
+      const res = await getBinary(admin, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'));
+      expect(res.status).to.equal(200);
+      expect(res.headers['content-type']).to.equal('image/jpeg');
+      expect(res.headers['cache-control']).to.equal('private, no-cache');
+      expect((res.body as Buffer).equals(file(SHARED_DIR + '/shared.jpg'))).to.be.true;
+      expect(calls).to.deep.equal(['shared.jpg']);
+
+      const again = await getBinary(admin, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'), {'If-None-Match': res.headers['etag']});
+      expect(again.status).to.equal(304);
+      const since = await getBinary(admin, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'), {'If-Modified-Since': res.headers['last-modified']});
+      expect(since.status).to.equal(304);
+    });
+
+    it('should answer a range request', async () => {
+      const res = await getBinary(admin, '/raw/' + mediaUrl(ACCENTED), {Range: 'bytes=0-9'});
+      expect(res.status).to.equal(206);
+      expect(res.headers['content-range']).to.match(/^bytes 0-9\//);
+      expect((res.body as Buffer).equals(file(ACCENTED).subarray(0, 10))).to.be.true;
+    });
+
+    it('should keep the Cache-Control that the callback sets', async () => {
+      const res = await getBinary(admin, '/raw-cached/visible.jpg');
+      expect(res.status).to.equal(200);
+      expect(res.headers['cache-control']).to.equal('private, max-age=60');
+    });
+
+    it('should send what the callback generates, with the params and query', async () => {
+      const res = await getRaw(admin, '/hls-raw/' + mediaUrl(SHARED_DIR + '/shared.jpg') + '/seg%201.ts?q=%C3%A9');
+      expect(res.status).to.equal(200);
+      expect(res.text).to.equal('shared.jpg seg 1.ts {"q":"é"}');
+      expect((await getRaw(admin, '/hls-raw/visible.jpg/..%2Fsecret.jpg')).status).to.equal(404);
+      expect(calls).to.deep.equal(['shared.jpg seg 1.ts']);
+    });
+
+    it('should only reach the media the user may see, and nothing outside the media folder', async () => {
+      expect((await getRaw(restricted, '/raw/secret.jpg')).status).to.equal(404);
+      expect((await getRaw(restricted, '/raw/' + mediaUrl(HIDDEN_DIR + '/Portrait.jpg'))).status).to.equal(404);
+      expect((await getRaw(sharingGuest, '/raw/visible.jpg')).status).to.equal(404);
+      expect((await getRaw(sharingGuest, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'))).status).to.equal(200);
+      for (const p of ['/raw/..%2F..%2Fpackage.json', '/raw/' + encodeURIComponent('../extension-routes-temp/x.jpg'),
+        '/raw/' + mediaUrl(SHARED_DIR), '/raw/missing.jpg']) {
+        expect((await getRaw(admin, p)).status, p).to.equal(404);
+      }
+      expect((await request.agent(server.Server).get(url('/raw/visible.jpg'))).status).to.equal(401);
+      expect(calls).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should send the status and message of an ExtensionError, not cached', async () => {
+      const res = await getRaw(admin, '/raw-error/visible.jpg');
+      expect(res.status).to.equal(422);
+      expect(res.body.error.message).to.equal('Not converted yet');
+      expect(res.headers['cache-control']).to.not.equal('private, no-cache');
+      expect(extErrors).to.deep.equal([]);
+    });
+
+    it('should log other errors and answer with a generic 500, or cut the connection once sending started', async () => {
+      const res = await getRaw(admin, '/raw-crash/visible.jpg');
+      expect(res.status).to.equal(500);
+      expect(JSON.stringify(res.body)).to.not.contain('boom internals');
+      expect(extErrors).to.have.lengthOf(1);
+      expect(extErrors[0]).to.contain('/extension/route-test/raw-crash').and.to.contain('boom internals');
+
+      let error: Error | null = null;
+      try {
+        await getRaw(admin, '/raw-crash-late/visible.jpg');
+      } catch (e) {
+        error = e as Error;
+      }
+      expect(error, 'a partial response must not look complete').to.not.equal(null);
+      expect(extErrors).to.have.lengthOf(2);
+      expect(extErrors[1]).to.contain('/extension/route-test/raw-crash-late').and.to.contain('boom while streaming');
     });
   });
 

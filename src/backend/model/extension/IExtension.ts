@@ -183,6 +183,19 @@ export interface ExtensionMediaRequest extends ExtensionRequest {
 }
 
 /**
+ * What a raw media route callback gets (see {@link IExtensionRESTRoute.mediaRawResponse}): the checked media, its file and the
+ * Express `req` and `res` to answer with.
+ */
+export interface ExtensionMediaRawRequest extends ExtensionRequest {
+  media: MediaEntity;
+  /** The absolute path of the media file, inside the media folder. The file may be gone since the last indexing. */
+  fullPath: string;
+  req: Request;
+  /** Its `Cache-Control` is already `private, no-cache` (revalidate with the ETag); set your own before sending to change it. */
+  res: Response;
+}
+
+/**
  * Access to the media table through the projection (allow and block lists, sharing) of a session: it only finds, changes or deletes media the user may see.
  * Every call takes at most 1000 media, and fails as a whole (nothing is written) if one of them is missing or hidden.
  */
@@ -293,7 +306,7 @@ type CheckMediaPath<P extends string> =
     : MediaPathError;
 
 /**
- * The path of a media route (see {@link IExtensionRESTRoute.mediaJsonResponse}): an {@link ExtensionRoutePath} with one
+ * The path of a media route (see {@link IExtensionRESTRoute.mediaJsonResponse} and {@link IExtensionRESTRoute.mediaRawResponse}): an {@link ExtensionRoutePath} with one
  * `*mediaPath` wildcard for the media path, e.g. `/rate/*mediaPath`. Other params may come before or after it, but no other
  * wildcard: `/thumb/:size/*mediaPath` or `/hls/*mediaPath/:file`. A param after it is one path segment.
  * At runtime, a path without it is logged and not registered.
@@ -333,6 +346,22 @@ export interface IExtensionRESTRoute {
   mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string;
 
   /**
+   * Like {@link mediaJsonResponse}, but the callback answers itself through `res`: for streaming a file (a converted video,
+   * HLS segments, a generated image), with `res.sendFile` for Range, ETag and Last-Modified support.
+   * The callback must end the response. Before anything was sent, a thrown {@link ExtensionError} is answered with its status;
+   * anything else thrown is logged, and the client gets a generic 500 or, once sending started, a cut connection.
+   * The response is `private, no-cache` unless the callback sets its own `Cache-Control`.
+   * Not on `RESTApi.use` (logged and not registered).
+   * DANGEROUS: only the media itself is checked. A file you serve besides it (e.g. from a param) is your own check:
+   * keep it inside your folder with `extension.paths.resolveInside(folder, file)`.
+   * @param paths RESTapi paths, relative to the extension base endpoint, each with one `*mediaPath`, see {@link ExtensionMediaRoutePath}
+   * @param minRole the lowest role that may call it. Required: a route without it is logged and not registered.
+   * @param cb function callback
+   * @return newly added REST api path
+   */
+  mediaRawResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionMediaRawRequest) => void | Promise<void>): string;
+
+  /**
    * Sends a pigallery2 standard JSON object with the return value of the callback or the error back to the client.
    * @param paths RESTapi paths, relative to the extension base endpoint, see {@link ExtensionRoutePath}
    * @param minRole the lowest role that may call it.
@@ -358,7 +387,7 @@ export interface IExtensionRESTRoute {
 
 export interface IExtensionRESTApi {
   /** Every method, like Express's `router.use` (it also matches longer paths). No media routes: they need a method. */
-  use: Omit<IExtensionRESTRoute, 'mediaJsonResponse'>;
+  use: Omit<IExtensionRESTRoute, 'mediaJsonResponse' | 'mediaRawResponse'>;
   get: IExtensionRESTRoute;
   post: IExtensionRESTRoute;
   put: IExtensionRESTRoute;

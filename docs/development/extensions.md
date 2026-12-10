@@ -442,10 +442,26 @@ extension.RESTApi.post.mediaJsonResponse(['/rate/*mediaPath'], UserRoles.User, f
   await repository.save(media);
 });
 
-// also on GET, so a link or an <img> can point at a media
-// GET /pgapi/extension/<extensionId>/hls/2024/trip/video.mp4/index.m3u8
-extension.RESTApi.get.mediaJsonResponse(['/hls/*mediaPath/:file'], UserRoles.LimitedGuest, false, ({media, params}) => {
-  return {video: media.name, file: params.file};
+// also on GET, with params around the media path
+// GET /pgapi/extension/<extensionId>/info/300/2024/trip/photo.jpg
+extension.RESTApi.get.mediaJsonResponse(['/info/:size/*mediaPath'], UserRoles.LimitedGuest, false, ({media, params}) => {
+  return {name: media.name, size: params.size};
+});
+
+// a raw media route streams a file, so a link, an <img> or a <video> can point at it
+// GET /pgapi/extension/<extensionId>/original/2024/trip/photo.jpg
+extension.RESTApi.get.mediaRawResponse(['/original/*mediaPath'], UserRoles.User, ({fullPath, res}) => {
+  res.sendFile(fullPath); // Range, ETag and Last-Modified included
+});
+
+// GET /pgapi/extension/<extensionId>/hls/2024/trip/video.mp4/seg1.ts
+extension.RESTApi.get.mediaRawResponse(['/hls/*mediaPath/:file'], UserRoles.LimitedGuest, ({media, params, res}) => {
+  // your own files: keep them inside your folder
+  const segment = extension.paths.resolveInside(path.join(cacheFolder, String(media.id)), params.file);
+  if (!segment) {
+    throw new ExtensionError(404, 'Not found');
+  }
+  res.sendFile(segment);
 });
 ```
 
@@ -456,6 +472,12 @@ extension.RESTApi.get.mediaJsonResponse(['/hls/*mediaPath/:file'], UserRoles.Lim
   Other params may come before or after it (`/thumb/:size/*mediaPath`, `/hls/*mediaPath/:file`), but no other wildcard.
   Each of them is one path segment: `.`, `..` and values with `/`, `\` or a NUL get a 404. Still, never use a param as a file path
   without your own check. Media routes don't work on `use`. Before 4.0, the media path was `body.media`: such a route is logged and skipped.
+- A raw media route (`mediaRawResponse`) checks the media the same way, then the callback answers through `res` and must end the response.
+  It gets `fullPath`, the media file inside the media folder, and `req` and `res` of Express. The response is `private, no-cache`
+  (the browser revalidates it with the ETag) unless you set your own `Cache-Control`. An error before anything was sent is answered
+  like in a JSON route; after that the connection is cut, so the browser doesn't keep a half file.
+  DANGEROUS: only the media is checked. A file you serve besides it (a converted video, a segment) is up to you:
+  `extension.paths.resolveInside(folder, file)` returns its path, or `null` if it would leave `folder`.
 - `rawMiddleware(paths, minRole, (req, res, next) => ...)` gives you a plain Express middleware, e.g. to send a file. DANGEROUS: only the role is checked.
 - Paths use the Express 5 syntax: `:name` for a parameter, `*name` for a wildcard, `{...}` for an optional part.
   The TypeScript types reject the Express 4 syntax (`:id?`, regex parameters).

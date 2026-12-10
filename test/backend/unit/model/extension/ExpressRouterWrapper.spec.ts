@@ -187,6 +187,7 @@ describe('ExpressRouterWrapper', () => {
 
   it('should reject a media route without one *mediaPath at compile time', () => {
     const noop = (): null => null;
+    const noopRaw = (): void => undefined;
     // @ts-expect-error the media path was body.media before 4.0
     expect(() => api.post.mediaJsonResponse(['/rate'], UserRoles.User, false, noop)).to.not.throw();
     // @ts-expect-error a param, not a wildcard
@@ -203,10 +204,15 @@ describe('ExpressRouterWrapper', () => {
     expect(() => api.get.mediaJsonResponse(['/ok/*mediaPath', '/rate'], UserRoles.User, false, noop)).to.not.throw();
     // @ts-expect-error use has no media routes
     expect(() => api.use.mediaJsonResponse(['/rate/*mediaPath'], UserRoles.User, false, noop)).to.not.throw();
+    // @ts-expect-error the same for raw media routes
+    expect(() => api.get.mediaRawResponse(['/raw'], UserRoles.User, noopRaw)).to.not.throw();
+    // @ts-expect-error use has no raw media routes either
+    expect(() => api.use.mediaRawResponse(['/raw/*mediaPath'], UserRoles.User, noopRaw)).to.not.throw();
     // params around it are fine
     expect(() => api.get.mediaJsonResponse(['/thumb/:size/*mediaPath', '/hls/*mediaPath/:file', '/opt/*mediaPath{/:file}'],
       UserRoles.User, false, noop)).to.not.throw();
-    expect(errors).to.have.lengthOf(8);
+    expect(() => api.get.mediaRawResponse(['/hls-raw/*mediaPath/:file'], UserRoles.User, noopRaw)).to.not.throw();
+    expect(errors).to.have.lengthOf(10);
   });
 
   it('should log and skip a media route without one *mediaPath', async () => {
@@ -228,5 +234,22 @@ describe('ExpressRouterWrapper', () => {
       expect((await request('POST', '/test-ext' + p, {media: 'a.jpg'})).status, p).to.equal(404);
     }
     expect((await request('GET', '/test-ext/use/a.jpg')).status).to.equal(404);
+  });
+
+  it('should log and skip a raw media route without one *mediaPath or a minRole, or on use', async () => {
+    const send = (): void => undefined;
+    const paths: string[] = ['/raw-old'];
+    expect(() => api.get.mediaRawResponse(paths, UserRoles.User, send)).to.not.throw();
+    expect(() => api.get.mediaRawResponse(['/raw-public/*mediaPath'], null as unknown as UserRoles, send)).to.not.throw();
+    const use = api.use as unknown as ExpressRouterWrapper['get'];
+    expect(() => use.mediaRawResponse(['/raw-use/*mediaPath'], UserRoles.User, send)).to.not.throw();
+
+    expect(errors).to.have.lengthOf(3);
+    expect(errors[0]).to.contain('/test-ext/raw-old').and.to.contain('body.media');
+    expect(errors[1]).to.contain('/test-ext/raw-public/*mediaPath').and.to.contain('minRole');
+    expect(errors[2]).to.contain('/test-ext/raw-use/*mediaPath').and.to.contain('not use');
+    for (const p of ['/raw-old', '/raw-public/a.jpg', '/raw-use/a.jpg']) {
+      expect((await request('GET', '/test-ext' + p)).status, p).to.equal(404);
+    }
   });
 });
