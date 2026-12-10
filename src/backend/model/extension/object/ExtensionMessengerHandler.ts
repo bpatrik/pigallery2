@@ -1,9 +1,9 @@
-import {IExtensionMessengers} from './IExtension';
-import {DynamicConfig} from '../../../common/entities/DynamicConfig';
-import {MediaDTOWithThPath, Messenger} from '../messenger/Messenger';
-import {ExtensionMessenger} from '../messenger/ExtensionMessenger';
-import {MessengerRepository} from '../messenger/MessengerRepository';
-import {ILogger} from '../../Logger';
+import {IExtensionMessengers} from '../IExtension';
+import {DynamicConfig} from '../../../../common/entities/DynamicConfig';
+import {MediaDTOWithThPath, Messenger} from '../../messenger/Messenger';
+import {ExtensionMessenger} from '../../messenger/ExtensionMessenger';
+import {MessengerRepository} from '../../messenger/MessengerRepository';
+import {ILogger} from '../../../Logger';
 import {ExtensionResourceTracker} from './ExtensionResourceTracker';
 
 export class ExtensionMessengerHandler implements IExtensionMessengers {

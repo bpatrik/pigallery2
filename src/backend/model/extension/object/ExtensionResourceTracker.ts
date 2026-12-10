@@ -1,4 +1,4 @@
-import {ILogger} from '../../Logger';
+import {ILogger} from '../../../Logger';
 
 /**
  * Everything an extension registers through its extension object, and how to undo it.

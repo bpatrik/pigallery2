@@ -1,5 +1,5 @@
-import {SessionContext} from '../SessionContext';
-import {ExtensionSession} from './IExtension';
+import {SessionContext} from '../../SessionContext';
+import {ExtensionSession} from '../IExtension';
 
 /**
  * Turns the request's SessionContext into the opaque session that extensions get, and back.

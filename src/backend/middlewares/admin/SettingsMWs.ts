@@ -5,7 +5,7 @@ import {ConfigDiagnostics} from '../../model/diagnostics/ConfigDiagnostics';
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {TAGS, ThemesConfig} from '../../../common/config/public/ClientConfig';
 import {ObjectManagers} from '../../model/ObjectManagers';
-import {ExtensionConfigWrapper} from '../../model/extension/ExtensionConfigWrapper';
+import {ExtensionConfigWrapper} from '../../model/extension/config/ExtensionConfigWrapper';
 import {ExtensionManager} from '../../model/extension/ExtensionManager';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {RequestSession} from '../RequestSession';

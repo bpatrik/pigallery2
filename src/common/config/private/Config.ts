@@ -1,4 +1,4 @@
-import {ExtensionConfigWrapper} from '../../../backend/model/extension/ExtensionConfigWrapper';
+import {ExtensionConfigWrapper} from '../../../backend/model/extension/config/ExtensionConfigWrapper';
 import {PrivateConfigClass} from './PrivateConfigClass';
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {ProjectPath} from '../../../backend/ProjectPath';

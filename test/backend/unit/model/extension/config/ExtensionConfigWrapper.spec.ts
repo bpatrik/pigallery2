@@ -1,10 +1,10 @@
 import {expect} from 'chai';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {ExtensionConfigWrapper} from '../../../../../src/backend/model/extension/ExtensionConfigWrapper';
-import {TAGS} from '../../../../../src/common/config/public/ClientConfig';
-import {TestHelper} from '../../../../TestHelper';
-import {ProjectPath} from '../../../../../src/backend/ProjectPath';
+import {ExtensionConfigWrapper} from '../../../../../../src/backend/model/extension/config/ExtensionConfigWrapper';
+import {TAGS} from '../../../../../../src/common/config/public/ClientConfig';
+import {TestHelper} from '../../../../../TestHelper';
+import {ProjectPath} from '../../../../../../src/backend/ProjectPath';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;

@@ -2,12 +2,12 @@ import {expect} from 'chai';
 import express from 'express';
 import * as http from 'node:http';
 import {AddressInfo} from 'node:net';
-import {ExpressRouterWrapper} from '../../../../../src/backend/model/extension/ExpressRouterWrapper';
-import {ILogger} from '../../../../../src/backend/Logger';
-import {UserRoles} from '../../../../../src/common/entities/UserDTO';
-import {TestHelper} from '../../../../TestHelper';
-import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
-import {ErrorCodes} from '../../../../../src/common/entities/Error';
+import {ExpressRouterWrapper} from '../../../../../../src/backend/model/extension/object/ExpressRouterWrapper';
+import {ILogger} from '../../../../../../src/backend/Logger';
+import {UserRoles} from '../../../../../../src/common/entities/UserDTO';
+import {TestHelper} from '../../../../../TestHelper';
+import {ExtensionError} from '../../../../../../src/common/entities/extension/ExtensionError';
+import {ErrorCodes} from '../../../../../../src/common/entities/Error';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;

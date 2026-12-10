@@ -10,28 +10,28 @@ import {IObjectManager} from '../database/IObjectManager';
 import {Logger} from '../../Logger';
 import {IExtensionEvents, IExtensionObject, IServerExtension} from './IExtension';
 import {Server} from '../../server';
-import {ExtensionEvent} from './ExtensionEvent';
+import {ExtensionEvent} from './events/ExtensionEvent';
 import * as express from 'express';
 import {SQLConnection} from '../database/SQLConnection';
-import {ExtensionObject} from './ExtensionObject';
-import {ExtensionDecoratorObject} from './ExtensionDecorator';
+import {ExtensionObject} from './object/ExtensionObject';
+import {ExtensionDecoratorObject} from './events/ExtensionDecorator';
 import * as util from 'node:util';
 import AdmZip from 'adm-zip';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
-import {ExtensionRepository} from './ExtensionRepository';
+import {ExtensionRepository} from './install/ExtensionRepository';
 import {ExtensionListItem} from '../../../common/entities/extension/ExtensionListItem';
-import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
+import {ExtensionConfigTemplateLoader} from './config/ExtensionConfigTemplateLoader';
 import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
-import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
+import {ExtensionConfigWrapper} from './config/ExtensionConfigWrapper';
 import {SessionContext} from '../SessionContext';
-import {ExtensionAppVersion} from './ExtensionAppVersion';
+import {ExtensionAppVersion} from './install/ExtensionAppVersion';
 import {ExtensionInstallResultDTO} from '../../../common/entities/extension/ExtensionInstallResultDTO';
+import {EXTENSION_API_PATH} from './ExtensionApiPath';
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
 
 export class ExtensionManager implements IObjectManager {
 
-  public static EXTENSION_API_PATH = Config.Server.apiPath + '/extension';
   public repository: ExtensionRepository = new ExtensionRepository();
 
   /**
@@ -60,7 +60,7 @@ export class ExtensionManager implements IObjectManager {
     const app = Server.instance?.app;
     if (app && !ExtensionManager.mountedApps.has(app)) {
       ExtensionManager.mountedApps.add(app);
-      app.use(ExtensionManager.EXTENSION_API_PATH, (req, res, next) =>
+      app.use(EXTENSION_API_PATH, (req, res, next) =>
         ExtensionManager.active ? ExtensionManager.active.handleRequest(req, res, next) : next());
     }
     await this.initExtensions();

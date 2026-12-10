@@ -1,32 +1,14 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {ExtensionObject} from './ExtensionObject';
-import {
-  IClientMediaFields,
-  MetadataFilterComparator,
-  UIActionAfter,
-  UIActionDTO,
-  UIActionPlacement,
-  UIActionRunDTO,
-  UIClientModuleDTO,
-  UIFormDTO,
-  UIFormField,
-  UIWhen
-} from '../../../common/entities/extension/IClientUIConfig';
-import {UserRoles} from '../../../common/entities/UserDTO';
-import {ClientElementRef, IUIExtension, UIAction} from './IExtension';
-import {ExtensionActionUtils} from '../../../common/ExtensionActionUtils';
-import {ExpressRouterWrapper} from './ExpressRouterWrapper';
-import {ProjectPath} from '../../ProjectPath';
-import {Utils} from '../../../common/Utils';
+import {ExtensionObject} from '../ExtensionObject';
+import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UserRoles} from '../../../../../common/entities/UserDTO';
+import {ClientElementRef, IUIExtension, UIAction} from '../../IExtension';
+import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
+import {UIRoutes} from './UIRoutes';
+import {isClientPath, isOptional, isString, isUserRole, normalizeClientPath, UIActionValidation} from './UIActionValidation';
+import {ProjectPath} from '../../../../ProjectPath';
 
-const PLACEMENTS: UIActionPlacement[] = ['mediaTile'];
-const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
-const COMPARATORS: MetadataFilterComparator[] = ['>=', '<=', '==', 'contains', '!contains'];
-const FORM_FIELDS: IClientMediaFields[] = ['title', 'caption', 'cameraData', 'positionData', 'faces', 'keywords', 'size',
-  'creationDate', 'creationDateOffset', 'bitRate', 'duration', 'fileSize', 'fps'];
-const FIELD_TYPES: UIFormField['type'][] = ['string', 'number', 'boolean'];
-const ID = /^[A-Za-z0-9_-]+$/;
 const MODULE_FILE = /\.m?js$/;
 
 /** A client module, element or a folder of client assets, see addClientModule, addClientElement and addClientAssets. */
@@ -39,127 +21,20 @@ interface ClientFiles {
   version: number;
 }
 
-const isString = (v: unknown): v is string => typeof v === 'string';
 /** A module or an element: one JavaScript file, not a folder of assets. */
 const isCode = (kind: ClientFiles['kind']): boolean => kind !== 'assets';
-/** Tolerates a leading './' and trailing '/': './client/assets/' is 'client/assets'. */
-const normalizeClientPath = (p: string): string => p.replace(/^\.\//, '').replace(/\/+$/, '');
-// the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
-const isOptional = <T>(v: T | undefined, check: (v: T) => boolean): boolean => v === undefined || check(v);
-/** A path of client files: plain names with '/' separators (no '..'), and no dotfiles (e.g. .env). */
-const isClientPath = (p: string): boolean => p.split('/').every(s => Utils.isPlainPathSegment(s) && !s.startsWith('.'));
 
 export class UIExtension<C> implements IUIExtension<C> {
   /** The valid actions, in the order they were added. */
   public readonly actions: UIAction<unknown>[] = [];
   /** The valid client modules and assets folders, in the order they were added. */
   private readonly clientFiles: ClientFiles[] = [];
-  private readonly routes: ExpressRouterWrapper;
+  private readonly routes: UIRoutes;
 
   constructor(private readonly extensionObject: ExtensionObject<C>) {
-    this.routes = new ExpressRouterWrapper(extensionObject.uiRouter, extensionObject.extensionId, extensionObject.Logger);
+    this.routes = new UIRoutes(extensionObject.uiRouter, extensionObject.extensionId, extensionObject.Logger);
     // one route serves all client files of the extension; what a role may load is checked per request
-    this.routes.get.clientFileResponse(this.folder, (file, role) => this.findClientFile(file, role));
-  }
-
-  /**
-   * The role an action needs.
-   */
-  private static minRole(action: UIAction<unknown>): UserRoles {
-    return action.when?.minRole ?? ExtensionActionUtils.defaultMinRole(!!action.action);
-  }
-
-  /**
-   * Why the action is invalid, or null if it is valid.
-   */
-  private static validate(action: UIAction<unknown>, existing: UIAction<unknown>[]): string | null {
-    if (!action || typeof action !== 'object') {
-      return 'the action is not an object';
-    }
-    if (!isString(action.id) || !ID.test(action.id)) {
-      return 'id must be a non-empty string of letters, digits, - and _';
-    }
-    if (existing.some(a => a.id === action.id)) {
-      return 'an action with this id already exists';
-    }
-    if (!isString(action.label) || action.label.trim() === '') {
-      return 'label must be a non-empty string';
-    }
-    if (!action.svgIcon || !isString(action.svgIcon.items) || !isOptional(action.svgIcon.viewBox, isString)) {
-      return 'svgIcon must be {viewBox?: string, items: string}';
-    }
-    if (action.target !== 'media') {
-      return 'target must be \'media\'';
-    }
-    if (!Array.isArray(action.placements) || action.placements.length === 0 ||
-      action.placements.some(p => !PLACEMENTS.includes(p))) {
-      return 'placements must be a non-empty list of ' + PLACEMENTS.join(', ');
-    }
-    if (!isOptional(action.alwaysVisible, v => typeof v === 'boolean')) {
-      return 'alwaysVisible must be a boolean';
-    }
-    return UIExtension.validateWhen(action.when) ??
-      (action.action === undefined ? null : UIExtension.validateAction(action.action));
-  }
-
-  private static validateWhen(when: UIWhen | undefined): string | null {
-    if (when === undefined) {
-      return null;
-    }
-    if (!when || typeof when !== 'object') {
-      return 'when must be an object';
-    }
-    if (!isOptional(when.minRole, r => typeof r === 'number' && UserRoles[r] !== undefined)) {
-      return 'when.minRole must be a UserRoles value';
-    }
-    if (!isOptional(when.media, m => m === 'photo' || m === 'video')) {
-      return 'when.media must be \'photo\' or \'video\'';
-    }
-    if (!isOptional(when.metadata, m => Array.isArray(m) && m.every(f =>
-      !!f && isString(f.field) && COMPARATORS.includes(f.comparator) && (isString(f.value) || typeof f.value === 'number')))) {
-      return 'when.metadata must be a list of {field: string, comparator: ' + COMPARATORS.join(' | ') + ', value: string | number}';
-    }
-    return null;
-  }
-
-  private static validateAction(action: NonNullable<UIAction<unknown>['action']>): string | null {
-    if (!action || typeof action !== 'object') {
-      return 'action must be an object';
-    }
-    if (typeof action.handler !== 'function') {
-      return 'action.handler must be a function';
-    }
-    if (!isOptional(action.after, a => AFTER.includes(a))) {
-      return 'action.after must be one of ' + AFTER.join(', ');
-    }
-    if (!isOptional(action.invalidateDirectory, v => typeof v === 'boolean')) {
-      return 'action.invalidateDirectory must be a boolean';
-    }
-    if (action.element !== undefined && action.form !== undefined) {
-      return 'action.element and action.form can\'t be used together';
-    }
-    return action.form === undefined ? null : UIExtension.validateForm(action.form);
-  }
-
-  private static validateForm(form: UIFormDTO): string | null {
-    if (!form || typeof form !== 'object') {
-      return 'action.form must be an object';
-    }
-    if (![form.header, form.body, form.submitLabel].every(t => isOptional(t, isString))) {
-      return 'action.form.header, body and submitLabel must be strings';
-    }
-    if (!isOptional(form.fields, f => Array.isArray(f) && f.every(n => FORM_FIELDS.includes(n)))) {
-      return 'action.form.fields must be a list of ' + FORM_FIELDS.join(', ');
-    }
-    if (!isOptional(form.customFields, f => Array.isArray(f) && f.every(c =>
-      !!c && isString(c.id) && c.id !== '' && isString(c.label) && FIELD_TYPES.includes(c.type)))) {
-      return 'action.form.customFields must be a list of {id: string, label: string, type: ' + FIELD_TYPES.join(' | ') + '}';
-    }
-    const ids = (form.customFields ?? []).map(c => c.id);
-    if (new Set(ids).size !== ids.length) {
-      return 'action.form.customFields ids must be unique';
-    }
-    return null;
+    this.routes.clientFiles(this.folder, (file, role) => this.findClientFile(file, role));
   }
 
   /**
@@ -174,7 +49,7 @@ export class UIExtension<C> implements IUIExtension<C> {
       target: action.target,
       placements: [...action.placements],
       when: {
-        minRole: UIExtension.minRole(action),
+        minRole: UIActionValidation.minRole(action),
         media: when?.media,
         metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value}))
       },
@@ -205,14 +80,14 @@ export class UIExtension<C> implements IUIExtension<C> {
 
   public addAction<D>(action: UIAction<D>): void {
     const a = action as UIAction<unknown>;
-    const error = UIExtension.validate(a, this.actions) ?? this.validateElement(a);
+    const error = UIActionValidation.validate(a, this.actions) ?? this.validateElement(a);
     if (error) {
       this.extensionObject.Logger.error(`Skipping action ${isString(a?.id) ? a.id : ''}: ${error}`);
       return;
     }
     this.actions.push(a);
     if (a.action) {
-      this.routes.post.actionResponse(a.id, UIExtension.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
+      this.routes.action(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
     }
   }
 
@@ -245,7 +120,7 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (role === undefined) {
       return [];
     }
-    return this.actions.filter(a => role >= UIExtension.minRole(a)).map(a => UIExtension.toDTO(a));
+    return this.actions.filter(a => role >= UIActionValidation.minRole(a)).map(a => UIExtension.toDTO(a));
   }
 
   /**
@@ -294,7 +169,7 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (!files) {
       return 'action.element must be what extension.ui.addClientElement() returned (for a valid element)';
     }
-    if (UIExtension.minRole(action) < files.minRole) {
+    if (UIActionValidation.minRole(action) < files.minRole) {
       return 'action.element: when.minRole of the action is lower than the minRole of its element, so some users could not open it';
     }
     return null;
@@ -338,7 +213,7 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (options !== undefined && (!options || typeof options !== 'object')) {
       return 'options must be an object';
     }
-    if (!isOptional(options?.minRole, r => typeof r === 'number' && UserRoles[r] !== undefined)) {
+    if (!isOptional(options?.minRole, isUserRole)) {
       return 'options.minRole must be a UserRoles value';
     }
     let stat: fs.Stats;

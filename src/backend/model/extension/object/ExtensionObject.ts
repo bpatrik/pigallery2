@@ -1,17 +1,17 @@
-import {IExtensionEvents, IExtensionObject} from './IExtension';
+import {IExtensionEvents, IExtensionObject} from '../IExtension';
 import {ExtensionApp} from './ExtensionApp';
 import {ExtensionDB} from './ExtensionDB';
-import {ProjectPath} from '../../ProjectPath';
+import {ProjectPath} from '../../../ProjectPath';
 import {ExpressRouterWrapper} from './ExpressRouterWrapper';
-import {createLoggerWrapper} from '../../Logger';
+import {createLoggerWrapper} from '../../../Logger';
 import * as express from 'express';
 import {ExtensionMessengerHandler} from './ExtensionMessengerHandler';
 import {ExtensionConfig} from './ExtensionConfig';
-import {UIExtension} from './UIExtension';
-import {ExtensionEventsTracker} from './ExtensionEvent';
+import {UIExtension} from './ui/UIExtension';
+import {ExtensionEventsTracker} from './ExtensionEventsTracker';
 import {ExtensionGallery} from './ExtensionGallery';
 import {ExtensionResourceTracker} from './ExtensionResourceTracker';
-import {Config} from '../../../common/config/private/Config';
+import {Config} from '../../../../common/config/private/Config';
 
 export class ExtensionObject<C> implements IExtensionObject<C> {
 

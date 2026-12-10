@@ -1,4 +1,4 @@
-import {IExtensionEvent, IExtensionEvents} from './IExtension';
+import {IExtensionEvent, IExtensionEvents} from '../IExtension';
 import {ExtensionEvent} from './ExtensionEvent';
 
 export class ExtensionDecoratorObject {

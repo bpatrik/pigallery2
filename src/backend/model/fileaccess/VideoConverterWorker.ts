@@ -3,7 +3,7 @@ import {Logger} from '../../Logger';
 import {promises as fsp} from 'node:fs';
 import {FFmpeg} from '../FFmpeg';
 import {videoCodecType, videoFormatType, videoResolutionType} from '../../../common/config/private/PrivateConfig';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 
 export interface VideoConverterInput {
   videoPath: string;

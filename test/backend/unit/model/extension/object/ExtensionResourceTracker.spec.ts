@@ -1,7 +1,7 @@
 import {expect} from 'chai';
-import {ExtensionResourceTracker} from '../../../../../src/backend/model/extension/ExtensionResourceTracker';
-import {ILogger} from '../../../../../src/backend/Logger';
-import {TestHelper} from '../../../../TestHelper';
+import {ExtensionResourceTracker} from '../../../../../../src/backend/model/extension/object/ExtensionResourceTracker';
+import {ILogger} from '../../../../../../src/backend/Logger';
+import {TestHelper} from '../../../../../TestHelper';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;

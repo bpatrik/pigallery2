@@ -10,7 +10,7 @@ import {SharingEntity} from './enitites/SharingEntity';
 import {IObjectManager} from './IObjectManager';
 import {DirectoryPathDTO} from '../../../common/entities/DirectoryDTO';
 import {DiskManager} from '../fileaccess/DiskManager';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import {Logger} from '../../Logger';
 import {SessionManager} from './SessionManager';
 import * as path from 'node:path';

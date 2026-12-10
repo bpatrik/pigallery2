@@ -1,5 +1,5 @@
-import {Config} from '../../../common/config/private/Config';
-import {ExtensionListItem} from '../../../common/entities/extension/ExtensionListItem';
+import {Config} from '../../../../common/config/private/Config';
+import {ExtensionListItem} from '../../../../common/entities/extension/ExtensionListItem';
 
 export class ExtensionRepository {
 

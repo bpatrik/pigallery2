@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import {Metadata, Sharp, SharpOptions} from 'sharp';
 import {Logger} from '../../Logger';
 import {FFmpeg} from '../FFmpeg';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 
 
 sharp.cache(false);

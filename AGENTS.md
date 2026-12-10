@@ -70,6 +70,8 @@ Only if none of these work, suggest opening an issue to discuss it with the main
 - `extension/` – `pigallery2-extension-kit` package sources (incl. the agent skill in `skills/`) and the extension `REPOSITORY.md`.
 - `test/` – `backend/unit`, `backend/integration`, `common/unit`, `frontend` (translation checks), `playwright` (e2e).
   Angular component specs live next to the code as `src/frontend/**/*.spec.ts`.
+  Unit specs mirror the folders and file names of the code they test (e.g. `src/backend/model/extension/api/X.ts` →
+  `test/backend/unit/model/extension/api/X.spec.ts`); move them along when the code moves.
 - `docs/` – mkdocs site. `docs/user-guide/configuration.md` is generated: run `npm run generate-man` after config changes.
 
 ## Build and test
@@ -180,6 +182,9 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
 
 ## Architecture notes
 
+- **Extension backend layout** (`model/extension/`): `object/` is the extension object and everything it hands out (sub-APIs, UI, routes);
+  only `ExtensionManager` imports from it (ESLint enforces it). `events/` holds the hook points the core managers use,
+  `install/` the repository and app version check, `config/` the config templates. `IExtension.ts` stays put: the kit ships its path.
 - **Extension clean up**: the app undoes everything an extension registers through its extension object
   (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
   changes through `_app`) is the extension author's job in `cleanUp`.

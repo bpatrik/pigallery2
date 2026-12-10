@@ -1,9 +1,9 @@
 import {expect} from 'chai';
 import { readFile } from 'node:fs/promises';
-import {ExtensionRepository} from '../../../../../src/backend/model/extension/ExtensionRepository';
-import {ProjectPath} from '../../../../../src/backend/ProjectPath';
+import {ExtensionRepository} from '../../../../../../src/backend/model/extension/install/ExtensionRepository';
+import {ProjectPath} from '../../../../../../src/backend/ProjectPath';
 import path = require('node:path');
-import {TestHelper} from '../../../../TestHelper';
+import {TestHelper} from '../../../../../TestHelper';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
