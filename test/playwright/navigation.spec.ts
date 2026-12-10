@@ -119,7 +119,7 @@ test.describe('Navigation', () => {
     await expect(photo(page, firstPhoto!)).toBeVisible();
   });
 
-  // a phone has no scrollbar to grab: the scroll label is the handle
+  // a phone has no scrollbar to grab: the scroll label is the handle, the finger drags its badge at the edge
   test('Dragging the scroll label should scroll the page on a phone', async ({page, isMobile}) => {
     test.skip(!isMobile, 'touch screen only');
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
@@ -129,7 +129,7 @@ test.describe('Navigation', () => {
     const toBottom = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
 
     await swipe(page, 0, -200); // shows the handle
-    const handle = page.locator('app-gallery-grid .scroll-label.handle');
+    const handle = page.locator('app-gallery-grid .scroll-label.handle .scroll-handle');
     await expect(handle).toBeVisible();
     const box = (await handle.boundingBox())!;
     const x = box.x + box.width / 2;
