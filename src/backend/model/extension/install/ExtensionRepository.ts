@@ -31,12 +31,21 @@ export class ExtensionRepository {
     return text;
   }
 
+  /**
+   * The extensions of the table in the markdown file: its header row starts with **Name**, a separator row follows,
+   * and the table ends at the first line that isn't a table row. No table, no extensions.
+   */
   public repoMD(text: string): ExtensionListItem[] {
-    const lines = text.split('\n');
-    lines.forEach(line => line.trim());
-    const tableStartLine = lines.findIndex(l => l.startsWith('|     **Name**     |'));
+    const lines = text.split('\n').map(line => line.trim());
+    const cells = (line: string): string[] => line.split('|').map((c) => c.trim()).filter(c => !!c);
+    const headerLine = lines.findIndex(l => l.startsWith('|') && cells(l)[0] === '**Name**');
+    if (headerLine === -1) {
+      return [];
+    }
     const tableHeaderLines = 2;
-    const table = lines.slice(tableStartLine + tableHeaderLines);
+    const firstRow = headerLine + tableHeaderLines;
+    const end = lines.findIndex((l, i) => i >= firstRow && !l.startsWith('|'));
+    const table = lines.slice(firstRow, end === -1 ? undefined : end);
     const extensions: ExtensionListItem[] = [];
     const getUniqueID = (name: string) => {
       let id = name;
@@ -48,7 +57,7 @@ export class ExtensionRepository {
       return id;
     };
     table.forEach(l => {
-      const entries = l.split('|').map((l) => l.trim()).filter(e => !!e);
+      const entries = cells(l);
       if (entries.length == 0) {
         return;
       }
