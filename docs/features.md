@@ -128,7 +128,7 @@ Recommended usage with a [Kiosk app](https://www.fully-kiosk.com/).
 Search for `(person:John or person:Kate) and last-7-days:every-year`, then Menu -> Tools -> Photo Frame.
 
 ### Extension support
-Build your own extensions. Mostly server-side changes are supported with minimal UI modifications. You can add your own button to the photos and do whatever on the server side.  See: [Extension Development](development/extensions.md)
+Build your own extensions. Mostly server-side changes are supported with minimal UI modifications. You can add your own button to the photos and do whatever on the server side.  See: [Extension Development](development/extensions/index.md)
 ![Extension](assets/extension.png)
 ---
 
@@ -166,7 +166,7 @@ Build your own extensions. Mostly server-side changes are supported with minimal
     - Support for any tile URL provider.
 - **Photo Frame**:
     - Automatically show and loop through photos of a given directory or search result. [#1060](https://github.com/bpatrik/pigallery2/issues/1060)
-- **Extensions**: Build your own extensions. See: [Extension Development](development/extensions.md)
+- **Extensions**: Build your own extensions. See: [Extension Development](development/extensions/index.md)
 - **Upload support**: Drag and drop allowed with per-directory whitelist. [#1118](https://github.com/bpatrik/pigallery2/issues/1118) 
 - **Snappy Experience**: Indexes gallery to DB (SQLite, MySQL 8.0+ and MariaDB 10.6+ support).
 - **Faces (Persons)**: Reads Adobe's XMP Face region metadata.

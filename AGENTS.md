@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guidance for AI coding agents (Claude Code, Junie, Codex, Cursor, Copilot, ...) working on PiGallery2.
-Human contributors: see the [contribution guide](docs/development/contributing.md) and [extension docs](docs/development/extensions.md).
+Human contributors: see the [contribution guide](docs/development/contributing.md) and [extension docs](docs/development/extensions/index.md).
 
 ## Project overview
 
@@ -45,7 +45,7 @@ or changes behaviour (not a bug fix), tell them this up front, before writing co
    `docs/user-guide/configuration.md`); the admin page's "Under the hood" mode shows all settings.
 2. **Can it be done with a theme?** A theme (`Gallery.Themes`) adds custom CSS to every page, so look changes
    (and hiding or pinning UI elements) usually need no code change.
-3. **Can it be done with an [extension](docs/development/extensions.md)?** Extensions can also change the config
+3. **Can it be done with an [extension](docs/development/extensions/index.md)?** Extensions can also change the config
    and set the theme themselves, so an extension can bundle a setting and CSS change for others to install.
    If the extension API is missing a hook, a small PR that extends it is more likely to be merged than the feature itself.
 
@@ -67,7 +67,7 @@ Only if none of these work, suggest opening an issue to discuss it with the main
 - `src/common` – shared by backend and frontend: DTOs in `entities/`, config in `config/private` (server) and `config/public` (client),
   search query parsing, `DataStructureVersion.ts`.
 - `src/frontend` – Angular client (`app/ui`, `app/model`, `app/pipes`); translations in `src/frontend/translate/messages.*.xlf`.
-- `extension/` – `pigallery2-extension-kit` package sources and the extension `REPOSITORY.md`.
+- `extension/` – `pigallery2-extension-kit` package sources (incl. the agent skill in `skills/`) and the extension `REPOSITORY.md`.
 - `test/` – `backend/unit`, `backend/integration`, `common/unit`, `frontend` (translation checks), `playwright` (e2e).
   Angular component specs live next to the code as `src/frontend/**/*.spec.ts`.
 - `docs/` – mkdocs site. `docs/user-guide/configuration.md` is generated: run `npm run generate-man` after config changes.
@@ -270,6 +270,9 @@ Pitfalls seen so far:
   (word order and suffixes differ between languages), expect much longer words than in English without breaking the layout,
   format dates and numbers by locale, and don't assume a "first name last name" order.
 - Prefer implementing new features as extensions when feasible (see contribution guide).
+- Extension API changes also update its docs for each reader: the JSDoc of `IExtension.ts` / `IClientUIConfig.ts` (complete, the kit ships it),
+  `docs/development/extensions/reference.md`, and for a new rule or pitfall the agent skill `extension/skills/pigallery2-extension/SKILL.md`.
+  `index.md` and `first-extension.md` there are for home lab users with little coding experience: plain words, diagrams, no internals.
 - Breaking changes to the extension API: make the TypeScript types reject the old usage, and handle it gracefully at runtime
   (log and skip, never crash the app or open a hole), so an old extension stays safe. List them in the PR for the release notes.
 

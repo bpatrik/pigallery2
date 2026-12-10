@@ -1,0 +1,115 @@
+---
+name: pigallery2-extension
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+---
+
+# Developing a PiGallery2 extension
+
+PiGallery2 is a read-only, self-hosted photo gallery, often on a Raspberry Pi. An extension is a folder in the app's
+extensions folder with a `server.js` that exports `init(extension)`. The app calls `init` once; everything the extension
+adds goes through the `extension` object. Most extensions need no browser code: the app draws buttons and form popups
+from what the extension declares.
+
+The person you help is often a home lab user with little coding experience. Explain what you did in plain words,
+keep the extension small, and prefer plain JavaScript with no build step unless they already use TypeScript.
+
+## Sources of truth (read before guessing)
+
+1. **The typings, with full JSDoc.** With the kit installed (`npm install pigallery2-extension-kit`):
+   - `node_modules/pigallery2-extension-kit/lib/backend/model/extension/IExtension.d.ts`: the server API (`IExtensionObject` and everything under it).
+   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, forms, `when`, browser modules and elements.
+   - `node_modules/pigallery2-extension-kit/index.d.ts`: what the kit exports.
+   Without the kit, the same files are in the app's source: `src/backend/model/extension/IExtension.ts` and
+   `src/common/entities/extension/IClientUIConfig.ts` (https://github.com/bpatrik/pigallery2).
+2. **The reference:** https://github.com/bpatrik/pigallery2/blob/master/docs/development/extensions/reference.md
+   (rendered: https://bpatrik.github.io/pigallery2/development/extensions/reference/).
+3. **Examples:** https://github.com/bpatrik/pigallery2-sample-extension (TypeScript, almost every API) and the app's
+   e2e extension `test/playwright/fixtures/extensions/e2e-ui` (a form action, an own popup, a client module, routes).
+
+Use only what the typings declare. If the API can't do what the user wants, say so and name what is missing;
+don't reach into `extension._app` or the DB unless the user agrees to the risk (it breaks between app versions).
+
+## Layout
+
+```
+extensions/<name>/
+  server.js      required, CommonJS: module.exports.init = async (extension) => {...}; optional cleanUp
+  config.js      optional settings (typeconfig class + initConfig), loaded before npm install: import only app packages
+  package.json   optional: "engines": {"pigallery2": ">=4.0.0-0 <5"}, own dependencies (app runs npm install --omit=dev)
+  client/        optional ES modules for the browser (.js/.mjs), only if served with ui.addClient*()
+```
+
+- `server.js` is loaded with `require()`: CommonJS. TypeScript must be compiled by the author (`npx tsc`); the app doesn't.
+  Commit the compiled `.js` files: the app installs extensions from a zip.
+- TypeScript: `"module": "nodenext"`; `experimentalDecorators` and `emitDecoratorMetadata` for TypeORM tables or settings.
+  Import the kit and own packages with a relative path (`'./node_modules/pigallery2-extension-kit'`); app packages
+  (`typeorm`, `express`) by name. Keep the kit in `dependencies` (`ExtensionError` is a runtime class).
+- Browser code is ES modules: own `client/tsconfig.json` (`"module": "ES2022"`, `"lib": ["ES2022", "DOM"]`), no bare imports
+  (bundle with esbuild or serve the library's ESM build with `addClientAssets`).
+
+## Rules that keep an extension safe and working
+
+- **Access:** every request and action handler gets a `session`. Pass it to `extension.gallery.*` and use the given
+  `repository`: they only return or change what that user may see. Never answer a request with data from
+  `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
+- **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
+  LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
+- **Input:** `data`, `body`, `query` and `params` come from the browser. Validate them. Never use a param as a file path:
+  `extension.paths.resolveInside(folder, file)` returns `null` if it would leave `folder`.
+- **Errors for users:** `throw new ExtensionError(status, message)` (kit). Plain JS without the kit:
+  `throw Object.assign(new Error(message), {status, isExtensionError: true})`. Other errors become a generic 500.
+- **Media routes:** one `*mediaPath` wildcard per path (`/rate/*mediaPath`, `/hls/*mediaPath/:file`), on get/post/put/delete,
+  not on `use`. Paths use Express 5 syntax (`:id`, `*name`, `{optional}`), never `:id?` or regex.
+- **Clean up:** the app removes everything registered through `extension` after `cleanUp`. Timers, child processes,
+  watchers, open files and changes through `_app` are the extension's job in `cleanUp(extension)`.
+- **Data lasts only in files:** the DB is a cache of the photo folder. Metadata saved with `repository.save()` is lost on
+  the next rescan of the folder; own tables survive rescans but not a DB rebuild after an app upgrade. Data that must last
+  goes into a file (or an `.xmp` sidecar). Tell the user this when they save metadata.
+- **Weak server:** the server is a Raspberry Pi class device. Avoid loading whole tables, N+1 queries and heavy work per request;
+  set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
+- **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
+  custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
+- **Unicode:** paths, keywords and names may contain any characters. Encode url segments with `encodeURIComponent`
+  (or use `context.api.mediaUrl/mediaPath` in the browser).
+
+## Workflow
+
+1. Clarify what should happen, for whom (which roles, sharing links too?), and where the data should live.
+2. Start from the smallest thing that works (one `addAction` or one route), in the user's language (JS or TS).
+3. To test: build if TypeScript, then press ↻ next to the extension on the admin page (or restart the app).
+   Develop against a test copy of the gallery, not the real one, e.g.
+   `node ./src/backend/index --config-path=/tmp/pg/config.json --Database-dbFolder=/tmp/pg` from the app folder,
+   with the extension inside the app's `extensions` folder.
+4. Read the server log (`docker logs <container>`): the app logs every action or route it skipped, with the reason,
+   and every error the extension throws.
+5. Before you finish, check: `minRole` on every route; sessions passed to `gallery`; inputs validated; `cleanUp` stops
+   what `init` started; `engines.pigallery2` set in `package.json`; compiled `.js` present; a README that says what the
+   extension does and what it stores where.
+
+## Minimal example
+
+```js
+// extensions/favourite/server.js
+module.exports.init = async (extension) => {
+  extension.ui.addAction({
+    id: 'mark-favourite',
+    label: 'Mark as favourite',
+    svgIcon: {items: '<polygon points="256,32 318,190 488,190 350,292 402,456 256,358 110,456 162,292 24,190 194,190"/>'},
+    target: 'media',
+    placements: ['mediaTile'],
+    when: {media: 'photo', metadata: [{field: 'keywords', comparator: '!contains', value: 'favourite'}]},
+    action: {
+      after: 'reloadContent',
+      handler: async ({media, repository}) => {
+        media.metadata.keywords = [...(media.metadata.keywords ?? []), 'favourite'];
+        await repository.save(media);
+      }
+    }
+  });
+};
+```
+
+## Publishing
+
+Public git repository with the compiled `.js`, then a row in
+https://github.com/bpatrik/pigallery2/blob/master/extension/REPOSITORY.md (name, repo link, README link, zip download link).

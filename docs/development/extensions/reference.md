@@ -1,39 +1,29 @@
-# Extensions
+# Extension reference
 
-Extensions add features to PiGallery2 without changing the app. An extension can:
+Everything an extension can do, with its rules. New to extensions? Start with [Your first extension](first-extension.md)
+and the pictures in [How an extension fits in](index.md#how-an-extension-fits-in).
+The same is in the code comments of the [extension kit](#typescript-and-the-extension-kit), so your editor shows it too.
 
-- add buttons to the photos and videos of the gallery, with a popup form (**UI actions**),
-- add REST API endpoints,
-- read and change the gallery data, always limited to what the user may see,
-- hook into the app's own steps (reading metadata, scanning folders, rendering thumbnails, covers, ...),
-- keep its own DB tables, settings and messengers.
+## At a glance
 
-An extension runs on the server, inside the app's Node.js process. It has no client code of its own yet:
-its buttons and popups are drawn by the app from what the extension declares.
+`init(extension)` gets the extension object. Its members:
 
-The [sample extension](https://github.com/bpatrik/pigallery2-sample-extension) uses almost every API on this page.
-The feature's background is in [#743](https://github.com/bpatrik/pigallery2/issues/743) and [#1318](https://github.com/bpatrik/pigallery2/issues/1318).
+| Member | What it does | Section |
+|---|---|---|
+| `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
+| `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
+| `RESTApi.get/post/put/delete/use` | Your own urls under `/pgapi/extension/<extensionId>/`. | [REST API](#rest-api-extensionrestapi) |
+| `gallery` | Media, folders, persons and albums, only what the user may see. | [Gallery data](#gallery-data-extensiongallery) |
+| `events.gallery.*` | `before`/`after` hooks around the app's own steps (scanning, metadata, thumbnails, covers, ...). | [Events](#events-extensionevents) |
+| `db` | Your own database tables. | [Database](#database-extensiondb) |
+| `config` | The settings of your extension (from `config.js`). | [Settings](#settings-configjs) |
+| `messengers` | New ways to send photos (e.g. for the *Top pick* job). | [Other APIs](#other-apis) |
+| `Logger`, `paths` | The app's log and folders. | [Other APIs](#other-apis) |
+| `extensionId`, `extensionName`, `apiVersion` | Who you are, and which app version you run on. | [Lifecycle](#lifecycle), [Supported app versions](#supported-app-versions) |
+| `_app` | DANGEROUS: the app's internals, without any checks. | [Other APIs](#other-apis) |
 
-## Using extensions
-
-- Extensions live in the extensions folder (`Extensions.folder`, default `extensions`; in Docker `/app/data/config/extensions`),
-  one sub-folder per extension.
-- The admin page lists them under **Extensions**: you can install one from the [extension repository](https://github.com/bpatrik/pigallery2/blob/master/extension/REPOSITORY.md),
-  enable or disable it, change its settings, reload or delete it.
-- `Extensions.enabled` turns the whole extension system off.
-
-!!! warning
-    An extension runs with the full rights of the app. Only install extensions you trust.
-
-## Quick start
-
-Create a folder with a `server.js` file in the extensions folder:
-
-```
-extensions/
-  hello/
-    server.js
-```
+The smallest extension is one `server.js` in its own folder in the extensions folder
+(see [Installing extensions](index.md#installing-extensions)):
 
 ```js
 // extensions/hello/server.js
@@ -54,11 +44,8 @@ module.exports.init = async (extension) => {
 };
 ```
 
-Restart the app (or press the reload button, ↻, next to the extension on the admin page). Every photo and video now has a button
-when you hover it. Clicking it opens a popup with a *Your name* field, and **Execute** runs the handler on the server.
-That's a complete extension: no build step, no `package.json`, no route or permission code.
-
-Got a typo in an action? The app logs why it skipped it, e.g. `Skipping action hello: placements must be a non-empty list of mediaTile`.
+Load it with the reload button (↻) next to the extension on the admin page, or restart the app.
+The app logs why it skipped anything you got wrong, e.g. `Skipping action hello: placements must be a non-empty list of mediaTile`.
 
 ## Project setup
 
@@ -419,6 +406,8 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
 
 - Throw an `ExtensionError` to show a message in the popup (it stays open): `throw new ExtensionError(400, 'No album name')`.
   Any other error is logged and the user sees a generic error.
+  Without the kit (plain JavaScript), an error with `status` and `isExtensionError: true` works the same:
+  `throw Object.assign(new Error('No album name'), {status: 400, isExtensionError: true})`.
 - The folder of the media is refreshed after the handler, once per folder. Set `action.invalidateDirectory: false` if your
   action doesn't change anything that the gallery shows: refreshing costs time on a slow server.
 - The route that runs the action is `POST /pgapi/extension/<extensionId>/ui/action/<id>` with `{items: [<media paths>], data}`.
@@ -546,7 +535,7 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 
 All of them are under `extension.events.gallery`. Indexing events only run while indexing: reindex (or reset the DB) to see their effect.
 
-![events_lifecycle](assets/events.png)
+Where these steps run when a folder is opened: see [the diagram](index.md#changing-what-the-app-does-events).
 
 ## Database: `extension.db`
 
@@ -607,6 +596,7 @@ current value; if you only read a setting in `init`, a change takes effect after
   in the app's `extensions` folder (see [Imports](#imports) for why it must stay inside the app's folder).
 - **Logs:** everything the app skipped (an invalid action, a route with a bad path) is in the server log, with the reason.
 - **Errors in the browser:** only an `ExtensionError` message reaches the user. Log the details on the server.
+- **AI agents:** the kit ships a skill for coding agents, see [Build with an AI agent](ai-agents.md).
 - **Examples:** the [sample extension](https://github.com/bpatrik/pigallery2-sample-extension) (TypeScript, every API),
   and the app's e2e test extension `test/playwright/fixtures/extensions/e2e-ui` (TypeScript: a form action, an element popup, a client module, an indicator and a route).
 - **Types:** the full API with comments is in

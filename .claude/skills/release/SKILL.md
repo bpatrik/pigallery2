@@ -125,7 +125,7 @@ come from a Playwright spec, so they show the current UI.
 - Look at every new screenshot (Read the PNGs; for the GIF, a contact sheet of its frames:
   `node_modules/ffmpeg-static/ffmpeg -i test/playwright/screenshots/demo.mp4 -vf "fps=1/2,scale=480:-1,tile=5x5" -frames:v 1 <tmp>/sheet.png`) and compare it with the one in `docs/assets` with the same name:
   loading spinners, missing map tiles or thumbnails, toasts or dev-only UI mean a rerun, not a copy.
-- Copy the good ones over the same names in `docs/assets/`. Images the spec doesn't make (`extension.png`, `events.png`, icons) stay as they are; mention them if the UI they show changed a lot.
+- Copy the good ones over the same names in `docs/assets/`. Images the spec doesn't make (`extension.png`, icons) stay as they are; mention them if the UI they show changed a lot.
 - The maintainer checks the image diff in the IDE.
 
 Then the maintainer commits, the release PR is merged, and CI on master must be green

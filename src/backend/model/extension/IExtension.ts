@@ -25,21 +25,34 @@ import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
 
 
+/**
+ * Runs before the app's step. Gets its arguments as a list (changed by the earlier `before` handlers) and returns them, changed or not.
+ * To skip the app's step: set `event.stopPropagation = true` and return its output instead.
+ * Then the app's step, the later `before` handlers and every `after` handler are skipped.
+ */
 export type IExtensionBeforeEventHandler<I extends unknown[], O> = (input: I, event: { stopPropagation: boolean }) => Promise<I | O>;
 /**
- * input: is the original input: this is output of all before handler. This value was also piped to app's function
- * output: is the output of the app's function or the previous after handler
+ * Runs after the app's step and returns its output, changed or not.
+ * `input`: the arguments the app's step got, after every `before` handler.
+ * `output`: what the app's step (or the previous `after` handler) returned.
  */
 export type IExtensionAfterEventHandler<I extends unknown[], O> = (data: { input: I, output: O }) => Promise<O>;
 
 
+/**
+ * One step of the app that extensions can hook into. `I` is the list of its arguments, `O` what it returns.
+ * Handlers of all extensions run in the order they were added.
+ */
 export interface IExtensionEvent<I extends unknown[], O> {
+  /** Adds a handler that runs before the app's step, see {@link IExtensionBeforeEventHandler}. */
   before: (handler: IExtensionBeforeEventHandler<I, O>) => void;
+  /** Adds a handler that runs after the app's step, see {@link IExtensionAfterEventHandler}. */
   after: (handler: IExtensionAfterEventHandler<I, O>) => void;
 }
 
 /**
- * All main event callbacks in the app
+ * The steps of the app that extensions can hook into, see {@link IExtensionEvent}.
+ * Indexing events (`DiskManager`, `MetadataLoader`) only run while a folder is indexed: reindex to see their effect.
  */
 export interface IExtensionEvents {
   gallery: {
@@ -54,7 +67,7 @@ export interface IExtensionEvents {
       deleteAlbum: IExtensionEvent<[id: number], void>;
     },
     /**
-     * Events for Directory and Album covers
+     * Picking the cover photo of a folder or an album, for the user of the session. Return `null` for no cover.
      */
     CoverManager: {
       getCoverForAlbum: IExtensionEvent<[session: SessionContext, {
@@ -67,14 +80,17 @@ export interface IExtensionEvents {
           path: string;
         }], CoverPhotoDTOWithID | null>
     },
+    /**
+     * The per-user cache of a folder: its media counts, dates and cover, by what the user may see.
+     */
     ProjectedCacheManager: {
       /**
-       * Invalidates directory covers and caches for a given directory and every parent
+       * Clears the caches (counts, covers) of a folder and every parent, e.g. after the folder was indexed.
        */
       invalidateDirectoryCache: IExtensionEvent<[DirectoryPathDTO], void>;
       /**
-       * Returns the projected directory cache for a given directory
-       * ProjectedDirectoryCacheEntity contains information, like the number of photos, videos, etc..
+       * Computes the cache of a folder for the user of the session, when it isn't cached yet:
+       * the number of photos and videos, their dates and the cover.
        */
       getCacheForDirectory: IExtensionEvent<[connection: DataSource, session: SessionContext, dir: {
         id: number,
@@ -84,37 +100,36 @@ export interface IExtensionEvents {
     },
     VideoConverter: {
       /**
-       * Converts videos with ffmpeg
+       * Converts a video with ffmpeg (transcoding to the configured format and size).
        */
       convert: IExtensionEvent<[VideoConverterInput], void>
     },
     ImageRenderer: {
       /**
-       * Renders a thumbnail or photo
+       * Renders a thumbnail or a resized photo with sharp, from a media file or an SVG.
        */
       render: IExtensionEvent<[MediaRendererInput | SvgRendererInput], void>
     },
     /**
-     * Reads exif, iptc, etc.. metadata for photos/videos
+     * Reads the metadata (EXIF, IPTC, XMP, ...) of a photo or video while indexing. Input: the absolute path of the file.
      */
     MetadataLoader: {
-      // input: file path
-      loadVideoMetadata: IExtensionEvent<[string], VideoMetadata>,
-      // input: file path
-      loadPhotoMetadata: IExtensionEvent<[string], PhotoMetadata>
+      loadVideoMetadata: IExtensionEvent<[fullPath: string], VideoMetadata>,
+      loadPhotoMetadata: IExtensionEvent<[fullPath: string], PhotoMetadata>
     },
     /**
-     * Scans the storage for a given directory and returns the list of child directories,
-     * photos, videos and metafiles
+     * Reads a folder from the disk while indexing.
      */
     DiskManager: {
+      /** Decides whether a sub-folder is skipped (`true`) while scanning its parent. */
       excludeDir: IExtensionEvent<[{
         name: string,
         parentDirRelativeName: string,
         parentDirAbsoluteName: string
       }], boolean>,
+      /** Lists a folder (relative to the media folder): its sub-folders, photos, videos and meta files, with their metadata. */
       scanDirectory: IExtensionEvent<[
-        string,
+        relativeDirectoryName: string,
         DirectoryScanSettings], ParentDirectoryDTO>
     }
   };
@@ -125,8 +140,11 @@ export interface IExtensionEvents {
  * The managers return everything, also what the user of a request may not see. Prefer the other APIs of {@link IExtensionObject}.
  */
 export interface IExtensionApp {
+  /** The app's Express app. Routes you add here have no role or access checks; remove them in `cleanUp`. */
   expressApp: express.Express;
+  /** The app's managers (gallery, search, indexing, ...). They change between versions without notice. */
   objectManagers: ObjectManagers;
+  /** The app's whole config, also the private values (e.g. secrets). Never send it to the browser. */
   config: PrivateConfigClass;
 }
 
@@ -160,7 +178,9 @@ export interface ExtensionRequest<B = unknown> {
   query: Request['query'];
   /** The JSON body, `{}` if the request has none. */
   body: B;
+  /** The logged-in user (a sharing link is a `LimitedGuest`). */
   user: UserDTO;
+  /** Pass it to `extension.gallery`: it only returns what this user may see. */
   session: ExtensionSession;
 }
 
@@ -253,6 +273,9 @@ export interface IExtensionGallery {
    */
   getMediaList(session: ExtensionSession, paths: string[]): Promise<MediaEntity[]>;
 
+  /**
+   * Finds, saves and deletes media, only those the user of the session may see. See {@link IExtensionMediaRepository}.
+   */
   getMediaRepository(session: ExtensionSession): IExtensionMediaRepository;
 
   /**
@@ -403,12 +426,20 @@ export interface IExtensionRESTRoute {
   rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles | null, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string;
 }
 
+/**
+ * Your own routes, under `/pgapi/extension/<extensionId>/`, by HTTP method.
+ * E.g. `RESTApi.get.jsonResponse(['/stats'], UserRoles.User, ({session}) => ...)` answers `GET /pgapi/extension/<extensionId>/stats`.
+ */
 export interface IExtensionRESTApi {
   /** Every method, like Express's `router.use` (it also matches longer paths). No media routes: they need a method. */
   use: Omit<IExtensionRESTRoute, 'mediaJsonResponse' | 'mediaRawResponse'>;
+  /** Routes for `GET`: reading data. */
   get: IExtensionRESTRoute;
+  /** Routes for `POST`: changing or creating something. */
   post: IExtensionRESTRoute;
+  /** Routes for `PUT`. */
   put: IExtensionRESTRoute;
+  /** Routes for `DELETE`. */
   delete: IExtensionRESTRoute;
 }
 
@@ -421,14 +452,16 @@ export interface IExtensionDB {
   getSQLConnection(): Promise<DataSource>;
 
   /**
-   * Adds SQL tables to typeorm
-   * @param tables
+   * Adds your own tables: TypeORM entity classes (`@Entity()`). The app creates them if they are missing.
+   * They survive reindexing, but not a DB rebuild after an app upgrade. Keep them portable between SQLite and MySQL.
+   * Tables that no extension uses any more are dropped on start (`Extensions.cleanUpUnusedTables`).
+   * @param tables the entity classes, e.g. `[NoteEntity]`
    */
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   setExtensionTables(tables: Function[]): Promise<void>;
 
   /**
-   * Exposes all tables. You can use this if you van to have a foreign key to a built-in table.
+   * The entity classes of every table, also the app's own, e.g. for a foreign key from your table to a built-in one.
    * DANGEROUS: the app's internal tables, with no projection checks; they change between versions and are
    * dropped on a DB rebuild.
    */
@@ -437,15 +470,21 @@ export interface IExtensionDB {
 }
 
 export interface IExtensionConfig<C> {
+  /**
+   * The current settings of the extension, an instance of the class that `config.js` set with `setConfigTemplate`.
+   * Read it when you need a value: the admin may change it at any time.
+   */
   getConfig(): C;
 }
 
 export interface IExtensionMessengers {
   /**
-   * Adds a new messenger that the user can select e.g.: for sending top pick photos
-   * @param name Name of the messenger (also used as id)
-   * @param config config metadata for this messenger
-   * @param callbacks messenger logic
+   * Adds a messenger: a way to send photos that the admin can pick, e.g. in the *Top pick* job.
+   * A name that the app or another extension already uses (e.g. `Email`) is logged and skipped;
+   * adding one of your own names again replaces it.
+   * @param name name of the messenger, also its id
+   * @param config the settings the admin fills in for it (e.g. a chat id); `sendMedia` gets their values
+   * @param callbacks `sendMedia` sends the photos, with their thumbnail paths
    */
   addMessenger<C extends Record<string, unknown> = Record<string, unknown>>(name: string, config: DynamicConfig[], callbacks: {
     sendMedia: (config: C, media: MediaDTOWithThPath[]) => Promise<void>
@@ -454,12 +493,13 @@ export interface IExtensionMessengers {
 
 export interface IExtensionObject<C = void> {
   /**
-   * ID of the extension that is internally used. By default, the name and ID matches if there is no collision.
+   * The id of the extension: in its urls (`/pgapi/extension/<extensionId>/`) and settings. Usually its name;
+   * a second extension with the same name gets a suffix.
    */
   extensionId: string,
 
   /**
-   * Name of the extension
+   * The name of the extension: `name` of its package.json, or its folder name. Shown in the logs.
    */
   extensionName: string,
 
@@ -472,9 +512,9 @@ export interface IExtensionObject<C = void> {
   apiVersion: string,
 
   /**
-   * Inner functionality of the app.
-   * DANGEROUS: no projection or media access checks, see {@link IExtensionApp}.
-   * If you want to go deeper than the standard exposed APIs, you can try doing so here.
+   * The app's internals, for what the other APIs can't do.
+   * DANGEROUS: no projection or media access checks, and they change between versions without notice, see {@link IExtensionApp}.
+   * Undo what you change through it in `cleanUp`.
    */
   _app: IExtensionApp;
 
@@ -484,42 +524,40 @@ export interface IExtensionObject<C = void> {
   gallery: IExtensionGallery;
 
   /**
-   * Create extension related configuration
+   * The settings of the extension, as `config.js` declares them (see {@link IServerExtensionConfig}).
    */
   config: IExtensionConfig<C>;
 
   /**
-   * Create new SQL tables and access SQL connection
+   * Your own DB tables, and the DB connection.
    */
   db: IExtensionDB;
 
   /**
-   * Paths to the main components of the app.
+   * The app's folders (`ImageFolder`, `TempFolder`, `ExtensionFolder`, ...) and path helpers:
+   * `resolveInside(folder, file)` keeps a path from a request inside a folder.
    */
   paths: ProjectPathClass;
   /**
-   * Logger of the app
+   * The app's log (`error`, `warn`, `info`, `debug`, `verbose`, `silly`); the lines are tagged with the extension.
    */
   Logger: ILogger;
   /**
-   * Main app events. Use this change indexing, cover or serving gallery
+   * Hooks into the app's own steps: indexing, metadata, thumbnails, video conversion, covers, caches. See {@link IExtensionEvents}.
    */
   events: IExtensionEvents;
   /**
-   * Use this to define REST calls related to the extension
+   * Your own urls, under `/pgapi/extension/<extensionId>/`. See {@link IExtensionRESTApi}.
    */
   RESTApi: IExtensionRESTApi;
 
   /**
-   * Object to manipulate messengers.
-   * Messengers are used to send messages (like emails) from the app.
-   * One type of message is a list of selected photos.
+   * New ways to send photos from the app (like the built-in email), e.g. for the *Top pick* job.
    */
   messengers: IExtensionMessengers;
 
   /**
-   * Use this to add UI changes to the app.
-   * This is the place to add new buttons, change the UI, etc..
+   * What the extension adds to the app's pages: buttons on the photos, and its own code and files for the browser.
    */
   ui: IUIExtension<C>;
 }
@@ -578,37 +616,44 @@ export interface ClientElementRef {
 
 export interface IExtensionConfigInit<C> {
   /**
-   * Sets the config tempalte class
-   * @param template
+   * Sets the class of the extension's settings: a typeconfig `@SubConfigClass` with `@ConfigProperty` fields.
+   * The admin page shows them under the extension; `extension.config.getConfig()` returns their values.
+   * @param template the class, e.g. `MyConfig`
    */
   setConfigTemplate(template: new() => C): void;
 }
 
 /**
- * Extension interface. All extension is expected to implement and export these methods.
- * This is the content of the server.js file
+ * What `server.js` exports (CommonJS, loaded with `require()`).
  */
 export interface IServerExtension<C> {
 
+  /**
+   * Optional. Called when the extension is reloaded, switched off or deleted, when the app restarts its services,
+   * and after a failing `init` (so be ready for a half-done `init`).
+   * Stop here what the extension started itself: timers, child processes, watchers, changes through `_app`.
+   * The app removes everything registered through `extension` (actions, routes, events, messengers) after it.
+   */
   cleanUp?: (extension: IExtensionObject<C>) => Promise<void>;
 
   /**
-   * Extension init function. Extension should at minimum expose this function.
-   * @param extension
+   * Required. Called once when the extension loads: at app start, and when it is installed, switched on or reloaded.
+   * Register everything here through `extension`. If it throws, the app logs it and calls `cleanUp`.
+   * @param extension the extension's access to the app
    */
   init(extension: IExtensionObject<C>): Promise<void>;
 }
 
 
 /**
- * Extension config interface. All extensions can implement and export these methods.
- * This is the content of the config.js file.
+ * What `config.js` exports, if the extension has settings. It is loaded before the extension's npm packages are installed,
+ * so it may only import packages of the app (e.g. `typeconfig`).
  */
 export interface IServerExtensionConfig<C> {
 
   /**
-   * This function can be called any time. It should only set the config template class
-   * @param extension
+   * May be called at any time, also before `init`: only call `setConfigTemplate` here.
+   * @param extension where to set the class of the settings
    */
   initConfig(extension: IExtensionConfigInit<C>): void;
 
@@ -622,7 +667,9 @@ export interface MediaActionArgs<D = UIFormData> {
   media: MediaEntity;
   /** What the form popup sent (`{}` without a form). Check it: it comes from the browser. */
   data: D;
+  /** Who clicked. */
   user: UserDTO;
+  /** Pass it to `extension.gallery`: it only returns what this user may see. */
   session: ExtensionSession;
   /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
   repository: IExtensionMediaRepository;
