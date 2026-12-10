@@ -21,6 +21,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ## Under the hood
 
 ## Further changes
+- When you scroll fast or drag the scroll handle, a timeline fades in next to the scrollbar: the years and months of the photos (or the letters, ratings, folders, ... of the order), with dots that grow with the number of photos. On a phone the scroll handle is a thumb-sized tab at the edge of the screen, next to the date [3.9.6-edge]
 - Installing an extension again (e.g. an update) replaces the running one instead of failing or running two copies [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.6-edge]
 - Extensions can run background work on the whole gallery (e.g. tag every new photo), not only for the user of a request [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.6-edge]
 - Extensions can react when an album is deleted (`extension.events.gallery.AlbumManager.deleteAlbum`), e.g. to clean up what they stored for it [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.2-edge]

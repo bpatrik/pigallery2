@@ -119,7 +119,7 @@ test.describe('Navigation', () => {
     await expect(photo(page, firstPhoto!)).toBeVisible();
   });
 
-  // a phone has no scrollbar to grab: the scroll label is the handle
+  // a phone has no scrollbar to grab: the scroll label is the handle, the finger drags its badge at the edge
   test('Dragging the scroll label should scroll the page on a phone', async ({page, isMobile}) => {
     test.skip(!isMobile, 'touch screen only');
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
@@ -129,12 +129,16 @@ test.describe('Navigation', () => {
     const toBottom = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
 
     await swipe(page, 0, -200); // shows the handle
-    const handle = page.locator('app-gallery-grid .scroll-label.handle');
+    // not while it fades out: it lets the touches through then
+    const handle = page.locator('app-gallery-grid .scroll-label.handle:not(.hidden) .scroll-handle');
     await expect(handle).toBeVisible();
+    await expect(page.locator('app-gallery-grid .scroll-rail'), 'not while reading').toHaveCount(0);
     const box = (await handle.boundingBox())!;
     const x = box.x + box.width / 2;
     await touchDrag(page, {x, y: box.y + box.height / 2}, {x, y: page.viewportSize()!.height - 1});
     await expect.poll(toBottom, {message: 'scrolled to the end'}).toBeLessThan(5);
+    // a seek: the timeline of the years and months is next to the handle (only a small scroll before, it was not)
+    await expect(page.locator('app-gallery-grid .scroll-rail .rail-dot.main').first()).toBeVisible();
     await expect(page.locator('app-gallery-grid app-gallery-grid-photo').last()).toBeInViewport();
 
     // and back up; it hides a while after the scrolling stopped: a scroll shows it again
