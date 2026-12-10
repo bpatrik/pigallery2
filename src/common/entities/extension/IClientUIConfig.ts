@@ -229,6 +229,26 @@ export interface ExtensionClientContext {
   api: {
     /** The url of a route, e.g. for an `<img src>` or `fetch()`. */
     url(path: string): string;
+    /**
+     * The path of one of your media routes (`mediaJsonResponse` or `mediaRawResponse`), for `getJson()` and `postJson()`.
+     * It is `path`, then the media's path, then the `segments`, each segment encoded.
+     * E.g. for the route `/info/:size/*mediaPath`: `getJson(api.mediaPath('/info/300', media))` calls `…/info/300/2024/trip/photo.jpg`.
+     * @param path the part of the route before `*mediaPath`, with its params filled in, e.g. `'/info/300'`
+     * @param media a media of the app (e.g. one of `items`) or its path relative to the media folder, e.g. `'2024/trip/photo.jpg'`
+     * @param segments the params of the route after `*mediaPath`, one string each, e.g. `'index.m3u8'` for `/hls/*mediaPath/:file`
+     * @returns the path, relative to your extension's routes
+     */
+    mediaPath(path: string, media: MediaDTO | string, ...segments: string[]): string;
+    /**
+     * The url of one of your media routes (`mediaJsonResponse` or `mediaRawResponse`), e.g. for an `<img src>` or `<video src>`.
+     * It is `path`, then the media's path, then the `segments`, each segment encoded.
+     * E.g. for the route `/hls/*mediaPath/:file`: `video.src = api.mediaUrl('/hls', media, 'index.m3u8')`.
+     * @param path the part of the route before `*mediaPath`, with its params filled in, e.g. `'/hls'`
+     * @param media a media of the app (e.g. one of `items`) or its path relative to the media folder, e.g. `'2024/trip/video.mp4'`
+     * @param segments the params of the route after `*mediaPath`, one string each, e.g. `'index.m3u8'` for `/hls/*mediaPath/:file`
+     * @returns the full url, with the app's base url
+     */
+    mediaUrl(path: string, media: MediaDTO | string, ...segments: string[]): string;
     /** Resolves with the route's result; rejects with the server's error message. */
     getJson<T = unknown>(path: string, query?: Record<string, unknown>): Promise<T>;
     /** Posts `body` as JSON; resolves with the route's result, rejects with the server's error message. */

@@ -1,6 +1,7 @@
 import {Injectable, LOCALE_ID, inject} from '@angular/core';
 import {Router} from '@angular/router';
 import {ExtensionClientContext, LocalizedText} from '../../../../common/entities/extension/IClientUIConfig';
+import {MediaDTO} from '../../../../common/entities/MediaDTO';
 import {Config} from '../../../../common/config/public/Config';
 import {Utils} from '../../../../common/Utils';
 import {AuthenticationService} from '../../model/network/authentication.service';
@@ -45,6 +46,28 @@ export class ExtensionContextService {
   }
 
   /**
+   * The path of a media route, relative to the extension's routes: `path`, then the media's path, then the `segments`,
+   * every segment encoded like the app's own media urls. See `ExtensionClientContext.api.mediaPath`.
+   * @param extensionId for the error messages
+   * @param path the part of the route before `*mediaPath`, e.g. `'/hls'`
+   * @param media a media of the app or its path relative to the media folder
+   * @param segments the params of the route after `*mediaPath`, one string each
+   */
+  private static mediaRoutePath(extensionId: string, path: string, media: MediaDTO | string, segments: string[]): string {
+    if (typeof path !== 'string') {
+      throw new Error(`The path of an api call of the extension ${extensionId} must be a string`);
+    }
+    const mediaPath = typeof media === 'string' ? media
+      : media?.directory ? Utils.concatUrls(media.directory.path, media.directory.name, media.name) : undefined;
+    if (typeof mediaPath !== 'string' || segments.some(s => typeof s !== 'string')) {
+      throw new Error(`The media of a media url of the extension ${extensionId} must be a media or a path, and every segment a string`);
+    }
+    // '' and '.' of the root folder are no segments
+    const encoded = [...mediaPath.split('/').filter(s => s !== '' && s !== '.'), ...segments].map(encodeURIComponent).join('/');
+    return Utils.concatUrls('/' + path, encoded);
+  }
+
+  /**
    * The context of an extension's elements and modules. Its `user` is always the current one.
    */
   public create(extensionId: string): ExtensionClientContext {
@@ -63,6 +86,9 @@ export class ExtensionContextService {
       t: (text) => ExtensionContextService.translate(text, this.locale),
       api: {
         url: (path) => Config.Server.getApiUrl(apiPath(path)),
+        mediaPath: (path, media, ...segments) => ExtensionContextService.mediaRoutePath(extensionId, path, media, segments),
+        mediaUrl: (path, media, ...segments) =>
+          Config.Server.getApiUrl(apiPath(ExtensionContextService.mediaRoutePath(extensionId, path, media, segments))),
         getJson: <T>(path: string, query?: Record<string, unknown>) => this.networkService.getJson<T>(apiPath(path), query),
         postJson: <T>(path: string, body: unknown = {}) => this.networkService.postJson<T>(apiPath(path), body as object)
       },

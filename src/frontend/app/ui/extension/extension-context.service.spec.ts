@@ -7,6 +7,7 @@ import {AuthenticationService} from '../../model/network/authentication.service'
 import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
 import {UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
+import {MediaDTO} from '../../../../common/entities/MediaDTO';
 
 describe('ExtensionContextService', () => {
   const user = signal<UserDTO | null>(null);
@@ -76,6 +77,31 @@ describe('ExtensionContextService', () => {
     await ctx.api.postJson('/ping');
     expect(network.postJson).toHaveBeenLastCalledWith('/extension/my-ext/ping', {});
     expect(ctx.api.url('/thumb?id=1')).toBe('/myGallery/' + Config.Server.apiPath.replace(/^\//, '') + '/extension/my-ext/thumb?id=1');
+  });
+
+  it('should build the paths and urls of media routes, every segment encoded', async () => {
+    Config.Server.urlBase = '/myGallery';
+    const ctx = create();
+    const media = (path: string, dir: string, name: string): MediaDTO => ({name, directory: {path, name: dir}} as MediaDTO);
+    const api = '/myGallery/' + Config.Server.apiPath.replace(/^\//, '') + '/extension/my-ext';
+
+    expect(ctx.api.mediaUrl('/hls', media('2024/', 'trip #1', 'a?b.mp4'), 'seg 1.ts'))
+      .toBe(api + '/hls/2024/trip%20%231/a%3Fb.mp4/seg%201.ts');
+    // the root folder, accents, params before the media path, a path instead of a media
+    expect(ctx.api.mediaUrl('/thumb/300', media('./', '.', 'Árvíz.jpg'))).toBe(api + '/thumb/300/%C3%81rv%C3%ADz.jpg');
+    expect(ctx.api.mediaUrl('info', '/trip/100%.jpg')).toBe(api + '/info/trip/100%25.jpg');
+    // a segment after it stays one segment
+    expect(ctx.api.mediaUrl('/hls', 'a.mp4', '../x/y')).toBe(api + '/hls/a.mp4/..%2Fx%2Fy');
+
+    expect(ctx.api.mediaPath('/info', media('2024/', 'trip', 'a b.jpg'))).toBe('/info/2024/trip/a%20b.jpg');
+    await ctx.api.getJson(ctx.api.mediaPath('/info', 'a b.jpg'));
+    expect(network.getJson).toHaveBeenCalledWith('/extension/my-ext/info/a%20b.jpg', undefined);
+
+    for (const bad of [undefined, null, {name: 'a.jpg'}, 7]) {
+      expect(() => ctx.api.mediaUrl('/info', bad as unknown as string), String(bad)).toThrow('must be a media or a path');
+    }
+    expect(() => ctx.api.mediaUrl('/hls', 'a.mp4', 7 as unknown as string)).toThrow('must be a media or a path');
+    expect(() => ctx.api.mediaPath(undefined as unknown as string, 'a.jpg')).toThrow('must be a string');
   });
 
   it('should only navigate to pages of the app', async () => {

@@ -5,7 +5,8 @@ import {MediaEntity} from '../database/enitites/MediaEntity';
 import {ObjectManagers} from '../ObjectManagers';
 import {ExtensionError} from '../../../common/entities/extension/ExtensionError';
 import {ProjectPath} from '../../ProjectPath';
-import {SessionContext} from '../SessionContext';
+import {ContextUser, SessionContext} from '../SessionContext';
+import {SessionManager} from '../database/SessionManager';
 import {SQLConnection} from '../database/SQLConnection';
 import {Utils} from '../../../common/Utils';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
@@ -23,6 +24,13 @@ const LIMIT = 1000;
 const CHUNK = 500;
 
 export class ExtensionGallery implements IExtensionGallery {
+
+  public systemSession(): ExtensionSession {
+    // no projection and no directory restriction: like a user without allow and block lists
+    const context = new SessionContext();
+    context.user = {id: 0, name: 'system', role: UserRoles.Admin, projectionKey: SessionManager.NO_PROJECTION_KEY} satisfies ContextUser;
+    return ExtensionSessions.wrap(context);
+  }
 
   public async getMedia(session: ExtensionSession, path: string): Promise<MediaEntity> {
     return (await this.getMediaList(session, [path]))[0];

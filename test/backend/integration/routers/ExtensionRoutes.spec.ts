@@ -130,20 +130,52 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
   };
 
   const registerRoutes = (): void => {
-    ext.RESTApi.post.mediaJsonResponse(['/media'], UserRoles.LimitedGuest, false, ({media, session}) => {
+    ext.RESTApi.post.mediaJsonResponse(['/media/*mediaPath'], UserRoles.LimitedGuest, false, ({media, session}) => {
       calls.push(session.user.name + ': ' + media.name);
     });
-    ext.RESTApi.post.mediaJsonResponse(['/media-error'], UserRoles.LimitedGuest, false, () => {
+    ext.RESTApi.get.mediaJsonResponse(['/info/*mediaPath'], UserRoles.LimitedGuest, false, ({media, params, query, body}) => {
+      calls.push(media.name);
+      return {name: media.name, directory: media.directory.name, params, query, body};
+    });
+    ext.RESTApi.get.mediaJsonResponse(['/thumb/:size/*mediaPath', '/hls/*mediaPath/:file', '/opt/*mediaPath{/:file}'],
+      UserRoles.LimitedGuest, false, ({media, params}) => {
+        calls.push(media.name + ' ' + JSON.stringify(params));
+        return params;
+      });
+    ext.RESTApi.post.mediaJsonResponse(['/media-error/*mediaPath'], UserRoles.LimitedGuest, false, () => {
       throw new ExtensionError(422, 'Not rated yet');
     });
-    ext.RESTApi.post.mediaJsonResponse(['/media-crash'], UserRoles.LimitedGuest, false, () => {
+    ext.RESTApi.post.mediaJsonResponse(['/media-crash/*mediaPath'], UserRoles.LimitedGuest, false, () => {
       throw new Error('boom internals');
     });
-    ext.RESTApi.post.mediaJsonResponse(['/tag'], UserRoles.User, false, async ({media, body, repository}) => {
-      const fields = body.data.customFields as { caption: string, person: string };
+    ext.RESTApi.post.mediaJsonResponse(['/tag/*mediaPath'], UserRoles.User, false, async ({media, body, repository}) => {
+      const fields = (body as { data: { customFields: { caption: string, person: string } } }).data.customFields;
       media.metadata.caption = fields.caption;
       media.metadata.faces = [{name: fields.person, box: {left: 1, top: 1, width: 1, height: 1}}];
       await repository.save(media);
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw/*mediaPath'], UserRoles.LimitedGuest, ({media, fullPath, res}) => {
+      calls.push(media.name);
+      res.sendFile(fullPath);
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-cached/*mediaPath'], UserRoles.LimitedGuest, ({fullPath, res}) => {
+      res.setHeader('Cache-Control', 'private, max-age=60');
+      res.sendFile(fullPath);
+    });
+    // e.g. HLS: a playlist or segment generated for the media
+    ext.RESTApi.get.mediaRawResponse(['/hls-raw/*mediaPath/:file'], UserRoles.LimitedGuest, async ({media, params, query, res}) => {
+      calls.push(media.name + ' ' + params['file']);
+      res.type('text/plain').send(media.name + ' ' + params['file'] + ' ' + JSON.stringify(query));
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-error/*mediaPath'], UserRoles.LimitedGuest, async () => {
+      throw new ExtensionError(422, 'Not converted yet');
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-crash/*mediaPath'], UserRoles.LimitedGuest, () => {
+      throw new Error('boom internals');
+    });
+    ext.RESTApi.get.mediaRawResponse(['/raw-crash-late/*mediaPath'], UserRoles.LimitedGuest, async ({res}) => {
+      res.type('text/plain').write('partial');
+      throw new Error('boom while streaming');
     });
     ext.RESTApi.get.jsonResponse(['/session'], UserRoles.LimitedGuest, ({session, user, query}) =>
       ({name: session.user.name, role: session.user.role, projectionKey: session.projectionKey, userName: user.name, query}));
@@ -244,7 +276,11 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
   const url = (p: string): string => Config.Server.apiPath + '/extension/route-test' + p;
   const post = (user: TestUser, p: string, body: unknown) => agents[user.name].post(url(p)).send(body as object);
-  const postMedia = (user: TestUser, media: string | undefined) => post(user, '/media', {media, data: {}});
+  // a media path in the url, as the app's own media urls encode it
+  const mediaUrl = (media: string): string => media.split('/').map(encodeURIComponent).join('/');
+  const postMedia = (user: TestUser, media: string) => post(user, '/media/' + mediaUrl(media), {data: {}});
+  // without encoding, e.g. a raw '..'
+  const getRaw = (user: TestUser, p: string) => agents[user.name].get(url(p));
   const mediaId = async (name: string): Promise<number> =>
     (await (await SQLConnection.getConnection()).getRepository(MediaEntity).findOneByOrFail({name})).id;
 
@@ -276,20 +312,81 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
     it('should not reach anything outside the media folder', async () => {
       for (const media of ['../visible.jpg', SHARED_DIR + '/../../visible.jpg', '../../package.json']) {
-        expect((await postMedia(admin, media)).status, media).to.be.oneOf([400, 404]);
+        expect((await postMedia(admin, media)).status, media).to.equal(404);
+      }
+      for (const p of ['/info/../visible.jpg', '/info/..%2Fvisible.jpg', '/info/' + encodeURIComponent(SHARED_DIR) + '/..%2F..%2Fvisible.jpg',
+        '/info/%2E%2E/%2E%2E/package.json', '/info/..%5Cvisible.jpg']) {
+        expect((await getRaw(admin, p)).status, p).to.equal(404);
       }
       expect(calls).to.deep.equal([]);
     });
 
     it('should answer 404 for a missing media, without calling back', async () => {
       expect((await postMedia(admin, 'missing.jpg')).status).to.equal(404);
-      expect((await postMedia(admin, undefined)).status).to.equal(404);
-      expect((await post(admin, '/media', {})).status).to.equal(404);
+      expect((await postMedia(admin, HIDDEN_DIR)).status).to.equal(404);
+      expect((await post(admin, '/media', {media: 'visible.jpg'})).status).to.equal(404);
+      expect((await post(admin, '/media/', {media: 'visible.jpg'})).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should work on GET, with the media path, params, query and body', async () => {
+      const res = await getRaw(admin, '/info/' + mediaUrl(SHARED_DIR + '/shared.jpg') + '?sort=%C3%A9');
+      expect(res.status).to.equal(200);
+      expect(res.body.result).to.deep.equal({name: 'shared.jpg', directory: SHARED_DIR, params: {}, query: {sort: 'é'}, body: {}});
+      expect(calls).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should find non-ASCII and encoded media paths, like the app\'s own media urls', async () => {
+      expect((await getRaw(admin, '/info/' + mediaUrl(ACCENTED))).body.result.name).to.equal(ACCENTED);
+      // %2F joins like a '/'
+      expect((await getRaw(admin, '/info/' + encodeURIComponent(SHARED_DIR + '/shared.jpg'))).body.result.name).to.equal('shared.jpg');
+      expect(calls).to.deep.equal([ACCENTED, 'shared.jpg']);
+    });
+
+    it('should pass the params around the media path', async () => {
+      expect((await getRaw(admin, '/thumb/300/' + mediaUrl(ACCENTED))).body.result).to.deep.equal({size: '300'});
+      expect((await getRaw(admin, '/hls/' + mediaUrl(SHARED_DIR + '/shared.jpg') + '/index.m3u8')).body.result).to.deep.equal({file: 'index.m3u8'});
+      expect((await getRaw(admin, '/hls/visible.jpg/%C3%A1rv%C3%ADz%20seg%201.ts')).body.result).to.deep.equal({file: 'árvíz seg 1.ts'});
+      expect((await getRaw(admin, '/opt/visible.jpg')).body.result).to.deep.equal({});
+      expect(calls).to.have.lengthOf(4);
+    });
+
+    it('should answer 404 for a param that is not a single path segment', async () => {
+      for (const file of ['..', '.', '%2E%2E', '..%2Fsecret.jpg', '..%2F..%2Fpackage.json', 'a%2Fb', 'a%5Cb', '%5C', '%00', 'x%00.ts']) {
+        expect((await getRaw(admin, '/hls/visible.jpg/' + file)).status, file).to.equal(404);
+      }
+      expect((await getRaw(admin, '/thumb/..%2F..%2F/visible.jpg')).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should not call back with a media hidden through a param', async () => {
+      // the param can't move the media path: it's a single segment
+      expect((await getRaw(restricted, '/hls/' + mediaUrl(HIDDEN_DIR + '/Portrait.jpg') + '/index.m3u8')).status).to.equal(404);
+      expect((await getRaw(restricted, '/hls/secret.jpg/index.m3u8')).status).to.equal(404);
+      expect((await getRaw(sharingGuest, '/hls/visible.jpg/index.m3u8')).status).to.equal(404);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should need a login and the minRole', async () => {
+      const anonymous = request.agent(server.Server);
+      expect((await anonymous.get(url('/info/visible.jpg'))).status).to.equal(401);
+      expect((await post(sharingGuest, '/tag/' + mediaUrl(SHARED_DIR + '/shared.jpg'), {data: {customFields: {caption: 'x', person: 'y'}}}))
+        .status).to.equal(403);
+      expect(calls).to.deep.equal([]);
+    });
+
+    it('should log and skip a media route with the media path in the body (before 4.0)', async () => {
+      // a compiled extension of the old API: the types don't stop it
+      const oldPaths: string[] = ['/old-rate'];
+      ext.RESTApi.post.mediaJsonResponse(oldPaths, UserRoles.User, false, ({media}) => calls.push(media.name));
+      expect(extErrors).to.have.lengthOf(1);
+      expect(extErrors[0]).to.contain('/extension/route-test/old-rate').and.to.contain('body.media');
+      expect((await post(admin, '/old-rate', {media: 'visible.jpg', data: {}})).status).to.equal(404);
       expect(calls).to.deep.equal([]);
     });
 
     it('should send the status and message of an ExtensionError', async () => {
-      const res = await post(admin, '/media-error', {media: 'visible.jpg', data: {}});
+      const res = await post(admin, '/media-error/visible.jpg', {data: {}});
       expect(res.status).to.equal(422);
       expect(res.body.error.message).to.equal('Not rated yet');
       expect(res.body.error.code).to.equal(ErrorCodes.GENERAL_ERROR);
@@ -297,11 +394,98 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
 
     it('should log other errors with the extension and answer with a generic 500', async () => {
-      const res = await post(admin, '/media-crash', {media: 'visible.jpg', data: {}});
+      const res = await post(admin, '/media-crash/visible.jpg', {data: {}});
       expect(res.status).to.equal(500);
       expect(JSON.stringify(res.body)).to.not.contain('boom internals');
       expect(extErrors).to.have.lengthOf(1);
       expect(extErrors[0]).to.contain('/extension/route-test/media-crash').and.to.contain('boom internals');
+    });
+  });
+
+  describe('raw media route', () => {
+    const file = (name: string): Buffer => fs.readFileSync(path.join(ProjectPath.ImageFolder, name));
+    const getBinary = (user: TestUser, p: string, headers: Record<string, string> = {}) => {
+      const r = agents[user.name].get(url(p)).buffer(true).parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+      Object.entries(headers).forEach(([k, v]) => r.set(k, v));
+      return r;
+    };
+
+    it('should stream the media file, revalidated with its ETag', async () => {
+      const res = await getBinary(admin, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'));
+      expect(res.status).to.equal(200);
+      expect(res.headers['content-type']).to.equal('image/jpeg');
+      expect(res.headers['cache-control']).to.equal('private, no-cache');
+      expect((res.body as Buffer).equals(file(SHARED_DIR + '/shared.jpg'))).to.be.true;
+      expect(calls).to.deep.equal(['shared.jpg']);
+
+      const again = await getBinary(admin, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'), {'If-None-Match': res.headers['etag']});
+      expect(again.status).to.equal(304);
+      const since = await getBinary(admin, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'), {'If-Modified-Since': res.headers['last-modified']});
+      expect(since.status).to.equal(304);
+    });
+
+    it('should answer a range request', async () => {
+      const res = await getBinary(admin, '/raw/' + mediaUrl(ACCENTED), {Range: 'bytes=0-9'});
+      expect(res.status).to.equal(206);
+      expect(res.headers['content-range']).to.match(/^bytes 0-9\//);
+      expect((res.body as Buffer).equals(file(ACCENTED).subarray(0, 10))).to.be.true;
+    });
+
+    it('should keep the Cache-Control that the callback sets', async () => {
+      const res = await getBinary(admin, '/raw-cached/visible.jpg');
+      expect(res.status).to.equal(200);
+      expect(res.headers['cache-control']).to.equal('private, max-age=60');
+    });
+
+    it('should send what the callback generates, with the params and query', async () => {
+      const res = await getRaw(admin, '/hls-raw/' + mediaUrl(SHARED_DIR + '/shared.jpg') + '/seg%201.ts?q=%C3%A9');
+      expect(res.status).to.equal(200);
+      expect(res.text).to.equal('shared.jpg seg 1.ts {"q":"é"}');
+      expect((await getRaw(admin, '/hls-raw/visible.jpg/..%2Fsecret.jpg')).status).to.equal(404);
+      expect(calls).to.deep.equal(['shared.jpg seg 1.ts']);
+    });
+
+    it('should only reach the media the user may see, and nothing outside the media folder', async () => {
+      expect((await getRaw(restricted, '/raw/secret.jpg')).status).to.equal(404);
+      expect((await getRaw(restricted, '/raw/' + mediaUrl(HIDDEN_DIR + '/Portrait.jpg'))).status).to.equal(404);
+      expect((await getRaw(sharingGuest, '/raw/visible.jpg')).status).to.equal(404);
+      expect((await getRaw(sharingGuest, '/raw/' + mediaUrl(SHARED_DIR + '/shared.jpg'))).status).to.equal(200);
+      for (const p of ['/raw/..%2F..%2Fpackage.json', '/raw/' + encodeURIComponent('../extension-routes-temp/x.jpg'),
+        '/raw/' + mediaUrl(SHARED_DIR), '/raw/missing.jpg']) {
+        expect((await getRaw(admin, p)).status, p).to.equal(404);
+      }
+      expect((await request.agent(server.Server).get(url('/raw/visible.jpg'))).status).to.equal(401);
+      expect(calls).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should send the status and message of an ExtensionError, not cached', async () => {
+      const res = await getRaw(admin, '/raw-error/visible.jpg');
+      expect(res.status).to.equal(422);
+      expect(res.body.error.message).to.equal('Not converted yet');
+      expect(res.headers['cache-control']).to.not.equal('private, no-cache');
+      expect(extErrors).to.deep.equal([]);
+    });
+
+    it('should log other errors and answer with a generic 500, or cut the connection once sending started', async () => {
+      const res = await getRaw(admin, '/raw-crash/visible.jpg');
+      expect(res.status).to.equal(500);
+      expect(JSON.stringify(res.body)).to.not.contain('boom internals');
+      expect(extErrors).to.have.lengthOf(1);
+      expect(extErrors[0]).to.contain('/extension/route-test/raw-crash').and.to.contain('boom internals');
+
+      let error: Error | null = null;
+      try {
+        await getRaw(admin, '/raw-crash-late/visible.jpg');
+      } catch (e) {
+        error = e as Error;
+      }
+      expect(error, 'a partial response must not look complete').to.not.equal(null);
+      expect(extErrors).to.have.lengthOf(2);
+      expect(extErrors[1]).to.contain('/extension/route-test/raw-crash-late').and.to.contain('boom while streaming');
     });
   });
 
@@ -719,6 +903,22 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(restrictedSession.projectionKey).to.be.a('string').and.to.not.equal(adminSession.projectionKey);
       expect((await get(sharingGuest)).role).to.equal(UserRoles.LimitedGuest);
     });
+
+    it('should give background work a system session that sees everything', async () => {
+      const system = ext.gallery.systemSession();
+      expect(system.user).to.deep.equal({id: 0, name: 'system', role: UserRoles.Admin});
+      // no projection, like the admin
+      expect(system.projectionKey).to.equal((await agents[admin.name].get(url('/session'))).body.result.projectionKey);
+      expect(Object.isFrozen(system) && Object.isFrozen(system.user)).to.be.true;
+
+      // also what the block lists of the restricted user and the sharing hide
+      expect((await ext.gallery.getMediaList(system, ['secret.jpg', HIDDEN_DIR + '/Portrait.jpg', SHARED_DIR + '/shared.jpg']))
+        .map(m => m.name)).to.deep.equal(['secret.jpg', 'Portrait.jpg', 'shared.jpg']);
+      expect((await ext.gallery.getDirectory(system, HIDDEN_DIR)).media.map(m => m.name)).to.deep.equal(['Portrait.jpg']);
+      expect((await ext.gallery.getMediaRepository(system).find()).map(m => m.name)).to.include.members(['secret.jpg', 'Portrait.jpg']);
+      expect((await ext.gallery.getPersons(system)).map(p => p.name)).to.include('Bambi');
+      expect((await ext.gallery.getAlbums(system)).map(a => a.name)).to.include(HIDDEN_ALBUM);
+    });
   });
 
   describe('gallery.getMediaList', () => {
@@ -812,7 +1012,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         .createQueryBuilder('face').innerJoin('face.media', 'media').innerJoinAndSelect('face.person', 'person')
         .where('media.name = :name', {name}).getMany()).map(f => f.person.name);
       const tag = (caption: string, person: string) =>
-        post(restricted, '/tag', {media: ACCENTED, data: {customFields: {caption, person}}});
+        post(restricted, '/tag/' + mediaUrl(ACCENTED), {data: {customFields: {caption, person}}});
 
       expect((await tag('First caption', 'Alice Smith')).status).to.equal(200);
       let media = await conn.getRepository(MediaEntity).findOneByOrFail({name: ACCENTED});

@@ -177,7 +177,7 @@ returns what that user may see. The handlers of UI actions and media routes get 
 
 !!! warning
     Some APIs skip these checks and are marked DANGEROUS in the typings: `extension._app`, `db.getSQLConnection()`,
-    `db._getAllTables()`, `RESTApi.*.rawMiddleware()` and public routes (`minRole: null`).
+    `db._getAllTables()`, `RESTApi.*.rawMiddleware()`, `gallery.systemSession()` and public routes (`minRole: null`).
     Use them only for data that every allowed user may see, or check the access yourself.
 
 !!! note
@@ -309,6 +309,7 @@ The shared context (`ExtensionClientContext`), the same for every module and ele
 | `t(text)` | Picks the text for the app's language from `{en: 'Add a tag', de: 'Tag hinzufügen'}`: the locale, then its language (`pt`), then `en`, then the first one. A plain string comes back as it is. |
 | `api.getJson(path, query?)`, `api.postJson(path, body?)` | Call your extension's routes (`extension.RESTApi`), relative to them: `api.getJson('/suggest', {q})` calls `/pgapi/extension/<extensionId>/suggest`. They resolve with the route's result and reject with the server's error message. |
 | `api.url(path)` | The url of one of your routes, e.g. for an `<img src>` or `fetch()`. |
+| `api.mediaUrl(path, media, ...segments)`, `api.mediaPath(path, media, ...segments)` | The url (for an `<img src>` or `<video src>`) or the path (for `getJson` and `postJson`) of one of your media routes. `path` is the part of the route before `*mediaPath` with its params filled in, `media` a media of the app (e.g. one of `items`) or its path, and `segments` the params after `*mediaPath`, one string each. Every segment is encoded. For the route `/hls/*mediaPath/:file`: `api.mediaUrl('/hls', items[0], 'index.m3u8')`; for `/info/:size/*mediaPath`: `api.getJson(api.mediaPath('/info/300', items[0]))`. |
 | `navigate(path)` | Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with `/`, without the app's base url. Any other url is rejected. |
 | `toast.success/info/warning/error(text)` | Shows a message in the corner of the app, like the app's own ones. |
 
@@ -435,14 +436,49 @@ extension.RESTApi.get.jsonResponse(['/stats'], UserRoles.User, async ({params, q
   return {photos: dir.media.length};
 });
 
-// a media route: body.media is the media path, checked like UI actions
-extension.RESTApi.post.mediaJsonResponse(['/rate'], UserRoles.User, false, async ({media, body, repository}) => {
+// a media route: *mediaPath is the media path, checked like UI actions
+// POST /pgapi/extension/<extensionId>/rate/2024/trip/photo.jpg
+extension.RESTApi.post.mediaJsonResponse(['/rate/*mediaPath'], UserRoles.User, false, async ({media, body, repository}) => {
   media.metadata.rating = 5;
   await repository.save(media);
+});
+
+// also on GET, with params around the media path
+// GET /pgapi/extension/<extensionId>/info/300/2024/trip/photo.jpg
+extension.RESTApi.get.mediaJsonResponse(['/info/:size/*mediaPath'], UserRoles.LimitedGuest, false, ({media, params}) => {
+  return {name: media.name, size: params.size};
+});
+
+// a raw media route streams a file, so a link, an <img> or a <video> can point at it
+// GET /pgapi/extension/<extensionId>/original/2024/trip/photo.jpg
+extension.RESTApi.get.mediaRawResponse(['/original/*mediaPath'], UserRoles.User, ({fullPath, res}) => {
+  res.sendFile(fullPath); // Range, ETag and Last-Modified included
+});
+
+// GET /pgapi/extension/<extensionId>/hls/2024/trip/video.mp4/seg1.ts
+extension.RESTApi.get.mediaRawResponse(['/hls/*mediaPath/:file'], UserRoles.LimitedGuest, ({media, params, res}) => {
+  // your own files: keep them inside your folder
+  const segment = extension.paths.resolveInside(path.join(cacheFolder, String(media.id)), params.file);
+  if (!segment) {
+    throw new ExtensionError(404, 'Not found');
+  }
+  res.sendFile(segment);
 });
 ```
 
 - `minRole` is required. `null` makes a `jsonResponse` route public (no login, no user, no session).
+- A media route (`mediaJsonResponse`) needs one `*mediaPath` wildcard in every path: the media path, relative to the media folder,
+  encoded like the app's own media urls (every segment with `encodeURIComponent`). The callback only runs if the user may see the media
+  (404 otherwise, also for a missing media) and gets it as `media`; its return value is sent back (`'ok'` if it returns nothing).
+  Other params may come before or after it (`/thumb/:size/*mediaPath`, `/hls/*mediaPath/:file`), but no other wildcard.
+  Each of them is one path segment: `.`, `..` and values with `/`, `\` or a NUL get a 404. Still, never use a param as a file path
+  without your own check. Media routes don't work on `use`. Before 4.0, the media path was `body.media`: such a route is logged and skipped.
+- A raw media route (`mediaRawResponse`) checks the media the same way, then the callback answers through `res` and must end the response.
+  It gets `fullPath`, the media file inside the media folder, and `req` and `res` of Express. The response is `private, no-cache`
+  (the browser revalidates it with the ETag) unless you set your own `Cache-Control`. An error before anything was sent is answered
+  like in a JSON route; after that the connection is cut, so the browser doesn't keep a half file.
+  DANGEROUS: only the media is checked. A file you serve besides it (a converted video, a segment) is up to you:
+  `extension.paths.resolveInside(folder, file)` returns its path, or `null` if it would leave `folder`.
 - `rawMiddleware(paths, minRole, (req, res, next) => ...)` gives you a plain Express middleware, e.g. to send a file. DANGEROUS: only the role is checked.
 - Paths use the Express 5 syntax: `:name` for a parameter, `*name` for a wildcard, `{...}` for an optional part.
   The TypeScript types reject the Express 4 syntax (`:id?`, regex parameters).
@@ -465,6 +501,20 @@ All methods take the `session` of the request and only return what that user may
 The repository only touches media the user may see. `save` writes the `metadata` of existing media (persons follow
 `metadata.faces`), `delete` removes media from the DB only (the next indexing adds them back).
 Every call takes at most 1000 media and fails as a whole if one of them is hidden or missing.
+
+Background work that no user started (e.g. a scheduled job, or an event handler that tags every new photo) has no request
+and so no session. `extension.gallery.systemSession()` gives it one that sees every media, folder, person and album:
+the user `system` (id 0, Admin), without allow or block lists.
+
+```ts
+const session = extension.gallery.systemSession();
+const repository = extension.gallery.getMediaRepository(session);
+const favourites = await repository.find({metadata: {rating: 5}}, {take: 100});
+```
+
+!!! warning
+    DANGEROUS: never use the system session to answer a request or to send data to a client: it would show the user
+    media they may not see. Use the `session` of the request there.
 
 ## Events: `extension.events`
 

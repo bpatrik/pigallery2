@@ -130,11 +130,6 @@ export interface IExtensionApp {
   config: PrivateConfigClass;
 }
 
-export interface IMediaRequestBody {
-  data: UIFormData;
-  media: string;
-}
-
 /**
  * The session of a request: who asks and what they may see.
  * What a user may see is called their projection: the media left after their allow and block lists
@@ -178,12 +173,36 @@ export type ExtensionPublicRequest<B = unknown> = Omit<ExtensionRequest<B>, 'use
 };
 
 /**
- * What a media route callback gets: the media of `body.media`, already checked against what the user may see (projection: allow and block lists, sharing).
+ * What a media route callback gets: the media of the `*mediaPath` of the url, already checked against what the user may see
+ * (projection: allow and block lists, sharing).
  */
-export interface ExtensionMediaRequest extends ExtensionRequest<IMediaRequestBody> {
+export interface ExtensionMediaRequest extends ExtensionRequest {
+  /**
+   * The other params of the path, e.g. `file` of `/hls/*mediaPath/:file`: always one string each (a single path segment),
+   * as a media route has no other wildcard. An optional param that is not in the url is missing.
+   */
+  params: Record<string, string>;
   media: MediaEntity;
   /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
   repository: IExtensionMediaRepository;
+}
+
+/**
+ * What a raw media route callback gets (see {@link IExtensionRESTRoute.mediaRawResponse}): the checked media, its file and the
+ * Express `req` and `res` to answer with.
+ */
+export interface ExtensionMediaRawRequest extends ExtensionRequest {
+  /**
+   * The other params of the path, e.g. `file` of `/hls/*mediaPath/:file`: always one string each (a single path segment),
+   * as a media route has no other wildcard. An optional param that is not in the url is missing.
+   */
+  params: Record<string, string>;
+  media: MediaEntity;
+  /** The absolute path of the media file, inside the media folder. The file may be gone since the last indexing. */
+  fullPath: string;
+  req: Request;
+  /** Its `Cache-Control` is already `private, no-cache` (revalidate with the ETag); set your own before sending to change it. */
+  res: Response;
 }
 
 /**
@@ -214,6 +233,14 @@ export interface IExtensionMediaRepository {
  * Gallery data, with the projection of a session applied: only what the user may see by their allow and block lists and sharing.
  */
 export interface IExtensionGallery {
+  /**
+   * A session that sees every media, directory, person and album: no allow or block lists, no sharing.
+   * Its user is `system` (id 0) with the Admin role. For background work that no user started, e.g. a scheduled
+   * job or an event handler that tags every new photo. Use the session of the request everywhere else.
+   * DANGEROUS: never use it to answer a request or to send data to a client: it would show the user media they may not see.
+   */
+  systemSession(): ExtensionSession;
+
   /**
    * The media at the path (relative to the media folder, e.g. `2024/trip/photo.jpg`).
    * Throws an {@link ExtensionError} 404 if it does not exist or the user may not see it.
@@ -249,6 +276,8 @@ export interface IExtensionGallery {
   getAlbums(session: ExtensionSession): Promise<AlbumBaseDTO[]>;
 }
 
+type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+
 type IdentifierStart = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't'
   | 'u' | 'v' | 'w' | 'x' | 'y' | 'z' | Uppercase<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q'
   | 'r' | 's' | 't' | 'u' | 'v' | 'w' | 'x' | 'y' | 'z'> | '_' | '$';
@@ -278,6 +307,38 @@ export type ExtensionRoutePath<P extends string> =
  */
 export type ExtensionRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionRoutePath<P[K]> };
 
+// true if a '{' of the path is not closed
+type HasOpenBrace<P extends string> =
+  P extends `${string}{${infer Rest}`
+    ? Rest extends `${string}}${infer After}` ? HasOpenBrace<After> : true
+    : false;
+
+type MediaPathError = 'A media route needs one *mediaPath wildcard (not in {...}, the media path) and no other wildcard, e.g. /rate/*mediaPath or /hls/*mediaPath/:file';
+
+// the path has exactly one *mediaPath, outside of {...}, and no other wildcard
+type CheckMediaPath<P extends string> =
+  P extends `${infer Before}*mediaPath${infer After}`
+    ? Before extends `${string}*${string}` ? MediaPathError
+      : After extends `${string}*${string}` | `${IdentifierStart | Digit}${string}` ? MediaPathError
+        : HasOpenBrace<Before> extends true ? MediaPathError : P
+    : MediaPathError;
+
+/**
+ * The path of a media route (see {@link IExtensionRESTRoute.mediaJsonResponse} and {@link IExtensionRESTRoute.mediaRawResponse}): an {@link ExtensionRoutePath} with one
+ * `*mediaPath` wildcard for the media path, e.g. `/rate/*mediaPath`. Other params may come before or after it, but no other
+ * wildcard: `/thumb/:size/*mediaPath` or `/hls/*mediaPath/:file`. A param after it is one path segment.
+ * At runtime, a path without it is logged and not registered.
+ */
+export type ExtensionMediaRoutePath<P extends string> =
+  ExtensionRoutePath<P> extends P
+    ? string extends P ? P : CheckMediaPath<P>
+    : ExtensionRoutePath<P>;
+
+/**
+ * Checks every path of a media route literal at compile time, see {@link ExtensionMediaRoutePath}.
+ */
+export type ExtensionMediaRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionMediaRoutePath<P[K]> };
+
 /**
  * Every callback gets one object ({@link ExtensionRequest}); a callback that declares more than one parameter
  * (the positional arguments before 4.0) is logged and its route is not registered.
@@ -286,18 +347,37 @@ export type ExtensionRoutePaths<P extends readonly string[]> = { readonly [K in 
  */
 export interface IExtensionRESTRoute {
   /**
-   * Looks for `body.media` for the media path and calls the callback with that media,
-   * if the user may see it (404 otherwise, also for a missing media).
-   * Sends a pigallery2 standard JSON object (`'ok'`) or the error back to the client.
-   * Doesn't work on `RESTApi.get`: a GET request has no body.
-   * @param paths RESTapi paths, relative to the extension base endpoint, see {@link ExtensionRoutePath}
+   * Calls the callback with the media of the `*mediaPath` of the url, if the user may see it (404 otherwise, also for a missing media).
+   * E.g. `get.mediaJsonResponse(['/info/*mediaPath'], ...)` answers `GET /pgapi/extension/<extensionId>/info/2024/trip/photo.jpg`.
+   * Sends a pigallery2 standard JSON object with the return value of the callback (`'ok'` if it returns nothing) or the error back to the client.
+   * The other params of the path (e.g. `:file` of `/hls/*mediaPath/:file`) are single path segments: `''`, `.`, `..` and values
+   * with `/`, `\` or a NUL are answered with 404. Still, never use a param as a file path without your own check.
+   * Not on `RESTApi.use` (logged and not registered).
+   * @param paths RESTapi paths, relative to the extension base endpoint, each with one `*mediaPath`, see {@link ExtensionMediaRoutePath}.
+   * Before 4.0, the media path was `body.media`: a path without `*mediaPath` is logged and not registered.
    * @param minRole the lowest role that may call it. Required: a route without it is logged and not registered.
    * @param invalidateDirectory set to true if the callback changes the media or its directory other than through `repository`
    * (writes through `repository` invalidate on their own). Invalidation is resource-intensive.
    * @param cb function callback
    * @return newly added REST api path
    */
-  mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string;
+  mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string;
+
+  /**
+   * Like {@link mediaJsonResponse}, but the callback answers itself through `res`: for streaming a file (a converted video,
+   * HLS segments, a generated image), with `res.sendFile` for Range, ETag and Last-Modified support.
+   * The callback must end the response. Before anything was sent, a thrown {@link ExtensionError} is answered with its status;
+   * anything else thrown is logged, and the client gets a generic 500 or, once sending started, a cut connection.
+   * The response is `private, no-cache` unless the callback sets its own `Cache-Control`.
+   * Not on `RESTApi.use` (logged and not registered).
+   * DANGEROUS: only the media itself is checked. A file you serve besides it (e.g. from a param) is your own check:
+   * keep it inside your folder with `extension.paths.resolveInside(folder, file)`.
+   * @param paths RESTapi paths, relative to the extension base endpoint, each with one `*mediaPath`, see {@link ExtensionMediaRoutePath}
+   * @param minRole the lowest role that may call it. Required: a route without it is logged and not registered.
+   * @param cb function callback
+   * @return newly added REST api path
+   */
+  mediaRawResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionMediaRawRequest) => void | Promise<void>): string;
 
   /**
    * Sends a pigallery2 standard JSON object with the return value of the callback or the error back to the client.
@@ -324,7 +404,8 @@ export interface IExtensionRESTRoute {
 }
 
 export interface IExtensionRESTApi {
-  use: IExtensionRESTRoute;
+  /** Every method, like Express's `router.use` (it also matches longer paths). No media routes: they need a method. */
+  use: Omit<IExtensionRESTRoute, 'mediaJsonResponse' | 'mediaRawResponse'>;
   get: IExtensionRESTRoute;
   post: IExtensionRESTRoute;
   put: IExtensionRESTRoute;
