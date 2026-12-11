@@ -321,18 +321,6 @@ describe('InfoPanelLightboxComponent - rows', () => {
 
 describe('InfoPanelLightboxComponent - actions of extensions', () => {
   let fixture: ComponentFixture<InfoPanelLightboxComponent>;
-  let extensions: MockExtensionService;
-  let auth: MockAuthenticationService;
-
-  const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
-    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
-    target: 'media', placements: {infoPanel: {}}, action: {after: 'none'}, ...extra
-  });
-  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.extension-actions .extension-action'));
-  const setMedia = (media: MediaDTO): void => {
-    fixture.componentRef.setInput('media', media);
-    fixture.detectChanges();
-  };
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -346,46 +334,22 @@ describe('InfoPanelLightboxComponent - actions of extensions', () => {
         {provide: ContentLoaderService, useClass: MockContentLoaderService},
       ],
     }).compileComponents();
-    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
-    auth = TestBed.inject(AuthenticationService) as unknown as MockAuthenticationService;
-    extensions.infoPanelActions.set([
-      action('everywhere'),
-      action('rated', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
-      action('for-admins', {when: {minRole: UserRoles.Admin}}),
-      action('indicator', {action: undefined})
-    ]);
+    (TestBed.inject(ExtensionService) as unknown as MockExtensionService).infoPanelActions.set([{
+      extensionId: 'ext', id: 'tag', label: 'Tag it', svgIcon: {items: '<path d="M0 0"/>'},
+      target: 'media', placements: {infoPanel: {}}, action: {after: 'none'}
+    }]);
     fixture = TestBed.createComponent(InfoPanelLightboxComponent);
-    setMedia(makePhoto());
-  });
-
-  it('should show the matching ones as buttons with their labels', () => {
-    expect(rows().map(r => [r.tagName, r.textContent!.trim()])).toEqual([
-      ['BUTTON', 'Label of everywhere'],
-      ['BUTTON', 'Label of for-admins'],
-      // an indicator is not clickable
-      ['SPAN', 'Label of indicator']
-    ]);
-  });
-
-  it('should check `when` again for another media and role', () => {
-    setMedia(makePhoto({name: 'rated.jpg', metadata: {size: {width: 1, height: 1}, creationDate: 0, fileSize: 1, rating: 5}}));
-    expect(rows().map(r => r.textContent!.trim())).toContain('Label of rated');
-
-    auth.user.set({role: UserRoles.User});
+    fixture.componentRef.setInput('media', makePhoto());
     fixture.detectChanges();
-    expect(rows().map(r => r.textContent!.trim())).not.toContain('Label of for-admins');
   });
 
-  it('should send the clicked action', () => {
+  // the buttons are the extension's own component (see its spec): the panel shows them at its top and passes a click on
+  it('should show their buttons at the top, and pass a click on to the lightbox', () => {
+    const buttons = fixture.nativeElement.querySelector('app-extension-info-panel-actions') as HTMLElement;
+    expect(buttons.previousElementSibling?.classList).toContain('modal-header');
     const clicked = vi.fn();
     fixture.componentInstance.extensionAction.subscribe(clicked);
-    rows()[0].click();
-    expect(clicked).toHaveBeenCalledWith(extensions.infoPanelActions()[0]);
-  });
-
-  it('should show nothing without actions', () => {
-    extensions.infoPanelActions.set([]);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.extension-actions')).toBeNull();
+    buttons.querySelector('button')!.click();
+    expect(clicked).toHaveBeenCalledWith(expect.objectContaining({id: 'tag'}));
   });
 });

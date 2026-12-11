@@ -23,10 +23,8 @@ import {LeafletModule} from '@bluehalo/ngx-leaflet';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {FileSizePipe} from '../../../../pipes/FileSizePipe';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
-import {ExtensionService} from '../../../extension/extension.service';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
-import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
-import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import {InfoPanelActionsComponent} from '../../../extension/info-panel-actions/info-panel-actions.component';
 
 /**
  * The rows of the info panel, in the order they are shown. Each shows only if the media has its data,
@@ -46,7 +44,7 @@ export type InfoPanelRow = typeof INFO_PANEL_ROWS[number];
     DatePipe,
     DurationPipe,
     FileSizePipe,
-    ActionIconComponent
+    InfoPanelActionsComponent
 ]
 })
 export class InfoPanelLightboxComponent {
@@ -55,15 +53,11 @@ export class InfoPanelLightboxComponent {
   mapService = inject(MapService);
   private authService = inject(AuthenticationService);
   private themeService = inject(ThemeService);
-  private extensionService = inject(ExtensionService);
 
   readonly media = input.required<MediaDTO>();
   readonly closed = output();
   /** A click on the button of an extension's action. */
   readonly extensionAction = output<ClientExtensionAction>();
-  // the actions of extensions for the media
-  readonly extensionActions = computed((): ExtensionActionRow[] =>
-    ExtensionActionHelper.rows('infoPanel', this.extensionService.infoPanelActions(), this.media(), this.authService.user()?.role));
 
   public readonly mapEnabled: boolean;
   public readonly searchEnabled: boolean;
