@@ -1,6 +1,7 @@
 import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
 import {MediaDimension, MediaDTO} from '../MediaDTO';
+import {SearchQueryDTO} from '../SearchQueryDTO';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -34,7 +35,7 @@ export interface IMetadataFilter {
 export interface UIWhen {
   /**
    * The lowest role that sees it.
-   * Default: `User` for an action with a handler, `LimitedGuest` (everyone, also sharing links) otherwise.
+   * Default: `User` for an action with a handler and for a section, `LimitedGuest` (everyone, also sharing links) for an indicator.
    */
   minRole?: UserRoles;
   /** Only photos or only videos. */
@@ -129,7 +130,7 @@ export type UIActionTarget = 'media';
  * |-------------|-----------------------------------------------------------------------------|-------------------------------------------|
  * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
  * | `lightbox`  | an icon in the top bar of the lightbox (the full-size view), or an item in its ☰ menu | the media shown, again on next / previous |
- * | `infoPanel` | a button with icon and label at the top of the lightbox's info panel        | the media shown, again on next / previous |
+ * | `infoPanel` | a button with icon and label in the lightbox's info panel: at its top, or after one of its rows | the media shown, again on next / previous |
  *
  * E.g. `{mediaTile: {show: 'always'}, lightbox: {}}`: always on the tiles, and in the lightbox (in its menu on a phone).
  * The same action may be in several places: one handler and one route serve all of them.
@@ -158,8 +159,22 @@ export interface UILightboxPlacement {
   bigScreen?: UILightboxSpot;
 }
 
-/** No options yet: the info panel always shows its buttons. */
-export type UIInfoPanelPlacement = Record<string, never>;
+/**
+ * A row of the lightbox's info panel, from top to bottom:
+ * `title` (title and caption), `folder` (only on a search), `file` (name, size, resolution), `livePhoto` (its video),
+ * `date`, `video` (length, bit rate), `camera`, `rating`, `keywords` (and faces), `location` and `map` (always last, at the bottom).
+ * A row shows only if the media has its data; `file` and `map` always do.
+ */
+export type UIInfoPanelRow = 'title' | 'folder' | 'file' | 'livePhoto' | 'date' | 'video' | 'camera' | 'rating' | 'keywords' | 'location' | 'map';
+
+export interface UIInfoPanelPlacement {
+  /**
+   * Show it right after this row, e.g. `'camera'` for a button about the camera data. Default: at the top of the panel.
+   * If the media has no such row (e.g. a photo without camera data), it shows after the closest row above it that does.
+   * In one place the buttons come first, then the sections.
+   */
+  after?: UIInfoPanelRow;
+}
 
 /** A place a button can be in: a key of {@link UIActionPlacements}. */
 export type UIActionPlacement = keyof UIActionPlacements;
@@ -221,6 +236,169 @@ export interface UIActionDTO extends UIActionBase {
 }
 
 /**
+ * Where a section shows, with the options of each place. A place that is not listed shows nothing.
+ * A section is either in the gallery or about one media (in the info panel and/or the lightbox), never both:
+ * their elements get different data, see the table. For both, add two sections.
+ * | place     | where                                                              | the element's `onChange` gets            |
+ * |-----------|--------------------------------------------------------------------|----------------------------------------|
+ * | `gallery` | on the page of a folder or a search, see {@link UIGallerySectionPlacement} | {@link UIGallerySectionData} |
+ * | `infoPanel` | in the lightbox's info panel: at its top, or after one of its rows, see {@link UIInfoPanelPlacement} | {@link UIMediaSectionData} |
+ * | `lightbox` | in the lightbox, see {@link UILightboxSectionPlacement} | {@link UIMediaSectionData} |
+ *
+ * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only.
+ * An unknown place (e.g. of a later version) is logged and dropped; the section needs at least one known place.
+ */
+export type UISectionPlacements = UIGallerySectionPlacements | UIMediaSectionPlacements;
+
+/** The placements of a section in the gallery. Its element is a {@link UIGallerySectionElement}. */
+export interface UIGallerySectionPlacements {
+  gallery: UIGallerySectionPlacement;
+  infoPanel?: never;
+  lightbox?: never;
+}
+
+/**
+ * The placements of a section about one media: in the info panel, the lightbox or both.
+ * Its element is a {@link UIMediaSectionElement}.
+ */
+export interface UIMediaSectionPlacements {
+  gallery?: never;
+  infoPanel?: UIInfoPanelPlacement;
+  lightbox?: UILightboxSectionPlacement;
+}
+
+/** A page of the gallery: `root` the start page (the media folder itself), `folder` any other folder, `search` a search result. */
+export type UIGalleryView = 'root' | 'folder' | 'search';
+
+/**
+ * Where on the gallery page: `aboveFolders` at the top, above the sub-folders; `belowFolders` below the sub-folders,
+ * above the blog and the map; `abovePhotos` right above the photos.
+ */
+export type UIGallerySectionPosition = 'aboveFolders' | 'belowFolders' | 'abovePhotos';
+
+export interface UIGallerySectionPlacement {
+  /** Default: `aboveFolders`. Several sections in one position show in the order of the extensions and their sections. */
+  position?: UIGallerySectionPosition;
+  /** The pages that show it. Default: all of them. */
+  views?: UIGalleryView[];
+}
+
+/**
+ * Where in the lightbox: `caption` in the block of the caption at the bottom left, under its text. It fades with the controls
+ * (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small.
+ */
+export type UILightboxSectionPosition = 'caption';
+
+export interface UILightboxSectionPlacement {
+  /** Default (and for now the only one): `caption`. Several sections show in the order of the extensions and their sections. */
+  position?: UILightboxSectionPosition;
+}
+
+/** A place a section can be in: a key of {@link UISectionPlacements}. */
+export type UISectionPlacement = 'gallery' | 'infoPanel' | 'lightbox';
+
+/**
+ * The parts of a section that the browser gets too.
+ */
+export interface UISectionBase {
+  /** Unique among the sections of the extension; letters, digits, '-' and '_'. */
+  id: string;
+  /** Where it shows, and how in each place; it shows nowhere else. */
+  placements: UISectionPlacements;
+  /**
+   * When it shows. The default `minRole` is `User`, so sharing links don't see it.
+   * `media` and `metadata` are about one media: they apply in the info panel and the lightbox, checked again on next and previous.
+   * The gallery shows many, so there only `minRole` counts.
+   */
+  when?: UIWhen;
+}
+
+/**
+ * A section as the browser gets it.
+ */
+export interface UISectionDTO extends UISectionBase {
+  /** The path of the element's client module, as {@link UIClientModuleDTO.path}. */
+  element: string;
+}
+
+/**
+ * What the element of a section in the gallery gets in `onInit` besides the shared context: its `root`.
+ * The data it shows comes through `onChange`, see {@link UIGallerySectionElement}.
+ */
+export interface UIGallerySectionEnvironment extends ExtensionElementEnvironment {
+  /** The place it is in: always `'gallery'`. */
+  place: 'gallery';
+}
+
+/**
+ * What the element of a section about one media gets in `onInit` besides the shared context: its `root` and its place.
+ * The data it shows comes through `onChange`, see {@link UIMediaSectionElement}.
+ */
+export interface UIMediaSectionEnvironment extends ExtensionElementEnvironment {
+  /** The place it is in, e.g. to style it smaller under the caption of the lightbox than in the info panel. */
+  place: 'infoPanel' | 'lightbox';
+}
+
+/**
+ * The data of a section in the gallery: the page that is open. The element gets it through `onChange`: first right after
+ * `onInit`, then again when another folder or search opens, and when the open one reloads (e.g. after an action).
+ * The element is removed on a page that doesn't show it, and when the user leaves the gallery.
+ */
+export interface UIGallerySectionData {
+  /** The page it is on. */
+  view: UIGalleryView;
+  /**
+   * The folder that is open, relative to the media folder with '/' separators, e.g. `'2024/trip'`; `''` on the start page,
+   * null on a search. The same path as `extension.gallery.getDirectory()` takes on the server.
+   */
+  directory: string | null;
+  /** The search that is open; null on a folder. */
+  searchQuery: SearchQueryDTO | null;
+  /** The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. */
+  media: MediaDTO[];
+}
+
+/**
+ * The data of a section about one media (in the lightbox and its info panel). The element gets it through `onChange`:
+ * first right after `onInit`, then again on next and previous, and when the shown media reloads (e.g. after an action).
+ * The element is removed when the lightbox or the panel closes, and when `when` stops matching (e.g. on a video, with `when.media: 'photo'`).
+ */
+export interface UIMediaSectionData {
+  /** The media the lightbox shows. */
+  media: MediaDTO;
+  /**
+   * The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas.
+   * The app built it, also with a base url: use it as it is.
+   */
+  thumbnailUrl: string;
+}
+
+/**
+ * The element of a section in the gallery (`placements.gallery`): `onInit` gets its `root`, `onChange` the page to show.
+ * E.g. a line about the open folder:
+ * ```ts
+ * export default class FolderInfo implements UIGallerySectionElement {
+ *   readonly tag = 'myext-folder-info';
+ *   readonly template = '<p></p>';
+ *   private root!: ShadowRoot;
+ *   onInit(context: ExtensionClientContext, environment: UIGallerySectionEnvironment): void {
+ *     this.root = environment.root;
+ *   }
+ *   onChange(page: UIGallerySectionData): void {
+ *     this.root.querySelector('p')!.textContent = `${page.media.length} photos and videos`;
+ *   }
+ * }
+ * ```
+ */
+export type UIGallerySectionElement = ExtensionElement<UIGallerySectionEnvironment, UIGallerySectionData>;
+
+/**
+ * The element of a section about one media (`placements.infoPanel` and/or `placements.lightbox`):
+ * like {@link UIGallerySectionElement}, but its `onChange` gets the media, {@link UIMediaSectionData}.
+ */
+export type UIMediaSectionElement = ExtensionElement<UIMediaSectionEnvironment, UIMediaSectionData>;
+
+/**
  * A client module or element of an extension, as the browser gets it.
  */
 export interface UIClientModuleDTO {
@@ -238,6 +416,7 @@ export interface UIClientModuleDTO {
 export interface UIExtensionDTO {
   extensionId: string;
   actions: UIActionDTO[];
+  sections: UISectionDTO[];
   /** The client modules and elements the user may load. */
   modules: UIClientModuleDTO[];
 }
@@ -343,7 +522,7 @@ export interface ExtensionElementEnvironment {
  * e.g. the popup of an action (`action.element`). The default export of the file is a class that implements it.
  * The app loads it the first time it is needed and creates a new instance for every use: it adds an element named `tag`
  * to the page, puts `styles` and `template` into its Shadow DOM, then calls `onInit(context, environment)`,
- * and `onDestroy()` when it removes it.
+ * `onChange(data)` with the data of a place whose data changes (a section), and `onDestroy()` when it removes it.
  * For an action's popup that submits a note:
  * ```ts
  * export default class NotePopup implements ExtensionElement<UIActionElementEnvironment<{note: string}>> {
@@ -355,9 +534,12 @@ export interface ExtensionElementEnvironment {
  *   }
  * }
  * ```
- * @typeParam E - what the place that shows the element gives: {@link UIActionElementEnvironment} in an action's popup
+ * @typeParam E - what the place that shows the element gives once, to `onInit`: {@link UIActionElementEnvironment} in an action's popup,
+ * {@link UIGallerySectionEnvironment} or {@link UIMediaSectionEnvironment} in a section
+ * @typeParam D - what the place gives to `onChange`: nothing in a popup; {@link UIGallerySectionData} or {@link UIMediaSectionData}
+ * in a section. A section's element can use {@link UIGallerySectionElement} or {@link UIMediaSectionElement}, which set both.
  */
-export interface ExtensionElement<E extends ExtensionElementEnvironment = ExtensionElementEnvironment> {
+export interface ExtensionElement<E extends ExtensionElementEnvironment = ExtensionElementEnvironment, D = never> {
   /**
    * The name of the element in the page, e.g. for themes: a valid custom element name (lowercase, with a '-'),
    * unique across all extensions. Start it with your extension's name (not 'app-': the app's own elements use it).
@@ -374,12 +556,22 @@ export interface ExtensionElement<E extends ExtensionElementEnvironment = Extens
    * Called once per use, after the element is in the page. If it throws (or rejects), the element counts as failed.
    */
   onInit?(context: ExtensionClientContext, environment: E): void | Promise<void>;
+  /**
+   * Called with the data to show, in a place whose data changes (a section): first right after `onInit` is done,
+   * then on the same instance with every new data, e.g. the next photo. Render the data here, not in `onInit`.
+   * The calls never overlap: the next one comes once the previous one is done (also its promise), with the newest data
+   * only, so a slow `onChange` skips what changed while it ran. A promise that never settles stops the updates of this element.
+   * If it throws (or rejects), the element counts as failed and is removed; the next data creates it again.
+   * An action's popup never calls it ({@link UIActionElementEnvironment}).
+   */
+  onChange?(data: D): void | Promise<void>;
   /** Called when the app removes the element, e.g. when the popup closes. */
   onDestroy?(): void;
 }
 
 /**
  * What the element of an action's popup gets besides the shared context. The popup closes when the app opens another page.
+ * It doesn't change while the popup is open: the element's `onChange` is never called.
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
 export interface UIActionElementEnvironment<D = unknown> extends ExtensionElementEnvironment {

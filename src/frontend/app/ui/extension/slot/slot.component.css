@@ -1,0 +1,12 @@
+/* the sections of extensions, one under the other; an empty slot takes no space */
+:host {
+  display: block;
+}
+
+/* a too wide element scrolls itself, not the page; its text wraps, also long words of other languages */
+.extension-section {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--app-extension-section-spacing, 1rem);
+}

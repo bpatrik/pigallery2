@@ -189,6 +189,9 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
   extension routes; the manager's dispatcher matches the id, so routes are registered without it; urls encode it
   (`ExtensionActionUtils.extensionPath`). The events (`events/ExtensionEvents.ts`) are one set for the whole app:
   a test that starts an `ExtensionManager` must `cleanUp()` it, or its handlers stay for the next tests.
+- **Extension code stays in the extension folders** (`model/extension/`, `frontend/app/ui/extension/`): a hook into a core
+  component or manager is a few lines (e.g. one tag in a template, one event call); the logic, state and tests live in an
+  extension service or component.
 - **Extension clean up**: the app undoes everything an extension registers through its extension object
   (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
   changes through `_app`) is the extension author's job in `cleanUp`.

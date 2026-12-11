@@ -7,6 +7,7 @@ import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 
 import {InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.component';
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {QueryService} from '../../../../model/query.service';
 import {MapService} from '../../map/map.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
@@ -43,6 +44,7 @@ class MockExtensionService {
   readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
   readonly lightboxActions = signal<ClientExtensionAction[]>([]);
   readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
+  readonly infoPanelSections = signal([]);
 }
 
 class MockAuthenticationService {
@@ -246,20 +248,81 @@ describe('InfoPanelLightboxComponent - non-ASCII metadata', () => {
   });
 });
 
-describe('InfoPanelLightboxComponent - actions of extensions', () => {
+describe('InfoPanelLightboxComponent - rows', () => {
   let fixture: ComponentFixture<InfoPanelLightboxComponent>;
-  let extensions: MockExtensionService;
-  let auth: MockAuthenticationService;
+  let isSearchResult: boolean;
 
-  const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
-    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
-    target: 'media', placements: {infoPanel: {}}, action: {after: 'none'}, ...extra
-  });
-  const rows = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.extension-actions .extension-action'));
+  const shownRows = (): string[] =>
+    Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-info-row]')).map(r => r.dataset['infoRow']!);
   const setMedia = (media: MediaDTO): void => {
     fixture.componentRef.setInput('media', media);
     fixture.detectChanges();
   };
+  const full = makePhoto({
+    liveVideoPath: 'vacation/IMG_7936_HEVC.MOV',
+    liveVideoInfo: {name: 'IMG_7936_HEVC.MOV'},
+    metadata: {
+      size: {width: 4032, height: 3024},
+      creationDate: Date.UTC(2015, 5, 12),
+      fileSize: 2048000,
+      title: 'Lake',
+      bitRate: 1000,
+      duration: 3000,
+      cameraData: {model: 'Camera X', ISO: 100},
+      rating: 4,
+      keywords: ['lake'],
+      positionData: {city: 'Zürich'}
+    }
+  });
+
+  beforeEach(async () => {
+    isSearchResult = false;
+    // the leaflet map needs a layout, which jsdom lacks
+    Config.Map.enabled = false;
+    await TestBed.configureTestingModule({
+      imports: [InfoPanelLightboxComponent],
+      providers: [
+        provideIcons(appIcons),
+        provideRouter([]),
+        {provide: QueryService, useValue: {params: signal({}), getParams: (): Record<string, string> => ({})}},
+        {provide: MapService, useClass: MockMapService},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ThemeService, useClass: MockThemeService},
+        {provide: ContentLoaderService, useValue: {isSearchResult: (): boolean => isSearchResult}},
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(InfoPanelLightboxComponent);
+  });
+
+  afterEach(() => {
+    Config.load();
+  });
+
+  it('should show every row in its order when the media has all data, the folder only in a search', () => {
+    setMedia(full);
+    expect(shownRows()).toEqual(['title', 'file', 'livePhoto', 'date', 'video', 'camera', 'rating', 'keywords', 'location', 'map']);
+
+    isSearchResult = true;
+    fixture = TestBed.createComponent(InfoPanelLightboxComponent);
+    setMedia(full);
+    expect(shownRows()).toEqual(ExtensionActionUtils.infoPanelRows);
+  });
+
+  it('should show only the file and the space of the map without data', () => {
+    setMedia(makePhoto({metadata: {size: {width: 1, height: 1}}}));
+    expect(shownRows()).toEqual(['file', 'map']);
+  });
+
+  it('should follow the media', () => {
+    setMedia(full);
+    setMedia(makePhoto());
+    expect(shownRows()).toEqual(['file', 'date', 'map']);
+  });
+});
+
+describe('InfoPanelLightboxComponent - actions of extensions', () => {
+  let fixture: ComponentFixture<InfoPanelLightboxComponent>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -273,46 +336,32 @@ describe('InfoPanelLightboxComponent - actions of extensions', () => {
         {provide: ContentLoaderService, useClass: MockContentLoaderService},
       ],
     }).compileComponents();
-    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
-    auth = TestBed.inject(AuthenticationService) as unknown as MockAuthenticationService;
-    extensions.infoPanelActions.set([
-      action('everywhere'),
-      action('rated', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
-      action('for-admins', {when: {minRole: UserRoles.Admin}}),
-      action('indicator', {action: undefined})
-    ]);
+    (TestBed.inject(ExtensionService) as unknown as MockExtensionService).infoPanelActions.set([{
+      extensionId: 'ext', id: 'tag', label: 'Tag it', svgIcon: {items: '<path d="M0 0"/>'},
+      target: 'media', placements: {infoPanel: {}}, action: {after: 'none'}
+    }]);
     fixture = TestBed.createComponent(InfoPanelLightboxComponent);
-    setMedia(makePhoto());
-  });
-
-  it('should show the matching ones as buttons with their labels', () => {
-    expect(rows().map(r => [r.tagName, r.textContent!.trim()])).toEqual([
-      ['BUTTON', 'Label of everywhere'],
-      ['BUTTON', 'Label of for-admins'],
-      // an indicator is not clickable
-      ['SPAN', 'Label of indicator']
-    ]);
-  });
-
-  it('should check `when` again for another media and role', () => {
-    setMedia(makePhoto({name: 'rated.jpg', metadata: {size: {width: 1, height: 1}, creationDate: 0, fileSize: 1, rating: 5}}));
-    expect(rows().map(r => r.textContent!.trim())).toContain('Label of rated');
-
-    auth.user.set({role: UserRoles.User});
+    fixture.componentRef.setInput('media', makePhoto());
     fixture.detectChanges();
-    expect(rows().map(r => r.textContent!.trim())).not.toContain('Label of for-admins');
   });
 
-  it('should send the clicked action', () => {
+  // the buttons are the extension's own component (see its spec): the panel shows them at its top and passes a click on
+  it('should show their buttons at the top, and pass a click on to the lightbox', () => {
+    const buttons = fixture.nativeElement.querySelector('app-extension-info-panel-place') as HTMLElement;
+    expect(buttons.previousElementSibling?.classList).toContain('modal-header');
     const clicked = vi.fn();
     fixture.componentInstance.extensionAction.subscribe(clicked);
-    rows()[0].click();
-    expect(clicked).toHaveBeenCalledWith(extensions.infoPanelActions()[0]);
+    buttons.querySelector('button')!.click();
+    expect(clicked).toHaveBeenCalledWith(expect.objectContaining({id: 'tag'}));
   });
 
-  it('should show nothing without actions', () => {
-    extensions.infoPanelActions.set([]);
+  it('should show a button that asks for a row right after it', () => {
+    (TestBed.inject(ExtensionService) as unknown as MockExtensionService).infoPanelActions.set([{
+      extensionId: 'ext', id: 'dated', label: 'Fix the date', svgIcon: {items: '<path d="M0 0"/>'},
+      target: 'media', placements: {infoPanel: {after: 'date'}}, action: {after: 'none'}
+    }]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.extension-actions')).toBeNull();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('[data-info-row="date"] + app-extension-info-panel-place button');
+    expect(button?.textContent?.trim()).toBe('Fix the date');
   });
 });

@@ -2,8 +2,13 @@
 // a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
-import {APIRequestContext, expect, Page, test} from '@playwright/test';
-import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn} from './helpers';
+// Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
+// its media section (after the file row of the test photo's info panel, and under its caption) has a text field whose keys are its own.
+import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
+import {
+  ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn,
+  trackPendingApiRequests
+} from './helpers';
 
 const DIR = 'extension actions';
 const PHOTO = 'action photo.jpg';
@@ -15,7 +20,14 @@ const modal = (page: Page) => page.locator('app-extension-action-modal .modal');
 const popupButton = (page: Page) => tile(page).getByRole('button', {name: 'Write a note'});
 const notePopup = (page: Page) => modal(page).locator('e2e-ui-note-popup');
 const START_MODULE = '/client/start.mjs';
+const SECTION_MODULE = '/client/folder-section.mjs';
 const startedFor = (page: Page) => page.locator('html[data-e2e-ui-started-for]');
+const section = (page: Page) => page.locator('[data-extension-section="e2e-ui/folder-info"] e2e-ui-folder-section');
+const sectionText = (page: Page) => section(page).locator('.where');
+const photosSection = (page: Page) => page.locator('[data-extension-section="e2e-ui/photos-info"] e2e-ui-folder-section');
+// the element of a section (its tag in the light DOM) comes right before the element
+const isBefore = (s: Locator, selector: string): Promise<boolean> => s.evaluate((e, sel) =>
+  !!(e.compareDocumentPosition(document.querySelector(sel)!) & Node.DOCUMENT_POSITION_FOLLOWING), selector);
 // the requests of client module files
 const moduleRequests = (page: Page): string[] => {
   const urls: string[] = [];
@@ -80,8 +92,8 @@ test.describe('Extension actions', () => {
 
   test('Admin should run an action with a custom element popup, and see its error', async ({page}) => {
     const allRequested = moduleRequests(page);
-    // all but the client module, which loads with the page
-    const requested = (): string[] => allRequested.filter(u => !u.includes(START_MODULE));
+    // all but the client module and the gallery section's element, which load with the page
+    const requested = (): string[] => allRequested.filter(u => !u.includes(START_MODULE) && !u.includes(SECTION_MODULE));
     await openDir(page);
     await expect(startedFor(page)).toHaveAttribute('data-e2e-ui-started-for', 'admin');
     await tile(page).hover();
@@ -130,6 +142,26 @@ test.describe('Extension actions', () => {
     expect(popupModule()).toHaveLength(1);
   });
 
+  test('Admin should see the sections of the gallery in their places, following the page that is open', async ({page}) => {
+    await page.goto('/gallery/');
+    await expect(sectionText(page)).toHaveText(/^E2E section: Start page, \d+ media$/);
+    // above the folders, in the light DOM of the page (its content in its Shadow DOM)
+    expect(await isBefore(section(page), 'app-gallery-directories')).toBe(true);
+    // the one above the photos is only for folders
+    await expect(photosSection(page)).toHaveCount(0);
+
+    await page.locator('app-gallery-directory').filter({hasText: DIR}).click();
+    await expect(sectionText(page)).toHaveText('E2E section: Folder ' + DIR + ', 1 media');
+    // in a folder both show, with the same element
+    await expect(photosSection(page).locator('.where')).toHaveText('E2E section: Folder ' + DIR + ', 1 media');
+    expect(await isBefore(photosSection(page), 'app-gallery-grid')).toBe(true);
+    expect(await isBefore(photosSection(page), 'app-gallery-directories')).toBe(false);
+
+    await page.goto('/search/big_ben');
+    await expect(sectionText(page)).toHaveText(/^E2E section: Search, [1-9]\d* media$/);
+    await expect(photosSection(page)).toHaveCount(0);
+  });
+
   test('Other photos should not get the buttons', async ({page}) => {
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();
@@ -143,6 +175,7 @@ test.describe('Extension actions', () => {
     // the login page got no actions or modules; the app loads them after the login, without reloading the page
     test('User should get the actions of their role', async ({page}) => {
       const requested = moduleRequests(page);
+      const pendingApiRequests = trackPendingApiRequests(page);
       await loginWithUi(page);
       const folder = page.locator('app-gallery-directory').filter({hasText: DIR});
       await folder.click();
@@ -155,6 +188,9 @@ test.describe('Extension actions', () => {
 
       // its code can't be unloaded: when a user with another role logs in, the page reloads, and the module starts again for them
       // (logged in on the login page the app shows, as loginWithUi() would open a new page)
+      // a response to a request sent before the logout (e.g. a thumbnail the busy server is still generating in a full run)
+      // would log the user back in, and the next login would fail as already logged in (#1368): wait for them
+      await expect.poll(pendingApiRequests, {message: 'pending API requests', timeout: 15000}).toBe(0);
       await logoutWithUi(page);
       await expect(page).toHaveURL(/\/login/);
       await page.locator('#username').fill(NORMAL_USER.name);
@@ -193,11 +229,14 @@ test.describe('Extension actions', () => {
       await tile(page).hover();
       await expect(noteButton(page)).toHaveCount(0);
       await expect(popupButton(page)).toHaveCount(0);
+      // nor the gallery section, which is for users
+      await expect(page.locator('e2e-ui-folder-section')).toHaveCount(0);
 
       const res = await page.request.get('/pgapi/extensions/ui-config');
       await expectApiOk(res, 'getting the UI config');
-      const configs = (await res.json()).result as { actions: { id: string }[], modules: unknown[] }[];
+      const configs = (await res.json()).result as { actions: { id: string }[], sections: unknown[], modules: unknown[] }[];
       expect(configs.flatMap(e => e.actions.map(a => a.id))).toEqual(['indicator']);
+      expect(configs.flatMap(e => e.sections)).toEqual([]);
       // nor the client module of the popup it can't open
       expect(configs.flatMap(e => e.modules)).toEqual([]);
       expect(requested).toEqual([]);
@@ -275,17 +314,42 @@ test.describe('Extension actions', () => {
 
     test('Admin should stay on the photo after an action that reloads the content, and see the buttons of its new data', async ({page}) => {
       await openLightbox(page);
+      // the same section under the caption, with the photo
+      const caption = page.locator('app-lightbox-controls .controls-bottom-left-title [data-extension-section="e2e-ui/media-caption"] e2e-ui-media-section');
+      await expect(caption.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: no');
+      await expect(caption).toHaveAttribute('data-place', 'lightbox');
       await page.keyboard.press('i');
       const marked = infoPanel(page).locator('.keywords').getByText('e2e-marked');
+
+      // the section of the info panel: right after the file row, with the photo and its thumbnail
+      const section = infoPanel(page).locator('[data-info-row="file"] + app-extension-info-panel-place e2e-ui-media-section');
+      await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: no');
+      await expect(section).toHaveAttribute('data-place', 'infoPanel');
+      await expect.poll(() => section.locator('.thumbnail').evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : 0)).toBeGreaterThan(0);
+      // the keys typed into its field are its own: no lightbox shortcut (i closes the panel, f goes full screen, arrows page)
+      const field = section.getByLabel('E2E section field');
+      await field.click();
+      await page.keyboard.type('fix');
+      await page.keyboard.press('ArrowLeft');
+      await expect(field).toHaveValue('fix');
+      await expect(infoPanel(page)).toBeVisible();
+      expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+      expect(shownPhoto(page)).toBe(PHOTO);
 
       await topBar(page).getByRole('button', {name: 'Mark', exact: true}).click();
       await expect(page.locator('app-toast-card').filter({hasText: 'Action completed successfully'})).toBeVisible();
       // `when` sees the new keyword: the other button of the toggle shows, in both places
       await expect(topBar(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
       await expect(topBar(page).getByRole('button', {name: 'Mark', exact: true})).toHaveCount(0);
-      await expect(infoPanel(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
+      // right after the keywords (`infoPanel: {after: 'keywords'}`), not at the top with the other buttons
+      await expect(infoPanel(page).locator('[data-info-row="keywords"] + app-extension-info-panel-place')
+        .getByRole('button', {name: 'Unmark'})).toBeVisible();
       await expect(marked).toBeVisible();
       expect(shownPhoto(page)).toBe(PHOTO);
+      // the section got the new data through onChange: the same element, its field keeps what was typed
+      await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
+      await expect(field).toHaveValue('fix');
+      await expect(caption.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
 
       // back as it was, for the other tests
       await infoPanel(page).getByRole('button', {name: 'Unmark'}).click();

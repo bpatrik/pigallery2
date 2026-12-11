@@ -23,10 +23,10 @@ import {LeafletModule} from '@bluehalo/ngx-leaflet';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {FileSizePipe} from '../../../../pipes/FileSizePipe';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
-import {ExtensionService} from '../../../extension/extension.service';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
-import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
-import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import {InfoPanelPlaceComponent} from '../../../extension/info-panel-place/info-panel-place.component';
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
+import {UIInfoPanelRow} from '../../../../../../common/entities/extension/IClientUIConfig';
 
 @Component({
   selector: 'app-info-panel',
@@ -39,7 +39,7 @@ import {ActionIconComponent} from '../../../extension/action-icon/action-icon.co
     DatePipe,
     DurationPipe,
     FileSizePipe,
-    ActionIconComponent
+    InfoPanelPlaceComponent
 ]
 })
 export class InfoPanelLightboxComponent {
@@ -48,15 +48,11 @@ export class InfoPanelLightboxComponent {
   mapService = inject(MapService);
   private authService = inject(AuthenticationService);
   private themeService = inject(ThemeService);
-  private extensionService = inject(ExtensionService);
 
   readonly media = input.required<MediaDTO>();
   readonly closed = output();
   /** A click on the button of an extension's action. */
   readonly extensionAction = output<ClientExtensionAction>();
-  // the actions of extensions for the media
-  readonly extensionActions = computed((): ExtensionActionRow[] =>
-    ExtensionActionHelper.rows('infoPanel', this.extensionService.infoPanelActions(), this.media(), this.authService.user()?.role));
 
   public readonly mapEnabled: boolean;
   public readonly searchEnabled: boolean;
@@ -263,6 +259,26 @@ export class InfoPanelLightboxComponent {
       min: startOfDay.getTime(),
       max: endOfDay.getTime()
     } as DateSearch);
+  });
+
+  // the rows the media has data for, in their order (ExtensionActionUtils.infoPanelRows: extensions refer to them);
+  // `file` and `map` (the space of the map, also without one) always show
+  public readonly rows = computed((): UIInfoPanelRow[] => {
+    const metadata = this.media().metadata;
+    const shown: Record<UIInfoPanelRow, boolean> = {
+      title: !!(metadata.caption || metadata.title),
+      folder: this.contentLoaderService.isSearchResult(),
+      file: true,
+      livePhoto: this.isLivePhoto(),
+      date: !!metadata.creationDate,
+      video: !!this.videoInfo(),
+      camera: !!this.cameraData(),
+      rating: !!this.rating(),
+      keywords: !!this.keywords(),
+      location: this.hasTextPositionData() || this.hasGPS(),
+      map: true
+    };
+    return ExtensionActionUtils.infoPanelRows.filter(row => shown[row]);
   });
 
   close(): void {

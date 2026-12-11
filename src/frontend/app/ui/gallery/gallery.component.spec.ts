@@ -37,6 +37,7 @@ import {By} from '@angular/platform-browser';
 import {GalleryGridComponent} from './grid/grid.gallery.component';
 import {LightboxService} from './lightbox/lightbox.service';
 import {SearchResultDTO} from '../../../../common/entities/SearchResultDTO';
+import {ExtensionService} from '../extension/extension.service';
 
 
 // Mock services
@@ -169,6 +170,8 @@ describe('GalleryComponent', () => {
         {provide: UploaderService, useClass: MockUploaderService},
         {provide: ThemeService, useClass: MockThemeService},
         {provide: LightboxService, useValue: {playback}},
+        // no sections: their own spec shows them
+        {provide: ExtensionService, useValue: {gallerySections: signal([])}},
         {provide: FullScreenService, useValue: {mock: vi.fn()}},
         {provide: OverlayService, useValue: {mock: vi.fn()}},
         {provide: QueryService, useValue: {params: signal({}), getParams: vi.fn(), getMediaStringId: vi.fn(), getParamsForDirs: vi.fn()}},
@@ -408,6 +411,20 @@ describe('GalleryComponent', () => {
       const errorAlert = compiled.querySelector('.alert-danger');
       expect(errorAlert).toBeNull();
     });
+  });
+
+  it('should have the places of the sections of extensions: above the folders, below them and above the photos', () => {
+    mockContentLoader.content.set({directory: {path: './', name: '.', directories: [], media: [], metaFile: []}} as unknown as ContentWrapperWithError);
+    setSortedContent({directories: [], mediaGroups: [], metaFile: []});
+    fixture.detectChanges();
+    const places = [...(fixture.nativeElement as HTMLElement).querySelectorAll('app-extension-gallery-sections')]
+      .map(p => p.getAttribute('position') + ' before ' + p.nextElementSibling?.tagName.toLowerCase());
+    // the blog and the map would come after belowFolders, they are not shown here
+    expect(places).toEqual([
+      'aboveFolders before app-gallery-directories',
+      'belowFolders before app-extension-gallery-sections',
+      'abovePhotos before app-gallery-grid'
+    ]);
   });
 
   describe('content display', () => {

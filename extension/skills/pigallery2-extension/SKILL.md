@@ -1,6 +1,6 @@
 ---
 name: pigallery2-extension
-description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel or under the lightbox caption (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
 ---
 
 # Developing a PiGallery2 extension
@@ -17,14 +17,14 @@ keep the extension small, and prefer plain JavaScript with no build step unless 
 
 1. **The typings, with full JSDoc.** With the kit installed (`npm install pigallery2-extension-kit`):
    - `node_modules/pigallery2-extension-kit/lib/backend/model/extension/IExtension.d.ts`: the server API (`IExtensionObject` and everything under it).
-   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, forms, `when`, browser modules and elements.
+   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, sections, forms, `when`, browser modules and elements.
    - `node_modules/pigallery2-extension-kit/index.d.ts`: what the kit exports.
    Without the kit, the same files are in the app's source: `src/backend/model/extension/IExtension.ts` and
    `src/common/entities/extension/IClientUIConfig.ts` (https://github.com/bpatrik/pigallery2).
 2. **The reference:** https://github.com/bpatrik/pigallery2/blob/master/docs/development/extensions/reference.md
    (rendered: https://bpatrik.github.io/pigallery2/development/extensions/reference/).
 3. **Examples:** https://github.com/bpatrik/pigallery2-sample-extension (TypeScript, almost every API) and the app's
-   e2e extension `test/playwright/fixtures/extensions/e2e-ui` (a form action, an own popup, a client module, routes).
+   e2e extension `test/playwright/fixtures/extensions/e2e-ui` (a form action, an own popup, a gallery section, a client module, routes).
 
 Use only what the typings declare. If the API can't do what the user wants, say so and name what is missing;
 don't reach into `extension._app` or the DB unless the user agrees to the risk (it breaks between app versions).
@@ -56,7 +56,7 @@ extensions/<name>/
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the
   browser only. If the handler relies on them (e.g. photos only), it checks them again. The same action may be in several
-  `placements` (an object: `{mediaTile: {show?}, lightbox: {smallScreen?, bigScreen?}, infoPanel: {}}`): one handler serves all of them.
+  `placements` (an object: `{mediaTile: {show?}, lightbox: {smallScreen?, bigScreen?}, infoPanel: {after?}}` (`after`: a row of the info panel, e.g. `'keywords'`; default its top)): one handler serves all of them.
 - **Input:** `data`, `body`, `query` and `params` come from the browser. Validate them. Never use a param as a file path:
   `extension.paths.resolveInside(folder, file)` returns `null` if it would leave `folder`.
 - **Errors for users:** `throw new ExtensionError(status, message)` (kit). Plain JS without the kit:
@@ -72,6 +72,14 @@ extensions/<name>/
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
   custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
+- **Sections** (`ui.addSection`, an own element in a fixed place: `placements: {gallery: {position, views}}`, or about one media
+  `{infoPanel: {after}}` and/or `{lightbox: {position: 'caption'}}`; never gallery and a media place in one section: add two).
+  The element implements `UIGallerySectionElement` or `UIMediaSectionElement`: `onInit` only keeps `environment.root`
+  (and `place`), `onChange(data)` renders, also the first time. Its calls never overlap and get only the newest data,
+  so an async `onChange` must finish (a hanging one freezes the element). Never keep data from an earlier call.
+  Default `minRole` is `User` (no sharing links); in the gallery only `when.minRole` counts, in the info panel and the lightbox
+  `when.media` / `metadata` apply too. Under the caption it inherits white text with a shadow and fades with the controls: keep it small. For the photo's image use the environment's `thumbnailUrl`, never build app urls. It shows on every page of its
+  views: keep it cheap, prefer the environment's `media` to a request per page.
 - **Urls:** never write `/pgapi/extension/...` yourself. Use `extension.RESTApi.url(path)` on the server and
   `context.api.url/getJson/postJson/mediaUrl/mediaPath` in the browser: the id in the url is the folder name,
   which the admin chooses.

@@ -9,6 +9,9 @@ import {
 } from '../../../../../common/entities/extension/IClientUIConfig';
 
 type TestEnvironment = ExtensionElementEnvironment & { note?: string, fail?: boolean };
+interface TestData {
+  note: string;
+}
 
 describe('ElementComponent', () => {
   let fixture: ComponentFixture<ElementComponent>;
@@ -18,16 +21,21 @@ describe('ElementComponent', () => {
   let destroyed: number;
   let styles: string | URL | undefined;
   let tag: string;
+  // what every onChange() of a ChangingElement got
+  let changes: string[];
+  let failChange: boolean;
 
-  class TestElement implements ExtensionElement<TestEnvironment> {
+  class TestElement implements ExtensionElement<TestEnvironment, TestData> {
     readonly tag = tag;
     readonly template = '<p class="note"></p>';
     readonly styles = styles;
+    protected root!: ShadowRoot;
 
-    onInit(context: ExtensionClientContext, environment: TestEnvironment): void {
+    onInit(context: ExtensionClientContext, environment: TestEnvironment): void | Promise<void> {
       if (environment.fail) {
         throw new Error('onInit failed');
       }
+      this.root = environment.root;
       environment.root.querySelector('.note')!.textContent = environment.note ?? '';
       inits.push({context, environment, connected: environment.root.host.isConnected});
     }
@@ -37,9 +45,22 @@ describe('ElementComponent', () => {
     }
   }
 
+  // shows its data
+  class ChangingElement extends TestElement {
+    onChange(data: TestData): void | Promise<void> {
+      if (failChange) {
+        throw new Error('onChange failed');
+      }
+      this.root.querySelector('.note')!.textContent = data.note;
+      changes.push(data.note);
+    }
+  }
+
   beforeEach(async () => {
     inits = [];
     destroyed = 0;
+    changes = [];
+    failChange = false;
     styles = undefined;
     tag = 'element-test-popup';
     getElement = vi.fn<(extensionId: string, path: string) => Promise<ExtensionElementClass>>(() =>
@@ -58,13 +79,23 @@ describe('ElementComponent', () => {
     vi.restoreAllMocks();
   });
 
-  const render = async (environment: Record<string, unknown> = {}): Promise<void> => {
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // the promises of onInit and onChange
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+  const render = async (environment: Record<string, unknown> = {}, data?: TestData): Promise<void> => {
     fixture.componentRef.setInput('extensionId', 'ext');
     fixture.componentRef.setInput('module', 'client/popup.js');
     fixture.componentRef.setInput('environment', environment);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    fixture.componentRef.setInput('data', data);
+    await settle();
+  };
+  const setData = async (data: TestData): Promise<void> => {
+    fixture.componentRef.setInput('data', data);
+    await settle();
   };
   const hosts = (): HTMLElement[] => [...fixture.nativeElement.querySelectorAll('element-test-popup')];
 
@@ -108,20 +139,116 @@ describe('ElementComponent', () => {
     expect(destroyed).toBe(2);
   });
 
+  describe('with data', () => {
+    beforeEach(() => {
+      getElement.mockResolvedValue(ChangingElement as unknown as ExtensionElementClass);
+    });
+
+    it('should give onChange the data right after onInit, then every new one on the same element', async () => {
+      const environment = {};
+      await render(environment, {note: 'first'});
+      const host = hosts()[0];
+      expect(changes).toEqual(['first']);
+      await setData({note: 'second'});
+
+      expect(hosts()).toEqual([host]);
+      expect(inits).toHaveLength(1);
+      expect(destroyed).toBe(0);
+      expect(changes).toEqual(['first', 'second']);
+      expect(host.shadowRoot!.querySelector('.note')!.textContent).toBe('second');
+    });
+
+    it('should not call it for the same data, nor without data (e.g. a popup)', async () => {
+      const data = {note: 'same'};
+      await render({}, data);
+      await setData(data);
+      expect(changes).toEqual(['same']);
+
+      await render({note: 'popup'});
+      expect(changes).toEqual(['same']);
+    });
+
+    it('should wait for onInit, then give it only the newest data', async () => {
+      let finishInit!: () => void;
+      class SlowInit extends ChangingElement {
+        override onInit(context: ExtensionClientContext, environment: TestEnvironment): Promise<void> {
+          void super.onInit(context, environment);
+          return new Promise(resolve => finishInit = resolve);
+        }
+      }
+      getElement.mockResolvedValue(SlowInit as unknown as ExtensionElementClass);
+      await render({}, {note: 'first'});
+      await setData({note: 'second'});
+      await setData({note: 'third'});
+      expect(changes).toEqual([]);
+
+      finishInit();
+      await settle();
+      expect(changes).toEqual(['third']);
+    });
+
+    it('should not overlap the calls: the next waits for the running one, and gets only the newest data', async () => {
+      const finishChange: (() => void)[] = [];
+      class SlowChange extends ChangingElement {
+        override onChange(data: TestData): Promise<void> {
+          void super.onChange(data);
+          return new Promise(resolve => finishChange.push(resolve));
+        }
+      }
+      getElement.mockResolvedValue(SlowChange as unknown as ExtensionElementClass);
+      await render({}, {note: 'first'});
+      await setData({note: 'second'});
+      await setData({note: 'third'});
+      expect(changes).toEqual(['first']);
+
+      finishChange[0]();
+      await settle();
+      expect(changes).toEqual(['first', 'third']);
+      // one that never settles stops only this element's updates
+      await setData({note: 'fourth'});
+      expect(changes).toEqual(['first', 'third']);
+    });
+
+    it('should remove the element if onChange fails, and try a new one with the next data', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await render({}, {note: 'first'});
+      failChange = true;
+      await setData({note: 'second'});
+
+      expect(hosts()).toHaveLength(0);
+      expect(destroyed).toBe(1);
+      expect(fixture.nativeElement.querySelector('.alert-danger')).not.toBeNull();
+
+      failChange = false;
+      await setData({note: 'third'});
+      expect(hosts()).toHaveLength(1);
+      expect(inits).toHaveLength(2);
+      expect(changes).toEqual(['first', 'third']);
+      expect(fixture.nativeElement.querySelector('.alert-danger')).toBeNull();
+    });
+
+    it('should create a new element for another module', async () => {
+      await render({}, {note: 'first'});
+      fixture.componentRef.setInput('module', 'client/other.js');
+      await settle();
+
+      expect(getElement).toHaveBeenLastCalledWith('ext', 'client/other.js');
+      expect(destroyed).toBe(1);
+      expect(inits).toHaveLength(2);
+      // the new element gets the data too
+      expect(changes).toEqual(['first', 'first']);
+    });
+  });
+
   it('should show an error if the module could not be loaded, or onInit failed', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     getElement.mockRejectedValueOnce(new Error('not an element'));
     await render();
-    await fixture.whenStable();
-    fixture.detectChanges();
 
     expect(hosts()).toHaveLength(0);
     expect(fixture.nativeElement.querySelector('.alert-danger')).not.toBeNull();
 
     await render({fail: true});
-    // the failed onInit is noticed after the element was added
-    await new Promise(resolve => setTimeout(resolve));
-    fixture.detectChanges();
     expect(hosts()).toHaveLength(0);
     expect(fixture.nativeElement.querySelector('.alert-danger')).not.toBeNull();
     expect(consoleError).toHaveBeenCalledTimes(2);
@@ -132,8 +259,6 @@ describe('ElementComponent', () => {
     for (const invalid of ['div', 'Element-test', 'app-popup', '1-popup']) {
       tag = invalid;
       await render({note: invalid});
-      await new Promise(resolve => setTimeout(resolve));
-      fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.alert-danger'), invalid).not.toBeNull();
     }
     expect(inits).toHaveLength(0);

@@ -1,38 +1,24 @@
 import {
   IClientMediaFields,
-  MetadataFilterComparator,
   UIActionAfter,
   UIActionPlacement,
   UIActionPlacements,
   UIFormDTO,
-  UIFormField,
-  UIWhen
+  UIFormField
 } from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {UIAction} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
-import {Utils} from '../../../../../common/Utils';
+import {isOptional, isString, UIValidation} from './UIValidation';
 
 const PLACEMENTS: UIActionPlacement[] = ['mediaTile', 'lightbox', 'infoPanel'];
 const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
-const COMPARATORS: MetadataFilterComparator[] = ['>=', '<=', '==', 'contains', '!contains'];
 const FORM_FIELDS: IClientMediaFields[] = ['title', 'caption', 'cameraData', 'positionData', 'faces', 'keywords', 'size',
   'creationDate', 'creationDateOffset', 'bitRate', 'duration', 'fileSize', 'fps'];
 const FIELD_TYPES: UIFormField['type'][] = ['string', 'number', 'boolean'];
-const ID = /^[A-Za-z0-9_-]+$/;
-
-// the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
-export const isString = (v: unknown): v is string => typeof v === 'string';
-export const isOptional = <T>(v: T | undefined, check: (v: T) => boolean): boolean => v === undefined || check(v);
-export const isPlainObject = (v: unknown): v is object => !!v && typeof v === 'object' && !Array.isArray(v);
-export const isUserRole = (r: unknown): boolean => typeof r === 'number' && UserRoles[r] !== undefined;
-/** Tolerates a leading './' and trailing '/': './client/assets/' is 'client/assets'. */
-export const normalizeClientPath = (p: string): string => p.replace(/^\.\//, '').replace(/\/+$/, '');
-/** A path of client files: plain names with '/' separators (no '..'), and no dotfiles (e.g. .env). */
-export const isClientPath = (p: string): boolean => p.split('/').every(s => Utils.isPlainPathSegment(s) && !s.startsWith('.'));
-
 /**
- * Checks the actions that extensions add (see UIExtension.addAction). Not part of the extension API.
+ * Checks the actions that extensions add (see UIExtension.addAction), with the checks all UI contributions share
+ * from {@link UIValidation}. Not part of the extension API.
  */
 export class UIActionValidation {
 
@@ -47,8 +33,7 @@ export class UIActionValidation {
    * The placements of the action that this version doesn't know (e.g. of a later version): they are dropped with a warning.
    */
   public static unknownPlacements(action: UIAction<unknown>): string[] {
-    return isPlainObject(action?.placements) ?
-      Object.keys(action.placements).filter(p => !PLACEMENTS.includes(p as UIActionPlacement)) : [];
+    return UIValidation.unknownPlacements(action?.placements, PLACEMENTS);
   }
 
   /**
@@ -63,7 +48,7 @@ export class UIActionValidation {
       known.lightbox = {smallScreen: placements.lightbox.smallScreen, bigScreen: placements.lightbox.bigScreen};
     }
     if (placements.infoPanel) {
-      known.infoPanel = {};
+      known.infoPanel = {after: placements.infoPanel.after};
     }
     return known;
   }
@@ -76,7 +61,7 @@ export class UIActionValidation {
     if (!action || typeof action !== 'object') {
       return 'the action is not an object';
     }
-    if (!isString(action.id) || !ID.test(action.id)) {
+    if (!UIValidation.isId(action.id)) {
       return 'id must be a non-empty string of letters, digits, - and _';
     }
     if (existing.some(a => a.id === action.id)) {
@@ -91,7 +76,7 @@ export class UIActionValidation {
     if (action.target !== 'media') {
       return 'target must be \'media\'';
     }
-    return UIActionValidation.validatePlacements(action) ?? UIActionValidation.validateWhen(action.when) ??
+    return UIActionValidation.validatePlacements(action) ?? UIValidation.validateWhen(action.when) ??
       (action.action === undefined ? null : UIActionValidation.validateAction(action.action));
   }
 
@@ -99,43 +84,21 @@ export class UIActionValidation {
     if ('alwaysVisible' in action) {
       return 'alwaysVisible was replaced by placements.mediaTile.show and placements.lightbox.smallScreen / bigScreen';
     }
+    const error = UIValidation.validatePlacements(action.placements, PLACEMENTS, '{mediaTile: {}}');
+    if (error) {
+      return error;
+    }
     const placements = action.placements;
-    // the unknown ones (e.g. of a later version) are dropped, see unknownPlacements(): one known placement is enough
-    if (!isPlainObject(placements) || !PLACEMENTS.some(p => placements[p] !== undefined)) {
-      return 'placements must be an object with at least one of ' + PLACEMENTS.join(', ') + ', e.g. {mediaTile: {}}';
-    }
-    for (const p of PLACEMENTS) {
-      if (!isOptional(placements[p], isPlainObject)) {
-        return `placements.${p} must be an object, e.g. {}`;
-      }
-    }
     if (!isOptional(placements.mediaTile?.show, s => s === 'hover' || s === 'always')) {
       return 'placements.mediaTile.show must be \'hover\' or \'always\'';
+    }
+    if (!isOptional(placements.infoPanel?.after, r => ExtensionActionUtils.infoPanelRows.includes(r))) {
+      return 'placements.infoPanel.after must be one of ' + ExtensionActionUtils.infoPanelRows.join(', ');
     }
     for (const size of ['smallScreen', 'bigScreen'] as const) {
       if (!isOptional(placements.lightbox?.[size], s => s === 'menu' || s === 'topBar')) {
         return `placements.lightbox.${size} must be 'menu' or 'topBar'`;
       }
-    }
-    return null;
-  }
-
-  private static validateWhen(when: UIWhen | undefined): string | null {
-    if (when === undefined) {
-      return null;
-    }
-    if (!when || typeof when !== 'object') {
-      return 'when must be an object';
-    }
-    if (!isOptional(when.minRole, isUserRole)) {
-      return 'when.minRole must be a UserRoles value';
-    }
-    if (!isOptional(when.media, m => m === 'photo' || m === 'video')) {
-      return 'when.media must be \'photo\' or \'video\'';
-    }
-    if (!isOptional(when.metadata, m => Array.isArray(m) && m.every(f =>
-      !!f && isString(f.field) && COMPARATORS.includes(f.comparator) && (isString(f.value) || typeof f.value === 'number')))) {
-      return 'when.metadata must be a list of {field: string, comparator: ' + COMPARATORS.join(' | ') + ', value: string | number}';
     }
     return null;
   }
