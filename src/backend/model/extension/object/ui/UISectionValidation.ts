@@ -7,10 +7,11 @@ import {
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {UISection} from '../../IExtension';
 import {isOptional, UIValidation} from './UIValidation';
+import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 
-const PLACEMENTS: UISectionPlacement[] = ['gallery'];
+const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel'];
 // the places that show one media: `when.media` and `when.metadata` only apply there
-const MEDIA_PLACEMENTS: UISectionPlacement[] = [];
+const MEDIA_PLACEMENTS: UISectionPlacement[] = ['infoPanel'];
 const GALLERY_POSITIONS: UIGallerySectionPosition[] = ['aboveFolders', 'belowFolders', 'abovePhotos'];
 const GALLERY_VIEWS: UIGalleryView[] = ['root', 'folder', 'search'];
 
@@ -50,6 +51,9 @@ export class UISectionValidation {
     if (placements.gallery) {
       known.gallery = {position: placements.gallery.position, views: placements.gallery.views ? [...placements.gallery.views] : undefined};
     }
+    if (placements.infoPanel) {
+      known.infoPanel = {after: placements.infoPanel.after};
+    }
     return known;
   }
 
@@ -80,6 +84,9 @@ export class UISectionValidation {
     }
     if (!isOptional(placements.gallery?.views, v => Array.isArray(v) && v.length > 0 && v.every(view => GALLERY_VIEWS.includes(view)))) {
       return 'placements.gallery.views must be a non-empty list of ' + GALLERY_VIEWS.join(', ');
+    }
+    if (!isOptional(placements.infoPanel?.after, r => ExtensionActionUtils.infoPanelRows.includes(r))) {
+      return 'placements.infoPanel.after must be one of ' + ExtensionActionUtils.infoPanelRows.join(', ');
     }
     return null;
   }

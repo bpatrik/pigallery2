@@ -337,6 +337,12 @@ export class ControlsLightboxComponent implements OnDestroy {
     if (event.defaultPrevented || this.extensionActionService.modal()) {
       return;
     }
+    // the keys typed into a text field are its own, also in the Shadow DOM of an extension's element
+    // (there the event's target is the element itself: its path has the field)
+    if (event.composedPath().some(e => e instanceof HTMLElement &&
+      (e.matches('input, textarea, select') || e.isContentEditable))) {
+      return;
+    }
     // space on a focused button presses it
     if (event.key === ' ' && (event.target as Element | null)?.closest?.('button')) {
       return;

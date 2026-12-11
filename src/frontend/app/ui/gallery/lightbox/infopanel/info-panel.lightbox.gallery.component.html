@@ -5,7 +5,7 @@
     </button>
   </div>
 
-  <app-extension-info-panel-actions [media]="media()" [rows]="rows()" (action)="extensionAction.emit($event)" />
+  <app-extension-info-panel-place [media]="media()" [rows]="rows()" (action)="extensionAction.emit($event)" />
 
   <!-- the rows the media has data for (see rows()), in their order -->
   @for (row of rows(); track row) {
@@ -317,7 +317,7 @@
         </div>
       }
     }
-    <app-extension-info-panel-actions [media]="media()" [rows]="rows()" [after]="row" (action)="extensionAction.emit($event)" />
+    <app-extension-info-panel-place [media]="media()" [rows]="rows()" [after]="row" (action)="extensionAction.emit($event)" />
   }
 
 </div>

@@ -809,12 +809,14 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           placements: {gallery: {}, tile: {}} as UISection['placements']
         }));
         ext.ui.addSection(section('for-guests', {element: forGuests, when: {minRole: UserRoles.LimitedGuest, media: 'photo'}}));
+        // the info panel shows one media: its media filter applies, no warning
+        ext.ui.addSection(section('lens-info', {placements: {infoPanel: {after: 'camera'}}, when: {media: 'photo'}}));
         expect(extErrors).to.deep.equal([]);
       });
 
       it('should send each user only the sections of their role, none to a sharing link by default', async () => {
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests']);
-        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests']);
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info']);
+        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests', 'lens-info']);
         expect((await sections(agents[sharingGuest.name])).map(s => s.id)).to.deep.equal(['for-guests']);
         expect(await sections(request.agent(server.Server))).to.deep.equal([]);
       });
@@ -825,6 +827,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
             when: {minRole: UserRoles.User}},
           {id: 'for-admins', element: ACCENTED_MODULE, placements: {gallery: {}}, when: {minRole: UserRoles.Admin}}
         ] as UISectionDTO[]);
+        expect((await sections(agents[admin.name])).find(s => s.id === 'lens-info')).to.deep.equal(
+          {id: 'lens-info', element: 'client/popup.js', placements: {infoPanel: {after: 'camera'}}, when: {minRole: UserRoles.User, media: 'photo'}} as UISectionDTO);
       });
 
       it('should warn about unknown placements and a media filter that never applies', () => {
@@ -840,12 +844,13 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           [null, 'not an object'],
           [section('bad id'), 'id must be'],
           [section('about'), 'already exists'],
-          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery'],
+          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery, infoPanel'],
           [section('only-unknown', {placements: {tile: {}} as UISection['placements']}), 'placements'],
           [section('bad-gallery', {placements: {gallery: true as unknown as object}}), 'placements.gallery must be an object'],
           [section('bad-position', {placements: {gallery: {position: 'top' as 'aboveFolders'}}}), 'placements.gallery.position'],
           [section('bad-views', {placements: {gallery: {views: ['home' as 'root']}}}), 'placements.gallery.views'],
           [section('no-views', {placements: {gallery: {views: []}}}), 'placements.gallery.views'],
+          [section('bad-row', {placements: {infoPanel: {after: 'lens' as 'camera'}}}), 'placements.infoPanel.after must be one of'],
           [section('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
           [section('no-element', {element: undefined as unknown as ClientElementRef}), 'section.element must be what extension.ui.addClientElement() returned'],
           [section('module', {element: {path: 'client/guests.mjs'}}), 'section.element must be what'],
@@ -859,7 +864,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           expect(extErrors, message).to.have.lengthOf(1);
           expect(extErrors[0], message).to.contain('Skipping section').and.to.contain(message);
         }
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests']);
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info']);
       });
     });
   });

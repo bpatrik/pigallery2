@@ -59,6 +59,7 @@ export class ExtensionService {
 
   /** The sections in the gallery, in the order of the extensions and their sections. */
   public readonly gallerySections = this.sectionsAt('gallery');
+  public readonly infoPanelSections = this.sectionsAt('infoPanel');
 
   /** The client modules the user may load, in the order of the extensions. */
   public readonly modules = computed((): ClientExtensionModule[] =>

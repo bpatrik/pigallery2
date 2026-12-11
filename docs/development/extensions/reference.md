@@ -491,6 +491,7 @@ A place the app doesn't know (e.g. of a later version) is logged and dropped; th
 | Place | Where | Options | The element gets |
 |---|---|---|---|
 | `gallery` | On the page of a folder or a search. | `position`: `'aboveFolders'` (default) at the top, above the sub-folders; `'belowFolders'` below the sub-folders, above the blog and the map; `'abovePhotos'` right above the photos. `views`: the pages that show it, from `'root'` (the start page), `'folder'` (any other folder) and `'search'`; default all of them. | `UIGallerySectionEnvironment`, see below. |
+| `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIInfoPanelSectionEnvironment`, see below. |
 
 Several sections in one place show one under the other, in the order of the extensions and their `addSection` calls.
 
@@ -503,23 +504,42 @@ What a gallery section gets besides its `root`:
 | `searchQuery` | The open search, `null` on a folder. |
 | `media` | The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. |
 
+What an info panel section gets besides its `root`; it changes on next and previous, and when the photo reloads (e.g. after an action):
+
+| Member | What it is |
+|---|---|
+| `media` | The media the panel shows. |
+| `thumbnailUrl` | The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas. Use it as it is: the app built it, also with a base url. |
+
+```ts
+extension.ui.addSection({
+  id: 'lens-info',
+  element: extension.ui.addClientElement('client/lens-info.mjs'),  // an ExtensionElement<UIInfoPanelSectionEnvironment>
+  placements: {infoPanel: {after: 'camera'}},
+  when: {media: 'photo'}                                              // checked again on next and previous
+});
+```
+
 ### When a section shows: `when`
 
 Like an action's [`when`](#when-a-button-shows-when), but `minRole` defaults to `User`, so sharing links don't see a section unless you set
 `minRole: UserRoles.LimitedGuest` (its element needs that `minRole` too). `media` and `metadata` are about one media:
-the gallery shows many, so there only `minRole` counts (the app logs a warning if you set them anyway).
+in the info panel they apply, checked again on next and previous (a section that stops matching is removed).
+The gallery shows many, so there only `minRole` counts (the app logs a warning if a section is only in the gallery and sets them anyway).
 
 ### Its element
 
 - The element is an `ExtensionElement` of the place's environment, e.g. `ExtensionElement<UIGallerySectionEnvironment>`.
   Its `onInit`, `styles`, `template` and `tag` work as in a popup (see above).
 - Implement `onChange(environment)`: the app calls it on the same element with the new data (another folder or search,
-  or a reload of the open one, e.g. after an action), and `root` stays the same. Without `onChange`, the app removes the
+  the next photo, or a reload of the open one, e.g. after an action), and `root` stays the same. Without `onChange`, the app removes the
   element and creates a new one for every change. The app may also create it again (e.g. while a folder that it hasn't
   cached yet loads), so show everything in `onInit` too, as in the example.
 - `onDestroy()` runs when the page doesn't show it anymore (e.g. a view it isn't in, or another page of the app).
 - A section that fails (its module can't be loaded, or its `onInit` or `onChange` throws) leaves its place empty:
   the error is in the browser console, and admins get one notification per page if the module failed to load.
+- Keys typed into a text field of your element (`input`, `textarea`, `select`, an editable element) are its own:
+  the lightbox doesn't page or close on them.
 - Keep it light: it shows on every page of its views, and the server is often a Raspberry Pi. If it needs data, prefer
   `media` (already in the browser) to a request per page.
 - The app gives it the full width of the page and some space below. Long text wraps; a wider element scrolls inside its own place.

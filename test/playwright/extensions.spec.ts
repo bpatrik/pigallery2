@@ -2,7 +2,8 @@
 // a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
-// Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders.
+// Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
+// its info panel section (after the file row of the test photo) has a text field whose keys are its own.
 import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
 import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn} from './helpers';
 
@@ -309,16 +310,33 @@ test.describe('Extension actions', () => {
       await page.keyboard.press('i');
       const marked = infoPanel(page).locator('.keywords').getByText('e2e-marked');
 
+      // the section of the info panel: right after the file row, with the photo and its thumbnail
+      const section = infoPanel(page).locator('[data-info-row="file"] + app-extension-info-panel-place e2e-ui-media-section');
+      await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: no');
+      await expect.poll(() => section.locator('.thumbnail').evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : 0)).toBeGreaterThan(0);
+      // the keys typed into its field are its own: no lightbox shortcut (i closes the panel, f goes full screen, arrows page)
+      const field = section.getByLabel('E2E section field');
+      await field.click();
+      await page.keyboard.type('fix');
+      await page.keyboard.press('ArrowLeft');
+      await expect(field).toHaveValue('fix');
+      await expect(infoPanel(page)).toBeVisible();
+      expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
+      expect(shownPhoto(page)).toBe(PHOTO);
+
       await topBar(page).getByRole('button', {name: 'Mark', exact: true}).click();
       await expect(page.locator('app-toast-card').filter({hasText: 'Action completed successfully'})).toBeVisible();
       // `when` sees the new keyword: the other button of the toggle shows, in both places
       await expect(topBar(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
       await expect(topBar(page).getByRole('button', {name: 'Mark', exact: true})).toHaveCount(0);
       // right after the keywords (`infoPanel: {after: 'keywords'}`), not at the top with the other buttons
-      await expect(infoPanel(page).locator('[data-info-row="keywords"] + app-extension-info-panel-actions')
+      await expect(infoPanel(page).locator('[data-info-row="keywords"] + app-extension-info-panel-place')
         .getByRole('button', {name: 'Unmark'})).toBeVisible();
       await expect(marked).toBeVisible();
       expect(shownPhoto(page)).toBe(PHOTO);
+      // the section got the new data through onChange: the same element, its field keeps what was typed
+      await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
+      await expect(field).toHaveValue('fix');
 
       // back as it was, for the other tests
       await infoPanel(page).getByRole('button', {name: 'Unmark'}).click();

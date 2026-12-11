@@ -171,6 +171,7 @@ export interface UIInfoPanelPlacement {
   /**
    * Show it right after this row, e.g. `'camera'` for a button about the camera data. Default: at the top of the panel.
    * If the media has no such row (e.g. a photo without camera data), it shows after the closest row above it that does.
+   * In one place the buttons come first, then the sections.
    */
   after?: UIInfoPanelRow;
 }
@@ -239,12 +240,14 @@ export interface UIActionDTO extends UIActionBase {
  * | place     | where                                                              | the element gets                       |
  * |-----------|--------------------------------------------------------------------|----------------------------------------|
  * | `gallery` | on the page of a folder or a search, see {@link UIGallerySectionPlacement} | {@link UIGallerySectionEnvironment} |
+ * | `infoPanel` | in the lightbox's info panel: at its top, or after one of its rows, see {@link UIInfoPanelPlacement} | {@link UIInfoPanelSectionEnvironment} |
  *
  * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only.
  * An unknown place (e.g. of a later version) is logged and dropped; the section needs at least one known place.
  */
 export interface UISectionPlacements {
   gallery?: UIGallerySectionPlacement;
+  infoPanel?: UIInfoPanelPlacement;
 }
 
 /** A page of the gallery: `root` the start page (the media folder itself), `folder` any other folder, `search` a search result. */
@@ -276,7 +279,8 @@ export interface UISectionBase {
   placements: UISectionPlacements;
   /**
    * When it shows. The default `minRole` is `User`, so sharing links don't see it.
-   * `media` and `metadata` are about one media, so they don't apply in the gallery: there only `minRole` counts.
+   * `media` and `metadata` are about one media: they apply in the info panel, checked again on next and previous.
+   * The gallery shows many, so there only `minRole` counts.
    */
   when?: UIWhen;
 }
@@ -307,6 +311,21 @@ export interface UIGallerySectionEnvironment extends ExtensionElementEnvironment
   searchQuery: SearchQueryDTO | null;
   /** The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. */
   media: MediaDTO[];
+}
+
+/**
+ * What the element of a section in the lightbox's info panel gets besides the shared context. It changes on next and previous,
+ * and when the shown media reloads (e.g. after an action): the element gets it through `onChange`.
+ * The element is removed when the panel closes, and when `when` stops matching (e.g. on a video, with `when.media: 'photo'`).
+ */
+export interface UIInfoPanelSectionEnvironment extends ExtensionElementEnvironment {
+  /** The media the panel shows. */
+  media: MediaDTO;
+  /**
+   * The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas.
+   * The app built it, also with a base url: use it as it is.
+   */
+  thumbnailUrl: string;
 }
 
 /**

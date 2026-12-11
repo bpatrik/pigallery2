@@ -584,10 +584,12 @@ export interface IUIExtension<_C> {
   addAction<D = UIFormData>(action: UIAction<D>): void;
 
   /**
-   * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders.
+   * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders,
+   * or in the lightbox's info panel after one of its rows.
    * The element is what {@link addClientElement} returned; its default export is an `ExtensionElement` of the place's
-   * environment (e.g. `ExtensionElement<UIGallerySectionEnvironment>` in the gallery). The app creates it when its page
-   * shows and `when` matches, gives it the new data through `onChange` (e.g. another folder) and removes it when it doesn't
+   * environment (e.g. `ExtensionElement<UIGallerySectionEnvironment>` in the gallery, `UIInfoPanelSectionEnvironment` in the info panel).
+   * The app creates it when its page shows and `when` matches, gives it the new data through `onChange` (e.g. another folder,
+   * or the next photo) and removes it when it doesn't
    * show anymore. Implement `onChange`: without it, the app creates the element again for every change.
    * A failing element (it can't be loaded, or its `onInit` or `onChange` throws) is logged and leaves its place empty.
    * An invalid section is logged and skipped; an unknown placement is logged and dropped.
@@ -638,6 +640,13 @@ export interface IUIExtension<_C> {
  *   id: 'about',
  *   element: about,
  *   placements: {gallery: {views: ['root']}} // at the top of the start page
+ * });
+ * // in the lightbox's info panel, right after the camera row, only for photos
+ * extension.ui.addSection({
+ *   id: 'lens-info',
+ *   element: extension.ui.addClientElement('client/lens-info.mjs'),
+ *   placements: {infoPanel: {after: 'camera'}},
+ *   when: {media: 'photo'}
  * });
  * ```
  */

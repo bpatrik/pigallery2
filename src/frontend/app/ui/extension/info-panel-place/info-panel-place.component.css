@@ -17,3 +17,8 @@
 .extension-indicator {
   padding: 0.25rem 0;
 }
+
+/* like the rows of the panel: the sections get their full width */
+.extension-sections {
+  padding: 10px 16px 0 16px;
+}

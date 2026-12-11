@@ -1,16 +1,20 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {signal} from '@angular/core';
-import {InfoPanelActionsComponent} from './info-panel-actions.component';
+import {InfoPanelPlaceComponent} from './info-panel-place.component';
 import {ExtensionService} from '../extension.service';
-import type {ClientExtensionAction} from '../extension.service';
+import type {ClientExtensionAction, ClientExtensionSection} from '../extension.service';
+import {ExtensionModuleService} from '../extension-module.service';
+import {SlotComponent} from '../slot/slot.component';
+import {By} from '@angular/platform-browser';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {UIInfoPanelRow} from '../../../../../common/entities/extension/IClientUIConfig';
 
-describe('InfoPanelActionsComponent', () => {
-  let fixture: ComponentFixture<InfoPanelActionsComponent>;
+describe('InfoPanelPlaceComponent', () => {
+  let fixture: ComponentFixture<InfoPanelPlaceComponent>;
   const infoPanelActions = signal<ClientExtensionAction[]>([]);
+  const infoPanelSections = signal<ClientExtensionSection[]>([]);
   const user = signal<{ role: UserRoles } | null>({role: UserRoles.Admin});
 
   const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
@@ -34,6 +38,7 @@ describe('InfoPanelActionsComponent', () => {
 
   beforeEach(async () => {
     user.set({role: UserRoles.Admin});
+    infoPanelSections.set([]);
     infoPanelActions.set([
       action('everywhere'),
       action('rated', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
@@ -41,13 +46,15 @@ describe('InfoPanelActionsComponent', () => {
       action('indicator', {action: undefined})
     ]);
     await TestBed.configureTestingModule({
-      imports: [InfoPanelActionsComponent],
+      imports: [InfoPanelPlaceComponent],
       providers: [
-        {provide: ExtensionService, useValue: {infoPanelActions}},
-        {provide: AuthenticationService, useValue: {user}}
+        {provide: ExtensionService, useValue: {infoPanelActions, infoPanelSections}},
+        // the elements of the sections never load: the slot's own spec shows them
+        {provide: ExtensionModuleService, useValue: {getElement: () => new Promise(() => undefined)}},
+        {provide: AuthenticationService, useValue: {user, isAuthenticated: () => true}}
       ]
     }).compileComponents();
-    fixture = TestBed.createComponent(InfoPanelActionsComponent);
+    fixture = TestBed.createComponent(InfoPanelPlaceComponent);
     fixture.componentRef.setInput('rows', ['file', 'date', 'map']);
     setMedia(photo('lake.jpg'));
   });
@@ -101,6 +108,69 @@ describe('InfoPanelActionsComponent', () => {
       const shown: UIInfoPanelRow[] = ['file', 'date', 'map'];
       expect(labelsAt('date', shown)).toEqual(['after-date', 'after-camera']);
       expect(labelsAt(null, shown)).toEqual(['top', 'after-title']);
+    });
+  });
+
+  describe('sections', () => {
+    const section = (id: string, extra: Partial<ClientExtensionSection> = {}): ClientExtensionSection => ({
+      extensionId: 'ext', id, key: 'ext/' + id, element: 'client/' + id + '.mjs', placements: {infoPanel: {}}, ...extra
+    });
+    const slot = (): SlotComponent | null => fixture.debugElement.query(By.directive(SlotComponent))?.componentInstance ?? null;
+    const sectionsAt = (after: UIInfoPanelRow | null, shown: UIInfoPanelRow[] = ['file', 'date', 'camera', 'map']): string[] => {
+      fixture.componentRef.setInput('after', after);
+      fixture.componentRef.setInput('rows', shown);
+      fixture.detectChanges();
+      return slot()?.sections().map(s => s.id) ?? [];
+    };
+
+    beforeEach(() => {
+      infoPanelActions.set([]);
+      infoPanelSections.set([
+        section('top'),
+        section('lens', {placements: {infoPanel: {after: 'camera'}}}),
+        section('rated', {when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
+        section('videos', {when: {media: 'video'}}),
+        section('for-admins', {when: {minRole: UserRoles.Admin}})
+      ]);
+    });
+
+    it('should show the sections of this place whose `when` matches the media and the role', () => {
+      expect(sectionsAt(null)).toEqual(['top', 'for-admins']);
+      expect(sectionsAt('camera')).toEqual(['lens']);
+      expect(sectionsAt('date')).toEqual([]);
+      setMedia(photo('rated.jpg', 5));
+      user.set({role: UserRoles.User});
+      expect(sectionsAt(null)).toEqual(['top', 'rated']);
+    });
+
+    it('should show a section whose row the media lacks after the closest row above it', () => {
+      expect(sectionsAt('date', ['file', 'date', 'map'])).toEqual(['lens']);
+    });
+
+    it('should show its sections below its buttons', () => {
+      infoPanelActions.set([action('tag')]);
+      sectionsAt(null);
+      const children = [...(fixture.nativeElement as HTMLElement).children].map(e => e.className.split(' ')[0]);
+      expect(children).toEqual(['extension-actions', 'extension-sections']);
+    });
+
+    it('should give the sections the media and its thumbnail, a new one only for a new media', () => {
+      sectionsAt(null);
+      const first = slot()!.environment() as { media: MediaDTO, thumbnailUrl: string };
+      expect(first.media.name).toBe('lake.jpg');
+      // the smallest thumbnail of the media
+      expect(first.thumbnailUrl).toMatch(/\/gallery\/content\/trip\/lake\.jpg\/\d+$/);
+      user.set({role: UserRoles.User});
+      fixture.detectChanges();
+      expect(slot()!.environment()).toBe(first);
+      setMedia(photo('river.jpg'));
+      expect((slot()!.environment() as { media: MediaDTO }).media.name).toBe('river.jpg');
+    });
+
+    it('should show no slot without sections', () => {
+      infoPanelSections.set([]);
+      expect(sectionsAt(null)).toEqual([]);
+      expect(slot()).toBeNull();
     });
   });
 

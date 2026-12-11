@@ -269,6 +269,29 @@ describe('ControlsLightboxComponent', () => {
       expect(next).toHaveBeenCalledTimes(1);
     });
 
+    // e.g. a text field of an extension's section in the info panel: its element puts it into a Shadow DOM,
+    // so the lightbox only sees the element as the event's target
+    it('should leave the keys typed into a text field to it, also inside the Shadow DOM of an extension', () => {
+      setNavigation({hasPrev: true, hasNext: true});
+      const host = document.createElement('div');
+      const input = document.createElement('input');
+      host.attachShadow({mode: 'open'}).append(input);
+      document.body.append(host);
+      try {
+        for (const k of ['ArrowRight', 'ArrowLeft', 'f', 'i']) {
+          input.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true}));
+        }
+        fixture.detectChanges();
+        expect(next).not.toHaveBeenCalled();
+        expect(previous).not.toHaveBeenCalled();
+        // the same keys outside of it still page
+        key('ArrowRight');
+        expect(next).toHaveBeenCalledTimes(1);
+      } finally {
+        host.remove();
+      }
+    });
+
     it('should close with Escape', () => {
       const closed = vi.fn<() => void>();
       component.closed.subscribe(closed);

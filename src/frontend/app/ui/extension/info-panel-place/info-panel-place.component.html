@@ -17,3 +17,6 @@
     }
   </div>
 }
+@if (sections().length > 0) {
+  <app-extension-slot class="extension-sections" [sections]="sections()" [environment]="environment()" />
+}

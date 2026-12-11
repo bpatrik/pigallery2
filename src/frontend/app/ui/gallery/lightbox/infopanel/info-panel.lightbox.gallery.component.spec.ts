@@ -44,6 +44,7 @@ class MockExtensionService {
   readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
   readonly lightboxActions = signal<ClientExtensionAction[]>([]);
   readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
+  readonly infoPanelSections = signal([]);
 }
 
 class MockAuthenticationService {
@@ -346,7 +347,7 @@ describe('InfoPanelLightboxComponent - actions of extensions', () => {
 
   // the buttons are the extension's own component (see its spec): the panel shows them at its top and passes a click on
   it('should show their buttons at the top, and pass a click on to the lightbox', () => {
-    const buttons = fixture.nativeElement.querySelector('app-extension-info-panel-actions') as HTMLElement;
+    const buttons = fixture.nativeElement.querySelector('app-extension-info-panel-place') as HTMLElement;
     expect(buttons.previousElementSibling?.classList).toContain('modal-header');
     const clicked = vi.fn();
     fixture.componentInstance.extensionAction.subscribe(clicked);
@@ -360,7 +361,7 @@ describe('InfoPanelLightboxComponent - actions of extensions', () => {
       target: 'media', placements: {infoPanel: {after: 'date'}}, action: {after: 'none'}
     }]);
     fixture.detectChanges();
-    const button = (fixture.nativeElement as HTMLElement).querySelector('[data-info-row="date"] + app-extension-info-panel-actions button');
+    const button = (fixture.nativeElement as HTMLElement).querySelector('[data-info-row="date"] + app-extension-info-panel-place button');
     expect(button?.textContent?.trim()).toBe('Fix the date');
   });
 });

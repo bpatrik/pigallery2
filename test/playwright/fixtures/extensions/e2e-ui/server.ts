@@ -4,7 +4,7 @@
 // It has a form action (also in the lightbox's top bar), an action with its own element popup (client/note-popup.mts and its assets folder;
 // also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses,
 // and two gallery sections with one element (client/folder-section.mts, for users): above the folders on every gallery page,
-// and above the photos only in folders.
+// and above the photos only in folders; and an info panel section (client/media-section.mts) after the file row of the test photo.
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
@@ -133,6 +133,14 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     id: 'photos-info',
     element: folderSection,
     placements: {gallery: {position: 'abovePhotos', views: ['folder']}}
+  });
+
+  // in the lightbox's info panel, after the file row, only on the test photo (`when` applies there)
+  extension.ui.addSection({
+    id: 'media-info',
+    element: extension.ui.addClientElement('client/media-section.mjs'),
+    placements: {infoPanel: {after: 'file'}},
+    when: {media: 'photo', metadata: onTestPhoto}
   });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);

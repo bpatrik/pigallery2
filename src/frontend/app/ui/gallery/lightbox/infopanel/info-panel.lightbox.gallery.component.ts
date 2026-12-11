@@ -24,7 +24,7 @@ import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {FileSizePipe} from '../../../../pipes/FileSizePipe';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
-import {InfoPanelActionsComponent} from '../../../extension/info-panel-actions/info-panel-actions.component';
+import {InfoPanelPlaceComponent} from '../../../extension/info-panel-place/info-panel-place.component';
 
 import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {UIInfoPanelRow} from '../../../../../../common/entities/extension/IClientUIConfig';
@@ -40,7 +40,7 @@ import {UIInfoPanelRow} from '../../../../../../common/entities/extension/IClien
     DatePipe,
     DurationPipe,
     FileSizePipe,
-    InfoPanelActionsComponent
+    InfoPanelPlaceComponent
 ]
 })
 export class InfoPanelLightboxComponent {
