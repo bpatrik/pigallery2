@@ -343,7 +343,7 @@ export interface ExtensionElementEnvironment {
  * e.g. the popup of an action (`action.element`). The default export of the file is a class that implements it.
  * The app loads it the first time it is needed and creates a new instance for every use: it adds an element named `tag`
  * to the page, puts `styles` and `template` into its Shadow DOM, then calls `onInit(context, environment)`,
- * and `onDestroy()` when it removes it.
+ * `onChange(environment)` when the place gives it new data, and `onDestroy()` when it removes it.
  * For an action's popup that submits a note:
  * ```ts
  * export default class NotePopup implements ExtensionElement<UIActionElementEnvironment<{note: string}>> {
@@ -374,12 +374,22 @@ export interface ExtensionElement<E extends ExtensionElementEnvironment = Extens
    * Called once per use, after the element is in the page. If it throws (or rejects), the element counts as failed.
    */
   onInit?(context: ExtensionClientContext, environment: E): void | Promise<void>;
+  /**
+   * Called on the same instance when the place that shows the element gives it new data, e.g. another photo:
+   * update what it shows from the new `environment` (the `root` stays the same). Not before `onInit` is done:
+   * what changed while it ran comes right after it. Without `onChange`, the app removes the element and creates
+   * a new one with the new environment. If it throws (or rejects), the element counts as failed and is removed.
+   * Only some places give new data; the environment of each place says whether it does.
+   * An action's popup never does ({@link UIActionElementEnvironment}), so a popup doesn't need it.
+   */
+  onChange?(environment: E): void | Promise<void>;
   /** Called when the app removes the element, e.g. when the popup closes. */
   onDestroy?(): void;
 }
 
 /**
  * What the element of an action's popup gets besides the shared context. The popup closes when the app opens another page.
+ * It doesn't change while the popup is open, so the element's `onChange` is never called.
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
 export interface UIActionElementEnvironment<D = unknown> extends ExtensionElementEnvironment {

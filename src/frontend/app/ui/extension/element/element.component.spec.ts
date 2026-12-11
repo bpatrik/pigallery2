@@ -18,6 +18,9 @@ describe('ElementComponent', () => {
   let destroyed: number;
   let styles: string | URL | undefined;
   let tag: string;
+  // what every onChange() of a ChangingElement got
+  let changes: TestEnvironment[];
+  let failChange: boolean;
 
   class TestElement implements ExtensionElement<TestEnvironment> {
     readonly tag = tag;
@@ -37,9 +40,22 @@ describe('ElementComponent', () => {
     }
   }
 
+  // follows its environment instead of being created again
+  class ChangingElement extends TestElement {
+    onChange(environment: TestEnvironment): void {
+      if (failChange) {
+        throw new Error('onChange failed');
+      }
+      environment.root.querySelector('.note')!.textContent = environment.note ?? '';
+      changes.push(environment);
+    }
+  }
+
   beforeEach(async () => {
     inits = [];
     destroyed = 0;
+    changes = [];
+    failChange = false;
     styles = undefined;
     tag = 'element-test-popup';
     getElement = vi.fn<(extensionId: string, path: string) => Promise<ExtensionElementClass>>(() =>
@@ -92,7 +108,7 @@ describe('ElementComponent', () => {
     expect(hosts()[0].shadowRoot!.querySelector<HTMLLinkElement>('link[rel=stylesheet]')!.href).toBe('https://example.test/note.css');
   });
 
-  it('should call onDestroy and remove the element on destroy, and replace it for a new environment', async () => {
+  it('should call onDestroy and remove the element on destroy, and replace it for a new environment without onChange', async () => {
     await render({note: 'first'});
     const old = hosts()[0];
     await render({note: 'second'});
@@ -106,6 +122,77 @@ describe('ElementComponent', () => {
     fixture.destroy();
     expect(current.isConnected).toBe(false);
     expect(destroyed).toBe(2);
+  });
+
+  describe('with onChange', () => {
+    beforeEach(() => {
+      getElement.mockResolvedValue(ChangingElement as unknown as ExtensionElementClass);
+    });
+
+    it('should keep the element and give it the new environment, with the same root', async () => {
+      await render({note: 'first'});
+      const host = hosts()[0];
+      await render({note: 'second'});
+
+      expect(hosts()).toEqual([host]);
+      expect(inits).toHaveLength(1);
+      expect(destroyed).toBe(0);
+      expect(changes.map(c => c.note)).toEqual(['second']);
+      expect(changes[0].root).toBe(host.shadowRoot);
+      expect(host.shadowRoot!.querySelector('.note')!.textContent).toBe('second');
+    });
+
+    it('should not call it for the same environment', async () => {
+      const environment = {note: 'same'};
+      await render(environment);
+      await render(environment);
+      expect(changes).toHaveLength(0);
+    });
+
+    it('should give it the environment that changed while onInit ran, once onInit is done', async () => {
+      let finishInit!: () => void;
+      class SlowElement extends ChangingElement {
+        override onInit(context: ExtensionClientContext, environment: TestEnvironment): Promise<void> {
+          super.onInit(context, environment);
+          return new Promise(resolve => finishInit = resolve);
+        }
+      }
+      getElement.mockResolvedValue(SlowElement as unknown as ExtensionElementClass);
+      await render({note: 'first'});
+      await render({note: 'second'});
+      await render({note: 'third'});
+      expect(changes).toHaveLength(0);
+
+      finishInit();
+      await fixture.whenStable();
+      expect(inits.map(i => i.environment.note)).toEqual(['first']);
+      expect(changes.map(c => c.note)).toEqual(['third']);
+    });
+
+    it('should remove the element and show an error if it fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await render({note: 'first'});
+      failChange = true;
+      await render({note: 'second'});
+      await new Promise(resolve => setTimeout(resolve));
+      fixture.detectChanges();
+
+      expect(hosts()).toHaveLength(0);
+      expect(destroyed).toBe(1);
+      expect(fixture.nativeElement.querySelector('.alert-danger')).not.toBeNull();
+    });
+
+    it('should create a new element for another module', async () => {
+      await render({note: 'first'});
+      fixture.componentRef.setInput('module', 'client/other.js');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getElement).toHaveBeenLastCalledWith('ext', 'client/other.js');
+      expect(destroyed).toBe(1);
+      expect(inits).toHaveLength(2);
+      expect(changes).toHaveLength(0);
+    });
   });
 
   it('should show an error if the module could not be loaded, or onInit failed', async () => {
