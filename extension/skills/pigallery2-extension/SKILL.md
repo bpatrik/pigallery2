@@ -1,6 +1,6 @@
 ---
 name: pigallery2-extension
-description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
 ---
 
 # Developing a PiGallery2 extension
@@ -17,14 +17,14 @@ keep the extension small, and prefer plain JavaScript with no build step unless 
 
 1. **The typings, with full JSDoc.** With the kit installed (`npm install pigallery2-extension-kit`):
    - `node_modules/pigallery2-extension-kit/lib/backend/model/extension/IExtension.d.ts`: the server API (`IExtensionObject` and everything under it).
-   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, forms, `when`, browser modules and elements.
+   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, sections, forms, `when`, browser modules and elements.
    - `node_modules/pigallery2-extension-kit/index.d.ts`: what the kit exports.
    Without the kit, the same files are in the app's source: `src/backend/model/extension/IExtension.ts` and
    `src/common/entities/extension/IClientUIConfig.ts` (https://github.com/bpatrik/pigallery2).
 2. **The reference:** https://github.com/bpatrik/pigallery2/blob/master/docs/development/extensions/reference.md
    (rendered: https://bpatrik.github.io/pigallery2/development/extensions/reference/).
 3. **Examples:** https://github.com/bpatrik/pigallery2-sample-extension (TypeScript, almost every API) and the app's
-   e2e extension `test/playwright/fixtures/extensions/e2e-ui` (a form action, an own popup, a client module, routes).
+   e2e extension `test/playwright/fixtures/extensions/e2e-ui` (a form action, an own popup, a gallery section, a client module, routes).
 
 Use only what the typings declare. If the API can't do what the user wants, say so and name what is missing;
 don't reach into `extension._app` or the DB unless the user agrees to the risk (it breaks between app versions).
@@ -72,6 +72,11 @@ extensions/<name>/
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
   custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
+- **Sections** (`ui.addSection`, an own element in a fixed place, e.g. `placements: {gallery: {position, views}}`):
+  implement `onChange(environment)` and update the same element there (another folder or search opened); render everything
+  in `onInit` too, as the app may still create the element again. Never keep data from an earlier environment.
+  Default `minRole` is `User` (no sharing links); in the gallery only `when.minRole` counts. It shows on every page of its
+  views: keep it cheap, prefer the environment's `media` to a request per page.
 - **Urls:** never write `/pgapi/extension/...` yourself. Use `extension.RESTApi.url(path)` on the server and
   `context.api.url/getJson/postJson/mediaUrl/mediaPath` in the browser: the id in the url is the folder name,
   which the admin chooses.

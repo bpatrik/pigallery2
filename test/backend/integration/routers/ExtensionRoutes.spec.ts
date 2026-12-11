@@ -20,8 +20,8 @@ import {SQLConnection} from '../../../../src/backend/model/database/SQLConnectio
 import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
 import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
-import {UIActionDTO, UIExtensionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
-import {ClientElementRef, UIAction} from '../../../../src/backend/model/extension/IExtension';
+import {UIActionDTO, UIExtensionDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
+import {ClientElementRef, UIAction, UISection} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
 import AdmZip from 'adm-zip';
 import {ConfigClassBuilder} from 'typeconfig/node';
@@ -781,6 +781,85 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       ext.ui.addAction(action('element-and-form', {action: {element: 'route-test-x', form: {}, handler: () => undefined}}));
       expect(extErrors[0]).to.contain('can\'t be used together');
       expect((await moduleUrls(agents[admin.name]))).to.have.lengthOf(4);
+    });
+
+    describe('sections', () => {
+      let popup: ClientElementRef;
+      let adminsOnly: ClientElementRef;
+      const section = (id: string, extra: Partial<UISection> = {}): UISection => ({
+        id, element: popup, placements: {gallery: {}}, ...extra
+      });
+      const sections = async (agent: ReturnType<typeof request.agent>): Promise<UISectionDTO[]> =>
+        ((await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[])
+          .find(c => c.extensionId === 'route-test')?.sections ?? [];
+
+      before(() => {
+        // the elements of the client modules' before(): added again, they are only logged as duplicates
+        popup = {path: 'client/popup.js'};
+        adminsOnly = {path: ACCENTED_MODULE};
+        fs.writeFileSync(path.join(ProjectPath.ExtensionFolder, 'route-test', 'client/guest-section.mjs'), 'export const section = 1;');
+        const forGuests = ext.ui.addClientElement('client/guest-section.mjs', {minRole: UserRoles.LimitedGuest});
+        extErrors.length = 0;
+        extWarnings.length = 0;
+        ext.ui.addSection(section('about', {placements: {gallery: {position: 'belowFolders', views: ['root', 'search']}}}));
+        // a later version's placement is dropped, the gallery stays
+        ext.ui.addSection(section('for-admins', {
+          element: adminsOnly, when: {minRole: UserRoles.Admin},
+          placements: {gallery: {}, tile: {}} as UISection['placements']
+        }));
+        ext.ui.addSection(section('for-guests', {element: forGuests, when: {minRole: UserRoles.LimitedGuest, media: 'photo'}}));
+        expect(extErrors).to.deep.equal([]);
+      });
+
+      it('should send each user only the sections of their role, none to a sharing link by default', async () => {
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests']);
+        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests']);
+        expect((await sections(agents[sharingGuest.name])).map(s => s.id)).to.deep.equal(['for-guests']);
+        expect(await sections(request.agent(server.Server))).to.deep.equal([]);
+      });
+
+      it('should send only the fields the browser needs, without the unknown placements', async () => {
+        expect((await sections(agents[admin.name])).slice(0, 2)).to.deep.equal([
+          {id: 'about', element: 'client/popup.js', placements: {gallery: {position: 'belowFolders', views: ['root', 'search']}},
+            when: {minRole: UserRoles.User}},
+          {id: 'for-admins', element: ACCENTED_MODULE, placements: {gallery: {}}, when: {minRole: UserRoles.Admin}}
+        ] as UISectionDTO[]);
+      });
+
+      it('should warn about unknown placements and a media filter that never applies', () => {
+        expect(extWarnings).to.deep.equal([
+          'Section for-admins: skipping the placements this version doesn\'t know: tile',
+          'Section for-guests: when.media and when.metadata don\'t apply in its placements, only when.minRole'
+        ]);
+      });
+
+      it('should log and skip invalid sections', async () => {
+        const skipped = ext.ui.addClientElement('client/missing.js');
+        const invalid: [unknown, string][] = [
+          [null, 'not an object'],
+          [section('bad id'), 'id must be'],
+          [section('about'), 'already exists'],
+          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery'],
+          [section('only-unknown', {placements: {tile: {}} as UISection['placements']}), 'placements'],
+          [section('bad-gallery', {placements: {gallery: true as unknown as object}}), 'placements.gallery must be an object'],
+          [section('bad-position', {placements: {gallery: {position: 'top' as 'aboveFolders'}}}), 'placements.gallery.position'],
+          [section('bad-views', {placements: {gallery: {views: ['home' as 'root']}}}), 'placements.gallery.views'],
+          [section('no-views', {placements: {gallery: {views: []}}}), 'placements.gallery.views'],
+          [section('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
+          [section('no-element', {element: undefined as unknown as ClientElementRef}), 'section.element must be what extension.ui.addClientElement() returned'],
+          [section('module', {element: {path: 'client/guests.mjs'}}), 'section.element must be what'],
+          [section('skipped-element', {element: skipped}), 'section.element must be what'],
+          // users of the section could not load the element
+          [section('low-role', {element: adminsOnly}), 'lower than the minRole of its element']
+        ];
+        for (const [s, message] of invalid) {
+          extErrors.length = 0;
+          ext.ui.addSection(s as UISection);
+          expect(extErrors, message).to.have.lengthOf(1);
+          expect(extErrors[0], message).to.contain('Skipping section').and.to.contain(message);
+        }
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests']);
+      });
     });
   });
 

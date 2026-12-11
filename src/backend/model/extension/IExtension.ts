@@ -19,7 +19,7 @@ import {PersonDTO} from '../../../common/entities/PersonDTO';
 import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
 import {DirectoryScanSettings} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
-import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO} from '../../../common/entities/extension/IClientUIConfig';
+import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO, UISectionBase} from '../../../common/entities/extension/IClientUIConfig';
 import {MediaEntity} from '../database/enitites/MediaEntity';
 import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
@@ -584,6 +584,17 @@ export interface IUIExtension<_C> {
   addAction<D = UIFormData>(action: UIAction<D>): void;
 
   /**
+   * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders.
+   * The element is what {@link addClientElement} returned; its default export is an `ExtensionElement` of the place's
+   * environment (e.g. `ExtensionElement<UIGallerySectionEnvironment>` in the gallery). The app creates it when its page
+   * shows and `when` matches, gives it the new data through `onChange` (e.g. another folder) and removes it when it doesn't
+   * show anymore. Implement `onChange`: without it, the app creates the element again for every change.
+   * A failing element (it can't be loaded, or its `onInit` or `onChange` throws) is logged and leaves its place empty.
+   * An invalid section is logged and skipped; an unknown placement is logged and dropped.
+   */
+  addSection(section: UISection): void;
+
+  /**
    * Runs a JavaScript ES module of the extension in the browser, on every page: code without its own UI, like an Angular service.
    * Its default export is a class that implements `ExtensionModule`: the app loads it when the app starts
    * (after the login, never on the login page), creates it and calls its `onInit(context)` once. Keep it small.
@@ -619,7 +630,26 @@ export interface IUIExtension<_C> {
 }
 
 /**
- * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element`.
+ * A section of an extension, see {@link IUIExtension.addSection}.
+ * Example:
+ * ```ts
+ * const about = extension.ui.addClientElement('client/about.mjs');
+ * extension.ui.addSection({
+ *   id: 'about',
+ *   element: about,
+ *   placements: {gallery: {views: ['root']}} // at the top of the start page
+ * });
+ * ```
+ */
+export interface UISection extends UISectionBase {
+  /**
+   * The element: what {@link IUIExtension.addClientElement} returned. Users who see the section must reach the element's `minRole`.
+   */
+  element: ClientElementRef;
+}
+
+/**
+ * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element` or a section's `element`.
  */
 export interface ClientElementRef {
   /** Relative to the extension folder. */

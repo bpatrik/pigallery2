@@ -178,8 +178,11 @@ export class ExtensionManager implements IObjectManager {
   getUIExtensionConfigs(session: SessionContext | undefined): UIExtensionDTO[] {
     const role = session?.user?.role;
     return [...this.loaded.values()].map(({object}) => object)
-      .map(obj => ({extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role), modules: obj.ui.getModuleDTOs(role)}))
-      .filter(dto => dto.actions.length > 0 || dto.modules.length > 0);
+      .map(obj => ({
+        extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role), sections: obj.ui.getSectionDTOs(role),
+        modules: obj.ui.getModuleDTOs(role)
+      }))
+      .filter(dto => dto.actions.length > 0 || dto.sections.length > 0 || dto.modules.length > 0);
   }
 
   /**

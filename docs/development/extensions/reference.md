@@ -11,6 +11,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 | Member | What it does | Section |
 |---|---|---|
 | `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
+| `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery. | [Sections](#sections-extensionuiaddsection) |
 | `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
 | `RESTApi.get/post/put/delete/use`, `RESTApi.url` | Your own urls under `/pgapi/extension/<extensionId>/`, and the full url of one of them. | [REST API](#rest-api-extensionrestapi) |
 | `gallery` | Media, folders, persons and albums, only what the user may see. | [Gallery data](#gallery-data-extensiongallery) |
@@ -353,8 +354,9 @@ Both are JavaScript ES modules (`.js` or `.mjs`) inside your extension folder wh
 Like Angular's services and components, there are two kinds, and a file is only one of them:
 
 - A **client element** (`addClientElement`, the class implements `ExtensionElement`): something the app shows, e.g. your popup (see above).
-  The app loads it the first time it is needed (e.g. the first click on the action whose `element` it is)
-  and creates a new instance for every use; an element that nothing uses never loads.
+  The app loads it the first time it is needed (e.g. the first click on the action whose `element` it is, or a page with its section)
+  and creates a new instance for every use; an element that nothing uses never loads. Where its data changes (e.g. a section, when another folder opens),
+  the same instance gets the new data through `onChange(environment)`.
 - A **client module** (`addClientModule`, the class implements `ExtensionModule`): code without its own UI. The app loads it
   when the app starts, creates it once per page and calls `onInit(context)` (it may be async):
 
@@ -438,6 +440,89 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
   action doesn't change anything that the gallery shows: refreshing costs time on a slow server.
 - The route that runs the action is `POST /pgapi/extension/<extensionId>/ui/action/<id>` with `{items: [<media paths>], data}`.
   You don't need to call it yourself.
+
+## Sections: `extension.ui.addSection()`
+
+A section shows your own client element (see [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement))
+in a fixed place of the app, e.g. an "about" text or a keyword cloud above the folders of the gallery.
+The app creates it when the page shows and `when` matches, and gives it the new data when something else opens.
+
+```ts
+// server.ts
+const folderInfo = extension.ui.addClientElement('client/folder-info.mjs');
+extension.ui.addSection({
+  id: 'folder-info',                   // unique among your sections: letters, digits, - and _
+  element: folderInfo,                 // what addClientElement returned
+  placements: {gallery: {position: 'aboveFolders', views: ['root', 'folder']}}, // see below
+  when: {minRole: UserRoles.User}      // optional; User is the default, so sharing links don't see it
+});
+```
+
+```ts
+// client/folder-info.mts (built to .mjs)
+import type {ExtensionClientContext, ExtensionElement, UIGallerySectionEnvironment} from 'pigallery2-extension-kit';
+
+export default class FolderInfo implements ExtensionElement<UIGallerySectionEnvironment> {
+  readonly tag = 'myext-folder-info';
+  readonly template = '<p class="info"></p>';
+  readonly styles = 'p { margin: 0; }';
+
+  onInit(context: ExtensionClientContext, page: UIGallerySectionEnvironment): void {
+    this.show(page);
+  }
+
+  // another folder or search opened, or the open one reloaded: the same element, new data
+  onChange(page: UIGallerySectionEnvironment): void {
+    this.show(page);
+  }
+
+  private show(page: UIGallerySectionEnvironment): void {
+    const where = page.view === 'search' ? 'This search' : page.directory === '' ? 'The start page' : page.directory;
+    page.root.querySelector('.info')!.textContent = `${where} has ${page.media.length} photos and videos`;
+  }
+}
+```
+
+### Where a section shows: `placements`
+
+An object with one key per place, and that place's options as its value (`{}` for the defaults); the section shows nowhere else.
+A place the app doesn't know (e.g. of a later version) is logged and dropped; the section needs at least one it knows.
+
+| Place | Where | Options | The element gets |
+|---|---|---|---|
+| `gallery` | On the page of a folder or a search. | `position`: `'aboveFolders'` (default) at the top, above the sub-folders; `'belowFolders'` below the sub-folders, above the blog and the map; `'abovePhotos'` right above the photos. `views`: the pages that show it, from `'root'` (the start page), `'folder'` (any other folder) and `'search'`; default all of them. | `UIGallerySectionEnvironment`, see below. |
+
+Several sections in one place show one under the other, in the order of the extensions and their `addSection` calls.
+
+What a gallery section gets besides its `root`:
+
+| Member | What it is |
+|---|---|
+| `view` | `'root'`, `'folder'` or `'search'`. |
+| `directory` | The open folder, relative to the media folder with `/` separators, e.g. `'2024/trip'`; `''` on the start page, `null` on a search. The same path that `extension.gallery.getDirectory()` takes. |
+| `searchQuery` | The open search, `null` on a folder. |
+| `media` | The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. |
+
+### When a section shows: `when`
+
+Like an action's [`when`](#when-a-button-shows-when), but `minRole` defaults to `User`, so sharing links don't see a section unless you set
+`minRole: UserRoles.LimitedGuest` (its element needs that `minRole` too). `media` and `metadata` are about one media:
+the gallery shows many, so there only `minRole` counts (the app logs a warning if you set them anyway).
+
+### Its element
+
+- The element is an `ExtensionElement` of the place's environment, e.g. `ExtensionElement<UIGallerySectionEnvironment>`.
+  Its `onInit`, `styles`, `template` and `tag` work as in a popup (see above).
+- Implement `onChange(environment)`: the app calls it on the same element with the new data (another folder or search,
+  or a reload of the open one, e.g. after an action), and `root` stays the same. Without `onChange`, the app removes the
+  element and creates a new one for every change. The app may also create it again (e.g. while a folder that it hasn't
+  cached yet loads), so show everything in `onInit` too, as in the example.
+- `onDestroy()` runs when the page doesn't show it anymore (e.g. a view it isn't in, or another page of the app).
+- A section that fails (its module can't be loaded, or its `onInit` or `onChange` throws) leaves its place empty:
+  the error is in the browser console, and admins get one notification per page if the module failed to load.
+- Keep it light: it shows on every page of its views, and the server is often a Raspberry Pi. If it needs data, prefer
+  `media` (already in the browser) to a request per page.
+- The app gives it the full width of the page and some space below. Long text wraps; a wider element scrolls inside its own place.
 
 ## REST API: `extension.RESTApi`
 

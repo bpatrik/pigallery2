@@ -2,7 +2,9 @@
 // No package.json, so nothing gets installed; its types and the two values it needs come from the app's sources
 // (a real extension gets them from pigallery2-extension-kit).
 // It has a form action (also in the lightbox's top bar), an action with its own element popup (client/note-popup.mts and its assets folder;
-// also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses.
+// also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses,
+// and two gallery sections with one element (client/folder-section.mts, for users): above the folders on every gallery page,
+// and above the photos only in folders.
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
@@ -115,6 +117,21 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
         await repository.save(media);
       }
     }
+  });
+
+  // one element, two sections; not for sharing links (minRole User is the default)
+  const folderSection = extension.ui.addClientElement('client/folder-section.mjs');
+  // on every gallery page, so all e2e tests run with a section above the folders (layout, scrolling)
+  extension.ui.addSection({
+    id: 'folder-info',
+    element: folderSection,
+    placements: {gallery: {position: 'aboveFolders'}}
+  });
+  // right above the photos, only in folders: not on the start page, nor on a search
+  extension.ui.addSection({
+    id: 'photos-info',
+    element: folderSection,
+    placements: {gallery: {position: 'abovePhotos', views: ['folder']}}
   });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);

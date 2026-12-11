@@ -30,13 +30,19 @@ export const ExtensionActionUtils = {
     ExtensionActionUtils.extensionPath(extensionId) + '/ui/files/' + relativePath.split('/').map(encodeURIComponent).join('/'),
 
   /**
+   * True if the role reaches `when.minRole` (or it is not set).
+   */
+  matchesRole: (when: UIWhen | undefined, role: UserRoles | undefined): boolean =>
+    when?.minRole === undefined || (role !== undefined && role >= when.minRole),
+
+  /**
    * True if every given part of `when` matches the media and the role.
    */
   matchesWhen: (when: UIWhen | undefined, media: MediaDTO, role: UserRoles | undefined): boolean => {
     if (!when) {
       return true;
     }
-    if (when.minRole !== undefined && (role === undefined || role < when.minRole)) {
+    if (!ExtensionActionUtils.matchesRole(when, role)) {
       return false;
     }
     if (when.media === 'photo' && !MediaDTOUtils.isPhoto(media)) {

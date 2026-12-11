@@ -1,4 +1,4 @@
-import {Component, ElementRef, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
+import {Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
 import {ExtensionModuleService} from '../extension-module.service';
 import {ExtensionContextService} from '../extension-context.service';
 import {ExtensionElement} from '../../../../../common/entities/extension/IClientUIConfig';
@@ -27,7 +27,8 @@ interface ShownElement {
 @Component({
   selector: 'app-extension-element',
   templateUrl: './element.component.html',
-  styleUrl: './element.component.css'
+  styleUrl: './element.component.css',
+  host: {'[class.d-none]': 'hidden()'}
 })
 export class ElementComponent {
   readonly extensionId = input.required<string>();
@@ -35,9 +36,15 @@ export class ElementComponent {
   readonly module = input.required<string>();
   /** What the place that shows the element gives it besides its `root`, e.g. the items of an action's popup. */
   readonly environment = input<Record<string, unknown>>({});
+  /** A failed element leaves no trace instead of showing the error, e.g. in a section (the console has it). */
+  readonly hideFailure = input(false);
 
   /** The extension's code could not be loaded, or the element failed (in onInit or onChange). */
   readonly failed = signal(false);
+  /** The error to show, if it failed. */
+  readonly showFailure = computed((): boolean => this.failed() && !this.hideFailure());
+  // a failed element that hides its failure takes no space
+  readonly hidden = computed((): boolean => this.failed() && this.hideFailure());
 
   private extensionModuleService = inject(ExtensionModuleService);
   private extensionContextService = inject(ExtensionContextService);

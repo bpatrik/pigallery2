@@ -1,6 +1,7 @@
 import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
 import {MediaDimension, MediaDTO} from '../MediaDTO';
+import {SearchQueryDTO} from '../SearchQueryDTO';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -34,7 +35,7 @@ export interface IMetadataFilter {
 export interface UIWhen {
   /**
    * The lowest role that sees it.
-   * Default: `User` for an action with a handler, `LimitedGuest` (everyone, also sharing links) otherwise.
+   * Default: `User` for an action with a handler and for a section, `LimitedGuest` (everyone, also sharing links) for an indicator.
    */
   minRole?: UserRoles;
   /** Only photos or only videos. */
@@ -221,6 +222,81 @@ export interface UIActionDTO extends UIActionBase {
 }
 
 /**
+ * Where a section shows, with the options of each place. A place that is not listed shows nothing.
+ * | place     | where                                                              | the element gets                       |
+ * |-----------|--------------------------------------------------------------------|----------------------------------------|
+ * | `gallery` | on the page of a folder or a search, see {@link UIGallerySectionPlacement} | {@link UIGallerySectionEnvironment} |
+ *
+ * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only.
+ * An unknown place (e.g. of a later version) is logged and dropped; the section needs at least one known place.
+ */
+export interface UISectionPlacements {
+  gallery?: UIGallerySectionPlacement;
+}
+
+/** A page of the gallery: `root` the start page (the media folder itself), `folder` any other folder, `search` a search result. */
+export type UIGalleryView = 'root' | 'folder' | 'search';
+
+/**
+ * Where on the gallery page: `aboveFolders` at the top, above the sub-folders; `belowFolders` below the sub-folders,
+ * above the blog and the map; `abovePhotos` right above the photos.
+ */
+export type UIGallerySectionPosition = 'aboveFolders' | 'belowFolders' | 'abovePhotos';
+
+export interface UIGallerySectionPlacement {
+  /** Default: `aboveFolders`. Several sections in one position show in the order of the extensions and their sections. */
+  position?: UIGallerySectionPosition;
+  /** The pages that show it. Default: all of them. */
+  views?: UIGalleryView[];
+}
+
+/** A place a section can be in: a key of {@link UISectionPlacements}. */
+export type UISectionPlacement = keyof UISectionPlacements;
+
+/**
+ * The parts of a section that the browser gets too.
+ */
+export interface UISectionBase {
+  /** Unique among the sections of the extension; letters, digits, '-' and '_'. */
+  id: string;
+  /** Where it shows, and how in each place; it shows nowhere else. */
+  placements: UISectionPlacements;
+  /**
+   * When it shows. The default `minRole` is `User`, so sharing links don't see it.
+   * `media` and `metadata` are about one media, so they don't apply in the gallery: there only `minRole` counts.
+   */
+  when?: UIWhen;
+}
+
+/**
+ * A section as the browser gets it.
+ */
+export interface UISectionDTO extends UISectionBase {
+  /** The path of the element's client module, as {@link UIClientModuleDTO.path}. */
+  element: string;
+}
+
+/**
+ * What the element of a section in the gallery gets besides the shared context. It changes when another folder or search
+ * opens, and when the open one reloads (e.g. after an action): the element gets it through `onChange`. The app may also
+ * create the element again (e.g. while a folder loads that it hasn't cached yet), so show everything in `onInit` too.
+ * The element is removed on a page that doesn't show it, and when the user leaves the gallery.
+ */
+export interface UIGallerySectionEnvironment extends ExtensionElementEnvironment {
+  /** The page it is on. */
+  view: UIGalleryView;
+  /**
+   * The folder that is open, relative to the media folder with '/' separators, e.g. `'2024/trip'`; `''` on the start page,
+   * null on a search. The same path as `extension.gallery.getDirectory()` takes on the server.
+   */
+  directory: string | null;
+  /** The search that is open; null on a folder. */
+  searchQuery: SearchQueryDTO | null;
+  /** The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. */
+  media: MediaDTO[];
+}
+
+/**
  * A client module or element of an extension, as the browser gets it.
  */
 export interface UIClientModuleDTO {
@@ -238,6 +314,7 @@ export interface UIClientModuleDTO {
 export interface UIExtensionDTO {
   extensionId: string;
   actions: UIActionDTO[];
+  sections: UISectionDTO[];
   /** The client modules and elements the user may load. */
   modules: UIClientModuleDTO[];
 }

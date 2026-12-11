@@ -1,5 +1,12 @@
 import {Injectable, Signal, computed, effect, inject, signal, untracked} from '@angular/core';
-import {UIActionDTO, UIActionPlacement, UIClientModuleDTO, UIExtensionDTO} from '../../../../common/entities/extension/IClientUIConfig';
+import {
+  UIActionDTO,
+  UIActionPlacement,
+  UIClientModuleDTO,
+  UIExtensionDTO,
+  UISectionDTO,
+  UISectionPlacement
+} from '../../../../common/entities/extension/IClientUIConfig';
 import {getInjectedUIExtensionConfigs, getInjectedUser} from '../../model/server-inject';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NetworkService} from '../../model/network/network.service';
@@ -11,6 +18,15 @@ import {UserRoles} from '../../../../common/entities/UserDTO';
  */
 export interface ClientExtensionAction extends UIActionDTO {
   extensionId: string;
+}
+
+/**
+ * A section with the extension it belongs to.
+ */
+export interface ClientExtensionSection extends UISectionDTO {
+  extensionId: string;
+  /** Unique across the extensions, for `track`. */
+  key: string;
 }
 
 /**
@@ -41,6 +57,9 @@ export class ExtensionService {
   /** The actions in the lightbox's info panel. */
   public readonly infoPanelActions = this.mediaActionsAt('infoPanel');
 
+  /** The sections in the gallery, in the order of the extensions and their sections. */
+  public readonly gallerySections = this.sectionsAt('gallery');
+
   /** The client modules the user may load, in the order of the extensions. */
   public readonly modules = computed((): ClientExtensionModule[] =>
     this.configs().flatMap(c => (c.modules ?? []).map(m => ({...m, extensionId: c.extensionId}))));
@@ -65,6 +84,17 @@ export class ExtensionService {
       this.configs().flatMap(c => c.actions
         .filter(a => a.target === 'media' && a.placements[placement] !== undefined)
         .map(a => ({...a, extensionId: c.extensionId}))));
+  }
+
+  /**
+   * The sections of the placement, in the order of the extensions and their sections.
+   */
+  private sectionsAt(placement: UISectionPlacement): Signal<ClientExtensionSection[]> {
+    return computed((): ClientExtensionSection[] =>
+      // a page cached from before sections has none
+      this.configs().flatMap(c => (c.sections ?? [])
+        .filter(s => s.placements[placement] !== undefined)
+        .map(s => ({...s, extensionId: c.extensionId, key: c.extensionId + '/' + s.id}))));
   }
 
   public async reload(): Promise<void> {

@@ -41,6 +41,8 @@ const expectGalleryLooksRight = async (page: Page, navbar: NavbarExpectation): P
   await expectVisiblePhotosLoaded(page);
   // the blog of the folder (index.md) shows its first lines
   await expect.soft(page.locator('app-gallery-blog .blog .text-preview').first(), 'blog preview').toContainText('You can use this feature');
+  // the e2e extension's section above the folders: the grid scrolls with it (scrollUntilAttached below)
+  await expect.soft(page.locator('[data-extension-section="e2e-ui/folder-info"]'), 'section of an extension').toBeVisible();
   await expectNoHorizontalScroll(page, 'gallery');
 
   // the lightbox shows the photo with its title and faces
@@ -96,6 +98,9 @@ test.describe('Gallery', () => {
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
     await page.goto('/gallery/');
     await content;
+    // the e2e extension's section shows above the folders once its module loaded, and moves the page down:
+    // wait for it, so the page doesn't move under the mouse
+    await expect(page.locator('[data-extension-section="e2e-ui/folder-info"]')).toBeVisible();
   });
 
   test('Gallery should filter', async ({page}) => {

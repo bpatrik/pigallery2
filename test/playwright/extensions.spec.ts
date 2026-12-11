@@ -2,7 +2,8 @@
 // a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
-import {APIRequestContext, expect, Page, test} from '@playwright/test';
+// Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders.
+import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
 import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn} from './helpers';
 
 const DIR = 'extension actions';
@@ -15,7 +16,14 @@ const modal = (page: Page) => page.locator('app-extension-action-modal .modal');
 const popupButton = (page: Page) => tile(page).getByRole('button', {name: 'Write a note'});
 const notePopup = (page: Page) => modal(page).locator('e2e-ui-note-popup');
 const START_MODULE = '/client/start.mjs';
+const SECTION_MODULE = '/client/folder-section.mjs';
 const startedFor = (page: Page) => page.locator('html[data-e2e-ui-started-for]');
+const section = (page: Page) => page.locator('[data-extension-section="e2e-ui/folder-info"] e2e-ui-folder-section');
+const sectionText = (page: Page) => section(page).locator('.where');
+const photosSection = (page: Page) => page.locator('[data-extension-section="e2e-ui/photos-info"] e2e-ui-folder-section');
+// the element of a section (its tag in the light DOM) comes right before the element
+const isBefore = (s: Locator, selector: string): Promise<boolean> => s.evaluate((e, sel) =>
+  !!(e.compareDocumentPosition(document.querySelector(sel)!) & Node.DOCUMENT_POSITION_FOLLOWING), selector);
 // the requests of client module files
 const moduleRequests = (page: Page): string[] => {
   const urls: string[] = [];
@@ -80,8 +88,8 @@ test.describe('Extension actions', () => {
 
   test('Admin should run an action with a custom element popup, and see its error', async ({page}) => {
     const allRequested = moduleRequests(page);
-    // all but the client module, which loads with the page
-    const requested = (): string[] => allRequested.filter(u => !u.includes(START_MODULE));
+    // all but the client module and the gallery section's element, which load with the page
+    const requested = (): string[] => allRequested.filter(u => !u.includes(START_MODULE) && !u.includes(SECTION_MODULE));
     await openDir(page);
     await expect(startedFor(page)).toHaveAttribute('data-e2e-ui-started-for', 'admin');
     await tile(page).hover();
@@ -128,6 +136,26 @@ test.describe('Extension actions', () => {
     await notePopup(page).getByRole('button', {name: 'Cancel'}).click();
     await expect(modal(page)).toHaveCount(0);
     expect(popupModule()).toHaveLength(1);
+  });
+
+  test('Admin should see the sections of the gallery in their places, following the page that is open', async ({page}) => {
+    await page.goto('/gallery/');
+    await expect(sectionText(page)).toHaveText(/^E2E section: Start page, \d+ media$/);
+    // above the folders, in the light DOM of the page (its content in its Shadow DOM)
+    expect(await isBefore(section(page), 'app-gallery-directories')).toBe(true);
+    // the one above the photos is only for folders
+    await expect(photosSection(page)).toHaveCount(0);
+
+    await page.locator('app-gallery-directory').filter({hasText: DIR}).click();
+    await expect(sectionText(page)).toHaveText('E2E section: Folder ' + DIR + ', 1 media');
+    // in a folder both show, with the same element
+    await expect(photosSection(page).locator('.where')).toHaveText('E2E section: Folder ' + DIR + ', 1 media');
+    expect(await isBefore(photosSection(page), 'app-gallery-grid')).toBe(true);
+    expect(await isBefore(photosSection(page), 'app-gallery-directories')).toBe(false);
+
+    await page.goto('/search/big_ben');
+    await expect(sectionText(page)).toHaveText(/^E2E section: Search, [1-9]\d* media$/);
+    await expect(photosSection(page)).toHaveCount(0);
   });
 
   test('Other photos should not get the buttons', async ({page}) => {
@@ -193,11 +221,14 @@ test.describe('Extension actions', () => {
       await tile(page).hover();
       await expect(noteButton(page)).toHaveCount(0);
       await expect(popupButton(page)).toHaveCount(0);
+      // nor the gallery section, which is for users
+      await expect(page.locator('e2e-ui-folder-section')).toHaveCount(0);
 
       const res = await page.request.get('/pgapi/extensions/ui-config');
       await expectApiOk(res, 'getting the UI config');
-      const configs = (await res.json()).result as { actions: { id: string }[], modules: unknown[] }[];
+      const configs = (await res.json()).result as { actions: { id: string }[], sections: unknown[], modules: unknown[] }[];
       expect(configs.flatMap(e => e.actions.map(a => a.id))).toEqual(['indicator']);
+      expect(configs.flatMap(e => e.sections)).toEqual([]);
       // nor the client module of the popup it can't open
       expect(configs.flatMap(e => e.modules)).toEqual([]);
       expect(requested).toEqual([]);

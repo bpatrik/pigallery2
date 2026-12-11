@@ -18,6 +18,10 @@ describe('ExtensionService', () => {
       {id: 'lightbox', label: 'x', svgIcon: {items: ''}, target: 'media', placements: {lightbox: {}}},
       {id: 'everywhere', label: 'x', svgIcon: {items: ''}, target: 'media', placements: {infoPanel: {}, mediaTile: {}, lightbox: {}}}
     ],
+    sections: [
+      {id: 'about', element: id + '.js', placements: {gallery: {views: ['root']}}},
+      {id: 'later', element: id + '.js', placements: {} as never}
+    ],
     modules: [
       {kind: 'element', path: id + '.js', url: '/extension/ext/ui/files/' + id + '.js?v=1'},
       {kind: 'module', path: 'start.js', url: '/extension/ext/ui/files/start.js?v=1'}
@@ -69,6 +73,20 @@ describe('ExtensionService', () => {
     expect(service.mediaTileActions().map(a => a.id)).toEqual(['for-user', 'everywhere']);
     expect(service.lightboxActions().map(a => a.id)).toEqual(['lightbox', 'everywhere']);
     expect(service.infoPanelActions().map(a => [a.extensionId, a.id])).toEqual([['ext', 'everywhere']]);
+  });
+
+  it('should list the sections of the gallery with a key, and none of a page cached from before sections', async () => {
+    user.set({role: UserRoles.User});
+    const service = TestBed.inject(ExtensionService);
+    TestBed.tick();
+    await Promise.resolve();
+    expect(service.gallerySections()).toEqual([{
+      extensionId: 'ext', key: 'ext/about', id: 'about', element: 'for-user.js', placements: {gallery: {views: ['root']}}
+    }]);
+
+    network.getJson.mockResolvedValueOnce([{extensionId: 'old', actions: [], modules: []}]);
+    await service.reload();
+    expect(service.gallerySections()).toEqual([]);
   });
 
   // the service starts with the first tile, which may come after the login on the login page (that brought no actions)
