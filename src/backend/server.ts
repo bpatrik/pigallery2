@@ -120,6 +120,9 @@ export class Server {
 
     // Create HTTP server.
     this.server = _http.createServer(this.app);
+    // longer than the clients that reuse idle connections (reverse proxies keep theirs for 60 s by default, e.g. nginx):
+    // closing one while a client reuses it fails its request (ECONNRESET, or a 502 of the proxy)
+    this.server.keepAliveTimeout = 65 * 1000;
 
     // Listen on provided PORT, on all network interfaces.
     if (listen) {
