@@ -22,6 +22,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - An extension's button in the info panel can sit right next to the details it is about, e.g. a "Mark" button right below the keywords, not only at the top [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.8-edge]
 - Extensions can show their own content in the info panel of a photo too, next to the details it is about, e.g. the lens of the photo after its camera data [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.8-edge]
 - Extensions can also show a line of their own under the caption of the full-size view, e.g. how long ago a photo was taken [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.8-edge]
+- Extensions can show their own content on the photos of the grid, e.g. the rating of every photo, or a short preview while the mouse is over a video [#1047](https://github.com/bpatrik/pigallery2/issues/1047) [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it [3.9.8-edge]
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135) [3.8.1-edge]
 

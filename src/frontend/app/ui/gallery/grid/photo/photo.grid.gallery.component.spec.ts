@@ -7,7 +7,12 @@ import {ThumbnailManagerService} from '../../thumbnailManager.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
 import {ExtensionService} from '../../../extension/extension.service';
 import {ExtensionActionService} from '../../../extension/extension-action.service';
-import {ClientExtensionAction} from '../../../extension/extension.service';
+import {ClientExtensionAction, ClientExtensionSection} from '../../../extension/extension.service';
+import {ExtensionElementClass, ExtensionModuleService} from '../../../extension/extension-module.service';
+import {ExtensionContextService} from '../../../extension/extension-context.service';
+import {TileSectionsComponent} from '../../../extension/tile-sections/tile-sections.component';
+import {By} from '@angular/platform-browser';
+import {ExtensionClientContext, UIMediaSectionElement, UIMediaSectionEnvironment} from '../../../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 import {signal} from '@angular/core';
@@ -52,6 +57,7 @@ class MockAuthenticationService {
 
 class MockExtensionService {
   readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
+  readonly mediaTileSections = signal<ClientExtensionSection[]>([]);
 }
 
 class MockExtensionActionService {
@@ -311,6 +317,108 @@ describe('GalleryPhotoComponent - actions', () => {
     expect(indicator.getAttribute('aria-label')).toBe('Label of indicator');
     indicator.click();
     expect(extensionActionService.click).not.toHaveBeenCalled();
+  });
+});
+
+describe('GalleryPhotoComponent - sections of extensions', () => {
+  let fixture: ComponentFixture<GalleryPhotoComponent>;
+  let extensions: MockExtensionService;
+  let router: Router;
+
+  // a rating badge with its own button
+  class Badge implements UIMediaSectionElement {
+    readonly tag = 'tile-test-badge';
+    readonly template = '<span class="stars">★★★★</span><button class="rate">Rate</button>';
+
+    onInit(_context: ExtensionClientContext, environment: UIMediaSectionEnvironment): void {
+      environment.root.querySelector('.rate')!.addEventListener('click', () => undefined);
+    }
+  }
+
+  const section = (id: string, show: 'hover' | 'always'): ClientExtensionSection => ({
+    extensionId: 'ext', id, key: 'ext/' + id, element: 'client/badge.mjs', placements: {mediaTile: {show}}
+  });
+  const layer = (): HTMLElement | null => fixture.nativeElement.querySelector('app-extension-tile-sections');
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [GalleryPhotoComponent],
+      providers: [
+        provideIcons(appIcons),
+        provideRouter([]),
+        {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: ExtensionModuleService, useValue: {getElement: () => Promise.resolve(Badge as unknown as ExtensionElementClass)}},
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({extensionId} as ExtensionClientContext)}}
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GalleryPhotoComponent);
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    router = TestBed.inject(Router);
+    fixture.componentRef.setInput('gridMedia', makeGridMedia());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('should add no layer without sections on the tiles', async () => {
+    await settle();
+    expect(layer()).toBeNull();
+  });
+
+  it('should put the layer over the photo, below the buttons and indicators of the tile', async () => {
+    extensions.mediaTileSections.set([section('badge', 'always')]);
+    await settle();
+    const tile: HTMLElement = fixture.nativeElement.querySelector('.photo-container');
+    expect(layer()!.parentElement).toBe(tile);
+    // after the photo's link, so it is over the photo, and before the rest of the tile, so that is over it
+    expect(layer()!.previousElementSibling!.classList).toContain('photo-link');
+    expect(fixture.nativeElement.querySelector('tile-test-badge')).not.toBeNull();
+  });
+
+  it('should tell the layer while the tile is hovered or has the focus, until shortly after it left', async () => {
+    vi.useFakeTimers();
+    extensions.mediaTileSections.set([section('preview', 'hover')]);
+    fixture.detectChanges();
+    const sections = (): TileSectionsComponent => fixture.debugElement.query(By.directive(TileSectionsComponent)).componentInstance;
+    expect(sections().hovered()).toBe(false);
+
+    fixture.nativeElement.querySelector('.photo-container').dispatchEvent(new FocusEvent('focusin'));
+    fixture.detectChanges();
+    expect(sections().hovered()).toBe(true);
+
+    fixture.nativeElement.querySelector('.photo-container').dispatchEvent(new FocusEvent('focusout'));
+    await vi.advanceTimersByTimeAsync(500);
+    fixture.detectChanges();
+    expect(sections().hovered()).toBe(false);
+  });
+
+  it('should open the photo on a click through the layer, but not on a click on its own button', async () => {
+    extensions.mediaTileSections.set([section('badge', 'always')]);
+    await settle();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    // the layer lets the clicks through to the photo's link (jsdom has no hit testing: the browser tests check the real click)
+    expect(getComputedStyle(layer()!).pointerEvents).toBe('none');
+    fixture.nativeElement.querySelector('a.photo-link').click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+
+    // the layer is not in the link: a click on the element's button is its own
+    const rate: HTMLButtonElement = fixture.nativeElement.querySelector('tile-test-badge').shadowRoot.querySelector('.rate');
+    rate.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 });
 

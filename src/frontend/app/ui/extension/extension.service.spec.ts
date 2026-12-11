@@ -20,6 +20,7 @@ describe('ExtensionService', () => {
     ],
     sections: [
       {id: 'about', element: id + '.js', placements: {gallery: {views: ['root']}}},
+      {id: 'rating', element: id + '.js', placements: {mediaTile: {show: 'always'}, infoPanel: {}}},
       {id: 'later', element: id + '.js', placements: {} as never}
     ],
     modules: [
@@ -75,7 +76,7 @@ describe('ExtensionService', () => {
     expect(service.infoPanelActions().map(a => [a.extensionId, a.id])).toEqual([['ext', 'everywhere']]);
   });
 
-  it('should list the sections of the gallery with a key, and none of a page cached from before sections', async () => {
+  it('should list the sections of each placement with a key, and none of a page cached from before sections', async () => {
     user.set({role: UserRoles.User});
     const service = TestBed.inject(ExtensionService);
     TestBed.tick();
@@ -84,9 +85,15 @@ describe('ExtensionService', () => {
       extensionId: 'ext', key: 'ext/about', id: 'about', element: 'for-user.js', placements: {gallery: {views: ['root']}}
     }]);
 
+    // one section can be on the tiles and in the info panel
+    expect(service.mediaTileSections().map(s => s.key)).toEqual(['ext/rating']);
+    expect(service.infoPanelSections().map(s => s.key)).toEqual(['ext/rating']);
+    expect(service.lightboxSections()).toEqual([]);
+
     network.getJson.mockResolvedValueOnce([{extensionId: 'old', actions: [], modules: []}]);
     await service.reload();
     expect(service.gallerySections()).toEqual([]);
+    expect(service.mediaTileSections()).toEqual([]);
   });
 
   // the service starts with the first tile, which may come after the login on the login page (that brought no actions)

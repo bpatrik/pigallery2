@@ -237,15 +237,16 @@ export interface UIActionDTO extends UIActionBase {
 
 /**
  * Where a section shows, with the options of each place. A place that is not listed shows nothing.
- * A section is either in the gallery or about one media (in the info panel and/or the lightbox), never both:
+ * A section is either in the gallery or about one media (in the info panel, the lightbox and/or on the tiles), never both:
  * their elements get different data, see the table. For both, add two sections.
  * | place     | where                                                              | the element's `onChange` gets            |
  * |-----------|--------------------------------------------------------------------|----------------------------------------|
  * | `gallery` | on the page of a folder or a search, see {@link UIGallerySectionPlacement} | {@link UIGallerySectionData} |
  * | `infoPanel` | in the lightbox's info panel: at its top, or after one of its rows, see {@link UIInfoPanelPlacement} | {@link UIMediaSectionData} |
  * | `lightbox` | in the lightbox, see {@link UILightboxSectionPlacement} | {@link UIMediaSectionData} |
+ * | `mediaTile` | on the tiles of the grid, as a layer over the photo, see {@link UIMediaTileSectionPlacement} | {@link UIMediaSectionData} |
  *
- * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only.
+ * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only; `{mediaTile: {show: 'always'}}`: on every tile.
  * An unknown place (e.g. of a later version) is logged and dropped; the section needs at least one known place.
  */
 export type UISectionPlacements = UIGallerySectionPlacements | UIMediaSectionPlacements;
@@ -255,16 +256,18 @@ export interface UIGallerySectionPlacements {
   gallery: UIGallerySectionPlacement;
   infoPanel?: never;
   lightbox?: never;
+  mediaTile?: never;
 }
 
 /**
- * The placements of a section about one media: in the info panel, the lightbox or both.
+ * The placements of a section about one media: in the info panel, the lightbox, on the tiles of the grid, or several of them.
  * Its element is a {@link UIMediaSectionElement}.
  */
 export interface UIMediaSectionPlacements {
   gallery?: never;
   infoPanel?: UIInfoPanelPlacement;
   lightbox?: UILightboxSectionPlacement;
+  mediaTile?: UIMediaTileSectionPlacement;
 }
 
 /** A page of the gallery: `root` the start page (the media folder itself), `folder` any other folder, `search` a search result. */
@@ -294,8 +297,31 @@ export interface UILightboxSectionPlacement {
   position?: UILightboxSectionPosition;
 }
 
+/**
+ * Where on a tile: `cover`, a layer as big as the tile, over the photo. It is below the app's own parts of the tile:
+ * the buttons of actions (top left), the video and live photo indicators (top right) and the info bar (bottom, on hover).
+ * Place your content in it with CSS, e.g. `position: absolute; bottom: 6px; left: 6px`; what overflows the tile is cut off.
+ * A click goes through the layer and opens the photo, except on the parts you give `pointer-events: auto` (e.g. your buttons):
+ * a click there is yours.
+ */
+export type UIMediaTileSectionPosition = 'cover';
+
+/**
+ * A section on the tiles of the grid, e.g. a rating badge, or a video preview on hover.
+ * Every tile has its own instance of the element, and a big screen shows hundreds of tiles: keep it light,
+ * e.g. no request per tile in `onInit` or `onChange` for data that one request could load for all of them.
+ * Only the tiles on and near the screen have one: the element is created when its tile comes near the screen (`show: 'always'`),
+ * or gets the mouse or the focus (`show: 'hover'`), and removed when the tile scrolls away, or loses them (after a short delay).
+ * Its `onChange` gets the media of the tile once. A reload that changes the media (e.g. after an action) draws the tile again,
+ * with a new element.
+ */
+export interface UIMediaTileSectionPlacement extends UIMediaTilePlacement {
+  /** Default (and for now the only one): `cover`. Several sections show in the order of the extensions and their sections. */
+  position?: UIMediaTileSectionPosition;
+}
+
 /** A place a section can be in: a key of {@link UISectionPlacements}. */
-export type UISectionPlacement = 'gallery' | 'infoPanel' | 'lightbox';
+export type UISectionPlacement = 'gallery' | 'infoPanel' | 'lightbox' | 'mediaTile';
 
 /**
  * The parts of a section that the browser gets too.
@@ -307,7 +333,8 @@ export interface UISectionBase {
   placements: UISectionPlacements;
   /**
    * When it shows. The default `minRole` is `User`, so sharing links don't see it.
-   * `media` and `metadata` are about one media: they apply in the info panel and the lightbox, checked again on next and previous.
+   * `media` and `metadata` are about one media: they apply in the info panel and the lightbox (checked again on next and previous),
+   * and on each tile.
    * The gallery shows many, so there only `minRole` counts.
    */
   when?: UIWhen;
@@ -335,8 +362,11 @@ export interface UIGallerySectionEnvironment extends ExtensionElementEnvironment
  * The data it shows comes through `onChange`, see {@link UIMediaSectionElement}.
  */
 export interface UIMediaSectionEnvironment extends ExtensionElementEnvironment {
-  /** The place it is in, e.g. to style it smaller under the caption of the lightbox than in the info panel. */
-  place: 'infoPanel' | 'lightbox';
+  /**
+   * The place it is in, e.g. to style it smaller under the caption of the lightbox than in the info panel,
+   * or to show only a small badge on a tile.
+   */
+  place: 'infoPanel' | 'lightbox' | 'mediaTile';
 }
 
 /**
@@ -359,15 +389,17 @@ export interface UIGallerySectionData {
 }
 
 /**
- * The data of a section about one media (in the lightbox and its info panel). The element gets it through `onChange`:
+ * The data of a section about one media (in the lightbox, its info panel and on the tiles). The element gets it through `onChange`:
  * first right after `onInit`, then again on next and previous, and when the shown media reloads (e.g. after an action).
  * The element is removed when the lightbox or the panel closes, and when `when` stops matching (e.g. on a video, with `when.media: 'photo'`).
+ * On a tile it gets the media of the tile once, see {@link UIMediaTileSectionPlacement}.
  */
 export interface UIMediaSectionData {
-  /** The media the lightbox shows. */
+  /** The media the lightbox or the tile shows. */
   media: MediaDTO;
   /**
    * The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas.
+   * On a tile, the thumbnail the tile shows: the browser has it already.
    * The app built it, also with a base url: use it as it is.
    */
   thumbnailUrl: string;
@@ -393,7 +425,7 @@ export interface UIMediaSectionData {
 export type UIGallerySectionElement = ExtensionElement<UIGallerySectionEnvironment, UIGallerySectionData>;
 
 /**
- * The element of a section about one media (`placements.infoPanel` and/or `placements.lightbox`):
+ * The element of a section about one media (`placements.infoPanel`, `placements.lightbox` and/or `placements.mediaTile`):
  * like {@link UIGallerySectionElement}, but its `onChange` gets the media, {@link UIMediaSectionData}.
  */
 export type UIMediaSectionElement = ExtensionElement<UIMediaSectionEnvironment, UIMediaSectionData>;

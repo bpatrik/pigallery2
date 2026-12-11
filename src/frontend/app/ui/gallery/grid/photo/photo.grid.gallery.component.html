@@ -20,6 +20,11 @@
     }
   </a>
 
+  <!-- the sections of extensions: a layer over the photo, below the rest of the tile -->
+  @if (extensionTileSections().length > 0) {
+    <app-extension-tile-sections [gridMedia]="gridMedia()" [hovered]="infoBarVisible()" />
+  }
+
 
   @if (isVideo()) {
     <div class="video-indicator">

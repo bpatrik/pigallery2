@@ -5,6 +5,8 @@
 // also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses,
 // and two gallery sections with one element (client/folder-section.mts, for users): above the folders on every gallery page,
 // and above the photos only in folders; and an info panel section (client/media-section.mts) after the file row of the test photo.
+// On the tiles of the grid: a badge on every photo (client/tile-badge.mts, for users), and a layer while the test photo is hovered
+// (client/tile-hover.mts).
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
@@ -150,6 +152,21 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     element: mediaSection,
     placements: {lightbox: {position: 'caption'}},
     when: {media: 'photo', metadata: onTestPhoto}
+  });
+
+  // on the tiles: a badge on every photo, so all e2e tests run with elements on the tiles (scrolling, clicks through them to the photo)
+  extension.ui.addSection({
+    id: 'tile-badge',
+    element: extension.ui.addClientElement('client/tile-badge.mjs'),
+    placements: {mediaTile: {show: 'always'}},
+    when: {media: 'photo'}
+  });
+  // and a layer over the test photo while it is hovered (`show: 'hover'` is the default)
+  extension.ui.addSection({
+    id: 'tile-hover',
+    element: extension.ui.addClientElement('client/tile-hover.mjs'),
+    placements: {mediaTile: {}},
+    when: {metadata: onTestPhoto}
   });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);

@@ -43,6 +43,11 @@ const expectGalleryLooksRight = async (page: Page, navbar: NavbarExpectation): P
   await expect.soft(page.locator('app-gallery-blog .blog .text-preview').first(), 'blog preview').toContainText('You can use this feature');
   // the e2e extension's section above the folders: the grid scrolls with it (scrollUntilAttached below)
   await expect.soft(page.locator('[data-extension-section="e2e-ui/folder-info"]'), 'section of an extension').toBeVisible();
+  // its badge on the tiles of the photos: only on the rendered tiles (a click on a photo below goes through it)
+  const badges = page.locator('app-gallery-grid e2e-ui-tile-badge');
+  await expect.soft(badges.first(), 'badge of an extension on the tiles').toBeVisible();
+  expect.soft(await badges.count(), 'badges only on the rendered tiles')
+    .toBeLessThanOrEqual(await page.locator('app-gallery-grid app-gallery-grid-photo').count());
   await expectNoHorizontalScroll(page, 'gallery');
 
   // the lightbox shows the photo with its title and faces
