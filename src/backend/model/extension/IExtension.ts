@@ -588,7 +588,8 @@ export interface IUIExtension<_C> {
    * in the lightbox's info panel after one of its rows, in the lightbox under the caption, or on the tiles of the grid.
    * A section is either in the gallery or about one media (the info panel, the lightbox and/or the tiles), not both: add two for both.
    * The element is what {@link addClientElement} returned; its default export implements `UIGallerySectionElement` in the gallery,
-   * `UIMediaSectionElement` in the lightbox, its info panel and on the tiles.
+   * `UIMediaSectionElement` in the lightbox, its info panel and on the tiles, `UIMediaContentElement` in the place of the media
+   * (`lightboxContent`, `mediaTileContent`: it shows the photo or video itself, always or after the browser failed, see `UIMediaContentPlacement`).
    * The app creates it when its page shows and `when` matches: `onInit` gets its `root`, then `onChange` the data to show,
    * again on every change (e.g. another folder, or the next photo). It removes the element when it doesn't show anymore.
    * On the tiles every tile on and near the screen has its own instance, see `UIMediaTileSectionPlacement`: keep that element light.
@@ -655,6 +656,13 @@ export interface IUIExtension<_C> {
  *   id: 'taken',
  *   element: extension.ui.addClientElement('client/taken.mjs'),
  *   placements: {lightbox: {position: 'caption'}}
+ * });
+ * // in the place of a video that the browser can't play: the element streams it (and calls `registerPlayer`)
+ * extension.ui.addSection({
+ *   id: 'stream',
+ *   element: extension.ui.addClientElement('client/stream-player.mjs'),
+ *   placements: {lightboxContent: {on: 'error'}},
+ *   when: {media: 'video', fileExtensions: ['mkv', 'avi']}
  * });
  * ```
  */

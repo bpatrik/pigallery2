@@ -41,6 +41,14 @@ export const ExtensionActionUtils = {
     when?.minRole === undefined || (role !== undefined && role >= when.minRole),
 
   /**
+   * True if the file name ends with one of the extensions (without the dot), in any case: 'a.tar.gz' matches 'gz' and 'tar.gz'.
+   */
+  matchesFileExtension: (fileExtensions: string[], name: string): boolean => {
+    const lower = name.toLocaleLowerCase('en');
+    return fileExtensions.some(e => lower.endsWith('.' + e.toLocaleLowerCase('en')));
+  },
+
+  /**
    * True if every given part of `when` matches the media and the role.
    */
   matchesWhen: (when: UIWhen | undefined, media: MediaDTO, role: UserRoles | undefined): boolean => {
@@ -54,6 +62,9 @@ export const ExtensionActionUtils = {
       return false;
     }
     if (when.media === 'video' && !MediaDTOUtils.isVideo(media)) {
+      return false;
+    }
+    if (when.fileExtensions && !ExtensionActionUtils.matchesFileExtension(when.fileExtensions, media.name)) {
       return false;
     }
     return !when.metadata?.length || ExtensionActionUtils.matchesMetadata(when.metadata, media.metadata);

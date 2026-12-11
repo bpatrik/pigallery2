@@ -4,6 +4,8 @@ import {Utils} from '../../../../../common/Utils';
 
 const COMPARATORS: MetadataFilterComparator[] = ['>=', '<=', '==', 'contains', '!contains'];
 const ID = /^[A-Za-z0-9_-]+$/;
+// a file extension without the dot, e.g. 'mkv' or 'tar.gz': letters (also accented), digits, '_' and '-'
+const FILE_EXTENSION = /^[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*$/u;
 
 // the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
 export const isString = (v: unknown): v is string => typeof v === 'string';
@@ -75,6 +77,9 @@ export class UIValidation {
       !!f && isString(f.field) && COMPARATORS.includes(f.comparator) && (isString(f.value) || typeof f.value === 'number')))) {
       return 'when.metadata must be a list of {field: string, comparator: ' + COMPARATORS.join(' | ') + ', value: string | number}';
     }
+    if (!isOptional(when.fileExtensions, e => Array.isArray(e) && e.length > 0 && e.every(x => isString(x) && FILE_EXTENSION.test(x)))) {
+      return 'when.fileExtensions must be a non-empty list of file extensions without the dot, e.g. [\'mkv\']';
+    }
     return null;
   }
 
@@ -87,7 +92,8 @@ export class UIValidation {
     return {
       minRole,
       media: when?.media,
-      metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value}))
+      metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value})),
+      fileExtensions: when?.fileExtensions ? [...when.fileExtensions] : undefined
     };
   }
 }

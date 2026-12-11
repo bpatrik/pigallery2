@@ -4,13 +4,15 @@ import {MediaDTOUtils} from '../../../../../../common/entities/MediaDTO';
 import {DomSanitizer, SafeStyle} from '@angular/platform-browser';
 import {Config} from '../../../../../../common/config/public/Config';
 import {LightboxService} from '../lightbox.service';
+import {ExtensionMediaContentService} from '../../../extension/media-content/extension-media-content.service';
+import {MediaContentComponent} from '../../../extension/media-content/media-content.component';
 
 
 @Component({
   selector: 'app-gallery-lightbox-media',
   styleUrl: './media.lightbox.gallery.component.css',
   templateUrl: './media.lightbox.gallery.component.html',
-  imports: []
+  imports: [MediaContentComponent]
 })
 export class GalleryLightboxMediaComponent {
   elementRef = inject(ElementRef);
@@ -23,6 +25,7 @@ export class GalleryLightboxMediaComponent {
   readonly windowAspect = input(1);
   readonly zoom = input(1);
   readonly drag = input({x: 0, y: 0});
+  /** The video can't be played: neither by the browser nor by an extension. */
   readonly videoSourceError = output();
 
   readonly video = viewChild<ElementRef<HTMLVideoElement>>('video');
@@ -116,6 +119,21 @@ export class GalleryLightboxMediaComponent {
   readonly photoSrc = computed((): string | null => this.photo().src);
   readonly showThumbnail = computed((): boolean => !!this.gridMedia() && !this.mediaLoaded() && this.thumbnailSrc() !== null);
 
+  // the video of the live photo can't be played: the photo stays, without its LIVE badge
+  readonly liveVideoFailed = linkedSignal({source: this.mediaKey, computation: (): boolean => false});
+  // an element of an extension may show the media in the place of the app's own (placements.lightboxContent)
+  readonly extensionContent = inject(ExtensionMediaContentService).create('lightboxContent', computed(() => this.gridMedia()?.media));
+  readonly replacedByExtension = this.extensionContent.shows;
+  // the video the controls drive: the app's own, or the one of the extension's element; a photo has none
+  private readonly player = computed((): HTMLVideoElement | null => {
+    if (!this.isVideo()) {
+      return null;
+    }
+    return this.replacedByExtension() ? this.extensionContent.player() : this.video()?.nativeElement ?? null;
+  });
+  // the app shows its error: nothing can play the video
+  private readonly videoFailed = computed((): boolean => this.isVideo() && this.extensionContent.appError());
+
   private liveVideoTouchActive = false;
   // the next media whose preload started and finished; the slideshow waits for it
   private preloadingNext: GridMedia | null = null;
@@ -126,7 +144,14 @@ export class GalleryLightboxMediaComponent {
     if (!gridMedia) {
       return false;
     }
+    if (this.replacedByExtension()) {
+      return this.extensionContent.isLoaded();
+    }
     if (gridMedia.isVideo()) {
+      // the app shows its error: the slideshow moves on
+      if (this.videoFailed()) {
+        return true;
+      }
       const video = this.video();
       return !!video && video.nativeElement.readyState >= 3; // HAVE_FUTURE_DATA
     }
@@ -150,49 +175,49 @@ export class GalleryLightboxMediaComponent {
   }
 
   public setVideoProgress(value: number): void {
-    const video = this.video();
+    const video = this.player();
     if (!video || value === null || typeof value === 'undefined') {
       return;
     }
-    video.nativeElement.currentTime = video.nativeElement.duration * (value / 100);
-    if (video.nativeElement.paused) {
-      video.nativeElement.play().catch(console.error);
+    video.currentTime = video.duration * (value / 100);
+    if (video.paused) {
+      video.play().catch(console.error);
     }
   }
 
   public setVideoVolume(value: number): void {
-    const video = this.video();
+    const video = this.player();
     if (!video) {
       return;
     }
-    video.nativeElement.muted = false;
-    video.nativeElement.volume = value;
+    video.muted = false;
+    video.volume = value;
   }
 
   public mute(): void {
-    const video = this.video();
+    const video = this.player();
     if (!video) {
       return;
     }
 
-    video.nativeElement.muted = !video.nativeElement.muted;
+    video.muted = !video.muted;
   }
 
   public playPause(): void {
-    const video = this.video();
+    const video = this.player();
     if (!video) {
       return;
     }
-    if (video.nativeElement.paused) {
-      video.nativeElement.play().catch(console.error);
+    if (video.paused) {
+      video.play().catch(console.error);
     } else {
-      video.nativeElement.pause();
+      video.pause();
     }
   }
 
   // play, pause, volumechange
   public onVideoStateChange(): void {
-    const video = this.video()?.nativeElement;
+    const video = this.player();
     if (!video) {
       return;
     }
@@ -202,7 +227,7 @@ export class GalleryLightboxMediaComponent {
   }
 
   public onVideoProgress(): void {
-    const video = this.video()?.nativeElement;
+    const video = this.player();
     if (!video) {
       return;
     }
@@ -256,12 +281,13 @@ export class GalleryLightboxMediaComponent {
   }
 
   onImageError(): void {
-    // TODO:handle error
     this.renderedMediaLoaded.set(true);
     console.error(
       'Error: cannot load media for lightbox url: ' +
       this.gridMedia()?.getBestSizedMediaPath(window.innerWidth, window.innerHeight)
     );
+    // an extension may show it instead (on: 'error'); otherwise the thumbnail stays
+    this.extensionContent.markAppFailed();
     this.loadNextPhoto();
   }
 
@@ -271,9 +297,26 @@ export class GalleryLightboxMediaComponent {
     this.loadNextPhoto();
   }
 
-  onSourceError(): void {
+  // the video can't be played: its source failed, or it broke while playing
+  onVideoError(): void {
     this.mediaLoaded.set(false);
-    this.videoSourceError.emit();
+    // an extension may play it instead (on: 'error')
+    this.extensionContent.markAppFailed();
+    this.reportVideoError();
+  }
+
+  // the video of the live photo can't be played (e.g. HEVC in a browser without it): the photo stays
+  onLiveVideoError(): void {
+    console.error('Error: cannot play the video of the live photo: ' + this.liveVideoSrc());
+    this.liveVideoFailed.set(true);
+    this.liveVideoPlaying.set(false);
+  }
+
+  // the lightbox shows its error once neither the browser nor an extension can play the video
+  reportVideoError(): void {
+    if (this.videoFailed()) {
+      this.videoSourceError.emit();
+    }
   }
 
   /**

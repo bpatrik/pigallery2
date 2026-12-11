@@ -7,6 +7,8 @@
 // and above the photos only in folders; and an info panel section (client/media-section.mts) after the file row of the test photo.
 // On the tiles of the grid: a badge on every photo (client/tile-badge.mts, for users), and a layer while the test photo is hovered
 // (client/tile-hover.mts).
+// In the place of a video the browser can't play (the .mkv of 'extension actions/playback'): a player of a small test video in the lightbox, and a label
+// on its tile (client/media-player.mts).
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
@@ -167,6 +169,14 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     element: extension.ui.addClientElement('client/tile-hover.mjs'),
     placements: {mediaTile: {}},
     when: {metadata: onTestPhoto}
+  });
+
+  // shows the broken .mkv of 'extension actions/playback': only after the app's own video (or thumbnail) failed. Not the .mp4 there: the app's error stays
+  extension.ui.addSection({
+    id: 'media-player',
+    element: extension.ui.addClientElement('client/media-player.mjs'),
+    placements: {lightboxContent: {on: 'error'}, mediaTileContent: {on: 'error'}},
+    when: {media: 'video', fileExtensions: ['mkv']}
   });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);

@@ -5,7 +5,8 @@ export type {UIFormData, UIFormDTO, UIFormField, UIWhen, IMetadataFilter, Extens
   UISectionPlacements, UIGallerySectionPlacements, UIMediaSectionPlacements,
   UIGallerySectionPlacement, UIGallerySectionPosition, UIGalleryView, UIGallerySectionData, UIGallerySectionElement, UIGallerySectionEnvironment,
   UIInfoPanelPlacement, UIInfoPanelRow, UIMediaSectionData, UIMediaSectionElement, UIMediaSectionEnvironment,
-  UILightboxSectionPlacement, UILightboxSectionPosition, UIMediaTileSectionPlacement, UIMediaTileSectionPosition
+  UILightboxSectionPlacement, UILightboxSectionPosition, UIMediaTileSectionPlacement, UIMediaTileSectionPosition,
+  UIMediaContentPlacements, UIMediaContentPlacement, UIMediaContentTrigger, UIMediaContentElement, UIMediaContentEnvironment
 } from './lib/common/entities/extension/IClientUIConfig';
 export type {PhotoMetadata} from './lib/common/entities/PhotoDTO';
 export {ExtensionError} from './lib/common/entities/extension/ExtensionError';

@@ -12,7 +12,14 @@ import {ExtensionElementClass, ExtensionModuleService} from '../../../extension/
 import {ExtensionContextService} from '../../../extension/extension-context.service';
 import {TileSectionsComponent} from '../../../extension/tile-sections/tile-sections.component';
 import {By} from '@angular/platform-browser';
-import {ExtensionClientContext, UIMediaSectionElement, UIMediaSectionEnvironment} from '../../../../../../common/entities/extension/IClientUIConfig';
+import {
+  ExtensionClientContext,
+  UIMediaContentElement,
+  UIMediaContentEnvironment,
+  UIMediaSectionElement,
+  UIMediaSectionEnvironment
+} from '../../../../../../common/entities/extension/IClientUIConfig';
+import type {Mock} from 'vitest';
 import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 import {signal} from '@angular/core';
@@ -58,6 +65,7 @@ class MockAuthenticationService {
 class MockExtensionService {
   readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
   readonly mediaTileSections = signal<ClientExtensionSection[]>([]);
+  readonly mediaTileContentSections = signal<ClientExtensionSection[]>([]);
 }
 
 class MockExtensionActionService {
@@ -419,6 +427,126 @@ describe('GalleryPhotoComponent - sections of extensions', () => {
     const rate: HTMLButtonElement = fixture.nativeElement.querySelector('tile-test-badge').shadowRoot.querySelector('.rate');
     rate.click();
     expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// an extension shows the media in the place of the thumbnail (placements.mediaTileContent)
+describe('GalleryPhotoComponent - extension content', () => {
+  let fixture: ComponentFixture<GalleryPhotoComponent>;
+  let extensions: MockExtensionService;
+  let router: Router;
+  let environments: UIMediaContentEnvironment[];
+  let destroyed: number;
+  // the thumbnail the tile asked for: loaded right away, or only on load() (lazy)
+  let thumbnail: { Available: boolean, Src: string, Error: boolean, Loading: boolean, lazy: boolean, load: Mock, destroy: Mock };
+
+  class Preview implements UIMediaContentElement {
+    readonly tag = 'tile-test-preview';
+    readonly template = '<canvas></canvas>';
+
+    onInit(_context: ExtensionClientContext, environment: UIMediaContentEnvironment): void {
+      environments.push(environment);
+    }
+
+    onDestroy(): void {
+      destroyed++;
+    }
+  }
+
+  const section = (on: 'always' | 'error', extra: Partial<ClientExtensionSection> = {}): ClientExtensionSection => ({
+    extensionId: 'ext', id: 'preview', key: 'ext/preview', element: 'client/preview.mjs', placements: {mediaTileContent: {on}}, ...extra
+  });
+  const makeThumbnail = (lazy: boolean, error = false): typeof thumbnail => thumbnail = {
+    Available: !lazy && !error, Src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', Error: error, Loading: false, lazy, load: vi.fn(), destroy: vi.fn()
+  };
+  let thumbnailError: boolean;
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+  const preview = (): HTMLElement | null => fixture.nativeElement.querySelector('a.photo-link app-extension-media-content tile-test-preview');
+  const img = (): HTMLImageElement | null => fixture.nativeElement.querySelector('a.photo-link img');
+
+  beforeEach(async () => {
+    environments = [];
+    destroyed = 0;
+    thumbnailError = false;
+    await TestBed.configureTestingModule({
+      imports: [GalleryPhotoComponent],
+      providers: [
+        provideIcons(appIcons),
+        provideRouter([]),
+        {provide: ThumbnailManagerService, useValue: {
+          getThumbnail: () => makeThumbnail(false, thumbnailError),
+          getLazyThumbnail: () => makeThumbnail(true)
+        }},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: ExtensionModuleService, useValue: {getElement: () => Promise.resolve(Preview as unknown as ExtensionElementClass)}},
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({extensionId} as ExtensionClientContext)}}
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GalleryPhotoComponent);
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    router = TestBed.inject(Router);
+    fixture.componentRef.setInput('gridMedia', makeGridMedia());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should show the thumbnail without content elements', async () => {
+    await settle();
+    expect(thumbnail.lazy).toBe(false);
+    expect(img()).not.toBeNull();
+    expect(preview()).toBeNull();
+  });
+
+  it('should show an always element instead of the thumbnail, without loading it, and open the photo on a click', async () => {
+    extensions.mediaTileContentSections.set([section('always')]);
+    await settle();
+    expect(thumbnail.lazy).toBe(true);
+    expect(thumbnail.load).not.toHaveBeenCalled();
+    expect(img()).toBeNull();
+    expect(preview()).not.toBeNull();
+    expect(environments.map(e => e.place)).toEqual(['mediaTileContent']);
+
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    preview()!.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should load the thumbnail once the always element gives up', async () => {
+    extensions.mediaTileContentSections.set([section('always')]);
+    await settle();
+    environments[0].giveUp();
+    await settle();
+
+    expect(destroyed).toBe(1);
+    expect(preview()).toBeNull();
+    expect(thumbnail.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('should show an error element if the thumbnail can\'t be made', async () => {
+    thumbnailError = true;
+    extensions.mediaTileContentSections.set([section('error')]);
+    await settle();
+    expect(thumbnail.lazy).toBe(false);
+    expect(preview()).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-gallery-grid-photo-loading')).toBeNull();
+  });
+
+  it('should show no element whose when doesn\'t match the media', async () => {
+    extensions.mediaTileContentSections.set([section('always', {when: {fileExtensions: ['mkv']}})]);
+    await settle();
+    expect(thumbnail.lazy).toBe(false);
+    expect(preview()).toBeNull();
   });
 });
 

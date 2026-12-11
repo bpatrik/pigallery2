@@ -171,7 +171,7 @@ describe('GalleryComponent', () => {
         {provide: ThemeService, useClass: MockThemeService},
         {provide: LightboxService, useValue: {playback}},
         // no sections: their own spec shows them
-        {provide: ExtensionService, useValue: {gallerySections: signal([])}},
+        {provide: ExtensionService, useValue: {gallerySections: signal([]), lightboxContentSections: signal([])}},
         {provide: FullScreenService, useValue: {mock: vi.fn()}},
         {provide: OverlayService, useValue: {mock: vi.fn()}},
         {provide: QueryService, useValue: {params: signal({}), getParams: vi.fn(), getMediaStringId: vi.fn(), getParamsForDirs: vi.fn()}},

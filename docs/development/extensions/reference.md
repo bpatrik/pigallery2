@@ -11,7 +11,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 | Member | What it does | Section |
 |---|---|---|
 | `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
-| `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery, or a badge on the photos of the grid. | [Sections](#sections-extensionuiaddsection) |
+| `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery, or a badge on the photos of the grid. It can also show a photo or video itself, in the place of the app's, e.g. a video the browser can't play. | [Sections](#sections-extensionuiaddsection) |
 | `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
 | `RESTApi.get/post/put/delete/use`, `RESTApi.url` | Your own urls under `/pgapi/extension/<extensionId>/`, and the full url of one of them. | [REST API](#rest-api-extensionrestapi) |
 | `gallery` | Media, folders, persons and albums, only what the user may see. | [Gallery data](#gallery-data-extensiongallery) |
@@ -237,9 +237,10 @@ If the media is not in the content anymore, it shows the next one (the last one,
 | `minRole` | The lowest role that sees and runs it. Default: `User` for clickable actions, `LimitedGuest` for indicators. |
 | `media` | `'photo'` or `'video'`: only on that kind of media. |
 | `metadata` | A list of filters that must all match, e.g. `[{field: 'rating', comparator: '>=', value: 4}]`. `field` is a path in the metadata (`cameraData.model`, `keywords`, ...); comparators: `>=`, `<=`, `==`, `contains`, `!contains`. |
+| `fileExtensions` | Only media with one of these file extensions, without the dot and in any case, e.g. `['mkv', 'avi']`. Handy for a file type your extension adds to the index itself (`events.gallery.DiskManager.scanDirectory`). |
 
 The browser only gets the actions that the user's role may see (never your handler), and gets them again after login and logout.
-`media` and `metadata` only hide the button: the server checks the role and that the user may see the media, so check the rest in your handler.
+`media`, `metadata` and `fileExtensions` only hide the button: the server checks the role and that the user may see the media, so check the rest in your handler.
 
 ### The popup: `action.form`
 
@@ -446,8 +447,9 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
 A section shows your own client element (see [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement))
 in a fixed place of the app, e.g. an "about" text or a keyword cloud above the folders of the gallery, or a rating on the photos of the grid.
 The app creates it when the page shows and `when` matches, and gives it the new data when something else opens.
-A section is either in the gallery or about one media (in the lightbox, its info panel and/or on the tiles of the grid): their elements get
-different data, so one section can't be in both. For both, add two sections.
+A section is either in the gallery, about one media (in the lightbox, its info panel and/or on the tiles of the grid),
+or [shows the media itself](#in-the-place-of-the-media-lightboxcontent-and-mediatilecontent) (in the lightbox and/or on the tiles):
+their elements get different data or environments, so one section can't be in two of them. For several, add several sections.
 
 ```ts
 // server.ts
@@ -496,6 +498,8 @@ A place the app doesn't know (e.g. of a later version) is logged and dropped; th
 | `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIMediaSectionData`, see below. |
 | `lightbox` | In the lightbox, under the text of the caption at the bottom left. | `position`: `'caption'` (default, and for now the only one). It fades with the controls (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small, one or two lines. | `UIMediaSectionData`, see below. |
 | `mediaTile` | On the tiles of the grid: a layer as big as the tile, over the photo. See [On the tiles](#on-the-tiles-of-the-grid-mediatile). | `show`: `'hover'` (default) only while the mouse is over the tile or it has the focus, so not on phones; `'always'` on every tile, e.g. a badge. `position`: `'cover'` (default, and for now the only one). | `UIMediaSectionData` of the tile's media, once. |
+| `lightboxContent` | In the lightbox, in the place of the photo or video. See [In the place of the media](#in-the-place-of-the-media-lightboxcontent-and-mediatilecontent). | `on` (required): `'always'` instead of the app's own, or `'error'` only if the browser can't show the app's. | `UIMediaSectionData`, once per element. |
+| `mediaTileContent` | On the tiles of the grid, in the place of the thumbnail. | `on`, as for `lightboxContent`; `'error'`: the server couldn't make the thumbnail. | `UIMediaSectionData` of the tile's media, once. |
 
 Several sections in one place show one under the other, in the order of the extensions and their `addSection` calls.
 
@@ -589,19 +593,89 @@ export default class RatingBadge implements UIMediaSectionElement {
 }
 ```
 
+#### In the place of the media: `lightboxContent` and `mediaTileContent`
+
+Your element shows the photo or video itself, in the place of the app's: in the lightbox (`lightboxContent`), on the tiles of the grid
+(`mediaTileContent`), or both with one element (its `environment.place` tells which). E.g. a player for a video format the browser can't play
+(stream it through a [media route](#rest-api-extensionrestapi) with `mediaRawResponse` and `context.api.mediaUrl()`), or a viewer for a file type your
+extension adds to the index. Its element implements `UIMediaContentElement`.
+
+- `on: 'always'`: the app doesn't load its own photo, video or thumbnail at all; `on: 'error'`: the app tries first, and gives the media
+  to your element only if the browser can't show it (a video it can't play, also one that breaks while playing; a photo or thumbnail that doesn't load).
+  Only the browser knows what it can play (the same file plays in one browser and not in another), so prefer `'error'` when the app's own may work.
+- The order when several elements (also of other extensions) match a media with their `when`: the `always` ones, the app's own,
+  then the `error` ones, and at last the app's own error (e.g. "Error during loading the video."). Each in the order of the extensions and their sections.
+- Your element can't show it (e.g. its stream failed)? Call `environment.giveUp()`: the app removes it and the next one gets the media.
+  A failing element (it can't be loaded, or its `onInit` or `onChange` throws) gives up too.
+- Every media gets a new element: `onChange` gets it once. It is removed on next and previous, when the lightbox closes or the tile scrolls away:
+  stop everything it started (a stream, a timer) in `onDestroy`. In the lightbox it is created once the opening animation ended.
+- In the lightbox the app's controls stay on top of it: they keep the clicks, swipes and keys, so your element gets no clicks.
+  For a video, call `environment.registerPlayer(video)` with your `<video>`: the controls then drive it like the app's own
+  (play and pause, also with a click and Space, the progress bar, the volume, the loop setting) and the slideshow waits until it ended.
+  Start playing yourself, like the app's video does. A photo it shows can't be zoomed.
+- Fill your element (`:host {display: block; width: 100%; height: 100%}`); the app's thumbnail stays below it until you cover it.
+  On a tile a click on it opens the lightbox, and the app's own parts of the tile (buttons, indicators, sections) stay above it.
+  Like a tile section, every tile on and near the screen has its own element: keep it light.
+
+```ts
+// server.ts: in the lightbox, only for the videos the browser can't play, and only for the formats it can convert
+extension.ui.addSection({
+  id: 'stream',
+  element: extension.ui.addClientElement('client/stream-player.mjs'),
+  placements: {lightboxContent: {on: 'error'}},
+  when: {media: 'video', fileExtensions: ['mkv', 'avi']}
+});
+```
+
+```ts
+// client/stream-player.mts
+import type {
+  ExtensionClientContext, UIMediaContentElement, UIMediaContentEnvironment, UIMediaSectionData
+} from 'pigallery2-extension-kit';
+
+export default class StreamPlayer implements UIMediaContentElement {
+  readonly tag = 'stream-player';
+  readonly template = '<video playsinline></video>';
+  readonly styles = ':host, video {display: block; width: 100%; height: 100%; object-fit: contain}';
+  private environment!: UIMediaContentEnvironment;
+  private api!: ExtensionClientContext['api'];
+
+  onInit(context: ExtensionClientContext, environment: UIMediaContentEnvironment): void {
+    this.environment = environment;
+    this.api = context.api;
+  }
+
+  onChange({media}: UIMediaSectionData): void {
+    const video = this.environment.root.querySelector('video')!;
+    video.onerror = () => this.environment.giveUp();
+    video.src = this.api.mediaUrl('/stream', media);
+    this.environment.registerPlayer(video);
+    video.play().catch(() => undefined); // autoplay may be blocked: the controls still work
+  }
+
+  onDestroy(): void {
+    // stop the stream
+    const video = this.environment.root.querySelector('video')!;
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+```
+
 ### When a section shows: `when`
 
 Like an action's [`when`](#when-a-button-shows-when), but `minRole` defaults to `User`, so sharing links don't see a section unless you set
-`minRole: UserRoles.LimitedGuest` (its element needs that `minRole` too). `media` and `metadata` are about one media:
+`minRole: UserRoles.LimitedGuest` (its element needs that `minRole` too). `media`, `metadata` and `fileExtensions` are about one media:
 in the lightbox and its info panel they apply, checked again on next and previous (a section that stops matching is removed), and on each tile.
 The gallery shows many, so there only `minRole` counts (the app logs a warning if a section is only in the gallery and sets them anyway).
 
 ### Its element
 
-- The element implements `UIGallerySectionElement` in the gallery, `UIMediaSectionElement` in the lightbox, its info panel and on the tiles.
+- The element implements `UIGallerySectionElement` in the gallery, `UIMediaSectionElement` in the lightbox, its info panel and on the tiles,
+  `UIMediaContentElement` in the place of the media.
   Its `styles`, `template` and `tag` work as in a popup (see above).
-- `onInit(context, environment)` runs once: `environment` has its `root` and its `place` (`'gallery'`, `'infoPanel'`, `'lightbox'` or `'mediaTile'`,
-  e.g. to style it smaller under the caption). Keep the `root`; don't render data here.
+- `onInit(context, environment)` runs once: `environment` has its `root` and its `place` (`'gallery'`, `'infoPanel'`, `'lightbox'`, `'mediaTile'`,
+  `'lightboxContent'` or `'mediaTileContent'`, e.g. to style it smaller under the caption). Keep the `root`; don't render data here.
 - `onChange(data)` gets the data to show: right after `onInit`, then on the same element with every change (another folder or search,
   the next photo, or a reload of the open one, e.g. after an action). Render everything here.
 - The calls never overlap: the next `onChange` waits until the previous one (and its promise) is done, and gets only the newest data.

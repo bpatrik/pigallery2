@@ -1,4 +1,4 @@
-import {Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
+import {Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild} from '@angular/core';
 import {ExtensionModuleService} from '../extension-module.service';
 import {ExtensionContextService} from '../extension-context.service';
 import {ExtensionElementInstance} from './extension-element-instance';
@@ -24,6 +24,9 @@ export class ElementComponent {
   /** A failed element leaves no trace instead of showing the error, e.g. in a section (the console has it). */
   readonly hideFailure = input(false);
 
+  /** Emitted when the element fails (its code can't be loaded, or onInit or onChange throws); it is removed by then. */
+  readonly failure = output<void>();
+
   /** The extension's code could not be loaded, or the element failed (in onInit or onChange). */
   readonly failed = signal(false);
   /** The error to show, if it failed. */
@@ -48,6 +51,7 @@ export class ElementComponent {
       const element = new ExtensionElementInstance(`Extension ${extensionId}: ${module}`, (e) => {
         console.error(`Extension ${extensionId}: can't show the element of ${module}`, e);
         this.failed.set(true);
+        this.failure.emit();
       });
       this.element = element;
       untracked(() => {

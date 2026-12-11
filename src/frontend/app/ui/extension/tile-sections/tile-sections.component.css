@@ -7,6 +7,8 @@ app-extension-tile-sections {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
+  /* the grid has no font size (no gaps between the tiles): the elements get the page's, so their em sizes work */
+  font-size: 1rem;
 }
 
 /* every section, its container and the extension's element: as big as the tile, one over the other */

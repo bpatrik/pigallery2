@@ -80,6 +80,7 @@ class MockExtensionService {
   readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
   readonly lightboxActions = signal<ClientExtensionAction[]>([]);
   readonly lightboxSections = signal([]);
+  readonly lightboxContentSections = signal([]);
   readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
 }
 

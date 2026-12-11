@@ -183,7 +183,7 @@ describe('ControlsLightboxComponent', () => {
     previous = vi.fn<() => void>();
     component.nextPhoto.subscribe(next);
     component.previousPhoto.subscribe(previous);
-    fixture.componentRef.setInput('mediaElement', {playPause: vi.fn(), paused: () => true} as unknown as GalleryLightboxMediaComponent);
+    fixture.componentRef.setInput('mediaElement', {playPause: vi.fn(), paused: () => true, replacedByExtension: () => false} as unknown as GalleryLightboxMediaComponent);
     fixture.componentRef.setInput('activePhoto', photo());
     // the screen is wider than the photo (16:9)
     fixture.componentRef.setInput('photoFrameDim', {width: 1600, height: 900, aspect: 16 / 9});
@@ -370,6 +370,16 @@ describe('ControlsLightboxComponent', () => {
       component.doubleTap();
       expect(component.zoom()).toBe(5);
       component.doubleTap();
+      expect(component.zoom()).toBe(1);
+    });
+
+    it('should not zoom a photo that an extension shows', () => {
+      fixture.componentRef.setInput('mediaElement',
+        {playPause: vi.fn(), paused: () => true, replacedByExtension: () => true} as unknown as GalleryLightboxMediaComponent);
+      key('+');
+      component.doubleTap();
+      component.wheel({deltaX: 0, deltaY: -1});
+      component.pinch({scale: 3, isFinal: true});
       expect(component.zoom()).toBe(1);
     });
   });
@@ -717,7 +727,7 @@ describe('ControlsLightboxComponent', () => {
         metadata: {size: {width: 1920, height: 1080}, creationDate: 0, fileSize: 1, duration: 1, bitRate: 1, fps: 30}} as never, 300, 200, 0);
       const playPause = vi.fn();
       fixture.componentRef.setInput('mediaElement', {
-        playPause, paused: () => true, muted: () => false, videoProgress: () => 0, videoVolume: () => 1
+        playPause, paused: () => true, muted: () => false, videoProgress: () => 0, videoVolume: () => 1, replacedByExtension: () => false
       } as unknown as GalleryLightboxMediaComponent);
       fixture.componentRef.setInput('activePhoto', video);
       fixture.detectChanges();

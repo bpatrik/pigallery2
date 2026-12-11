@@ -63,6 +63,10 @@ export class ExtensionService {
   public readonly lightboxSections = this.sectionsAt('lightbox');
   /** The sections on the media tiles of the grid. */
   public readonly mediaTileSections = this.sectionsAt('mediaTile');
+  /** The elements that show the media itself in the lightbox, in the place of the app's photo or video. */
+  public readonly lightboxContentSections = this.sectionsAt('lightboxContent');
+  /** The elements that show the media itself on the tiles, in the place of the app's thumbnail. */
+  public readonly mediaTileContentSections = this.sectionsAt('mediaTileContent');
 
   /** The client modules the user may load, in the order of the extensions. */
   public readonly modules = computed((): ClientExtensionModule[] =>

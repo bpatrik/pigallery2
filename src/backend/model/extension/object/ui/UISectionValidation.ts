@@ -2,6 +2,8 @@ import {
   UIGallerySectionPosition,
   UIGalleryView,
   UILightboxSectionPosition,
+  UIMediaContentPlacements,
+  UIMediaContentTrigger,
   UIMediaSectionPlacements,
   UIMediaTileSectionPosition,
   UISectionPlacement,
@@ -12,7 +14,11 @@ import {UISection} from '../../IExtension';
 import {isOptional, UIValidation} from './UIValidation';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 
-const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox', 'mediaTile'];
+const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox', 'mediaTile', 'lightboxContent', 'mediaTileContent'];
+// next to one media, and in its place: their elements get other environments
+const MEDIA_PLACEMENTS: UISectionPlacement[] = ['infoPanel', 'lightbox', 'mediaTile'];
+const CONTENT_PLACEMENTS: ('lightboxContent' | 'mediaTileContent')[] = ['lightboxContent', 'mediaTileContent'];
+const TRIGGERS: UIMediaContentTrigger[] = ['always', 'error'];
 const GALLERY_POSITIONS: UIGallerySectionPosition[] = ['aboveFolders', 'belowFolders', 'abovePhotos'];
 const GALLERY_VIEWS: UIGalleryView[] = ['root', 'folder', 'search'];
 const LIGHTBOX_POSITIONS: UILightboxSectionPosition[] = ['caption'];
@@ -42,7 +48,8 @@ export class UISectionValidation {
    * True if `when` filters by media, but the section is in the gallery: the filter never applies there (it shows many).
    */
   public static ignoresMediaFilter(section: UISection): boolean {
-    return (section.when?.media !== undefined || (section.when?.metadata?.length ?? 0) > 0) && section.placements.gallery !== undefined;
+    return (section.when?.media !== undefined || (section.when?.metadata?.length ?? 0) > 0 || section.when?.fileExtensions !== undefined) &&
+      section.placements.gallery !== undefined;
   }
 
   /**
@@ -52,6 +59,16 @@ export class UISectionValidation {
     if (placements.gallery) {
       const gallery = placements.gallery;
       return {gallery: {position: gallery.position, views: gallery.views ? [...gallery.views] : undefined}};
+    }
+    if (placements.lightboxContent || placements.mediaTileContent) {
+      const content: UIMediaContentPlacements = {};
+      for (const p of CONTENT_PLACEMENTS) {
+        const placement = placements[p];
+        if (placement) {
+          content[p] = {on: placement.on};
+        }
+      }
+      return content;
     }
     const known: UIMediaSectionPlacements = {};
     if (placements.infoPanel) {
@@ -88,9 +105,21 @@ export class UISectionValidation {
     if (error) {
       return error;
     }
+    const has = (list: UISectionPlacement[]): boolean => list.some(p => placements[p] !== undefined);
     // the elements get other data in the gallery than about one media: one element can't serve both
-    if (placements.gallery !== undefined && (placements.infoPanel !== undefined || placements.lightbox !== undefined || placements.mediaTile !== undefined)) {
-      return 'placements.gallery can\'t be combined with infoPanel, lightbox or mediaTile (their elements get other data): add two sections';
+    if (placements.gallery !== undefined && (has(MEDIA_PLACEMENTS) || has(CONTENT_PLACEMENTS))) {
+      return 'placements.gallery can\'t be combined with infoPanel, lightbox, mediaTile, lightboxContent or mediaTileContent ' +
+        '(their elements get other data): add two sections';
+    }
+    // an element that shows the media itself gets another environment than one next to it
+    if (has(CONTENT_PLACEMENTS) && has(MEDIA_PLACEMENTS)) {
+      return 'placements.lightboxContent and mediaTileContent can\'t be combined with infoPanel, lightbox or mediaTile ' +
+        '(their elements get another environment): add two sections';
+    }
+    for (const p of CONTENT_PLACEMENTS) {
+      if (!isOptional(placements[p], c => TRIGGERS.includes(c.on))) {
+        return `placements.${p}.on must be 'always' or 'error'`;
+      }
     }
     if (!isOptional(placements.gallery?.position, p => GALLERY_POSITIONS.includes(p))) {
       return 'placements.gallery.position must be one of ' + GALLERY_POSITIONS.join(', ');
