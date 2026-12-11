@@ -5,7 +5,10 @@
 // Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
 // its media section (after the file row of the test photo's info panel, and under its caption) has a text field whose keys are its own.
 import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
-import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn} from './helpers';
+import {
+  ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn,
+  trackPendingApiRequests
+} from './helpers';
 
 const DIR = 'extension actions';
 const PHOTO = 'action photo.jpg';
@@ -172,6 +175,7 @@ test.describe('Extension actions', () => {
     // the login page got no actions or modules; the app loads them after the login, without reloading the page
     test('User should get the actions of their role', async ({page}) => {
       const requested = moduleRequests(page);
+      const pendingApiRequests = trackPendingApiRequests(page);
       await loginWithUi(page);
       const folder = page.locator('app-gallery-directory').filter({hasText: DIR});
       await folder.click();
@@ -184,6 +188,9 @@ test.describe('Extension actions', () => {
 
       // its code can't be unloaded: when a user with another role logs in, the page reloads, and the module starts again for them
       // (logged in on the login page the app shows, as loginWithUi() would open a new page)
+      // a response to a request sent before the logout (e.g. a thumbnail the busy server is still generating in a full run)
+      // would log the user back in, and the next login would fail as already logged in (#1368): wait for them
+      await expect.poll(pendingApiRequests, {message: 'pending API requests', timeout: 15000}).toBe(0);
       await logoutWithUi(page);
       await expect(page).toHaveURL(/\/login/);
       await page.locator('#username').fill(NORMAL_USER.name);
