@@ -6,7 +6,8 @@ import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {ClientElementRef, IUIExtension, UIAction} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {UIRoutes} from './UIRoutes';
-import {isClientPath, isOptional, isString, isUserRole, normalizeClientPath, UIActionValidation} from './UIActionValidation';
+import {UIActionValidation} from './UIActionValidation';
+import {isClientPath, isOptional, isString, isUserRole, normalizeClientPath, UIValidation} from './UIValidation';
 import {ProjectPath} from '../../../../ProjectPath';
 
 const MODULE_FILE = /\.m?js$/;
@@ -41,18 +42,13 @@ export class UIExtension<C> implements IUIExtension<C> {
    * Only the fields the browser needs: no handler, nor anything else the extension put on the object.
    */
   private static toDTO(action: UIAction<unknown>): UIActionDTO {
-    const when = action.when;
     return {
       id: action.id,
       label: action.label,
       svgIcon: {viewBox: action.svgIcon.viewBox, items: action.svgIcon.items},
       target: action.target,
       placements: UIActionValidation.knownPlacements(action.placements),
-      when: {
-        minRole: UIActionValidation.minRole(action),
-        media: when?.media,
-        metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value}))
-      },
+      when: UIValidation.toWhenDTO(action.when, UIActionValidation.minRole(action)),
       action: action.action ? UIExtension.toRunDTO(action.action) : undefined
     };
   }
@@ -79,7 +75,8 @@ export class UIExtension<C> implements IUIExtension<C> {
 
   public addAction<D>(action: UIAction<D>): void {
     const a = action as UIAction<unknown>;
-    const error = UIActionValidation.validate(a, this.actions) ?? this.validateElement(a);
+    const error = UIActionValidation.validate(a, this.actions) ??
+      (a.action?.element === undefined ? null : this.validateElement(a.action.element, UIActionValidation.minRole(a), 'action'));
     if (error) {
       this.extensionObject.Logger.error(`Skipping action ${isString(a?.id) ? a.id : ''}: ${error}`);
       return;
@@ -161,20 +158,19 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   /**
-   * Why the element of the action is invalid, or null if it is valid (or it has none).
+   * Why the element of a UI contribution is invalid, or null if it is valid.
+   * @param element - what the extension gave: from a plain JS extension it may be anything
+   * @param minRole - the role the contribution needs: its users must reach the element's
+   * @param owner - what the element belongs to, for the messages: `'action'` is `action.element`
    */
-  private validateElement(action: UIAction<unknown>): string | null {
-    // from a plain JS extension it may be anything
-    const element = action.action?.element as Partial<ClientElementRef> | null | undefined;
-    if (element === undefined) {
-      return null;
-    }
-    const files = this.clientFiles.find(c => c.kind === 'element' && c.path === element?.path);
+  private validateElement(element: unknown, minRole: UserRoles, owner: 'action'): string | null {
+    const field = owner + '.element';
+    const files = this.clientFiles.find(c => c.kind === 'element' && c.path === (element as Partial<ClientElementRef> | null)?.path);
     if (!files) {
-      return 'action.element must be what extension.ui.addClientElement() returned (for a valid element)';
+      return field + ' must be what extension.ui.addClientElement() returned (for a valid element)';
     }
-    if (UIActionValidation.minRole(action) < files.minRole) {
-      return 'action.element: when.minRole of the action is lower than the minRole of its element, so some users could not open it';
+    if (minRole < files.minRole) {
+      return field + ': when.minRole of the ' + owner + ' is lower than the minRole of its element, so some users could not open it';
     }
     return null;
   }
