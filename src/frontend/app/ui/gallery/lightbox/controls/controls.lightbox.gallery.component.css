@@ -143,6 +143,14 @@
   bottom: calc(2rem + env(safe-area-inset-bottom));
 }
 
+/* the sections of extensions under the caption: in the size of normal text, as wide as the screen lets them */
+.caption-extension-sections {
+  font-size: 1rem;
+  padding-top: 0.25rem;
+  --app-extension-section-spacing: 0.25rem;
+  max-width: calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+
 
 .controls-zoom {
   bottom: env(safe-area-inset-bottom);

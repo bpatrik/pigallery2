@@ -585,9 +585,9 @@ export interface IUIExtension<_C> {
 
   /**
    * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders,
-   * or in the lightbox's info panel after one of its rows.
+   * in the lightbox's info panel after one of its rows, or in the lightbox under the caption.
    * The element is what {@link addClientElement} returned; its default export is an `ExtensionElement` of the place's
-   * environment (e.g. `ExtensionElement<UIGallerySectionEnvironment>` in the gallery, `UIInfoPanelSectionEnvironment` in the info panel).
+   * environment (e.g. `ExtensionElement<UIGallerySectionEnvironment>` in the gallery, `UIMediaSectionEnvironment` in the lightbox and its info panel).
    * The app creates it when its page shows and `when` matches, gives it the new data through `onChange` (e.g. another folder,
    * or the next photo) and removes it when it doesn't
    * show anymore. Implement `onChange`: without it, the app creates the element again for every change.
@@ -647,6 +647,12 @@ export interface IUIExtension<_C> {
  *   element: extension.ui.addClientElement('client/lens-info.mjs'),
  *   placements: {infoPanel: {after: 'camera'}},
  *   when: {media: 'photo'}
+ * });
+ * // in the lightbox, under the caption
+ * extension.ui.addSection({
+ *   id: 'taken',
+ *   element: extension.ui.addClientElement('client/taken.mjs'),
+ *   placements: {lightbox: {position: 'caption'}}
  * });
  * ```
  */

@@ -279,7 +279,7 @@
               }
             </div>
           }
-          @if (bottomLeftTitle() || bottomLeftSubtitle()) {
+          @if (bottomLeftTitle() || bottomLeftSubtitle() || captionExtensionSections().length > 0) {
             <div [class.dim-controls]="controllersDimmed()" class="controls-title controls-bottom-left-title"
               [class.controls-nodim]="lightboxService.captionAlwaysOn()"
               >
@@ -288,6 +288,12 @@
               }
               @if (bottomLeftSubtitle()) {
                 <div class="controls-subtitle-text ">{{ bottomLeftSubtitle() }}</div>
+              }
+              <!-- the sections of extensions (placements.lightbox) -->
+              @if (activePhoto(); as activePhoto) {
+                @if (captionExtensionSections().length > 0) {
+                  <app-extension-media-sections class="caption-extension-sections" [sections]="captionExtensionSections()" [media]="activePhoto.media" />
+                }
               }
             </div>
           }

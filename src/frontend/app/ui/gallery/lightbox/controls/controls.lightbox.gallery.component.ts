@@ -22,10 +22,11 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {GestureDirective, PanEvent, PinchEvent, TapEvent} from '../../../utils/gesture/gesture.directive';
 import {NotificationService} from '../../../../model/notification.service';
 import {ExtensionService} from '../../../extension/extension.service';
-import type {ClientExtensionAction} from '../../../extension/extension.service';
+import type {ClientExtensionAction, ClientExtensionSection} from '../../../extension/extension.service';
 import {ExtensionActionService} from '../../../extension/extension-action.service';
 import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
 import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import {MediaSectionsComponent} from '../../../extension/media-sections/media-sections.component';
 
 
 interface LightboxExtensionActionRow extends ExtensionActionRow {
@@ -50,7 +51,8 @@ interface LightboxExtensionActionRow extends ExtensionActionRow {
     BsDropdownMenuDirective,
     FormsModule,
     GestureDirective,
-    ActionIconComponent
+    ActionIconComponent,
+    MediaSectionsComponent
 ]
 })
 export class ControlsLightboxComponent implements OnDestroy {
@@ -96,6 +98,9 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly topLeftSubtitle = computed((): string | null => this.getText(this.lightboxService.topLeftSubtitle()));
   readonly bottomLeftTitle = computed((): string | null => this.getText(this.lightboxService.bottomLeftTitle()));
   readonly bottomLeftSubtitle = computed((): string | null => this.getText(this.lightboxService.bottomLeftSubtitle()));
+  // the sections of extensions under the caption, for the shown media
+  readonly captionExtensionSections = computed((): ClientExtensionSection[] =>
+    MediaSectionsComponent.matching(this.extensionService.lightboxSections(), this.activePhoto()?.media, this.authService.user()?.role));
   readonly canDownload = this.authService.canDownload;
   readonly isPhoto = computed((): boolean => !!this.activePhoto()?.isPhoto());
   readonly isVideo = computed((): boolean => !!this.activePhoto()?.isVideo());

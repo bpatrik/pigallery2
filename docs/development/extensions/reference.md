@@ -491,7 +491,8 @@ A place the app doesn't know (e.g. of a later version) is logged and dropped; th
 | Place | Where | Options | The element gets |
 |---|---|---|---|
 | `gallery` | On the page of a folder or a search. | `position`: `'aboveFolders'` (default) at the top, above the sub-folders; `'belowFolders'` below the sub-folders, above the blog and the map; `'abovePhotos'` right above the photos. `views`: the pages that show it, from `'root'` (the start page), `'folder'` (any other folder) and `'search'`; default all of them. | `UIGallerySectionEnvironment`, see below. |
-| `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIInfoPanelSectionEnvironment`, see below. |
+| `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIMediaSectionEnvironment`, see below. |
+| `lightbox` | In the lightbox, under the text of the caption at the bottom left. | `position`: `'caption'` (default, and for now the only one). It fades with the controls (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small, one or two lines. | `UIMediaSectionEnvironment`, see below. |
 
 Several sections in one place show one under the other, in the order of the extensions and their `addSection` calls.
 
@@ -504,19 +505,26 @@ What a gallery section gets besides its `root`:
 | `searchQuery` | The open search, `null` on a folder. |
 | `media` | The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. |
 
-What an info panel section gets besides its `root`; it changes on next and previous, and when the photo reloads (e.g. after an action):
+What a section in the lightbox or its info panel gets besides its `root`; it changes on next and previous, and when the photo reloads (e.g. after an action):
 
 | Member | What it is |
 |---|---|
-| `media` | The media the panel shows. |
+| `media` | The media the lightbox shows. |
 | `thumbnailUrl` | The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas. Use it as it is: the app built it, also with a base url. |
 
 ```ts
 extension.ui.addSection({
   id: 'lens-info',
-  element: extension.ui.addClientElement('client/lens-info.mjs'),  // an ExtensionElement<UIInfoPanelSectionEnvironment>
+  element: extension.ui.addClientElement('client/lens-info.mjs'),  // an ExtensionElement<UIMediaSectionEnvironment>
   placements: {infoPanel: {after: 'camera'}},
   when: {media: 'photo'}                                              // checked again on next and previous
+});
+
+// under the caption: e.g. "Taken 11 years ago"
+extension.ui.addSection({
+  id: 'taken',
+  element: extension.ui.addClientElement('client/taken.mjs'),
+  placements: {lightbox: {position: 'caption'}}
 });
 ```
 
@@ -524,7 +532,7 @@ extension.ui.addSection({
 
 Like an action's [`when`](#when-a-button-shows-when), but `minRole` defaults to `User`, so sharing links don't see a section unless you set
 `minRole: UserRoles.LimitedGuest` (its element needs that `minRole` too). `media` and `metadata` are about one media:
-in the info panel they apply, checked again on next and previous (a section that stops matching is removed).
+in the lightbox and its info panel they apply, checked again on next and previous (a section that stops matching is removed).
 The gallery shows many, so there only `minRole` counts (the app logs a warning if a section is only in the gallery and sets them anyway).
 
 ### Its element

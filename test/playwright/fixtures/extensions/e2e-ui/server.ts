@@ -135,11 +135,20 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     placements: {gallery: {position: 'abovePhotos', views: ['folder']}}
   });
 
-  // in the lightbox's info panel, after the file row, only on the test photo (`when` applies there)
+  // one element in two places of the lightbox, only on the test photo (`when` applies there)
+  const mediaSection = extension.ui.addClientElement('client/media-section.mjs');
+  // in its info panel, after the file row
   extension.ui.addSection({
     id: 'media-info',
-    element: extension.ui.addClientElement('client/media-section.mjs'),
+    element: mediaSection,
     placements: {infoPanel: {after: 'file'}},
+    when: {media: 'photo', metadata: onTestPhoto}
+  });
+  // under the caption
+  extension.ui.addSection({
+    id: 'media-caption',
+    element: mediaSection,
+    placements: {lightbox: {position: 'caption'}},
     when: {media: 'photo', metadata: onTestPhoto}
   });
 

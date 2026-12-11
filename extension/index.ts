@@ -3,5 +3,6 @@ export type {UIAction, UIFormActionRun, UIElementActionRun, MediaActionArgs, Cli
 export type {UIFormData, UIFormDTO, UIFormField, UIWhen, IMetadataFilter, ExtensionClientContext, LocalizedText,
   ExtensionModule, ExtensionElement, ExtensionElementEnvironment, UIActionElementEnvironment,
   UISectionPlacements, UIGallerySectionPlacement, UIGallerySectionPosition, UIGalleryView, UIGallerySectionEnvironment,
-  UIInfoPanelPlacement, UIInfoPanelRow, UIInfoPanelSectionEnvironment} from './lib/common/entities/extension/IClientUIConfig';
+  UIInfoPanelPlacement, UIInfoPanelRow, UIMediaSectionEnvironment,
+  UILightboxSectionPlacement, UILightboxSectionPosition} from './lib/common/entities/extension/IClientUIConfig';
 export {ExtensionError} from './lib/common/entities/extension/ExtensionError';

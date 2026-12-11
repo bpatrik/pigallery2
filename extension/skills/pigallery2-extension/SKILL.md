@@ -72,11 +72,11 @@ extensions/<name>/
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
   custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
-- **Sections** (`ui.addSection`, an own element in a fixed place: `placements: {gallery: {position, views}}` or `{infoPanel: {after}}`):
+- **Sections** (`ui.addSection`, an own element in a fixed place: `placements: {gallery: {position, views}}`, `{infoPanel: {after}}` or `{lightbox: {position: 'caption'}}`):
   implement `onChange(environment)` and update the same element there (another folder or search opened); render everything
   in `onInit` too, as the app may still create the element again. Never keep data from an earlier environment.
-  Default `minRole` is `User` (no sharing links); in the gallery only `when.minRole` counts, in the info panel
-  `when.media` / `metadata` apply too. For the photo's image use the environment's `thumbnailUrl`, never build app urls. It shows on every page of its
+  Default `minRole` is `User` (no sharing links); in the gallery only `when.minRole` counts, in the info panel and the lightbox
+  `when.media` / `metadata` apply too. Under the caption it inherits white text with a shadow and fades with the controls: keep it small. For the photo's image use the environment's `thumbnailUrl`, never build app urls. It shows on every page of its
   views: keep it cheap, prefer the environment's `media` to a request per page.
 - **Urls:** never write `/pgapi/extension/...` yourself. Use `extension.RESTApi.url(path)` on the server and
   `context.api.url/getJson/postJson/mediaUrl/mediaPath` in the browser: the id in the url is the folder name,

@@ -3,7 +3,7 @@
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
 // Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
-// its info panel section (after the file row of the test photo) has a text field whose keys are its own.
+// its media section (after the file row of the test photo's info panel, and under its caption) has a text field whose keys are its own.
 import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
 import {ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn} from './helpers';
 
@@ -307,6 +307,9 @@ test.describe('Extension actions', () => {
 
     test('Admin should stay on the photo after an action that reloads the content, and see the buttons of its new data', async ({page}) => {
       await openLightbox(page);
+      // the same section under the caption, with the photo
+      const caption = page.locator('app-lightbox-controls .controls-bottom-left-title [data-extension-section="e2e-ui/media-caption"] e2e-ui-media-section');
+      await expect(caption.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: no');
       await page.keyboard.press('i');
       const marked = infoPanel(page).locator('.keywords').getByText('e2e-marked');
 
@@ -337,6 +340,7 @@ test.describe('Extension actions', () => {
       // the section got the new data through onChange: the same element, its field keeps what was typed
       await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
       await expect(field).toHaveValue('fix');
+      await expect(caption.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
 
       // back as it was, for the other tests
       await infoPanel(page).getByRole('button', {name: 'Unmark'}).click();

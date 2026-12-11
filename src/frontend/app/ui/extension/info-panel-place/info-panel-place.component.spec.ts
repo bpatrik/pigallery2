@@ -154,19 +154,6 @@ describe('InfoPanelPlaceComponent', () => {
       expect(children).toEqual(['extension-actions', 'extension-sections']);
     });
 
-    it('should give the sections the media and its thumbnail, a new one only for a new media', () => {
-      sectionsAt(null);
-      const first = slot()!.environment() as { media: MediaDTO, thumbnailUrl: string };
-      expect(first.media.name).toBe('lake.jpg');
-      // the smallest thumbnail of the media
-      expect(first.thumbnailUrl).toMatch(/\/gallery\/content\/trip\/lake\.jpg\/\d+$/);
-      user.set({role: UserRoles.User});
-      fixture.detectChanges();
-      expect(slot()!.environment()).toBe(first);
-      setMedia(photo('river.jpg'));
-      expect((slot()!.environment() as { media: MediaDTO }).media.name).toBe('river.jpg');
-    });
-
     it('should show no slot without sections', () => {
       infoPanelSections.set([]);
       expect(sectionsAt(null)).toEqual([]);

@@ -3,12 +3,11 @@ import {ExtensionService} from '../extension.service';
 import type {ClientExtensionAction, ClientExtensionSection} from '../extension.service';
 import {ExtensionActionHelper, ExtensionActionRow} from '../extension-action.helper';
 import {ActionIconComponent} from '../action-icon/action-icon.component';
-import {SlotComponent} from '../slot/slot.component';
+import {MediaSectionsComponent} from '../media-sections/media-sections.component';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
-import {UIInfoPanelRow, UIInfoPanelSectionEnvironment} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIInfoPanelRow} from '../../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
-import {Media} from '../../gallery/Media';
 
 /**
  * What extensions show in one place of the lightbox's info panel, for the media it shows: the buttons (and indicators)
@@ -19,11 +18,9 @@ import {Media} from '../../gallery/Media';
   selector: 'app-extension-info-panel-place',
   templateUrl: './info-panel-place.component.html',
   styleUrl: './info-panel-place.component.css',
-  imports: [ActionIconComponent, SlotComponent]
+  imports: [ActionIconComponent, MediaSectionsComponent]
 })
 export class InfoPanelPlaceComponent {
-  // the size of the thumbnail the sections get: the smallest one
-  private static readonly THUMBNAIL_SIZE = 1;
   private extensionService = inject(ExtensionService);
   private authService = inject(AuthenticationService);
 
@@ -45,17 +42,8 @@ export class InfoPanelPlaceComponent {
   // the sections of this place whose `when` matches the media and the role
   readonly sections = computed((): ClientExtensionSection[] => {
     const shown = this.rows();
-    const media = this.media();
-    const role = this.authService.user()?.role;
-    return this.extensionService.infoPanelSections().filter(s =>
-      InfoPanelPlaceComponent.place(s.placements.infoPanel?.after, shown) === this.after() &&
-      ExtensionActionUtils.matchesWhen(s.when, media, role));
-  });
-
-  // what the sections get: a new one only with a new media (next, previous or a reload)
-  readonly environment = computed((): Omit<UIInfoPanelSectionEnvironment, 'root'> => {
-    const media = this.media();
-    return {media, thumbnailUrl: new Media(media, InfoPanelPlaceComponent.THUMBNAIL_SIZE, InfoPanelPlaceComponent.THUMBNAIL_SIZE).getThumbnailPath()};
+    const here = this.extensionService.infoPanelSections().filter(s => InfoPanelPlaceComponent.place(s.placements.infoPanel?.after, shown) === this.after());
+    return MediaSectionsComponent.matching(here, this.media(), this.authService.user()?.role);
   });
 
   /**

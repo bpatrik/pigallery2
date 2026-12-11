@@ -1,6 +1,7 @@
 import {
   UIGallerySectionPosition,
   UIGalleryView,
+  UILightboxSectionPosition,
   UISectionPlacement,
   UISectionPlacements
 } from '../../../../../common/entities/extension/IClientUIConfig';
@@ -9,11 +10,12 @@ import {UISection} from '../../IExtension';
 import {isOptional, UIValidation} from './UIValidation';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 
-const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel'];
+const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox'];
 // the places that show one media: `when.media` and `when.metadata` only apply there
-const MEDIA_PLACEMENTS: UISectionPlacement[] = ['infoPanel'];
+const MEDIA_PLACEMENTS: UISectionPlacement[] = ['infoPanel', 'lightbox'];
 const GALLERY_POSITIONS: UIGallerySectionPosition[] = ['aboveFolders', 'belowFolders', 'abovePhotos'];
 const GALLERY_VIEWS: UIGalleryView[] = ['root', 'folder', 'search'];
+const LIGHTBOX_POSITIONS: UILightboxSectionPosition[] = ['caption'];
 
 /**
  * Checks the sections that extensions add (see UIExtension.addSection), with the checks all UI contributions share
@@ -54,6 +56,9 @@ export class UISectionValidation {
     if (placements.infoPanel) {
       known.infoPanel = {after: placements.infoPanel.after};
     }
+    if (placements.lightbox) {
+      known.lightbox = {position: placements.lightbox.position};
+    }
     return known;
   }
 
@@ -87,6 +92,9 @@ export class UISectionValidation {
     }
     if (!isOptional(placements.infoPanel?.after, r => ExtensionActionUtils.infoPanelRows.includes(r))) {
       return 'placements.infoPanel.after must be one of ' + ExtensionActionUtils.infoPanelRows.join(', ');
+    }
+    if (!isOptional(placements.lightbox?.position, p => LIGHTBOX_POSITIONS.includes(p))) {
+      return 'placements.lightbox.position must be one of ' + LIGHTBOX_POSITIONS.join(', ');
     }
     return null;
   }

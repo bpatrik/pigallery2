@@ -240,7 +240,8 @@ export interface UIActionDTO extends UIActionBase {
  * | place     | where                                                              | the element gets                       |
  * |-----------|--------------------------------------------------------------------|----------------------------------------|
  * | `gallery` | on the page of a folder or a search, see {@link UIGallerySectionPlacement} | {@link UIGallerySectionEnvironment} |
- * | `infoPanel` | in the lightbox's info panel: at its top, or after one of its rows, see {@link UIInfoPanelPlacement} | {@link UIInfoPanelSectionEnvironment} |
+ * | `infoPanel` | in the lightbox's info panel: at its top, or after one of its rows, see {@link UIInfoPanelPlacement} | {@link UIMediaSectionEnvironment} |
+ * | `lightbox` | in the lightbox, see {@link UILightboxSectionPlacement} | {@link UIMediaSectionEnvironment} |
  *
  * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only.
  * An unknown place (e.g. of a later version) is logged and dropped; the section needs at least one known place.
@@ -248,6 +249,7 @@ export interface UIActionDTO extends UIActionBase {
 export interface UISectionPlacements {
   gallery?: UIGallerySectionPlacement;
   infoPanel?: UIInfoPanelPlacement;
+  lightbox?: UILightboxSectionPlacement;
 }
 
 /** A page of the gallery: `root` the start page (the media folder itself), `folder` any other folder, `search` a search result. */
@@ -266,6 +268,17 @@ export interface UIGallerySectionPlacement {
   views?: UIGalleryView[];
 }
 
+/**
+ * Where in the lightbox: `caption` in the block of the caption at the bottom left, under its text. It fades with the controls
+ * (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small.
+ */
+export type UILightboxSectionPosition = 'caption';
+
+export interface UILightboxSectionPlacement {
+  /** Default (and for now the only one): `caption`. Several sections show in the order of the extensions and their sections. */
+  position?: UILightboxSectionPosition;
+}
+
 /** A place a section can be in: a key of {@link UISectionPlacements}. */
 export type UISectionPlacement = keyof UISectionPlacements;
 
@@ -279,7 +292,7 @@ export interface UISectionBase {
   placements: UISectionPlacements;
   /**
    * When it shows. The default `minRole` is `User`, so sharing links don't see it.
-   * `media` and `metadata` are about one media: they apply in the info panel, checked again on next and previous.
+   * `media` and `metadata` are about one media: they apply in the info panel and the lightbox, checked again on next and previous.
    * The gallery shows many, so there only `minRole` counts.
    */
   when?: UIWhen;
@@ -314,12 +327,12 @@ export interface UIGallerySectionEnvironment extends ExtensionElementEnvironment
 }
 
 /**
- * What the element of a section in the lightbox's info panel gets besides the shared context. It changes on next and previous,
- * and when the shown media reloads (e.g. after an action): the element gets it through `onChange`.
- * The element is removed when the panel closes, and when `when` stops matching (e.g. on a video, with `when.media: 'photo'`).
+ * What the element of a section about one media (in the lightbox and its info panel) gets besides the shared context.
+ * It changes on next and previous, and when the shown media reloads (e.g. after an action): the element gets it through `onChange`.
+ * The element is removed when the lightbox or the panel closes, and when `when` stops matching (e.g. on a video, with `when.media: 'photo'`).
  */
-export interface UIInfoPanelSectionEnvironment extends ExtensionElementEnvironment {
-  /** The media the panel shows. */
+export interface UIMediaSectionEnvironment extends ExtensionElementEnvironment {
+  /** The media the lightbox shows. */
   media: MediaDTO;
   /**
    * The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas.
