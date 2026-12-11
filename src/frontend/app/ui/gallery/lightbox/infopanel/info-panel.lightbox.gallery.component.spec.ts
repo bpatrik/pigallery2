@@ -6,7 +6,7 @@ import {ExtensionService} from '../../../extension/extension.service';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 
-import {InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.component';
+import {INFO_PANEL_ROWS, InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.component';
 import {QueryService} from '../../../../model/query.service';
 import {MapService} from '../../map/map.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
@@ -243,6 +243,79 @@ describe('InfoPanelLightboxComponent - non-ASCII metadata', () => {
     expect(text(el.querySelector('[title="Click GPS coordinates to search for nearby media"]'))).toMatch(/^35\.\d+, 139\.\d+$/);
     const marker = fixture.componentInstance.markerLayer();
     expect(marker.map(m => m.getLatLng())).toEqual([expect.objectContaining({lat: 35.6586, lng: 139.7454})]);
+  });
+});
+
+describe('InfoPanelLightboxComponent - rows', () => {
+  let fixture: ComponentFixture<InfoPanelLightboxComponent>;
+  let isSearchResult: boolean;
+
+  const shownRows = (): string[] =>
+    Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-info-row]')).map(r => r.dataset['infoRow']!);
+  const setMedia = (media: MediaDTO): void => {
+    fixture.componentRef.setInput('media', media);
+    fixture.detectChanges();
+  };
+  const full = makePhoto({
+    liveVideoPath: 'vacation/IMG_7936_HEVC.MOV',
+    liveVideoInfo: {name: 'IMG_7936_HEVC.MOV'},
+    metadata: {
+      size: {width: 4032, height: 3024},
+      creationDate: Date.UTC(2015, 5, 12),
+      fileSize: 2048000,
+      title: 'Lake',
+      bitRate: 1000,
+      duration: 3000,
+      cameraData: {model: 'Camera X', ISO: 100},
+      rating: 4,
+      keywords: ['lake'],
+      positionData: {city: 'Zürich'}
+    }
+  });
+
+  beforeEach(async () => {
+    isSearchResult = false;
+    // the leaflet map needs a layout, which jsdom lacks
+    Config.Map.enabled = false;
+    await TestBed.configureTestingModule({
+      imports: [InfoPanelLightboxComponent],
+      providers: [
+        provideIcons(appIcons),
+        provideRouter([]),
+        {provide: QueryService, useValue: {params: signal({}), getParams: (): Record<string, string> => ({})}},
+        {provide: MapService, useClass: MockMapService},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ThemeService, useClass: MockThemeService},
+        {provide: ContentLoaderService, useValue: {isSearchResult: (): boolean => isSearchResult}},
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(InfoPanelLightboxComponent);
+  });
+
+  afterEach(() => {
+    Config.load();
+  });
+
+  it('should show every row in its order when the media has all data, the folder only in a search', () => {
+    setMedia(full);
+    expect(shownRows()).toEqual(['title', 'file', 'livePhoto', 'date', 'video', 'camera', 'rating', 'keywords', 'location', 'map']);
+
+    isSearchResult = true;
+    fixture = TestBed.createComponent(InfoPanelLightboxComponent);
+    setMedia(full);
+    expect(shownRows()).toEqual(INFO_PANEL_ROWS);
+  });
+
+  it('should show only the file and the space of the map without data', () => {
+    setMedia(makePhoto({metadata: {size: {width: 1, height: 1}}}));
+    expect(shownRows()).toEqual(['file', 'map']);
+  });
+
+  it('should follow the media', () => {
+    setMedia(full);
+    setMedia(makePhoto());
+    expect(shownRows()).toEqual(['file', 'date', 'map']);
   });
 });
 

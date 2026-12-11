@@ -28,6 +28,13 @@ import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
 import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
 
+/**
+ * The rows of the info panel, in the order they are shown. Each shows only if the media has its data,
+ * except `file` and `map` (the space of the map, also without one).
+ */
+export const INFO_PANEL_ROWS = ['title', 'folder', 'file', 'livePhoto', 'date', 'video', 'camera', 'rating', 'keywords', 'location', 'map'] as const;
+export type InfoPanelRow = typeof INFO_PANEL_ROWS[number];
+
 @Component({
   selector: 'app-info-panel',
   styleUrl: './info-panel.lightbox.gallery.component.css',
@@ -263,6 +270,25 @@ export class InfoPanelLightboxComponent {
       min: startOfDay.getTime(),
       max: endOfDay.getTime()
     } as DateSearch);
+  });
+
+  // the rows that the media has data for, in their order
+  public readonly rows = computed((): InfoPanelRow[] => {
+    const metadata = this.media().metadata;
+    const shown: Record<InfoPanelRow, boolean> = {
+      title: !!(metadata.caption || metadata.title),
+      folder: this.contentLoaderService.isSearchResult(),
+      file: true,
+      livePhoto: this.isLivePhoto(),
+      date: !!metadata.creationDate,
+      video: !!this.videoInfo(),
+      camera: !!this.cameraData(),
+      rating: !!this.rating(),
+      keywords: !!this.keywords(),
+      location: this.hasTextPositionData() || this.hasGPS(),
+      map: true
+    };
+    return INFO_PANEL_ROWS.filter(row => shown[row]);
   });
 
   close(): void {
