@@ -254,6 +254,17 @@ describe('ElementComponent', () => {
     expect(consoleError).toHaveBeenCalledTimes(2);
   });
 
+  it('should tell the place once the element failed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let failures = 0;
+    fixture.componentInstance.failure.subscribe(() => failures++);
+    await render({note: 'works'});
+    expect(failures).toBe(0);
+
+    await render({fail: true});
+    expect(failures).toBe(1);
+  });
+
   it('should show an error for an invalid tag, without onInit or onDestroy', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (const invalid of ['div', 'Element-test', 'app-popup', '1-popup']) {

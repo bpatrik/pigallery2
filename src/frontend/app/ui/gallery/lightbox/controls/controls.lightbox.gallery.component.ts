@@ -104,6 +104,8 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly canDownload = this.authService.canDownload;
   readonly isPhoto = computed((): boolean => !!this.activePhoto()?.isPhoto());
   readonly isVideo = computed((): boolean => !!this.activePhoto()?.isVideo());
+  // a photo the app shows itself: not a video, nor a media an extension shows
+  private readonly zoomable = computed((): boolean => this.isPhoto() && !this.mediaElement().replacedByExtension());
   // the actions of extensions for the shown media, with the classes that show them in the top bar or the menu, per screen size
   private readonly extensionActions = computed((): LightboxExtensionActionRow[] =>
     ExtensionActionHelper.rows('lightbox', this.extensionService.lightboxActions(), this.activePhoto()?.media, this.authService.user()?.role)
@@ -213,7 +215,7 @@ export class ControlsLightboxComponent implements OnDestroy {
 
   setZoom(zoom: number): void {
     const activePhoto = this.activePhoto();
-    if (!activePhoto || activePhoto.isVideo()) {
+    if (!activePhoto || !this.zoomable()) {
       return;
     }
     zoom = Math.min(Math.max(Number(zoom), 1), this.MAX_ZOOM);
@@ -234,7 +236,7 @@ export class ControlsLightboxComponent implements OnDestroy {
 
   pan($event: PanEvent): void {
     const activePhoto = this.activePhoto();
-    if (!activePhoto || activePhoto.isVideo()) {
+    if (!activePhoto || !this.zoomable()) {
       return;
     }
     if (this.zoom() === 1) {
@@ -264,7 +266,7 @@ export class ControlsLightboxComponent implements OnDestroy {
         this.nextMediaManuallyTriggered();
       }
     }
-    if (activePhoto.isVideo()) {
+    if (!this.zoomable()) {
       return;
     }
     if ($event.deltaY < 0) {
@@ -276,7 +278,7 @@ export class ControlsLightboxComponent implements OnDestroy {
 
   pinch($event: PinchEvent): void {
     const activePhoto = this.activePhoto();
-    if (!activePhoto || activePhoto.isVideo()) {
+    if (!activePhoto || !this.zoomable()) {
       return;
     }
     this.showControls();
@@ -291,7 +293,7 @@ export class ControlsLightboxComponent implements OnDestroy {
 
   doubleTap(): void {
     const activePhoto = this.activePhoto();
-    if (!activePhoto || activePhoto.isVideo()) {
+    if (!activePhoto || !this.zoomable()) {
       return;
     }
 

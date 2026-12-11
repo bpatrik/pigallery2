@@ -1,0 +1,5 @@
+@if (shown(); as shown) {
+  <app-extension-element class="extension-media-content" [attr.data-extension-section]="shown.section.key"
+    [extensionId]="shown.section.extensionId" [module]="shown.section.element" [environment]="shown.environment" [data]="data()"
+    [hideFailure]="true" (failure)="onGaveUp(shown.section)" />
+}

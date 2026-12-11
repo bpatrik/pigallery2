@@ -52,6 +52,11 @@ export interface UIWhen {
    * Matching is case-sensitive. On other field types (e.g. numbers) 'contains' never matches, so '!contains' always does.
    */
   metadata?: IMetadataFilter[];
+  /**
+   * Only media with one of these file extensions, without the dot and in any case, e.g. `['mkv', 'avi']`.
+   * Useful for a file type an extension adds to the index itself (e.g. through `DiskManager.scanDirectory`).
+   */
+  fileExtensions?: string[];
 }
 
 export interface UIFormField {
@@ -237,19 +242,22 @@ export interface UIActionDTO extends UIActionBase {
 
 /**
  * Where a section shows, with the options of each place. A place that is not listed shows nothing.
- * A section is either in the gallery or about one media (in the info panel, the lightbox and/or on the tiles), never both:
- * their elements get different data, see the table. For both, add two sections.
+ * A section is either in the gallery or about one media (in the info panel, the lightbox and/or on the tiles),
+ * or shows the media itself (`lightboxContent` and/or `mediaTileContent`), never two of them:
+ * their elements get different data or environments, see the table. For several, add several sections.
  * | place     | where                                                              | the element's `onChange` gets            |
  * |-----------|--------------------------------------------------------------------|----------------------------------------|
  * | `gallery` | on the page of a folder or a search, see {@link UIGallerySectionPlacement} | {@link UIGallerySectionData} |
  * | `infoPanel` | in the lightbox's info panel: at its top, or after one of its rows, see {@link UIInfoPanelPlacement} | {@link UIMediaSectionData} |
  * | `lightbox` | in the lightbox, see {@link UILightboxSectionPlacement} | {@link UIMediaSectionData} |
  * | `mediaTile` | on the tiles of the grid, as a layer over the photo, see {@link UIMediaTileSectionPlacement} | {@link UIMediaSectionData} |
+ * | `lightboxContent` | in the lightbox, in the place of the photo or video: always or after an error, see {@link UIMediaContentPlacement} | {@link UIMediaSectionData} |
+ * | `mediaTileContent` | on the tiles of the grid, in the place of the thumbnail: always or after an error, see {@link UIMediaContentPlacement} | {@link UIMediaSectionData} |
  *
  * E.g. `{gallery: {views: ['root']}}`: at the top of the start page only; `{mediaTile: {show: 'always'}}`: on every tile.
  * An unknown place (e.g. of a later version) is logged and dropped; the section needs at least one known place.
  */
-export type UISectionPlacements = UIGallerySectionPlacements | UIMediaSectionPlacements;
+export type UISectionPlacements = UIGallerySectionPlacements | UIMediaSectionPlacements | UIMediaContentPlacements;
 
 /** The placements of a section in the gallery. Its element is a {@link UIGallerySectionElement}. */
 export interface UIGallerySectionPlacements {
@@ -257,6 +265,8 @@ export interface UIGallerySectionPlacements {
   infoPanel?: never;
   lightbox?: never;
   mediaTile?: never;
+  lightboxContent?: never;
+  mediaTileContent?: never;
 }
 
 /**
@@ -268,6 +278,49 @@ export interface UIMediaSectionPlacements {
   infoPanel?: UIInfoPanelPlacement;
   lightbox?: UILightboxSectionPlacement;
   mediaTile?: UIMediaTileSectionPlacement;
+  lightboxContent?: never;
+  mediaTileContent?: never;
+}
+
+/**
+ * The placements of an element that shows the media itself, in the place of the app's photo or video:
+ * in the lightbox, on the tiles of the grid, or both. Its element is a {@link UIMediaContentElement}.
+ */
+export interface UIMediaContentPlacements {
+  gallery?: never;
+  infoPanel?: never;
+  lightbox?: never;
+  mediaTile?: never;
+  lightboxContent?: UIMediaContentPlacement;
+  mediaTileContent?: UIMediaContentPlacement;
+}
+
+/**
+ * When the element takes the place of the media: `always` (the app doesn't load its own photo, video or thumbnail at all),
+ * or `error` (the app tries first, and the element takes over only if the browser can't show it,
+ * e.g. a video format the browser can't play, or a thumbnail the server couldn't make).
+ */
+export type UIMediaContentTrigger = 'always' | 'error';
+
+/**
+ * Shows the media in the place of the app's own: in the lightbox (`lightboxContent`) or on a tile (`mediaTileContent`).
+ * The order when several match (by `when`) a media, also of several extensions:
+ * 1. the `always` elements, in the order of the extensions and their sections;
+ * 2. the app's own photo or video (or thumbnail on a tile);
+ * 3. if the browser can't show that, the `error` elements, in the same order;
+ * 4. the app's own error (e.g. "Error during loading the video.").
+ * Each one gets the media until it gives up (`giveUp()` of {@link UIMediaContentEnvironment}) or fails
+ * (it can't be loaded, or its `onInit` or `onChange` throws): then the next one gets it, as a new element.
+ *
+ * Every media gets its own element: it is created when the media shows (in the lightbox once its opening animation ended),
+ * and removed on next and previous, when the lightbox closes, and when the tile scrolls away. Its `onChange` gets the media once.
+ * In the lightbox the app's controls stay on top of it: they keep the clicks, swipes, keys and the slideshow, so the element
+ * gets no clicks. A replaced photo can't be zoomed. A video drives the app's video controls through `registerPlayer`.
+ * On a tile it is as big as the tile, and a click on it opens the lightbox; it is under the app's own parts of the tile
+ * (see {@link UIMediaTileSectionPosition}). Like a tile section, every tile on and near the screen has its own instance: keep it light.
+ */
+export interface UIMediaContentPlacement {
+  on: UIMediaContentTrigger;
 }
 
 /** A page of the gallery: `root` the start page (the media folder itself), `folder` any other folder, `search` a search result. */
@@ -321,7 +374,7 @@ export interface UIMediaTileSectionPlacement extends UIMediaTilePlacement {
 }
 
 /** A place a section can be in: a key of {@link UISectionPlacements}. */
-export type UISectionPlacement = 'gallery' | 'infoPanel' | 'lightbox' | 'mediaTile';
+export type UISectionPlacement = 'gallery' | 'infoPanel' | 'lightbox' | 'mediaTile' | 'lightboxContent' | 'mediaTileContent';
 
 /**
  * The parts of a section that the browser gets too.
@@ -333,7 +386,7 @@ export interface UISectionBase {
   placements: UISectionPlacements;
   /**
    * When it shows. The default `minRole` is `User`, so sharing links don't see it.
-   * `media` and `metadata` are about one media: they apply in the info panel and the lightbox (checked again on next and previous),
+   * `media`, `metadata` and `fileExtensions` are about one media: they apply in the info panel and the lightbox (checked again on next and previous),
    * and on each tile.
    * The gallery shows many, so there only `minRole` counts.
    */
@@ -367,6 +420,27 @@ export interface UIMediaSectionEnvironment extends ExtensionElementEnvironment {
    * or to show only a small badge on a tile.
    */
   place: 'infoPanel' | 'lightbox' | 'mediaTile';
+}
+
+/**
+ * What an element that shows the media itself (`placements.lightboxContent` or `placements.mediaTileContent`) gets in `onInit`
+ * besides the shared context. The media comes through `onChange`, see {@link UIMediaContentElement}.
+ */
+export interface UIMediaContentEnvironment extends ExtensionElementEnvironment {
+  /** The place it is in: the lightbox or a tile. */
+  place: 'lightboxContent' | 'mediaTileContent';
+  /**
+   * For a video in the lightbox: the `<video>` of the element, so the app's controls drive it like their own video:
+   * play and pause (also with a click and the Space key), the progress bar, the volume, the loop setting (key `l`),
+   * and the slideshow, which waits until it ends. Call it once the video is in the element's Shadow DOM;
+   * start playing yourself, like the app's own video does (`autoplay`). Ignored on a tile and for a photo.
+   */
+  registerPlayer(video: HTMLVideoElement): void;
+  /**
+   * The element can't show this media (e.g. its stream failed): the app removes it (calling `onDestroy`)
+   * and gives the media to the next element, or shows its own, see {@link UIMediaContentPlacement}.
+   */
+  giveUp(): void;
 }
 
 /**
@@ -429,6 +503,35 @@ export type UIGallerySectionElement = ExtensionElement<UIGallerySectionEnvironme
  * like {@link UIGallerySectionElement}, but its `onChange` gets the media, {@link UIMediaSectionData}.
  */
 export type UIMediaSectionElement = ExtensionElement<UIMediaSectionEnvironment, UIMediaSectionData>;
+
+/**
+ * The element that shows the media itself (`placements.lightboxContent` and/or `placements.mediaTileContent`):
+ * `onInit` gets {@link UIMediaContentEnvironment}, `onChange` the media once, {@link UIMediaSectionData}.
+ * Fill the whole element (e.g. `:host {display: block; width: 100%; height: 100%}` and a `<video>` with `object-fit: contain`);
+ * the app's thumbnail stays below it until it covers it. Stop everything it started (e.g. a stream) in `onDestroy`.
+ * E.g. a video player for a format the browser can't play:
+ * ```ts
+ * export default class StreamPlayer implements UIMediaContentElement {
+ *   readonly tag = 'myext-stream-player';
+ *   readonly template = '<video playsinline></video>';
+ *   readonly styles = ':host, video {display: block; width: 100%; height: 100%; object-fit: contain}';
+ *   private environment!: UIMediaContentEnvironment;
+ *   private api!: ExtensionClientContext['api'];
+ *   onInit(context: ExtensionClientContext, environment: UIMediaContentEnvironment): void {
+ *     this.environment = environment;
+ *     this.api = context.api;
+ *   }
+ *   onChange({media}: UIMediaSectionData): void {
+ *     const video = this.environment.root.querySelector('video')!;
+ *     video.onerror = () => this.environment.giveUp();
+ *     video.src = this.api.mediaUrl('/stream', media);
+ *     this.environment.registerPlayer(video);
+ *     video.play().catch(() => undefined); // autoplay may be blocked: the controls still work
+ *   }
+ * }
+ * ```
+ */
+export type UIMediaContentElement = ExtensionElement<UIMediaContentEnvironment, UIMediaSectionData>;
 
 /**
  * A client module or element of an extension, as the browser gets it.
@@ -567,9 +670,9 @@ export interface ExtensionElementEnvironment {
  * }
  * ```
  * @typeParam E - what the place that shows the element gives once, to `onInit`: {@link UIActionElementEnvironment} in an action's popup,
- * {@link UIGallerySectionEnvironment} or {@link UIMediaSectionEnvironment} in a section
+ * {@link UIGallerySectionEnvironment}, {@link UIMediaSectionEnvironment} or {@link UIMediaContentEnvironment} in a section
  * @typeParam D - what the place gives to `onChange`: nothing in a popup; {@link UIGallerySectionData} or {@link UIMediaSectionData}
- * in a section. A section's element can use {@link UIGallerySectionElement} or {@link UIMediaSectionElement}, which set both.
+ * in a section. A section's element can use {@link UIGallerySectionElement}, {@link UIMediaSectionElement} or {@link UIMediaContentElement}, which set both.
  */
 export interface ExtensionElement<E extends ExtensionElementEnvironment = ExtensionElementEnvironment, D = never> {
   /**

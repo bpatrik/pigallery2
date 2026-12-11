@@ -61,6 +61,8 @@ const expectGalleryLooksRight = async (page: Page, navbar: NavbarExpectation): P
   await expectNoHorizontalScroll(page, 'lightbox');
   // no buttons of extensions on a photo that didn't ask for them (the e2e extension's are on its own photo only)
   await expect.soft(page.locator('app-lightbox-controls .extension-action'), 'no extension buttons').toHaveCount(0);
+  // a photo the browser shows: no extension takes its place (the e2e extension's player is only for a broken video)
+  await expect.soft(page.locator('app-gallery-lightbox-media app-extension-media-content'), 'the app shows the photo').toHaveCount(0);
   // the info panel links its keywords to a search
   await page.keyboard.press('i');
   await expect.soft(page.locator('app-info-panel .keywords a').filter({hasText: 'Berkley'})).toBeVisible();

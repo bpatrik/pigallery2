@@ -23,6 +23,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Extensions can show their own content in the info panel of a photo too, next to the details it is about, e.g. the lens of the photo after its camera data [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.8-edge]
 - Extensions can also show a line of their own under the caption of the full-size view, e.g. how long ago a photo was taken [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.8-edge]
 - Extensions can show their own content on the photos of the grid, e.g. the rating of every photo, or a short preview while the mouse is over a video [#1047](https://github.com/bpatrik/pigallery2/issues/1047) [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
+- Extensions can show a photo or video themselves, in the full-size view and on the photos of the grid: always, or only when your browser can't show it. E.g. an extension can play a video your browser can't (by converting it on the fly), with the usual video controls, keys and slideshow [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it [3.9.8-edge]
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135) [3.8.1-edge]
 
@@ -50,6 +51,8 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines. [3.8.1-edge]
 
 ## Bug fixes
+- A live photo whose short video your browser can't play no longer shows "Error during loading the video." over the photo: the photo stays, without its LIVE badge [3.9.9-edge]
+- The slideshow moves on from a video that can't be played instead of stopping there [3.9.9-edge]
 - Going back to the gallery from another page (e.g. the albums) shows the same photos again: content above them that shows up later (e.g. of an extension) no longer moves the page down [3.9.8-edge]
 - Behind a reverse proxy (e.g. nginx), requests no longer fail now and then with a 502 when the proxy reuses a connection that the server just closed [3.9.8-edge]
 - Reindexing clears what was removed from a photo or video (or its sidecar file): its caption, title, keywords, rating, faces, camera and GPS data, place and time zone stayed in the gallery and in searches before [3.9.2-edge]

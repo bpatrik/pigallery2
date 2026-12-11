@@ -818,12 +818,17 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           placements: {mediaTile: {show: 'always', position: 'cover', size: 'big'} as UISection['placements']['mediaTile'], infoPanel: {}},
           when: {metadata: [{field: 'rating', comparator: '>=', value: 1}]}
         }));
+        // shows the media itself: in the lightbox after an error, on the tiles always
+        ext.ui.addSection(section('player', {
+          placements: {lightboxContent: {on: 'error'}, mediaTileContent: {on: 'always', size: 'big'} as UISection['placements']['mediaTileContent']},
+          when: {media: 'video', fileExtensions: ['MKV', 'tar.gz', 'Árvíztűrő']}
+        }));
         expect(extErrors).to.deep.equal([]);
       });
 
       it('should send each user only the sections of their role, none to a sharing link by default', async () => {
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating']);
-        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests', 'lens-info', 'taken', 'rating']);
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating', 'player']);
+        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests', 'lens-info', 'taken', 'rating', 'player']);
         expect((await sections(agents[sharingGuest.name])).map(s => s.id)).to.deep.equal(['for-guests']);
         expect(await sections(request.agent(server.Server))).to.deep.equal([]);
       });
@@ -842,12 +847,15 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         expect((await sections(agents[admin.name])).find(s => s.id === 'rating')).to.deep.equal(
           {id: 'rating', element: 'client/popup.js', placements: {mediaTile: {show: 'always', position: 'cover'}, infoPanel: {}},
             when: {minRole: UserRoles.User, metadata: [{field: 'rating', comparator: '>=', value: 1}]}} as UISectionDTO);
+        expect((await sections(agents[admin.name])).find(s => s.id === 'player')).to.deep.equal(
+          {id: 'player', element: 'client/popup.js', placements: {lightboxContent: {on: 'error'}, mediaTileContent: {on: 'always'}},
+            when: {minRole: UserRoles.User, media: 'video', fileExtensions: ['MKV', 'tar.gz', 'Árvíztűrő']}} as UISectionDTO);
       });
 
       it('should warn about unknown placements and a media filter that never applies', () => {
         expect(extWarnings).to.deep.equal([
           'Section for-admins: skipping the placements this version doesn\'t know: tile',
-          'Section for-guests: when.media and when.metadata don\'t apply in the gallery, only when.minRole'
+          'Section for-guests: when.media, when.metadata and when.fileExtensions don\'t apply in the gallery, only when.minRole'
         ]);
       });
 
@@ -857,7 +865,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           [null, 'not an object'],
           [section('bad id'), 'id must be'],
           [section('about'), 'already exists'],
-          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery, infoPanel, lightbox, mediaTile'],
+          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery, infoPanel, lightbox, mediaTile, lightboxContent, mediaTileContent'],
           [section('only-unknown', {placements: {tile: {}} as UISection['placements']}), 'placements'],
           [section('bad-gallery', {placements: {gallery: true as unknown as object}}), 'placements.gallery must be an object'],
           [section('bad-position', {placements: {gallery: {position: 'top' as 'aboveFolders'}}}), 'placements.gallery.position'],
@@ -868,7 +876,14 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           [section('bad-tile', {placements: {mediaTile: true as unknown as object}}), 'placements.mediaTile must be an object'],
           [section('bad-show', {placements: {mediaTile: {show: 'never' as 'hover'}}}), 'placements.mediaTile.show must be \'hover\' or \'always\''],
           [section('bad-tile-position', {placements: {mediaTile: {position: 'corner' as 'cover'}}}), 'placements.mediaTile.position must be one of cover'],
+          [section('no-trigger', {placements: {lightboxContent: {} as {on: 'error'}}}), 'placements.lightboxContent.on must be \'always\' or \'error\''],
+          [section('bad-trigger', {placements: {mediaTileContent: {on: 'hover' as 'always'}}}), 'placements.mediaTileContent.on must be'],
+          [section('bad-content', {placements: {lightboxContent: true as unknown as {on: 'error'}}}), 'placements.lightboxContent must be an object'],
           [section('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
+          [section('dot-extension', {when: {fileExtensions: ['.mkv']}}), 'when.fileExtensions must be a non-empty list of file extensions without the dot'],
+          [section('path-extension', {when: {fileExtensions: ['mkv/../x']}}), 'when.fileExtensions must be'],
+          [section('no-extensions', {when: {fileExtensions: []}}), 'when.fileExtensions must be'],
+          [section('text-extensions', {when: {fileExtensions: 'mkv' as unknown as string[]}}), 'when.fileExtensions must be'],
           [section('no-element', {element: undefined as unknown as ClientElementRef}), 'section.element must be what extension.ui.addClientElement() returned'],
           [section('module', {element: {path: 'client/guests.mjs'}}), 'section.element must be what'],
           [section('skipped-element', {element: skipped}), 'section.element must be what'],
@@ -881,7 +896,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           expect(extErrors, message).to.have.lengthOf(1);
           expect(extErrors[0], message).to.contain('Skipping section').and.to.contain(message);
         }
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating']);
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating', 'player']);
       });
 
       it('should skip a section in the gallery and about one media at once, which the types reject', async () => {
@@ -890,15 +905,27 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         // @ts-expect-error -- the gallery and the media places give their elements other data
         ext.ui.addSection(section('mixed', {placements: {gallery: {}, infoPanel: {}}}));
         expect(extErrors).to.have.lengthOf(1);
-        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined with infoPanel, lightbox or mediaTile');
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined with infoPanel, lightbox, mediaTile, lightboxContent or mediaTileContent');
         extErrors.length = 0;
         // @ts-expect-error -- also not with the tiles
         ext.ui.addSection(section('mixed-tile', {placements: {gallery: {}, mediaTile: {}}}));
         expect(extErrors).to.have.lengthOf(1);
         expect(extErrors[0]).to.contain('placements.gallery can\'t be combined');
+        extErrors.length = 0;
+        // @ts-expect-error -- nor with an element that shows the media itself
+        ext.ui.addSection(section('mixed-content', {placements: {gallery: {}, lightboxContent: {on: 'always'}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined');
+        extErrors.length = 0;
+        // @ts-expect-error -- an element in the place of the media gets another environment than one next to it
+        ext.ui.addSection(section('content-and-caption', {placements: {lightboxContent: {on: 'error'}, lightbox: {}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.lightboxContent and mediaTileContent can\'t be combined with infoPanel, lightbox or mediaTile');
         const ids = (await sections(agents[admin.name])).map(s => s.id);
         expect(ids).to.not.include('mixed');
         expect(ids).to.not.include('mixed-tile');
+        expect(ids).to.not.include('mixed-content');
+        expect(ids).to.not.include('content-and-caption');
       });
     });
   });

@@ -5,15 +5,16 @@
 
   <!-- a link to the lightbox: Tab reaches the photo and Enter opens it, also in a new tab -->
   <a class="photo-link" [routerLink]="[]" [queryParams]="lightboxLink().queryParams" [state]="lightboxLink().state">
-    @if (thumbnail.Available) {
+    <!-- an extension shows the media: always, or if the thumbnail can't be made -->
+    @if (extensionContent.shows()) {
+      <app-extension-media-content [content]="extensionContent" [gridMedia]="gridMedia()" />
+    } @else if (thumbnail.Available) {
       <img alt="{{gridMedia().media.name}}" #img [src]="thumbnail.Src"
         (load)="loaded=true"
         [class.loading]="!loaded"
         [class.fade-in]="fadeIn"
         >
-    }
-
-    @if (!thumbnail.Available) {
+    } @else {
       <app-gallery-grid-photo-loading [error]="thumbnail.Error"
         [animate]="thumbnail.Loading"
          />

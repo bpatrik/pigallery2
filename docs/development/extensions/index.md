@@ -8,6 +8,7 @@ Some things extensions do today:
 - put a button on every photo, e.g. *mark as favourite*, *send to my photo frame*, *add a keyword*,
 - show a small badge on photos, e.g. a star for 5-star photos, or their own content on the photos of the grid, e.g. the rating or a video preview while the mouse is over it,
 - show their own content on the gallery page, in the info panel of a photo or under its caption, e.g. an *about* text or *taken 11 years ago*,
+- show a photo or video themselves, e.g. play a video that your browser can't (by converting it on the fly), always or only when the browser fails,
 - read extra metadata while the app scans your photos (e.g. from another photo manager's database),
 - skip folders while scanning, pick folder covers, render thumbnails differently,
 - send photos somewhere (a new *messenger* for the *Top pick* job).

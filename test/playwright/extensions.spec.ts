@@ -5,9 +5,11 @@
 // Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
 // its media section (after the file row of the test photo's info panel, and under its caption) has a text field whose keys are its own.
 // On the tiles: a badge on every photo (for users) with its own button on the test photo, and a layer while the test photo is hovered.
+// In the place of a video that the browser can't play (the .mkv of 'extension actions/playback'): its own player in the lightbox, a label on the tile.
 import {APIRequestContext, devices, expect, Locator, Page, test} from '@playwright/test';
 import {
-  ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn,
+  ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, expectNoHorizontalScroll, loginWithUi, logoutWithUi, NORMAL_USER,
+  notLoggedIn,
   trackPendingApiRequests
 } from './helpers';
 
@@ -171,6 +173,8 @@ test.describe('Extension actions', () => {
     await openDir(page);
     await expect(tileBadge(page).locator('.label')).toHaveText('E2E tile, marked: no');
     await expect(tileBadge(page)).toHaveAttribute('data-place', 'mediaTile');
+    // the grid has no font size (no gaps between the tiles): the elements get the page's, so their em sizes work
+    await expect(tileBadge(page)).toHaveCSS('font-size', '16px');
     await expect(tileHover(page)).toHaveCount(0);
 
     await tile(page).hover();
@@ -420,6 +424,67 @@ test.describe('Extension actions', () => {
       await expect(marked).toHaveCount(0);
       expect(shownPhoto(page)).toBe(PHOTO);
       await expect(tileBadge(page).locator('.label')).toHaveText('E2E tile, marked: no');
+    });
+  });
+
+  // the broken videos of 'extension actions/playback': the extension shows the .mkv after the browser failed, the app's error stays for the .mp4
+  test.describe('in the place of the media', () => {
+    const PLAYBACK = '/gallery/' + encodeURIComponent(DIR + '/playback');
+    const lightboxPlayer = (page: Page) => page.locator('app-gallery-lightbox-media app-extension-media-content e2e-ui-media-player');
+    const videoError = (page: Page) => page.locator('app-gallery-lightbox').getByText('Error during loading the video.');
+    const playerVideo = (page: Page) => lightboxPlayer(page).locator('video');
+    const paused = (page: Page): Promise<boolean> => playerVideo(page).evaluate((v: HTMLVideoElement) => v.paused);
+
+    test('Admin should see the extension play a video the browser can\'t, driven by the lightbox\'s controls', async ({page}) => {
+      await page.goto(PLAYBACK + '?p=unplayable.mkv');
+      await expect(lightboxPlayer(page)).toHaveAttribute('data-place', 'lightboxContent');
+      await expect(lightboxPlayer(page)).toHaveAttribute('data-media', 'unplayable.mkv');
+      // the app's failed video is hidden, and its error doesn't show
+      await expect(page.locator('app-gallery-lightbox-media > .imgContainer > video')).toBeHidden();
+      await expect(videoError(page)).toHaveCount(0);
+      await expect.poll(() => playerVideo(page).evaluate((v: HTMLVideoElement) => v.currentTime), {message: 'it plays'}).toBeGreaterThan(0);
+
+      // the play/pause button of the controls, and the Space key, drive the extension's video
+      // (the controls fade out without hover: the click is dispatched to the button)
+      const playPause = page.locator('app-lightbox-controls .controls-video ng-icon').first();
+      await playPause.dispatchEvent('click');
+      await expect.poll(() => paused(page), {message: 'paused with the button'}).toBe(true);
+      await expect(page.locator('app-lightbox-controls .controls-big-play')).toBeAttached();
+      await page.keyboard.press(' ');
+      await expect.poll(() => paused(page), {message: 'plays again with Space'}).toBe(false);
+      // and its loop setting
+      await page.keyboard.press('l');
+      await expect.poll(() => playerVideo(page).evaluate((v: HTMLVideoElement) => v.loop), {message: 'loop after the "l" key'}).toBe(true);
+      await page.keyboard.press('l');
+      await expect.poll(() => playerVideo(page).evaluate((v: HTMLVideoElement) => v.loop)).toBe(false);
+      await expectNoHorizontalScroll(page, 'the lightbox with the extension\'s player');
+
+      // the other video of the folder (next or previous) has no element: it is removed
+      const hasNext = await page.locator('app-lightbox-controls #rightArrow').count() > 0;
+      await page.keyboard.press(hasNext ? 'ArrowRight' : 'ArrowLeft');
+      await expect(page).toHaveURL(url => url.searchParams.get('p') === 'unplayable.mp4');
+      await expect(lightboxPlayer(page)).toHaveCount(0);
+    });
+
+    test('Admin should see the app\'s error for a video that no extension plays', async ({page}) => {
+      await page.goto(PLAYBACK + '?p=unplayable.mp4');
+      await expect(videoError(page)).toBeVisible();
+      await expect(lightboxPlayer(page)).toHaveCount(0);
+    });
+
+    test('Admin should see the extension on the tile of a video without a thumbnail, and open it with a click', async ({page}) => {
+      await page.goto(PLAYBACK);
+      const tilePlayer = page.locator('app-gallery-grid-photo .photo-link e2e-ui-media-player');
+      // once the server failed to make its thumbnail
+      await expect(tilePlayer).toHaveAttribute('data-place', 'mediaTileContent');
+      await expect(tilePlayer).toHaveAttribute('data-media', 'unplayable.mkv');
+      await expect(tilePlayer).toHaveCount(1);
+      await expect(tilePlayer).toHaveCSS('font-size', '16px');
+      await expectNoHorizontalScroll(page, 'the grid with the extension\'s tile');
+
+      await tilePlayer.click();
+      await expect(page).toHaveURL(url => url.searchParams.get('p') === 'unplayable.mkv');
+      await expect(lightboxPlayer(page)).toBeAttached();
     });
   });
 });
