@@ -13,7 +13,7 @@ import sharp from 'sharp';
 import * as path from 'node:path';
 import {Utils} from '../../../common/Utils';
 import {FFmpeg} from '../FFmpeg';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import {DateTags} from './MetadataCreationDate';
 
 const {imageSizeFromFile} = require('image-size/fromFile') as typeof import('image-size/fromFile');

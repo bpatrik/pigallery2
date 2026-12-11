@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guidance for AI coding agents (Claude Code, Junie, Codex, Cursor, Copilot, ...) working on PiGallery2.
-Human contributors: see the [contribution guide](docs/development/contributing.md) and [extension docs](docs/development/extensions.md).
+Human contributors: see the [contribution guide](docs/development/contributing.md) and [extension docs](docs/development/extensions/index.md).
 
 ## Project overview
 
@@ -45,7 +45,7 @@ or changes behaviour (not a bug fix), tell them this up front, before writing co
    `docs/user-guide/configuration.md`); the admin page's "Under the hood" mode shows all settings.
 2. **Can it be done with a theme?** A theme (`Gallery.Themes`) adds custom CSS to every page, so look changes
    (and hiding or pinning UI elements) usually need no code change.
-3. **Can it be done with an [extension](docs/development/extensions.md)?** Extensions can also change the config
+3. **Can it be done with an [extension](docs/development/extensions/index.md)?** Extensions can also change the config
    and set the theme themselves, so an extension can bundle a setting and CSS change for others to install.
    If the extension API is missing a hook, a small PR that extends it is more likely to be merged than the feature itself.
 
@@ -67,9 +67,11 @@ Only if none of these work, suggest opening an issue to discuss it with the main
 - `src/common` – shared by backend and frontend: DTOs in `entities/`, config in `config/private` (server) and `config/public` (client),
   search query parsing, `DataStructureVersion.ts`.
 - `src/frontend` – Angular client (`app/ui`, `app/model`, `app/pipes`); translations in `src/frontend/translate/messages.*.xlf`.
-- `extension/` – `pigallery2-extension-kit` package sources and the extension `REPOSITORY.md`.
+- `extension/` – `pigallery2-extension-kit` package sources (incl. the agent skill in `skills/`) and the extension `REPOSITORY.md`.
 - `test/` – `backend/unit`, `backend/integration`, `common/unit`, `frontend` (translation checks), `playwright` (e2e).
   Angular component specs live next to the code as `src/frontend/**/*.spec.ts`.
+  Unit specs mirror the folders and file names of the code they test (e.g. `src/backend/model/extension/api/X.ts` →
+  `test/backend/unit/model/extension/api/X.spec.ts`); move them along when the code moves.
 - `docs/` – mkdocs site. `docs/user-guide/configuration.md` is generated: run `npm run generate-man` after config changes.
 
 ## Build and test
@@ -103,7 +105,8 @@ Use reasonable deadlines: usually nothing should run for more than 3 minutes, so
   run against your DB. `E2E_PORT=8091 npm run test-e2e` runs it on another port (e.g. in parallel git worktrees). Single file: `npm run test-e2e -- share`; debugging: `npm run test-e2e-ui` (UI mode), or `--trace on` + `npx playwright show-trace`.
   It covers login (wrong password, deep links, logout, a session that ends while the app is open), gallery (filters, blog, map, lightbox, video, URL deep links),
   folder navigation, search, faces, albums, sharing (incl. its expiry and who may share), zip downloads, the photo frame, the random link, the admin page (settings, jobs, users), extension actions and error paths.
-  The e2e server loads the plain-JS extension of `test/playwright/fixtures/extensions` (its buttons only show in `media/extension actions`).
+  The e2e server loads the TypeScript extension of `test/playwright/fixtures/extensions` (its buttons only show in `media/extension actions`).
+  `playwright.config.ts` type-checks and transpiles it first (`fixtures/extensions/build.ts`: `.ts` → CommonJS `.js`, client `.mts` → `.mjs`), so a type error fails the run.
   The `mobile` project (Pixel 7, real touch events; `swipe()`, `pinch()`, `doubleTap()` of `helpers.ts`) runs `lightbox.spec.ts` and `navigation.spec.ts`;
   `mobile-sanity` runs the sanity tests tagged `@sanity` on the same phone. Set a desktop viewport with `test.use(desktopViewport(...))`
   (a phone keeps its own), and use helpers that handle the phone navbar (tabs and Share are in the menu: `expectNavbar`, `clickNavbarTab`).
@@ -179,6 +182,17 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
 
 ## Architecture notes
 
+- **Extension backend layout** (`model/extension/`): `object/` is the extension object and everything it hands out (sub-APIs, UI, routes);
+  only `ExtensionManager` imports from it (ESLint enforces it). `events/` holds the hook points the core managers use,
+  `install/` the repository, installing and the app version check, `config/` the config templates. `IExtension.ts` stays put: the kit ships its path.
+  An extension's only id is its folder name (config key, `extensionId`, first url segment). `ExtensionRouter` mounts the
+  extension routes; the manager's dispatcher matches the id, so routes are registered without it; urls encode it
+  (`ExtensionActionUtils.extensionPath`). The events (`events/ExtensionEvents.ts`) are one set for the whole app:
+  a test that starts an `ExtensionManager` must `cleanUp()` it, or its handlers stay for the next tests.
+- **Extension clean up**: the app undoes everything an extension registers through its extension object
+  (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
+  changes through `_app`) is the extension author's job in `cleanUp`.
+
 - **Projection-aware caching**: directory/album/person/search results are cached per user projection
   (allow/deny lists + sharing context) via `ProjectedCacheManager` and `Projected*CacheEntity`.
   `SessionContext` carries the projection and its `projectionKey` hash. Changes that affect what a user may see must keep these caches correct.
@@ -205,6 +219,8 @@ The app is zoneless and every component is `OnPush`: a view only updates after a
 or an input change. A plain field set from a timer, promise or third-party callback never renders.
 State read in templates is a signal; derived state is `computed()`/`linkedSignal()`. HTTP, timers and router events stay RxJS,
 bridged with `toObservable()`/`toSignal()` (to await a signal: `firstValueFrom(toObservable(...))`).
+A service that a component only injects to get it running has an explicit `start()` that the component calls, not a side effect
+of its constructor: an injected field that nothing uses is confusing.
 Templates don't call methods: values a template needs, also per item of an `@for`, are computed in the component's `.ts`
 (e.g. a `computed()` that maps the list to `{item, link}` rows). A new pipe only for a transform that several templates use;
 never for logic used in one place.
@@ -247,6 +263,7 @@ Pitfalls seen so far:
   `/admin/release-notes`. Don't put it into the bundle, headers or other non-admin responses.
 - **Release notes**: a user-visible change (feature, behaviour change, and above all a breaking change: DB rebuild, config,
   extension API) adds a short line to `RELEASE_NOTES.md` in the same change. Best effort: the release checklist reviews it.
+  End the line with the `package.json` version (` [3.9.4-edge]`); retag a line you reword. Edge admins get the "What's new" popup for lines newer than they confirmed.
   Admins read that file in the app, so write it for users.
 - Build app URLs with `Config.Server.getAppUrl()` / `getApiUrl()` / `getPublicUrl()` (they handle `urlBase` and `publicUrl`);
   don't concat `urlBase`, `apiPath` or `publicUrl` by hand.
@@ -262,6 +279,9 @@ Pitfalls seen so far:
   (word order and suffixes differ between languages), expect much longer words than in English without breaking the layout,
   format dates and numbers by locale, and don't assume a "first name last name" order.
 - Prefer implementing new features as extensions when feasible (see contribution guide).
+- Extension API changes also update its docs for each reader: the JSDoc of `IExtension.ts` / `IClientUIConfig.ts` (complete, the kit ships it),
+  `docs/development/extensions/reference.md`, and for a new rule or pitfall the agent skill `extension/skills/pigallery2-extension/SKILL.md`.
+  `index.md` and `first-extension.md` there are for home lab users with little coding experience: plain words, diagrams, no internals.
 - Breaking changes to the extension API: make the TypeScript types reject the old usage, and handle it gracefully at runtime
   (log and skip, never crash the app or open a hole), so an old extension stays safe. List them in the PR for the release notes.
 

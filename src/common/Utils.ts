@@ -317,6 +317,14 @@ export class Utils {
       .replace(new RegExp('/+', 'g'), '/');
   }
 
+  /**
+   * True for a single, plain file or folder name: not empty, not '.' or '..', and no '/', '\' or NUL in it.
+   * Use it to check a name from outside (a request, an upload, an extension) before it becomes part of a path.
+   */
+  public static isPlainPathSegment(name: unknown): boolean {
+    return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\\0]/.test(name);
+  }
+
   static concatUrls(...args: string[]): string {
     let url = '';
     for (const item of args) {
@@ -517,6 +525,31 @@ export class Utils {
       }
     }
     return out;
+  }
+
+  /**
+   * Compares app versions like semver does, for the forms the app uses: 3.9.0 > 3.9.0-rc.1 > 3.9.0-edge > 3.8.0.
+   * Negative if a is older, positive if a is newer, 0 if they are the same.
+   */
+  public static compareVersions(a: string, b: string): number {
+    const [aCore, aPre = ''] = a.split(/-(.*)/s);
+    const [bCore, bPre = ''] = b.split(/-(.*)/s);
+    const aParts = aCore.split('.').map(Number);
+    const bParts = bCore.split('.').map(Number);
+    for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+      const diff = (aParts[i] || 0) - (bParts[i] || 0);
+      if (diff !== 0) {
+        return diff;
+      }
+    }
+    if (aPre === bPre) {
+      return 0;
+    }
+    // a prerelease comes before its release
+    if (!aPre || !bPre) {
+      return aPre ? -1 : 1;
+    }
+    return aPre.localeCompare(bPre, 'en', {numeric: true});
   }
 
   // Serialize LightBoxTitleTexts values to a canonical comma-separated list of enum key names (lowercase)

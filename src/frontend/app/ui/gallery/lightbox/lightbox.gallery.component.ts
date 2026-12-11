@@ -1,5 +1,6 @@
-import {Component, ElementRef, OnDestroy, Signal, computed, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
+import {Component, ElementRef, Injector, OnDestroy, Signal, computed, effect, inject, input, signal, untracked, viewChild} from '@angular/core';
+import {toObservable, toSignal} from '@angular/core/rxjs-interop';
+import {filter, firstValueFrom} from 'rxjs';
 import {Dimension, DimensionUtils} from '../../../model/IRenderable';
 import {FullScreenService} from '../fullscreen.service';
 import {OverlayService} from '../overlay.service';
@@ -13,6 +14,8 @@ import {QueryParams} from '../../../../../common/QueryParams';
 import {ControlsLightboxComponent} from './controls/controls.lightbox.gallery.component';
 import {SupportedFormats} from '../../../../../common/SupportedFormats';
 import {GridMedia} from '../grid/GridMedia';
+import {ExtensionActionService} from '../../extension/extension-action.service';
+import type {ClientExtensionAction} from '../../extension/extension.service';
 import {PiTitleService} from '../../../model/pi-title.service';
 import {NotificationService} from '../../../model/notification.service';
 
@@ -74,11 +77,12 @@ export class GalleryLightboxComponent implements OnDestroy {
   private lightboxService = inject(LightboxService);
   private notificationService = inject(NotificationService);
   private location = inject(Location);
+  private extensionActionService = inject(ExtensionActionService);
+  private injector = inject(Injector);
 
   readonly grid = input<LightboxGrid>();
   readonly mediaElement = viewChild.required<GalleryLightboxMediaComponent>('photo');
   readonly lightboxElement = viewChild.required<ElementRef>('lightbox');
-  readonly root = viewChild.required<ElementRef>('root');
 
   readonly status = signal(LightboxStates.Closed);
   readonly isVisible = computed((): boolean => this.status() !== LightboxStates.Closed);
@@ -152,6 +156,8 @@ export class GalleryLightboxComponent implements OnDestroy {
   private iPvisibilityTimer: number | null = null;
   // the string id of the photo that is shown or being revealed
   private shownId: string | null = null;
+  // the index of the shown photo in the content, the last time it was there: if it goes, the one that takes its place shows
+  private shownIndex = -1;
   // the photo that was not found, so its toast shows once
   private goneId: string | null = null;
   // increases with every photo change and close: an outdated async step stops
@@ -183,11 +189,37 @@ export class GalleryLightboxComponent implements OnDestroy {
     });
   }
 
+  /**
+   * Runs the action of an extension (top bar, menu or info panel) on the shown media, after its popup if it has one.
+   */
+  async onExtensionAction(action: ClientExtensionAction): Promise<void> {
+    const media = this.activePhoto()?.media;
+    if (!media) {
+      return;
+    }
+    // a popup: the slideshow would change the photo under it (that closes it), so it pauses until the popup closes
+    const pause = !!(action.action?.form || action.action?.element) && this.slideShowRunning();
+    if (pause) {
+      await this.lightboxService.setPlayback(false);
+    }
+    await this.extensionActionService.click(action, media);
+    if (!pause) {
+      return;
+    }
+    // closed after the action ran (and its reload) or without running it; not if the lightbox closed meanwhile
+    await firstValueFrom(toObservable(this.extensionActionService.modal, {injector: this.injector}).pipe(filter(m => m === null)),
+      {defaultValue: null});
+    if (this.isOpen()) {
+      await this.lightboxService.setPlayback(true);
+    }
+  }
+
   public toggleFullscreen(): void {
     if (this.fullScreenService.isFullScreenEnabled()) {
       this.fullScreenService.exitFullScreen();
     } else {
-      this.fullScreenService.showFullScreen(this.root().nativeElement);
+      // the whole page, not only the lightbox: the popups of extension actions and the messages show above it
+      this.fullScreenService.showFullScreen(document.documentElement);
     }
   }
 
@@ -362,8 +394,13 @@ export class GalleryLightboxComponent implements OnDestroy {
     }
     const index = this.indexById().get(id);
     if (index === undefined) {
-      // Deleted photo or a stale link: intentionally fall back to the first photo (with an info toast) instead of failing.
-      // The photos of a smart photo frame (/frame) can change while it plays; this keeps its slideshow running.
+      // The shown photo is gone (e.g. an extension's action removed it, or it left a smart photo frame while it plays):
+      // the next one takes its place, the last one if it was the last. The user saw it go: no toast.
+      if (id === this.shownId && this.shownIndex !== -1) {
+        this.navigateToMedia(media[Math.min(this.shownIndex, media.length - 1)]);
+        return;
+      }
+      // A stale link: intentionally fall back to the first photo (with an info toast) instead of failing.
       if (this.goneId !== id) {
         this.goneId = id;
         this.notificationService.info($localize`The photo is not available anymore. Showing the first one.`);
@@ -371,8 +408,15 @@ export class GalleryLightboxComponent implements OnDestroy {
       this.navigateToMedia(media[0]);
       return;
     }
+    this.shownIndex = index;
     if (id !== this.shownId) {
       this.showMedia(media[index]).catch(console.error);
+      return;
+    }
+    // the same photo in reloaded content (e.g. after an extension's action): its new data, without an animation
+    const active = this.activePhoto();
+    if (active && active.media !== media[index] && this.queryService.getMediaStringId(active.media) === id) {
+      this.activePhoto.set(new GridMedia(media[index], active.renderWidth, active.renderHeight, active.rowId));
     }
   }
 
@@ -427,6 +471,7 @@ export class GalleryLightboxComponent implements OnDestroy {
   private async hideLightbox(): Promise<void> {
     const navigationId = ++this.navigationId;
     this.shownId = null;
+    this.shownIndex = -1;
     if (this.status() === LightboxStates.Closed) {
       return; // closed before it opened: the pending open is cancelled
     }

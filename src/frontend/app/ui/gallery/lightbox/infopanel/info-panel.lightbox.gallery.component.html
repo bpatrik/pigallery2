@@ -5,6 +5,27 @@
     </button>
   </div>
 
+  <!-- the actions of extensions -->
+  @if (extensionActions().length > 0) {
+    <div class="extension-actions">
+      @for (row of extensionActions(); track row.key) {
+        @if (row.clickable) {
+          <button type="button" class="btn btn-sm btn-outline-secondary extension-action"
+            (click)="extensionAction.emit(row.action)">
+            <app-extension-action-icon class="me-1" [svgIcon]="row.action.svgIcon" />
+            <span>{{ row.action.label }}</span>
+          </button>
+        } @else {
+          <!-- an indicator: not clickable -->
+          <span class="extension-action extension-indicator text-body-secondary">
+            <app-extension-action-icon class="me-1" [svgIcon]="row.action.svgIcon" />
+            <span>{{ row.action.label }}</span>
+          </span>
+        }
+      }
+    </div>
+  }
+
   @if (media().metadata.caption || media().metadata.title) {
     <div class="row" title="Title and description of the media"
       i18n-title>

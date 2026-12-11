@@ -16,6 +16,7 @@
     "lib/",
     "index.js",
     "index.d.ts",
+    "skills/",
     "README.md"
   ]
 }

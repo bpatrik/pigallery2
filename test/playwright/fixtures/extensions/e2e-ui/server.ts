@@ -1,0 +1,135 @@
+// The e2e extension, in TypeScript like a real one: the e2e run type-checks and transpiles it (see ../build.ts).
+// No package.json, so nothing gets installed; its types and the two values it needs come from the app's sources
+// (a real extension gets them from pigallery2-extension-kit).
+// It has a form action (also in the lightbox's top bar), an action with its own element popup (client/note-popup.mts and its assets folder;
+// also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses.
+// Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
+// The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
+// add and remove the keyword 'e2e-marked' in the DB, and reload the content.
+import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
+import type {IClientSVGIconConfig, IMetadataFilter} from '../../../../../src/common/entities/extension/IClientUIConfig';
+import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
+import {UserRoles} from '../../../../../src/common/entities/UserDTO';
+import type {NoteRun, PopupNote} from './client/types.mjs';
+
+const KEYWORD = 'e2e-extension-actions';
+const MARKED = 'e2e-marked';
+const icon: IClientSVGIconConfig = {viewBox: '0 0 512 512', items: '<path d="M64 64h384v384H64z"/>'};
+const onTestPhoto: IMetadataFilter[] = [{field: 'keywords', comparator: 'contains', value: KEYWORD}];
+const escapeXml = (text: string): string => text.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+export const init = async (extension: IExtensionObject): Promise<void> => {
+  const runs: NoteRun[] = [];
+
+  extension.ui.addAction({
+    id: 'note',
+    label: 'Add a note',
+    svgIcon: icon,
+    target: 'media',
+    placements: {mediaTile: {}, lightbox: {}},
+    when: {media: 'photo', metadata: onTestPhoto},
+    action: {
+      form: {
+        header: 'Add a note',
+        body: 'The note is only remembered by the e2e extension.',
+        submitLabel: 'Save note',
+        customFields: [{id: 'note', label: 'Note', type: 'string', required: true, keepValue: true}]
+      },
+      invalidateDirectory: false,
+      handler: ({media, data, user}) => {
+        const note = String(data.customFields?.['note'] ?? '');
+        if (note === 'fail') {
+          throw new ExtensionError(422, 'The e2e extension refuses this note');
+        }
+        runs.push({user: user.name, media: media.name, note});
+      }
+    }
+  });
+
+  // the same with the extension's own popup: a client element
+  const notePopup = extension.ui.addClientElement('client/note-popup.mjs');
+  // its helper and stylesheet
+  extension.ui.addClientAssets('client/assets');
+  // a client module: runs when the app starts, it only marks the page
+  extension.ui.addClientModule('client/start.mjs');
+  extension.ui.addAction<PopupNote>({
+    id: 'popup-note',
+    label: 'Write a note',
+    svgIcon: icon,
+    target: 'media',
+    placements: {mediaTile: {}, infoPanel: {}},
+    when: {media: 'photo', metadata: onTestPhoto},
+    action: {
+      element: notePopup,
+      invalidateDirectory: false,
+      handler: ({media, data, user}) => {
+        // it comes from the browser: check it
+        if (typeof data?.note !== 'string') {
+          throw new ExtensionError(400, 'No note');
+        }
+        if (data.note === 'fail') {
+          throw new ExtensionError(422, 'The e2e extension refuses this note');
+        }
+        runs.push({user: user.name, media: media.name, note: data.note});
+      }
+    }
+  });
+
+  // visible to everyone who sees the photo, also to sharing links
+  extension.ui.addAction({
+    id: 'indicator',
+    label: 'E2E indicator',
+    svgIcon: icon,
+    target: 'media',
+    placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar'}, infoPanel: {}},
+    when: {metadata: onTestPhoto}
+  });
+
+  // a toggle: `when` shows the one that fits the keywords; after the reload the lightbox stays on the photo and shows the other one
+  extension.ui.addAction({
+    id: 'mark',
+    label: 'Mark',
+    svgIcon: icon,
+    target: 'media',
+    placements: {lightbox: {}, infoPanel: {}},
+    when: {media: 'photo', metadata: [...onTestPhoto, {field: 'keywords', comparator: '!contains', value: MARKED}]},
+    action: {
+      after: 'reloadContent',
+      handler: async ({media, repository}) => {
+        media.metadata.keywords = [...(media.metadata.keywords ?? []), MARKED];
+        await repository.save(media);
+      }
+    }
+  });
+  extension.ui.addAction({
+    id: 'unmark',
+    label: 'Unmark',
+    svgIcon: icon,
+    target: 'media',
+    placements: {lightbox: {}, infoPanel: {}},
+    when: {media: 'photo', metadata: [...onTestPhoto, {field: 'keywords', comparator: 'contains', value: MARKED}]},
+    action: {
+      after: 'reloadContent',
+      handler: async ({media, repository}) => {
+        media.metadata.keywords = (media.metadata.keywords ?? []).filter(k => k !== MARKED);
+        await repository.save(media);
+      }
+    }
+  });
+
+  extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);
+
+  // media routes: the app checks that the user may see the media of the url (also a sharing link)
+  extension.RESTApi.get.mediaJsonResponse(['/media-info/*mediaPath'], UserRoles.LimitedGuest, false, ({media}) =>
+    ({name: media.name, folder: media.directory.name}));
+  // a generated image for the media, e.g. for an <img src>
+  extension.RESTApi.get.mediaRawResponse(['/badge/*mediaPath/:color'], UserRoles.LimitedGuest, ({media, params, res}) => {
+    // from the url: check it before it goes into the SVG
+    const color = params['color'];
+    if (!/^[a-z]+$/.test(color)) {
+      throw new ExtensionError(400, 'Unknown color');
+    }
+    res.type('image/svg+xml').send('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">' +
+      `<title>${escapeXml(media.name)}</title><rect width="40" height="20" fill="${color}"/></svg>`);
+  });
+};

@@ -14,16 +14,16 @@ describe('ExtensionInstallerService', () => {
 
   it('should list the extensions of the repository', async () => {
     await service.getExtensions();
-    expect(network.getJson).toHaveBeenCalledWith('/extension/list');
+    expect(network.getJson).toHaveBeenCalledWith('/admin/extensions/list');
   });
 
   it('should install, reload and delete an extension', async () => {
     await service.installExtension('pigallery2-sample-extension');
-    expect(network.postJson).toHaveBeenCalledWith('/extension/install', {id: 'pigallery2-sample-extension'});
+    expect(network.postJson).toHaveBeenCalledWith('/admin/extensions/install', {id: 'pigallery2-sample-extension'});
     await service.reloadExtension('sample-extension');
-    expect(network.postJson).toHaveBeenCalledWith('/extension/reload', {path: 'sample-extension'});
+    expect(network.postJson).toHaveBeenCalledWith('/admin/extensions/reload', {path: 'sample-extension'});
     await service.deleteExtension('sample-extension');
-    expect(network.postJson).toHaveBeenCalledWith('/extension/delete', {path: 'sample-extension'});
+    expect(network.postJson).toHaveBeenCalledWith('/admin/extensions/delete', {path: 'sample-extension'});
   });
 
   it('should pass on a failed install', async () => {

@@ -21,7 +21,19 @@ import {Router} from '@angular/router';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {GestureDirective, PanEvent, PinchEvent, TapEvent} from '../../../utils/gesture/gesture.directive';
 import {NotificationService} from '../../../../model/notification.service';
+import {ExtensionService} from '../../../extension/extension.service';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
+import {ExtensionActionService} from '../../../extension/extension-action.service';
+import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
+import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
 
+
+interface LightboxExtensionActionRow extends ExtensionActionRow {
+  /** null: not in the top bar on any screen size. */
+  topBarClass: string | null;
+  /** null: not in the menu on any screen size. */
+  menuClass: string | null;
+}
 
 @Component({
   selector: 'app-lightbox-controls',
@@ -37,7 +49,8 @@ import {NotificationService} from '../../../../model/notification.service';
     BsDropdownToggleDirective,
     BsDropdownMenuDirective,
     FormsModule,
-    GestureDirective
+    GestureDirective,
+    ActionIconComponent
 ]
 })
 export class ControlsLightboxComponent implements OnDestroy {
@@ -48,6 +61,8 @@ export class ControlsLightboxComponent implements OnDestroy {
   private router = inject(Router);
   private locationStrategy = inject(LocationStrategy);
   private notification = inject(NotificationService);
+  private extensionService = inject(ExtensionService);
+  private extensionActionService = inject(ExtensionActionService);
 
   readonly MAX_ZOOM = 10;
   readonly canvas = viewChild<ElementRef<HTMLCanvasElement>>('canvas');
@@ -56,6 +71,8 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly toggleFullScreen = output();
   readonly nextPhoto = output();
   readonly previousPhoto = output();
+  /** A click on the button of an extension's action. */
+  readonly extensionAction = output<ClientExtensionAction>();
   // prevLoops / nextLoops: the previous / next photo is the last / first one (first / last photo with loop on)
   readonly navigation = input<{ hasPrev: boolean, hasNext: boolean, prevLoops?: boolean, nextLoops?: boolean }>({hasPrev: true, hasNext: true});
   readonly nextButton = computed((): { icon: string, title: string } => this.navigation().nextLoops ?
@@ -82,6 +99,27 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly canDownload = this.authService.canDownload;
   readonly isPhoto = computed((): boolean => !!this.activePhoto()?.isPhoto());
   readonly isVideo = computed((): boolean => !!this.activePhoto()?.isVideo());
+  // the actions of extensions for the shown media, with the classes that show them in the top bar or the menu, per screen size
+  private readonly extensionActions = computed((): LightboxExtensionActionRow[] =>
+    ExtensionActionHelper.rows('lightbox', this.extensionService.lightboxActions(), this.activePhoto()?.media, this.authService.user()?.role)
+      .map(row => {
+        const small = row.action.placements.lightbox?.smallScreen ?? 'menu';
+        const big = row.action.placements.lightbox?.bigScreen ?? 'topBar';
+        return {
+          ...row,
+          topBarClass: ControlsLightboxComponent.screenClass(small === 'topBar', big === 'topBar', 'inline-block'),
+          menuClass: ControlsLightboxComponent.screenClass(small === 'menu', big === 'menu', 'block')
+        };
+      }));
+  readonly topBarExtensionActions = computed((): LightboxExtensionActionRow[] => this.extensionActions().filter(r => r.topBarClass !== null));
+  readonly menuExtensionActions = computed((): LightboxExtensionActionRow[] => this.extensionActions().filter(r => r.menuClass !== null));
+  // the divider after the extension items: shown on the screen sizes that have any of them
+  readonly menuExtensionDividerClass = computed((): string | null => {
+    const rows = this.menuExtensionActions();
+    const small = rows.some(r => r.action.placements.lightbox?.smallScreen !== 'topBar');
+    const big = rows.some(r => r.action.placements.lightbox?.bigScreen === 'menu');
+    return ControlsLightboxComponent.screenClass(small, big, 'block');
+  });
   readonly originalMediaPath = computed((): string | null => this.activePhoto()?.getOriginalMediaPath() ?? null);
   // the faces with their position in % of the photo and their search link
   readonly faces = computed(() => {
@@ -144,6 +182,19 @@ export class ControlsLightboxComponent implements OnDestroy {
       const running = this.slideShowRunning();
       untracked((): void => running ? this.runSlideShow() : this.stopSlideShow());
     });
+  }
+
+  /**
+   * The Bootstrap classes that show an element only on small screens (below md), on bigger ones, or on both (''); null: on neither.
+   */
+  private static screenClass(small: boolean, big: boolean, display: 'block' | 'inline-block'): string | null {
+    if (small && big) {
+      return '';
+    }
+    if (small) {
+      return 'd-md-none';
+    }
+    return big ? 'd-none d-md-' + display : null;
   }
 
   ngOnDestroy(): void {
@@ -282,6 +333,14 @@ export class ControlsLightboxComponent implements OnDestroy {
   }
 
   onKeyPress(event: KeyboardEvent): void {
+    // the keys of the popup of an extension's action (e.g. a 'f' typed into it, or its Escape) are its own
+    if (event.defaultPrevented || this.extensionActionService.modal()) {
+      return;
+    }
+    // space on a focused button presses it
+    if (event.key === ' ' && (event.target as Element | null)?.closest?.('button')) {
+      return;
+    }
     const activePhoto = this.activePhoto();
     switch (event.key) {
       case 'ArrowLeft':

@@ -1,6 +1,6 @@
 import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
-import {MediaDimension} from '../MediaDTO';
+import {MediaDimension, MediaDTO} from '../MediaDTO';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -123,9 +123,53 @@ export interface UIFormData {
 
 /** What an action works on. Later releases add more. */
 export type UIActionTarget = 'media';
-/** Where an action's button appears. Later releases add more (e.g. the lightbox). */
-export type UIActionPlacement = 'mediaTile';
-/** What the app does after the action succeeded. */
+/**
+ * Where an action's button appears, with the options of each place. A place that is not listed shows nothing.
+ * | place       | where                                                                       | `when` is checked against                 |
+ * |-------------|-----------------------------------------------------------------------------|-------------------------------------------|
+ * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
+ * | `lightbox`  | an icon in the top bar of the lightbox (the full-size view), or an item in its ☰ menu | the media shown, again on next / previous |
+ * | `infoPanel` | a button with icon and label at the top of the lightbox's info panel        | the media shown, again on next / previous |
+ *
+ * E.g. `{mediaTile: {show: 'always'}, lightbox: {}}`: always on the tiles, and in the lightbox (in its menu on a phone).
+ * The same action may be in several places: one handler and one route serve all of them.
+ * An unknown place (e.g. of a later version) is logged and dropped; the action needs at least one known place.
+ */
+export interface UIActionPlacements {
+  mediaTile?: UIMediaTilePlacement;
+  lightbox?: UILightboxPlacement;
+  infoPanel?: UIInfoPanelPlacement;
+}
+
+export interface UIMediaTilePlacement {
+  /** `hover` (default): only while the mouse is over the tile or it has the focus, so not on phones; `always`: all the time, e.g. a badge. */
+  show?: 'hover' | 'always';
+}
+
+/**
+ * `topBar`: an icon in the lightbox's top bar; `menu`: an item with icon and label in its ☰ menu.
+ */
+export type UILightboxSpot = 'topBar' | 'menu';
+
+export interface UILightboxPlacement {
+  /** On small screens (below 768px, e.g. phones), where the top bar has little room. Default: `menu`. */
+  smallScreen?: UILightboxSpot;
+  /** On bigger screens (768px and up). Default: `topBar`. */
+  bigScreen?: UILightboxSpot;
+}
+
+/** No options yet: the info panel always shows its buttons. */
+export type UIInfoPanelPlacement = Record<string, never>;
+
+/** A place a button can be in: a key of {@link UIActionPlacements}. */
+export type UIActionPlacement = keyof UIActionPlacements;
+/**
+ * What the app does after the action succeeded:
+ * - `none`: nothing more (a success message shows anyway).
+ * - `reloadContent`: reloads the folder or search that is open. An open lightbox stays on the same media with its new data;
+ *   if the media is not there anymore, it shows the next one (the last one, if it was the last); if nothing is left, it closes.
+ * - `reloadSite`: reloads the whole page.
+ */
 export type UIActionAfter = 'none' | 'reloadContent' | 'reloadSite';
 
 /**
@@ -139,21 +183,53 @@ export interface UIActionBase {
   /** Icon of the button, e.g. from https://fontawesome.com */
   svgIcon: IClientSVGIconConfig;
   target: UIActionTarget;
-  /** Where the button appears; nothing appears where the action doesn't ask for it. */
-  placements: UIActionPlacement[];
+  /** Where the button appears, and how in each place; nothing appears where the action doesn't ask for it. */
+  placements: UIActionPlacements;
   when?: UIWhen;
-  /** Media tiles: always shown, not only on hover. */
-  alwaysVisible?: boolean;
+}
+
+/**
+ * What a click on an action does, as the browser gets it: the built-in form popup (or none), see {@link UIFormActionRunDTO},
+ * or the extension's element, see {@link UIElementActionRunDTO}. Never both.
+ */
+export type UIActionRunDTO = UIFormActionRunDTO | UIElementActionRunDTO;
+
+/**
+ * A click runs the handler after the form popup, or straight away without `form`.
+ */
+export interface UIFormActionRunDTO {
+  form?: UIFormDTO;
+  element?: never;
+  after?: UIActionAfter;
+}
+
+/**
+ * A click shows the extension's element as the popup; it submits the data of the handler.
+ */
+export interface UIElementActionRunDTO {
+  /** The path of the element's client module, as {@link UIClientModuleDTO.path}. */
+  element: string;
+  form?: never;
+  after?: UIActionAfter;
 }
 
 /**
  * An action as the browser gets it. Without `action`, it is only an indicator (not clickable).
  */
 export interface UIActionDTO extends UIActionBase {
-  action?: {
-    form?: UIFormDTO;
-    after?: UIActionAfter;
-  };
+  action?: UIActionRunDTO;
+}
+
+/**
+ * A client module or element of an extension, as the browser gets it.
+ */
+export interface UIClientModuleDTO {
+  /** A module ({@link ExtensionModule}) loads when the app starts; an element ({@link ExtensionElement}) the first time it is needed. */
+  kind: 'module' | 'element';
+  /** Relative to the extension folder, e.g. 'client/popup.mjs': how actions refer to an element. */
+  path: string;
+  /** Relative to the api path, with a version that changes with the file, e.g. '/extension/my-ext/ui/files/client/popup.js?v=1700000000000'. */
+  url: string;
 }
 
 /**
@@ -162,12 +238,178 @@ export interface UIActionDTO extends UIActionBase {
 export interface UIExtensionDTO {
   extensionId: string;
   actions: UIActionDTO[];
+  /** The client modules and elements the user may load. */
+  modules: UIClientModuleDTO[];
 }
 
 /**
- * The body of the route that runs an action: the media paths (relative to the media folder) and the form data.
+ * A text in several languages, by locale (e.g. `{en: 'Add a tag', de: 'Tag hinzufügen'}`), or one text for every language.
  */
-export interface UIActionRequestBody<D = UIFormData> {
+export type LocalizedText = string | Record<string, string>;
+
+/**
+ * What every client module and element of an extension gets as the first argument of its `onInit`: who uses the app, in which language,
+ * and helpers to reach the extension's own routes and the app. The same for modules and elements.
+ */
+export interface ExtensionClientContext {
+  /** The version of the context. It only grows when a member changes in a way that breaks existing elements. */
+  apiVersion: 1;
+  /** The id of your extension. */
+  extensionId: string;
+  /** Who uses the app right now (it changes with a login or logout); null if nobody is logged in. A sharing link is a `LimitedGuest`. */
+  user: { name: string, role: UserRoles } | null;
+  /** The language of the app, e.g. 'en' or 'de'. */
+  locale: string;
+  /**
+   * The text in the app's language: its locale (e.g. 'pt-BR'), then its language ('pt'), then 'en', then the first one.
+   */
+  t(text: LocalizedText): string;
+  /**
+   * Your extension's routes (see `extension.RESTApi`). Paths are relative to them: `api.getJson('/stats')` calls
+   * `<apiPath>/extension/<extensionId>/stats`. A convenience, not a sandbox: your module runs with the user's rights in the app.
+   */
+  api: {
+    /** The url of a route, e.g. for an `<img src>` or `fetch()`. */
+    url(path: string): string;
+    /**
+     * The path of one of your media routes (`mediaJsonResponse` or `mediaRawResponse`), for `getJson()` and `postJson()`.
+     * It is `path`, then the media's path, then the `segments`, each segment encoded.
+     * E.g. for the route `/info/:size/*mediaPath`: `getJson(api.mediaPath('/info/300', media))` calls `…/info/300/2024/trip/photo.jpg`.
+     * @param path the part of the route before `*mediaPath`, with its params filled in, e.g. `'/info/300'`
+     * @param media a media of the app (e.g. one of `items`) or its path relative to the media folder, e.g. `'2024/trip/photo.jpg'`
+     * @param segments the params of the route after `*mediaPath`, one string each, e.g. `'index.m3u8'` for `/hls/*mediaPath/:file`
+     * @returns the path, relative to your extension's routes
+     */
+    mediaPath(path: string, media: MediaDTO | string, ...segments: string[]): string;
+    /**
+     * The url of one of your media routes (`mediaJsonResponse` or `mediaRawResponse`), e.g. for an `<img src>` or `<video src>`.
+     * It is `path`, then the media's path, then the `segments`, each segment encoded.
+     * E.g. for the route `/hls/*mediaPath/:file`: `video.src = api.mediaUrl('/hls', media, 'index.m3u8')`.
+     * @param path the part of the route before `*mediaPath`, with its params filled in, e.g. `'/hls'`
+     * @param media a media of the app (e.g. one of `items`) or its path relative to the media folder, e.g. `'2024/trip/video.mp4'`
+     * @param segments the params of the route after `*mediaPath`, one string each, e.g. `'index.m3u8'` for `/hls/*mediaPath/:file`
+     * @returns the full url, with the app's base url
+     */
+    mediaUrl(path: string, media: MediaDTO | string, ...segments: string[]): string;
+    /** Resolves with the route's result; rejects with the server's error message. */
+    getJson<T = unknown>(path: string, query?: Record<string, unknown>): Promise<T>;
+    /** Posts `body` as JSON; resolves with the route's result, rejects with the server's error message. */
+    postJson<T = unknown>(path: string, body?: unknown): Promise<T>;
+  };
+  /**
+   * Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with '/',
+   * without the app's base url. Resolves with false if the navigation was cancelled; rejects for any other url.
+   */
+  navigate(url: string): Promise<boolean>;
+  /** Shows a message in the corner of the app, like the app's own ones. */
+  toast: {
+    success(text: string): void;
+    info(text: string): void;
+    warning(text: string): void;
+    error(text: string): void;
+  };
+}
+
+/**
+ * A client module of an extension (see `extension.ui.addClientModule()`), like an Angular service: code without its own UI
+ * that runs on every page. The default export of the file is a class that implements it. The app creates it once,
+ * when the app starts (after the login), and calls `onInit`, e.g.
+ * ```ts
+ * export default class Hello implements ExtensionModule {
+ *   onInit(context: ExtensionClientContext): void {
+ *     console.log(`Hello ${context.user?.name}`);
+ *   }
+ * }
+ * ```
+ * Code that shows something is an {@link ExtensionElement}.
+ */
+export interface ExtensionModule {
+  /**
+   * Called once with the context of the extension. If it throws (or rejects), the module counts as failed.
+   */
+  onInit?(context: ExtensionClientContext): void | Promise<void>;
+}
+
+/**
+ * What the app gives an element besides the shared context: where it is shown.
+ */
+export interface ExtensionElementEnvironment {
+  /** The element's Shadow DOM: `template` and `styles` are already in it. */
+  root: ShadowRoot;
+}
+
+/**
+ * A client element of an extension (see `extension.ui.addClientElement()`), like an Angular component: it shows something,
+ * e.g. the popup of an action (`action.element`). The default export of the file is a class that implements it.
+ * The app loads it the first time it is needed and creates a new instance for every use: it adds an element named `tag`
+ * to the page, puts `styles` and `template` into its Shadow DOM, then calls `onInit(context, environment)`,
+ * and `onDestroy()` when it removes it.
+ * For an action's popup that submits a note:
+ * ```ts
+ * export default class NotePopup implements ExtensionElement<UIActionElementEnvironment<{note: string}>> {
+ *   readonly tag = 'notes-note-popup';
+ *   readonly template = '<input><button>Save</button>';
+ *   readonly styles = new URL('./assets/note-popup.css', import.meta.url);
+ *   onInit(context: ExtensionClientContext, ui: UIActionElementEnvironment<{note: string}>): void {
+ *     ui.root.querySelector('button')!.onclick = () => ui.submit({note: ui.root.querySelector('input')!.value});
+ *   }
+ * }
+ * ```
+ * @typeParam E - what the place that shows the element gives: {@link UIActionElementEnvironment} in an action's popup
+ */
+export interface ExtensionElement<E extends ExtensionElementEnvironment = ExtensionElementEnvironment> {
+  /**
+   * The name of the element in the page, e.g. for themes: a valid custom element name (lowercase, with a '-'),
+   * unique across all extensions. Start it with your extension's name (not 'app-': the app's own elements use it).
+   * The app doesn't define it as a custom element, and neither should you.
+   */
+  readonly tag: string;
+  /**
+   * Static markup of the element. Put user data into it in `onInit` with `textContent`, not into the template.
+   */
+  readonly template: string;
+  /** CSS of the element: the CSS text, or the url of a file (declared with `addClientAssets`). It only applies inside the element. */
+  readonly styles?: string | URL;
+  /**
+   * Called once per use, after the element is in the page. If it throws (or rejects), the element counts as failed.
+   */
+  onInit?(context: ExtensionClientContext, environment: E): void | Promise<void>;
+  /** Called when the app removes the element, e.g. when the popup closes. */
+  onDestroy?(): void;
+}
+
+/**
+ * What the element of an action's popup gets besides the shared context. The popup closes when the app opens another page.
+ * @typeParam D - what the element submits; the handler gets it as `data`
+ */
+export interface UIActionElementEnvironment<D = unknown> extends ExtensionElementEnvironment {
+  /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel. */
+  items: MediaDTO[];
+  /**
+   * Runs the action's handler on the server with `data`, then the action's `after`, and closes the popup.
+   * On an error the popup stays open and shows it, and the promise rejects with the server's message.
+   */
+  submit(data: D): Promise<void>;
+  /** Closes the popup without running the action. */
+  close(): void;
+}
+
+/**
+ * The body of the route that runs an action: `POST <apiPath>/extension/<extensionId>/ui/action/<actionId>`.
+ * The app sends it after a click (and the popup); extensions don't call the route themselves.
+ */
+export interface UIActionRequestBody {
+  /**
+   * The paths of the media to run the action on, relative to the media folder (e.g. '2024/trip/lake.jpg').
+   * A list, so the same route serves every place a button can be: a media tile, the lightbox and the info panel send one item,
+   * a later placement for several selected photos sends all of them in one request.
+   * The server checks them as a whole (the request fails if the user may not see one of them),
+   * then calls the handler once per item.
+   */
   items: string[];
-  data: D;
+  /**
+   * What the popup sent, the same for every item: the form's {@link UIFormData}, what the element submitted,
+   * or `{}` without a popup. It comes from the browser: the handler must check it.
+   */
+  data: unknown;
 }

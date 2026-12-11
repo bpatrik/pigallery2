@@ -1,5 +1,12 @@
 import {defineConfig, devices} from '@playwright/test';
 import {ADMIN_SESSION} from './test/playwright/helpers';
+import {buildE2eExtensions} from './test/playwright/fixtures/extensions/build';
+
+// The e2e extension is TypeScript, like a real one: type-check and transpile it before the server loads it.
+// Only in the runner: the workers load this config too.
+if (!process.env.TEST_WORKER_INDEX) {
+  buildE2eExtensions();
+}
 
 // E2E_PORT: run several e2e servers side by side (e.g.: one per git worktree)
 const port = Number(process.env['E2E_PORT'] ?? 8080);

@@ -1,20 +1,24 @@
 <div class="input-group" style="border-radius: inherit">
+  <!-- the suggestions follow the word before the cursor: ngModelChange, as some keyboards (e.g. Samsung's) change the text without key events,
+       keyup and click, for a moved cursor and the text the right arrow takes from a suggestion -->
   <input type="text"
     class="form-control search-text"
     [attr.enterkeyhint]="enterKeyHint()"
     role="combobox" aria-autocomplete="list" [attr.aria-controls]="autoCompleteListId"
     [attr.aria-expanded]="autoCompleteRenders().length > 0"
     [placeholder]="placeholder()"
-    (keyup)="onSearchChange()"
+    (keyup)="onCursorMove()"
+    (click)="onCursorMove()"
     (blur)="onFocusLost()"
     (focus)="onFocus()"
     [(ngModel)]="rawSearchText"
     [ngModelOptions]="{standalone: true}"
-    (ngModelChange)="onChange()"
+    (ngModelChange)="onChange(); onCursorMove()"
     (keydown.enter)="OnEnter()"
+    (keydown.escape)="closeAutoComplete()"
     (keydown.arrowRight)="applyHint($event)"
-    (keydown.arrowUp)="selectAutocompleteUp()"
-    (keydown.arrowDown)="selectAutocompleteDown()"
+    (keydown.arrowUp)="selectAutocompleteUp($event)"
+    (keydown.arrowDown)="selectAutocompleteDown($event)"
     (scroll)="Scrolled()"
     (selectionchange)="Scrolled()"
     #name="ngModel"
@@ -24,6 +28,8 @@
     autocomplete="off">
     <input type="text"
       class="form-control search-hint"
+      tabindex="-1"
+      aria-hidden="true"
       [ngModel]="SearchHint()"
       [ngModelOptions]="{standalone: true}"
       name="srch-term-hint"
@@ -32,54 +38,14 @@
 
 
       @if (autoCompleteRenders().length > 0) {
-        <div class="autocomplete-list" role="listbox" [id]="autoCompleteListId"
-          (mouseenter)="setMouseOverAutoComplete(true)" (mouseleave)="setMouseOverAutoComplete(false)">
-          @for (item of autoCompleteRenders(); track item; let i = $index) {
-            <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard selects with the arrow keys and Enter in the input -->
-            <div class="autocomplete-item text-start" role="option"
-              [class.autocomplete-item-selected]="highlightedAutoCompleteItem() === i"
-              [attr.aria-selected]="highlightedAutoCompleteItem() === i"
-              (mouseenter)="setMouseOverAutoCompleteItem(i)"
-              (click)="searchAutoComplete(item)"
-              >
-              <div>
-                <span>
-                  @switch (item.type) {
-                    @case (SearchQueryTypes.caption) {
-                      <ng-icon name="ionTextOutline" />
-                    }
-                    @case (SearchQueryTypes.directory) {
-                      <ng-icon name="ionFolderOutline" />
-                    }
-                    @case (SearchQueryTypes.file_name) {
-                      <ng-icon name="ionImageOutline" />
-                    }
-                    @case (SearchQueryTypes.keyword) {
-                      <ng-icon name="ionPricetagOutline" />
-                    }
-                    @case (SearchQueryTypes.person) {
-                      <ng-icon name="ionPersonOutline" />
-                    }
-                    @case (SearchQueryTypes.position) {
-                      <ng-icon name="ionLocationOutline" />
-                    }
-                    @case (SearchQueryTypes.distance) {
-                      <ng-icon name="ionLocationOutline" />
-                    }
-                  }
-                </span>
-                {{item.preText}}<strong>{{item.highLightText}}</strong>{{item.postText}}
-                <ng-icon name="ionChevronForwardOutline"
-                  class="insert-button float-end"
-                  (click)="applyAutoComplete(item)"
-                  title="Insert"
-                i18n-title />
-              </div>
-            </div>
-          }
-        </div>
+        <app-gallery-search-autocomplete-list
+          [items]="autoCompleteRenders()"
+          [highlighted]="highlightedAutoCompleteItem()"
+          [listId]="autoCompleteListId"
+          (pick)="searchAutoComplete($event)"
+          (insert)="applyAutoComplete($event)"
+          (highlight)="setMouseOverAutoCompleteItem($event)"
+          (hoverChange)="setMouseOverAutoComplete($event)" />
       }
 
     </div>
-
-

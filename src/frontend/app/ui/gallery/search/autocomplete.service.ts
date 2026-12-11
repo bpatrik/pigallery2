@@ -128,6 +128,14 @@ export class AutoCompleteService {
     return this.typedAutoComplete(searchText, text.current, prefixType.type, items);
   }
 
+  /**
+   * The values of one type for a text row of the query builder, without the query keywords.
+   * @param type null: any type (any text)
+   */
+  public autoCompleteValues(text: string, type: SearchQueryTypes | null): AutoCompleteResult {
+    return this.typedAutoComplete(text, text, type, []);
+  }
+
   public getPrefixLessSearchText(text: string): string {
     const tokens = text.split(':');
     if (tokens.length !== 2) {

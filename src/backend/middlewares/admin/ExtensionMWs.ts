@@ -4,6 +4,17 @@ import {ObjectManagers} from '../../model/ObjectManagers';
 
 export class ExtensionMWs {
   /**
+   * Passes the request to the routes of the extension that the first segment of the url names (its folder name).
+   * While the app restarts its services, no extension is loaded, so the request falls through (404).
+   */
+  public static handleExtensionRequest(req: Request, res: Response, next: NextFunction): void {
+    if (!ObjectManagers.isReady()) {
+      return next();
+    }
+    ObjectManagers.getInstance().ExtensionManager.handleRequest(req, res, next);
+  }
+
+  /**
    * The UI contributions of the extensions that the user of the request may see (none without a session).
    */
   public static getUIConfig(
@@ -21,8 +32,7 @@ export class ExtensionMWs {
     next: NextFunction
   ): Promise<void> {
     try {
-      // Use the new wrapper function to get extensions with installed status
-      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.getExtensionListWithInstallStatus();
+      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.installer.getExtensionList();
       return next();
     } catch (err) {
       if (err instanceof Error) {

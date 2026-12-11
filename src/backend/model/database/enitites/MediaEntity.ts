@@ -30,13 +30,13 @@ export class CameraMetadataEntity implements CameraMetadata {
   }))
   make!: string;
 
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   fStop!: number;
 
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   exposure!: number;
 
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   focalLength!: number;
 
   @Column('text', {nullable: true})
@@ -44,9 +44,9 @@ export class CameraMetadataEntity implements CameraMetadata {
 }
 
 export class GPSMetadataEntity implements GPSMetadata {
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   latitude!: number;
-  @Column('float', {nullable: true})
+  @Column('double', {nullable: true})
   longitude!: number;
 }
 
@@ -73,6 +73,13 @@ export class PositionMetaDataEntity implements PositionMetaData {
   city!: string;
 }
 
+/**
+ * The metadata columns of both photos and videos.
+ * Photos and videos share one table (single-table inheritance of MediaEntity), and TypeORM only creates the columns of the
+ * embedded class the parent entity declares: a child entity that overrides `metadata` with a subclass
+ * (see PhotoMetadataEntity, VideoMetadataEntity) gets no extra columns. So every column, also the ones only one media type
+ * fills, is declared here, and stays empty for the other type.
+ */
 export class MediaMetadataEntity implements MediaMetadata {
   @Column('text')
   caption?: string;
@@ -99,8 +106,9 @@ export class MediaMetadataEntity implements MediaMetadata {
 
   @Column('smallint', {
     transformer: {
-      from: (v: number) => Utils.getOffsetString(v), //from database repr. as smallint (minutes) to string (+/-HH:MM)
-      to: (v: string | undefined) => Utils.getOffsetMinutes(v), //from entiry repr. as string (+/-HH:MM) to smallint (minutes)
+      from: (v: number | null) => v == null ? undefined : Utils.getOffsetString(v), //from database repr. as smallint (minutes) to string (+/-HH:MM); no offset stays undefined, not +00:00
+      // from entity repr. as string (+/-HH:MM) to smallint (minutes); null, not undefined, so reindexing clears a removed offset
+      to: (v: string | undefined | null) => Utils.getOffsetMinutes(v ?? undefined) ?? null,
     },
   })
   creationDateOffset?: string;
@@ -154,18 +162,27 @@ export class MediaMetadataEntity implements MediaMetadata {
   })
   personsLength!: number;
 
-
+  // video only columns, empty for photos (see the class comment)
   @Column('int', {unsigned: true})
   bitRate!: number | null;
 
   @Column('int', {unsigned: true})
   duration!: number;
 
+  @Column('int', {unsigned: true})
+  fps!: number | null;
+
+  /**
+   * Apple live photo id: both the photo and its video have it, so they can be paired.
+   */
   @Column({type: 'text', nullable: true})
   contentIdentifier!: string;
 }
 
-// TODO: fix inheritance once its working in typeorm
+/**
+ * Photos and videos in one table, told apart by the `type` column (PhotoEntity, VideoEntity).
+ * All metadata columns live in MediaMetadataEntity, see why there.
+ */
 @Entity()
 @Unique(['name', 'directory'])
 @TableInheritance({column: {type: 'varchar', name: 'type', length: 16}})

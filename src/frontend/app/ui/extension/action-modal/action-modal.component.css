@@ -1,4 +1,13 @@
-/* the form popup of the actions of extensions */
+/* the popup of the actions of extensions */
 .media-info {
   overflow-wrap: anywhere;
+}
+
+/* above the lightbox (1100) and its info panel: the popup also opens from there */
+.modal-backdrop {
+  z-index: 1110;
+}
+
+.modal {
+  z-index: 1120;
 }

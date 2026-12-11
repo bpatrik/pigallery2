@@ -9,7 +9,8 @@ import { RouterOutlet } from '@angular/router';
 import {ToastContainerComponent} from './ui/toast/toast-container.component';
 import {ReleaseNotesPopupComponent} from './ui/release-notes/release-notes-popup.component';
 import {ActionModalComponent} from './ui/extension/action-modal/action-modal.component';
-import {ExtensionActionService} from './model/extension-action.service';
+import {ExtensionActionService} from './ui/extension/extension-action.service';
+import {ExtensionModuleService} from './ui/extension/extension-module.service';
 
 @Component({
     selector: 'app-pi-gallery2',
@@ -36,8 +37,11 @@ export class AppComponent implements OnInit {
   private title = inject(Title);
   // ThemeService applies the theme when it is created
   private themeService = inject(ThemeService);
+  private extensionModuleService = inject(ExtensionModuleService);
 
   constructor() {
+    // the client modules of extensions: now and whenever the user gets new ones
+    this.extensionModuleService.start();
     // redirects between the login page and the gallery when the user logs in or out
     effect(() => {
       if (!this.shareService.ready()) {

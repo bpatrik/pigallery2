@@ -2,75 +2,50 @@ import {ProjectPath} from '../../ProjectPath';
 import {Config} from '../../../common/config/private/Config';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import {pipeline} from 'node:stream/promises';
-import {Readable} from 'node:stream';
-import type {ReadableStream as NodeReadableStream} from 'node:stream/web';
 import {IObjectManager} from '../database/IObjectManager';
 import {Logger} from '../../Logger';
-import {IExtensionEvents, IExtensionObject, IServerExtension} from './IExtension';
-import {Server} from '../../server';
-import {ExtensionEvent} from './ExtensionEvent';
+import {IServerExtension} from './IExtension';
 import * as express from 'express';
 import {SQLConnection} from '../database/SQLConnection';
-import {ExtensionObject} from './ExtensionObject';
-import {ExtensionDecoratorObject} from './ExtensionDecorator';
+import {ExtensionObject} from './object/ExtensionObject';
+import {extensionEvents} from './events/ExtensionEvents';
 import * as util from 'node:util';
-import AdmZip from 'adm-zip';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
-import {ExtensionRepository} from './ExtensionRepository';
-import {ExtensionListItem} from '../../../common/entities/extension/ExtensionListItem';
-import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
+import {ExtensionConfigTemplateLoader} from './config/ExtensionConfigTemplateLoader';
 import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
-import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
 import {SessionContext} from '../SessionContext';
-import {ExtensionAppVersion} from './ExtensionAppVersion';
+import {ExtensionAppVersion} from './install/ExtensionAppVersion';
 import {ExtensionInstallResultDTO} from '../../../common/entities/extension/ExtensionInstallResultDTO';
+import {ExtensionInstaller} from './install/ExtensionInstaller';
+
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
 
+/** A running extension: its object, and the module whose init made it (its cleanUp runs on unload). */
+interface LoadedExtension {
+  object: ExtensionObject<unknown>;
+  module: Partial<IServerExtension<unknown>>;
+}
+
+/**
+ * Loads and unloads the extensions. An extension's id is its folder name: also its config key
+ * (Config.Extensions.extensions) and the first segment of its urls (`<apiPath>/extension/<id>/`).
+ */
 export class ExtensionManager implements IObjectManager {
 
-  public static EXTENSION_API_PATH = Config.Server.apiPath + '/extension';
-  public repository: ExtensionRepository = new ExtensionRepository();
-
+  public readonly installer = new ExtensionInstaller();
+  /** The running extensions, by id. */
+  public readonly loaded = new Map<string, LoadedExtension>();
   /**
-   * The manager that serves the extension REST API.
-   * The app mounts the API only once (ObjectManagers creates a new manager on every reset), and this is where it goes.
+   * Picks the extension by the first segment of the url, so its id never goes through Express' path syntax,
+   * and passes the request to its UI routes, then its own routes (both registered without the id).
    */
-  private static active: ExtensionManager | null = null;
-  private static mountedApps = new WeakSet<express.Express>();
-
-  events!: IExtensionEvents; // set by initEvents(), which the constructor calls
-  extObjects: Record<string, ExtensionObject<unknown>> = {};
-  private serverModules = new WeakMap<IExtensionObject<unknown>, Partial<IServerExtension<unknown>>>();
-
-  constructor() {
-    this.initEvents();
-  }
-
-
-  public async init() {
-    this.extObjects = {};
-    this.initEvents();
-    if (!Config.Extensions.enabled) {
-      return;
+  private readonly dispatcher = express.Router().use('/:extensionId', (req, res, next) => {
+    const extension = this.loaded.get(req.params['extensionId']);
+    if (!extension) {
+      return next();
     }
-    ExtensionManager.active = this;
-    const app = Server.instance?.app;
-    if (app && !ExtensionManager.mountedApps.has(app)) {
-      ExtensionManager.mountedApps.add(app);
-      app.use(ExtensionManager.EXTENSION_API_PATH, (req, res, next) =>
-        ExtensionManager.active ? ExtensionManager.active.handleRequest(req, res, next) : next());
-    }
-    await this.initExtensions();
-  }
-
-  /**
-   * Passes the request through the routers of the current extension objects.
-   * Every extension has its own router, so the routes of a cleaned up extension are gone with its object.
-   */
-  public handleRequest(req: express.Request, res: express.Response, next: express.NextFunction): void {
-    const routers = Object.values(this.extObjects).flatMap(o => [o.uiRouter, o.router]);
+    const routers = [extension.object.uiRouter, extension.object.router];
     const step = (err?: unknown): void => {
       if (err && err !== 'router') {
         return next(err);
@@ -82,104 +57,51 @@ export class ExtensionManager implements IObjectManager {
       router(req, res, step);
     };
     step();
-  }
+  });
 
-  public async getExtensionListWithInstallStatus(): Promise<ExtensionListItem[]> {
-    const extensionList = await this.repository.getExtensionList();
-
-    // Add installed status to each extension
-    return extensionList.map(extension => {
-      // Check if the extension is installed by looking for its name in the installed extensions
-      const isInstalled = Array.from(Config.Extensions.extensions.keys()).some(
-        key => key.toLowerCase() === extension.id.toLowerCase()
-      );
-
-      return {
-        ...extension,
-        installed: isInstalled
-      };
-    });
-  }
-
-  public async cleanUp() {
+  public async init(): Promise<void> {
+    await this.unloadAll();
     if (!Config.Extensions.enabled) {
       return;
     }
-    this.initEvents(); // reset events
-    await this.cleanUpExtensions();
-    if (ExtensionManager.active === this) {
-      ExtensionManager.active = null;
-    }
-    this.extObjects = {};
+    await this.loadAll();
   }
 
   /**
-   * Install an extension from the repository
-   * @param extensionId - The repository extension ID (not to be confused with the unique internal extensionId used in extObjects)
+   * Passes the request (relative to EXTENSION_API_PATH, see ExtensionRouter) to the routes of the extension
+   * its first segment names. The routes of an unloaded extension are gone with its object.
+   */
+  public handleRequest(req: express.Request, res: express.Response, next: express.NextFunction): void {
+    this.dispatcher(req, res, next);
+  }
+
+  public async cleanUp(): Promise<void> {
+    // no check of Extensions.enabled: the extensions may have been switched off since they loaded
+    await this.unloadAll();
+  }
+
+  /**
+   * Installs an extension of the repository, also over an installed one (e.g. an update): the running one is
+   * unloaded before its files change.
+   * @param repositoryId - the id of the extension in the repository; it becomes the extension's id (its folder name)
    * @returns appVersionMismatch if the extension doesn't support the app version: it is installed, but not loaded
    */
-  public async installExtension(extensionId: string): Promise<ExtensionInstallResultDTO> {
+  public async installExtension(repositoryId: string): Promise<ExtensionInstallResultDTO> {
     if (!Config.Extensions.enabled) {
       throw new Error('Extensions are disabled');
     }
+    Logger.debug(LOG_TAG, `Installing extension with ID: ${repositoryId}`);
 
-    Logger.debug(LOG_TAG, `Installing extension with ID: ${extensionId}`);
-
-    // Get the extension list
-    const extensionList = await this.repository.getExtensionList();
-
-    // Find the extension with the given ID
-    const extension = extensionList.find(ext => ext.id.toLowerCase() === extensionId.toLowerCase());
-
-    if (!extension) {
-      throw new Error(`Extension with ID ${extensionId} not found`);
-    }
-
-    if (!extension.zipUrl) {
-      throw new Error(`Extension ${extensionId} does not have a zip URL`);
-    }
-
-    // the folder name comes from the repository's id, not from the request
-    const folder = extension.id;
-    if (!ExtensionManager.isFolderName(folder)) {
-      throw new Error(`Invalid extension id: ${folder}`);
-    }
-
-    // Download the zip file
-    const zipFilePath = path.join(ProjectPath.ExtensionFolder, `${folder}.zip`);
-    Logger.silly(LOG_TAG, `Downloading extension from ${extension.zipUrl} to ${zipFilePath}`);
-
-    await this.downloadFile(extension.zipUrl, zipFilePath);
-
-    // Create the extension directory
-    const extensionDir = path.join(ProjectPath.ExtensionFolder, folder);
-    if (!fs.existsSync(extensionDir)) {
-      await fs.promises.mkdir(extensionDir, {recursive: true});
-    }
-
-    // Unzip the file
-    Logger.silly(LOG_TAG, `Unzipping extension to ${extensionDir}`);
-    this.unzipFile(zipFilePath, extensionDir);
-
-    // Update the configuration
-    Logger.silly(LOG_TAG, `Updating configuration for extension ${folder}`);
-
-    ExtensionConfigTemplateLoader.Instance.loadSingleExtension(folder, Config);
-
-    // Initialize the extension
-    Logger.silly(LOG_TAG, `Initializing extension ${folder}`);
-    await this.initSingleExtension(folder);
-
-    // Clean up the temporary file
-    if (fs.existsSync(zipFilePath)) {
-      fs.unlinkSync(zipFilePath);
-    }
-
-    Logger.debug(LOG_TAG, `Extension ${extensionId} installed successfully`);
+    const {id, zipPath} = await this.installer.download(repositoryId);
+    await this.unload(id);
+    this.installer.unpack(zipPath, id);
+    ExtensionConfigTemplateLoader.Instance.loadSingleExtension(id, Config);
+    await this.load(id);
+    Logger.debug(LOG_TAG, `Extension ${id} installed successfully`);
 
     const result: ExtensionInstallResultDTO = {success: true};
-    const check = ExtensionAppVersion.check(extensionDir, Config.Environment.appVersion);
-    const extConf = Config.Extensions.extensions[folder] as ServerExtensionsEntryConfig | undefined;
+    const check = ExtensionAppVersion.check(path.join(ProjectPath.ExtensionFolder, id), Config.Environment.appVersion);
+    const extConf = Config.Extensions.extensions[id] as ServerExtensionsEntryConfig | undefined;
     if (!check.matches && !extConf?.ignoreAppVersion) {
       result.appVersionMismatch = {range: check.range ?? '', appVersion: Config.Environment.appVersion ?? ''};
     }
@@ -187,41 +109,23 @@ export class ExtensionManager implements IObjectManager {
   }
 
   /**
-   * Reload an extension by cleaning up and re-initializing it
-   * @param configKey - The key used in Config.Extensions.extensions map (typically the folder name)
+   * Unloads the extension and loads it again, with its current code and settings.
+   * @param id - the extension id (its folder name and config key)
    */
-  public async reloadExtension(configKey: string): Promise<void> {
+  public async reloadExtension(id: string): Promise<void> {
     if (!Config.Extensions.enabled) {
       throw new Error('Extensions are disabled');
     }
-
-    Logger.debug(LOG_TAG, `Reloading extension with config key: ${configKey}`);
-
-    // Find the unique extension ID by matching the folder name
-    let uniqueExtensionId: string | null = null;
-    for (const id of Object.keys(this.extObjects)) {
-      if (this.extObjects[id].folder === configKey) {
-        uniqueExtensionId = id;
-        break;
-      }
+    if (!Config.Extensions.extensions[id]) {
+      throw new Error(`Extension ${id} not found in the configuration`);
     }
-
-    if (!Array.from(Config.Extensions.extensions.keys()).includes(configKey)) {
-      throw new Error(`Extension with config key ${configKey} not found in configuration`);
-    }
-
-    // An extension without an object (no init function, or it was not loaded yet) has nothing to clean up
-    if (uniqueExtensionId) {
-      await this.cleanUpSingleExtension(uniqueExtensionId);
-    }
-
-    await this.initSingleExtension(configKey);
-
-    Logger.debug(LOG_TAG, `Extension ${configKey} reloaded successfully`);
+    Logger.debug(LOG_TAG, `Reloading extension ${id}`);
+    await this.load(id);
+    Logger.debug(LOG_TAG, `Extension ${id} reloaded successfully`);
   }
 
   /**
-   * The settings that decide whether an extension loads, per config key. See applyLoadSettings().
+   * The settings that decide whether an extension loads, per id. See applyLoadSettings().
    */
   public static getLoadSettings(): Record<string, string> {
     const ret: Record<string, string> = {};
@@ -255,55 +159,27 @@ export class ExtensionManager implements IObjectManager {
   }
 
   /**
-   * Delete an extension by cleaning up, removing its folder, and removing it from configuration
-   * @param configKey - The key used in Config.Extensions.extensions map (typically the folder name)
+   * Unloads the extension, removes its folder and its settings.
+   * @param id - the extension id (its folder name and config key), from the request
    */
-  public async deleteExtension(configKey: string): Promise<void> {
+  public async deleteExtension(id: string): Promise<void> {
     if (!Config.Extensions.enabled) {
       throw new Error('Extensions are disabled');
     }
+    Logger.debug(LOG_TAG, `Deleting extension ${id}`);
+    await this.unload(id);
+    await this.installer.remove(id);
+    Logger.debug(LOG_TAG, `Extension ${id} deleted successfully`);
+  }
 
-    if (!ExtensionManager.isFolderName(configKey)) {
-      throw new Error(`Invalid extension config key: ${configKey}`);
-    }
-
-    Logger.debug(LOG_TAG, `Deleting extension with config key: ${configKey}`);
-
-    // Find the unique extension ID by matching the folder name
-    let uniqueExtensionId: string | null = null;
-    for (const id of Object.keys(this.extObjects)) {
-      if (this.extObjects[id].folder === configKey) {
-        uniqueExtensionId = id;
-        break;
-      }
-    }
-
-    if (!uniqueExtensionId) {
-      // The extension does not have an extension object, probably it had no init function
-      Logger.silly(LOG_TAG, `Extension with config key ${configKey} not found in configuration`);
-    }else{
-      // Clean up the extension
-      await this.cleanUpSingleExtension(uniqueExtensionId);
-    }
-
-    // Remove the extension folder. Only a folder that is listed in the extension folder:
-    // configKey comes from the request, it never reaches the file path.
-    const folder = fs.existsSync(ProjectPath.ExtensionFolder)
-      ? fs.readdirSync(ProjectPath.ExtensionFolder).find(f => f === configKey)
-      : undefined;
-    if (folder) {
-      const extPath = path.join(ProjectPath.ExtensionFolder, folder);
-      Logger.silly(LOG_TAG, `Removing extension folder: ${extPath}`);
-      fs.rmSync(extPath, {recursive: true, force: true});
-    }
-
-    // Remove from configuration
-    const original = await ExtensionConfigWrapper.original();
-    original.Extensions.extensions.removeProperty(configKey);
-    await original.save();
-    Config.Extensions.extensions.removeProperty(configKey);
-
-    Logger.debug(LOG_TAG, `Extension ${configKey} deleted successfully`);
+  /**
+   * The UI contributions that the user of the session may see (nothing without a session, e.g. on the login page).
+   */
+  getUIExtensionConfigs(session: SessionContext | undefined): UIExtensionDTO[] {
+    const role = session?.user?.role;
+    return [...this.loaded.values()].map(({object}) => object)
+      .map(obj => ({extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role), modules: obj.ui.getModuleDTOs(role)}))
+      .filter(dto => dto.actions.length > 0 || dto.modules.length > 0);
   }
 
   /**
@@ -320,103 +196,49 @@ export class ExtensionManager implements IObjectManager {
   }
 
   /**
-   * An extension folder is a single, plain folder name inside the extension folder.
+   * The object of an extension, which it gets in its init. Kept until the extension is unloaded.
    */
-  private static isFolderName(name: string): boolean {
-    return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' &&
-      !/[/\\\0]/.test(name);
+  private createExtensionObject(id: string, name: string, module: Partial<IServerExtension<unknown>>): ExtensionObject<unknown> {
+    const object = new ExtensionObject<unknown>(id, name, extensionEvents);
+    this.loaded.set(id, {object, module});
+    return object;
   }
 
   /**
-   * The UI contributions that the user of the session may see (nothing without a session, e.g. on the login page).
+   * Loads the extension: unloads it first if it runs, then runs the init of its server.js if it should load
+   * (it is switched on and supports the app version).
+   * @param id - the extension id (its folder name and config key)
    */
-  getUIExtensionConfigs(session: SessionContext | undefined): UIExtensionDTO[] {
-    const role = session?.user?.role;
-    return Object.values(this.extObjects)
-      .map(obj => ({extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role)}))
-      .filter(dto => dto.actions.length > 0);
-  }
-
-  private initEvents() {
-    this.events = {
-      gallery: {
-        MetadataLoader: {
-          loadPhotoMetadata: new ExtensionEvent(),
-          loadVideoMetadata: new ExtensionEvent()
-        },
-        CoverManager: {
-          getCoverForDirectory: new ExtensionEvent(),
-          getCoverForAlbum: new ExtensionEvent(),
-        },
-        ProjectedCacheManager: {
-          invalidateDirectoryCache: new ExtensionEvent(),
-          getCacheForDirectory: new ExtensionEvent()
-        },
-        DiskManager: {
-          excludeDir: new ExtensionEvent(),
-          scanDirectory: new ExtensionEvent()
-        },
-        ImageRenderer: {
-          render: new ExtensionEvent()
-        },
-        VideoConverter: {
-          convert: new ExtensionEvent()
-        }
-      }
-    };
-    ExtensionDecoratorObject.init(this.events);
-  }
-
-  private createUniqueExtensionObject(extensionName: string, folderName: string): IExtensionObject<unknown> {
-    let uniqueExtensionId = extensionName;
-    if (this.extObjects[uniqueExtensionId]) {
-      let i = 2;
-      while (this.extObjects[`${extensionName}_${i}`]) {
-        i++;
-      }
-      uniqueExtensionId = `${extensionName}_${i}`;
-    }
-    if (!this.extObjects[uniqueExtensionId]) {
-      this.extObjects[uniqueExtensionId] = new ExtensionObject(uniqueExtensionId, extensionName, folderName, this.events);
-    }
-    return this.extObjects[uniqueExtensionId];
-  }
-
-  /**
-   * Initialize a single extension
-   * @param configKey The key used in Config.Extensions.extensions map (typically the folder name)
-   * @returns Promise that resolves when the extension is initialized
-   */
-  private async initSingleExtension(configKey: string): Promise<void> {
-    const extConf: ServerExtensionsEntryConfig = Config.Extensions.extensions[configKey] as ServerExtensionsEntryConfig;
+  private async load(id: string): Promise<void> {
+    await this.unload(id);
+    const extConf = Config.Extensions.extensions[id] as ServerExtensionsEntryConfig | undefined;
     if (!extConf) {
-      Logger.silly(LOG_TAG, `Skipping ${configKey} initiation. Extension config is missing.`);
+      Logger.silly(LOG_TAG, `Skipping ${id} initiation. Extension config is missing.`);
       return;
     }
-    const folderName = extConf.path;
-    let extName = folderName;
-
     if (extConf.enabled === false) {
-      Logger.silly(LOG_TAG, `Skipping ${folderName} initiation. Extension is disabled.`);
+      Logger.silly(LOG_TAG, `Skipping ${id} initiation. Extension is disabled.`);
       return;
     }
 
-    const extPath = path.join(ProjectPath.ExtensionFolder, folderName);
+    const extPath = path.join(ProjectPath.ExtensionFolder, id);
     const serverExtPath = path.join(extPath, 'server.js');
     const packageJsonPath = path.join(extPath, 'package.json');
 
     if (!fs.existsSync(serverExtPath)) {
-      Logger.silly(LOG_TAG, `Skipping ${folderName} server initiation. server.js does not exists`);
+      Logger.silly(LOG_TAG, `Skipping ${id} server initiation. server.js does not exists`);
       return;
     }
+    ExtensionInstaller.checkId(id);
 
-    if (!ExtensionManager.supportsAppVersion(folderName, extPath, extConf)) {
+    if (!ExtensionManager.supportsAppVersion(id, extPath, extConf)) {
       return;
     }
 
     // require() caches the modules, so a reload would run the old code
     ExtensionManager.clearRequireCache(extPath);
 
+    let name = id;
     if (fs.existsSync(packageJsonPath)) {
       if (fs.existsSync(path.join(extPath, 'node_modules'))) {
         Logger.debug(LOG_TAG, `node_modules folder exists. Skipping "npm install".`);
@@ -428,16 +250,21 @@ export class ExtensionManager implements IObjectManager {
       }
       const pkg = require(packageJsonPath) as { name?: string };
       if (pkg.name) {
-        extName = pkg.name;
+        name = pkg.name;
       }
     }
 
     const ext = require(serverExtPath) as Partial<IServerExtension<unknown>> | undefined;
     if (typeof ext?.init === 'function') {
-      Logger.debug(LOG_TAG, 'Running init on extension: ' + folderName);
-      const extObj = this.createUniqueExtensionObject(extName, folderName);
-      this.serverModules.set(extObj, ext);
-      await ext.init(extObj);
+      Logger.debug(LOG_TAG, 'Running init on extension: ' + id);
+      const extObj = this.createExtensionObject(id, name, ext);
+      try {
+        await ext.init(extObj);
+      } catch (err) {
+        // undo what it registered so far; its cleanUp may stop what it started itself
+        await this.unload(id);
+        throw new Error(`Extension "${id}" failed to start: ${String(err)}`, {cause: err});
+      }
     }
   }
 
@@ -445,11 +272,11 @@ export class ExtensionManager implements IObjectManager {
    * Whether the extension may load on this app version (logs why if it may not).
    * Checked on every load and never saved, so an update of the app or the extension checks it again.
    */
-  private static supportsAppVersion(folderName: string, extPath: string, extConf: ServerExtensionsEntryConfig): boolean {
+  private static supportsAppVersion(id: string, extPath: string, extConf: ServerExtensionsEntryConfig): boolean {
     const appVersion = Config.Environment.appVersion;
     const check = ExtensionAppVersion.check(extPath, appVersion);
     if (check.range === null) {
-      Logger.info(LOG_TAG, `Extension "${folderName}" doesn't declare the app versions it supports ` +
+      Logger.info(LOG_TAG, `Extension "${id}" doesn't declare the app versions it supports ` +
         '("engines": {"pigallery2": "<range>"} in its package.json). Loading it anyway.');
       return true;
     }
@@ -460,19 +287,21 @@ export class ExtensionManager implements IObjectManager {
       ? `it supports app versions "${check.range}", this is ${appVersion}`
       : `its app version range "${check.range}" is not a valid semver range`;
     if (extConf.ignoreAppVersion) {
-      Logger.warn(LOG_TAG, `Loading extension "${folderName}" although ${reason} ("ignoreAppVersion" is on).`);
+      Logger.warn(LOG_TAG, `Loading extension "${id}" although ${reason} ("ignoreAppVersion" is on).`);
       return true;
     }
-    Logger.warn(LOG_TAG, `Not loading extension "${folderName}": ${reason}. Turn on its "ignoreAppVersion" setting to load it anyway.`);
+    Logger.warn(LOG_TAG, `Not loading extension "${id}": ${reason}. Turn on its "ignoreAppVersion" setting to load it anyway.`);
     return false;
   }
 
-  /**
-   * Initialize all extensions
-   */
-  private async initExtensions() {
-    for (const prop of Config.Extensions.extensions.keys()) {
-      await this.initSingleExtension(prop);
+  private async loadAll(): Promise<void> {
+    for (const id of Config.Extensions.extensions.keys()) {
+      try {
+        await this.load(id);
+      } catch (err) {
+        // one broken extension must not stop the app or the other extensions
+        Logger.error(LOG_TAG, `Skipping extension "${id}":`, err);
+      }
     }
 
     if (Config.Extensions.cleanUpUnusedTables) {
@@ -481,94 +310,25 @@ export class ExtensionManager implements IObjectManager {
     }
   }
 
-  private async cleanUpSingleExtension(uniqueExtensionId: string): Promise<void> {
-    const extObj = this.extObjects[uniqueExtensionId];
-    if (!extObj) {
-      Logger.silly(LOG_TAG, `Extension ${uniqueExtensionId} not found in extObjects, skipping cleanup`);
+  /**
+   * Runs the extension's cleanUp, then undoes what it registered (its routes and UI go away with its object).
+   * Nothing to do if it doesn't run.
+   */
+  private async unload(id: string): Promise<void> {
+    const extension = this.loaded.get(id);
+    if (!extension) {
       return;
     }
-
-    // the module that ran init, even if server.js changed since
-    const ext = this.serverModules.get(extObj);
-    if (typeof ext?.cleanUp === 'function') {
-      Logger.debug(LOG_TAG, 'Running cleanUp on extension: ' + extObj.extensionName);
-      await ext.cleanUp(extObj);
-    }
-    extObj.messengers.cleanUp();
-    extObj.removeEventHandlers();
-
-    // Remove from extObjects
-    delete this.extObjects[uniqueExtensionId];
+    const {object, module} = extension;
+    Logger.debug(LOG_TAG, 'Cleaning up extension: ' + id);
+    // the module that ran init, even if server.js changed since; a failing cleanUp is logged, not thrown
+    await object.resources.cleanUp(typeof module.cleanUp === 'function' ? () => module.cleanUp!(object) : undefined);
+    this.loaded.delete(id);
   }
 
-  private async cleanUpExtensions() {
-    for (const uniqueExtensionId of Object.keys(this.extObjects)) {
-      await this.cleanUpSingleExtension(uniqueExtensionId);
-    }
-  }
-
-  private async downloadFile(url: string, outputPath: string): Promise<void> {
-    const response = await fetch(url);
-
-    if (!response.ok || !response.body) {
-      throw new Error(`Unexpected response ${response.statusText}`);
-    }
-
-    const nodeReadable = Readable.fromWeb(response.body as NodeReadableStream); // the DOM and the node:stream/web ReadableStream types differ
-
-    // Pipe the response body to a file
-    await pipeline(nodeReadable, fs.createWriteStream(outputPath));
-  }
-
-  private unzipFile(zipFilePath: string, outputPath: string): void {
-    try {
-      // Extract to temp first
-      const tempExtractPath = path.join(outputPath, '__temp_unzip');
-
-      const zip = new AdmZip(zipFilePath);
-      zip.extractAllTo(tempExtractPath, true);
-
-      // Flatten directory
-      // Check for single subdirectory
-      const entries = fs.readdirSync(tempExtractPath);
-      if (entries.length === 1) {
-        const singleDirPath = path.join(tempExtractPath, entries[0]);
-        const stat = fs.statSync(singleDirPath);
-
-        if (stat.isDirectory()) {
-          const innerFiles = fs.readdirSync(singleDirPath);
-
-          // Move contents of the inner folder to outputPath
-          innerFiles.forEach((file) => {
-            const src = path.join(singleDirPath, file);
-            const dest = path.join(outputPath, file);
-            fs.renameSync(src, dest);
-          });
-
-          // Remove the temp and wrapper folder
-          fs.rmSync(tempExtractPath, {recursive: true, force: true});
-
-          console.log('Flattened and extracted successfully.');
-        } else {
-          // It's not a folder, just move it directly
-          fs.renameSync(singleDirPath, path.join(outputPath, entries[0]));
-          fs.rmSync(tempExtractPath, {recursive: true, force: true});
-          console.log('Moved single file directly.');
-        }
-      } else {
-        // Multiple entries, just move all
-        entries.forEach((entry) => {
-          const src = path.join(tempExtractPath, entry);
-          const dest = path.join(outputPath, entry);
-          fs.renameSync(src, dest);
-        });
-
-        fs.rmSync(tempExtractPath, {recursive: true, force: true});
-        console.log('Extracted with multiple top-level items.');
-      }
-    } catch (error) {
-      Logger.error(LOG_TAG, `Error unzipping file: ${String(error)}`);
-      throw new Error(`Failed to unzip file: ${String(error)}`, {cause: error});
+  private async unloadAll(): Promise<void> {
+    for (const id of [...this.loaded.keys()]) {
+      await this.unload(id);
     }
   }
 }

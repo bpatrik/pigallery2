@@ -8,15 +8,15 @@ import {PageHelper} from '../../../../model/page.helper';
 import {PhotoDTO, PhotoMetadata,} from '../../../../../../common/entities/PhotoDTO';
 import {SearchQueryTypes} from '../../../../../../common/entities/SearchQueryDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {ExtensionService} from '../../../../model/extension.service';
-import {ExtensionActionService} from '../../../../model/extension-action.service';
+import {ExtensionService} from '../../../extension/extension.service';
+import {ExtensionActionService} from '../../../extension/extension-action.service';
 
 import {GalleryPhotoLoadingComponent} from './loading/loading.photo.grid.gallery.component';
 import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
-import {SafeHtmlPipe} from '../../../../pipes/SafeHTMLPipe';
-import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
-import type {ClientExtensionAction} from '../../../../model/extension.service';
+import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
+import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {QueryService} from '../../../../model/query.service';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
@@ -30,7 +30,7 @@ import {ScrollRestorationService} from '../../../../model/scroll-restoration.ser
     NgIconComponent,
     RouterLink,
     DurationPipe,
-    SafeHtmlPipe
+    ActionIconComponent
 ]
 })
 export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
@@ -130,17 +130,14 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
   readonly positionLink = computed((): string => SearchQueryUtils.urlifyExactMatch(SearchQueryTypes.position, this.positionText()));
 
   // the actions of extensions that match this media and the user, the always visible ones first
-  private readonly matchingExtensionActions = computed((): { action: ClientExtensionAction, viewBox: string, clickable: boolean }[] => {
-    const media = this.gridMedia().media;
-    const role = this.authService.user()?.role;
-    const actions = this.extensionService.mediaTileActions().filter(a => ExtensionActionUtils.matchesWhen(a.when, media, role));
-    return [...actions.filter(a => a.alwaysVisible), ...actions.filter(a => !a.alwaysVisible)]
-      .map(action => ({action, viewBox: action.svgIcon.viewBox || '0 0 512 512', clickable: !!action.action}));
+  private readonly matchingExtensionActions = computed((): ExtensionActionRow[] => {
+    const rows = ExtensionActionHelper.rows('mediaTile', this.extensionService.mediaTileActions(), this.gridMedia().media, this.authService.user()?.role);
+    return [...rows.filter(r => r.pinned), ...rows.filter(r => !r.pinned)];
   });
 
   // the hover-only buttons exist only while the tile is hovered (or focused)
   readonly extensionActions = computed(() =>
-    this.infoBarVisible() ? this.matchingExtensionActions() : this.matchingExtensionActions().filter(a => a.action.alwaysVisible));
+    this.infoBarVisible() ? this.matchingExtensionActions() : this.matchingExtensionActions().filter(r => r.pinned));
 
   constructor() {
     this.searchEnabled = this.authService.canSearch();

@@ -16,9 +16,10 @@ import {
 
 const isReleaseNotes = (url: string): boolean => new URL(url).pathname === '/pgapi/admin/release-notes';
 
-// like RELEASE_NOTES.md of a release in progress: the writers' comment and an empty section
+// like RELEASE_NOTES.md of a release in progress: the writers' comment, an empty section and an edge version tag
+// (of an old version: global-setup.ts confirmed a newer one, so it doesn't open the popup)
 const SAMPLE_NOTES = '<!-- for the writers -->\n\n## Breaking changes\n\n## Main new features\n' +
-  '* A new feature [#1](https://github.com/bpatrik/pigallery2/issues/1)\n\n## Bug fixes\n';
+  '* A new feature [#1](https://github.com/bpatrik/pigallery2/issues/1) [0.0.1-edge]\n\n## Bug fixes\n';
 
 /**
  * Opens the about page with the menu of the navbar, from the loaded gallery
@@ -65,6 +66,7 @@ test.describe('About', () => {
     const popup = page.locator('.modal-content');
     await expect(popup.locator('.modal-title')).toHaveText(/^PiGallery2 v\d/);
     await expect.soft(popup.locator('markdown li').first(), 'the notes').toBeVisible();
+    await expect.soft(popup.locator('markdown li').first(), 'no edge version tag').not.toContainText('edge');
     await expect.soft(popup.locator('markdown a').first(), 'links open in a new tab').toHaveAttribute('target', '_blank');
     // the empty sections of a release in progress are not shown
     await expect.soft(popup.locator('markdown h2 + h2, markdown h2:last-child'), 'no empty section').toHaveCount(0);
@@ -137,7 +139,13 @@ test.describe('About', () => {
     test('should see the What\'s new popup once', async ({page, playwright, baseURL}) => {
       const admin = await playwright.request.newContext({baseURL, storageState: ADMIN_SESSION});
       const version: string = (await (await admin.get('/pgapi/admin/release-notes')).json()).result.build.appVersion;
-      test.skip(version.includes('-edge'), 'edge never opens the popup by itself');
+      // notes of its own: RELEASE_NOTES.md is empty right after a release, and edge opens only for a line of its version
+      await page.route(url => isReleaseNotes(url.href), async route => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.result.notes = '## Bug fixes\n\n- A fix [' + version + ']\n';
+        await route.fulfill({response, json: body});
+      });
 
       const user = await createUserWithApi(admin, 'whats-new', 4);
       try {

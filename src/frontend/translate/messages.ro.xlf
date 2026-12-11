@@ -1058,7 +1058,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">81</context>
+          <context context-type="linenumber">101</context>
         </context-group>
         <target>FPS</target>
       </trans-unit>
@@ -1634,7 +1634,7 @@
         <source>Load on any app version</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">35</context>
         </context-group>
         <target>Load on any app version</target>
       </trans-unit>
@@ -1642,7 +1642,7 @@
         <source>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">39</context>
         </context-group>
         <target>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</target>
       </trans-unit>
@@ -1650,11 +1650,11 @@
         <source>Extension folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">58</context>
+          <context context-type="linenumber">60</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">91</context>
+          <context context-type="linenumber">93</context>
         </context-group>
         <target>Dosarul extensiei</target>
       </trans-unit>
@@ -1662,7 +1662,7 @@
         <source>Sub-folder of the given extension.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">61</context>
+          <context context-type="linenumber">63</context>
         </context-group>
         <target>Subdosarul extensiei respective.</target>
       </trans-unit>
@@ -1670,7 +1670,7 @@
         <source>Config</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">70</context>
         </context-group>
         <target>Configurare</target>
       </trans-unit>
@@ -1678,7 +1678,7 @@
         <source>Repository url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">81</context>
+          <context context-type="linenumber">83</context>
         </context-group>
         <target>URL-ul depozitului</target>
       </trans-unit>
@@ -1686,7 +1686,7 @@
         <source>Repository url that points to a list of extensions in .md format.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">84</context>
+          <context context-type="linenumber">86</context>
         </context-group>
         <target>URL-ul depozitului care indică o listă de extensii în format .md.</target>
       </trans-unit>
@@ -1694,7 +1694,7 @@
         <source>Folder where the app stores all extensions. Individual extensions live in their own sub-folders.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">96</context>
+          <context context-type="linenumber">98</context>
         </context-group>
         <target>Dosarul în care aplicația stochează toate extensiile. Fiecare extensie are propriul subdosar.</target>
       </trans-unit>
@@ -1702,7 +1702,7 @@
         <source>Installed extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">105</context>
         </context-group>
         <target>Extensii instalate</target>
       </trans-unit>
@@ -1710,7 +1710,7 @@
         <source>Clean up unused tables</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">114</context>
+          <context context-type="linenumber">116</context>
         </context-group>
         <target>Curăță tabelele nefolosite</target>
       </trans-unit>
@@ -1718,7 +1718,7 @@
         <source>Automatically removes all tables from the DB that are not used anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">117</context>
+          <context context-type="linenumber">119</context>
         </context-group>
         <target>Elimină automat din baza de date toate tabelele care nu mai sunt folosite.</target>
       </trans-unit>
@@ -2734,7 +2734,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">88,89</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
         <target>Afișează mereu descrierile</target>
       </trans-unit>
@@ -2754,7 +2754,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">103,104</context>
+          <context context-type="linenumber">144,145</context>
         </context-group>
         <target>Afișează mereu fețele</target>
       </trans-unit>
@@ -2790,7 +2790,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">159,160</context>
         </context-group>
         <target>Repetă prezentarea</target>
       </trans-unit>
@@ -3614,7 +3614,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search-field-base/search-field-base.gallery.component.ts</context>
-          <context context-type="linenumber">41</context>
+          <context context-type="linenumber">39</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
@@ -3650,7 +3650,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">94</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/faces/faces.component.ts</context>
@@ -4001,22 +4001,6 @@
           <context context-type="linenumber">113</context>
         </context-group>
         <target>Ia cele mai bune fotografii din interogările selectate și le trimite prin email. Pentru a trimite emailuri trebuie configurată conexiunea la serverul SMTP.</target>
-      </trans-unit>
-      <trans-unit id="5669499511212079684" datatype="html">
-        <source>Action failed: <x id="message" equiv-text="errorMessage(e)"/></source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/model/extension-action.service.ts</context>
-          <context context-type="linenumber">59</context>
-        </context-group>
-        <target>Action failed: <x id="message" equiv-text="errorMessage(e)"/></target>
-      </trans-unit>
-      <trans-unit id="2069125519776358850" datatype="html">
-        <source>Action completed successfully</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/model/extension-action.service.ts</context>
-          <context context-type="linenumber">106</context>
-        </context-group>
-        <target>Acțiune finalizată cu succes</target>
       </trans-unit>
       <trans-unit id="1699091659826934416" datatype="html">
         <source>Only admins can open the admin page.</source>
@@ -4397,7 +4381,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">75</context>
+          <context context-type="linenumber">95</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/gallery-statistic/gallery-statistic.component.html</context>
@@ -4417,7 +4401,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">71</context>
+          <context context-type="linenumber">91</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4433,7 +4417,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">70</context>
+          <context context-type="linenumber">90</context>
         </context-group>
         <target>Titlu</target>
       </trans-unit>
@@ -4445,7 +4429,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">82</context>
+          <context context-type="linenumber">102</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4505,7 +4489,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">109</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4537,7 +4521,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">113</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4878,11 +4862,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">37</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">316</context>
+          <context context-type="linenumber">309</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
@@ -4974,7 +4958,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">7</context>
+          <context context-type="linenumber">6</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">194</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/release-notes/release-notes-popup.component.html</context>
@@ -5022,7 +5010,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">113,114</context>
+          <context context-type="linenumber">130,131</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/button/job-button.settings.component.html</context>
@@ -5258,11 +5246,23 @@
         </context-group>
         <target>Dacă tot nu reușești, te rugăm să <x id="START_LINK" ctype="x-a" equiv-text="&lt;a href=&quot;https://github.com/bpatrik/pigallery2/issues/new?template=bug_report.md&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/> raportezi problema pe GitHub <x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. </target>
       </trans-unit>
+      <trans-unit id="475875075760522760" datatype="html">
+        <source>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">18,19</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
+          <context context-type="linenumber">125,126</context>
+        </context-group>
+        <target>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></target>
+      </trans-unit>
       <trans-unit id="2516783068638677548" datatype="html">
         <source>Media: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">10,11</context>
+          <context context-type="linenumber">27,28</context>
         </context-group>
         <target>Media: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
       </trans-unit>
@@ -5270,11 +5270,11 @@
         <source>Remove</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">48</context>
+          <context context-type="linenumber">65</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">48</context>
+          <context context-type="linenumber">65</context>
         </context-group>
         <target>Remove</target>
       </trans-unit>
@@ -5282,23 +5282,15 @@
         <source>+ Add keyword</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">53,54</context>
+          <context context-type="linenumber">70,71</context>
         </context-group>
         <target>+ Add keyword</target>
-      </trans-unit>
-      <trans-unit id="475875075760522760" datatype="html">
-        <source>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
-          <context context-type="linenumber">108,109</context>
-        </context-group>
-        <target>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></target>
       </trans-unit>
       <trans-unit id="8282018551586977212" datatype="html">
         <source>Camera Data</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">72</context>
+          <context context-type="linenumber">92</context>
         </context-group>
         <target>Date despre cameră</target>
       </trans-unit>
@@ -5306,7 +5298,7 @@
         <source>Position Data</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">73</context>
+          <context context-type="linenumber">93</context>
         </context-group>
         <target>Date despre poziție</target>
       </trans-unit>
@@ -5314,7 +5306,7 @@
         <source>Creation Date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">76</context>
+          <context context-type="linenumber">96</context>
         </context-group>
         <target>Data creării</target>
       </trans-unit>
@@ -5322,7 +5314,7 @@
         <source>Creation Date Offset</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">77</context>
+          <context context-type="linenumber">97</context>
         </context-group>
         <target>Decalajul datei creării</target>
       </trans-unit>
@@ -5330,7 +5322,7 @@
         <source>Bit Rate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">98</context>
         </context-group>
         <target>Rată de biți</target>
       </trans-unit>
@@ -5338,7 +5330,7 @@
         <source>Duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">79</context>
+          <context context-type="linenumber">99</context>
         </context-group>
         <target>Durată</target>
       </trans-unit>
@@ -5346,7 +5338,7 @@
         <source>File Size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">80</context>
+          <context context-type="linenumber">100</context>
         </context-group>
         <target>Dimensiunea fișierului</target>
       </trans-unit>
@@ -5354,7 +5346,7 @@
         <source>Make</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">87</context>
+          <context context-type="linenumber">107</context>
         </context-group>
         <target>Make</target>
       </trans-unit>
@@ -5362,7 +5354,7 @@
         <source>Model</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">108</context>
         </context-group>
         <target>Model</target>
       </trans-unit>
@@ -5370,7 +5362,7 @@
         <source>ISO</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">90</context>
+          <context context-type="linenumber">110</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -5382,7 +5374,7 @@
         <source>F-stop</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">91</context>
+          <context context-type="linenumber">111</context>
         </context-group>
         <target>F-stop</target>
       </trans-unit>
@@ -5390,7 +5382,7 @@
         <source>Exposure</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">92</context>
+          <context context-type="linenumber">112</context>
         </context-group>
         <target>Exposure</target>
       </trans-unit>
@@ -5398,7 +5390,7 @@
         <source>Country</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">96</context>
+          <context context-type="linenumber">116</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -5410,7 +5402,7 @@
         <source>State</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">97</context>
+          <context context-type="linenumber">117</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -5422,7 +5414,7 @@
         <source>City</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">98</context>
+          <context context-type="linenumber">118</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -5434,7 +5426,7 @@
         <source>Latitude</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">119</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.ts</context>
@@ -5446,7 +5438,7 @@
         <source>Longitude</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">100</context>
+          <context context-type="linenumber">120</context>
         </context-group>
         <target>Longitude</target>
       </trans-unit>
@@ -5454,7 +5446,7 @@
         <source>Width</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">123</context>
         </context-group>
         <target>Width</target>
       </trans-unit>
@@ -5462,7 +5454,7 @@
         <source>Height</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">104</context>
+          <context context-type="linenumber">124</context>
         </context-group>
         <target>Height</target>
       </trans-unit>
@@ -5470,9 +5462,41 @@
         <source>Execute</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
-          <context context-type="linenumber">117</context>
+          <context context-type="linenumber">137</context>
         </context-group>
         <target>Execute</target>
+      </trans-unit>
+      <trans-unit id="7457459059481434339" datatype="html">
+        <source>This part of the extension could not be loaded.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/element/element.component.html</context>
+          <context context-type="linenumber">2,4</context>
+        </context-group>
+        <target>This part of the extension could not be loaded.</target>
+      </trans-unit>
+      <trans-unit id="5669499511212079684" datatype="html">
+        <source>Action failed: <x id="message" equiv-text="errorMessage(e)"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/extension-action.service.ts</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+        <target>Action failed: <x id="message" equiv-text="errorMessage(e)"/></target>
+      </trans-unit>
+      <trans-unit id="2069125519776358850" datatype="html">
+        <source>Action completed successfully</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/extension-action.service.ts</context>
+          <context context-type="linenumber">113</context>
+        </context-group>
+        <target>Acțiune finalizată cu succes</target>
+      </trans-unit>
+      <trans-unit id="2916785781570614142" datatype="html">
+        <source>The browser code of the extension <x id="extensionId" equiv-text="extensionId"/> failed. The rest of the app works; the details are in the browser console.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/extension-module.service.ts</context>
+          <context context-type="linenumber">119</context>
+        </context-group>
+        <target>The browser code of the extension <x id="extensionId" equiv-text="extensionId"/> failed. The rest of the app works; the details are in the browser console.</target>
       </trans-unit>
       <trans-unit id="1262530507063329624" datatype="html">
         <source>No faces to show.</source>
@@ -5590,7 +5614,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">129</context>
         </context-group>
         <target>tastă: c</target>
       </trans-unit>
@@ -5786,7 +5810,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">276,277</context>
+          <context context-type="linenumber">271,272</context>
         </context-group>
         <target>zile</target>
       </trans-unit>
@@ -5854,19 +5878,31 @@
         <source>info key: i</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">20</context>
+          <context context-type="linenumber">42</context>
         </context-group>
         <target>informații, tasta: i</target>
+      </trans-unit>
+      <trans-unit id="314315645942131479" datatype="html">
+        <source>Info</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">3,4</context>
+        </context-group>
+        <target>Informații</target>
       </trans-unit>
       <trans-unit id="4199727168861044300" datatype="html">
         <source>toggle fullscreen, key: f</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">50</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">60</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.html</context>
@@ -5878,19 +5914,43 @@
         </context-group>
         <target>comutați pe ecranul complet, tasta: f</target>
       </trans-unit>
+      <trans-unit id="935797500101146847" datatype="html">
+        <source>Exit full screen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">50</context>
+        </context-group>
+        <target>Exit full screen</target>
+      </trans-unit>
+      <trans-unit id="4088802997354529592" datatype="html">
+        <source>Full screen</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+        <target>Full screen</target>
+      </trans-unit>
+      <trans-unit id="8110367050267853536" datatype="html">
+        <source>More options</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
+          <context context-type="linenumber">70</context>
+        </context-group>
+        <target>More options</target>
+      </trans-unit>
       <trans-unit id="3099741642167775297" datatype="html">
         <source>Download</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">103</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">63,64</context>
+          <context context-type="linenumber">104,105</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">73</context>
+          <context context-type="linenumber">114</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/navigator/navigator.gallery.component.html</context>
@@ -5902,7 +5962,7 @@
         <source>Slideshow playback speed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>Viteza de redare a prezentării</target>
       </trans-unit>
@@ -5910,7 +5970,7 @@
         <source>Slideshow speed:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">115,116</context>
         </context-group>
         <target>Viteza prezentării:</target>
       </trans-unit>
@@ -5918,7 +5978,7 @@
         <source>key: a</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">144</context>
         </context-group>
         <target>tastă: a</target>
       </trans-unit>
@@ -5926,11 +5986,11 @@
         <source>key: l</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">118</context>
+          <context context-type="linenumber">159</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">176</context>
         </context-group>
         <target>tastă: l</target>
       </trans-unit>
@@ -5938,7 +5998,7 @@
         <source>Loop videos</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">135,136</context>
+          <context context-type="linenumber">176,177</context>
         </context-group>
         <target>Repetă videoclipurile</target>
       </trans-unit>
@@ -5946,7 +6006,7 @@
         <source>close, key: Escape</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">153</context>
+          <context context-type="linenumber">194</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.html</context>
@@ -5958,7 +6018,7 @@
         <source>Zoom out, key: '-'</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">300,301</context>
         </context-group>
         <target>Micșorează, tasta: '-'</target>
       </trans-unit>
@@ -5966,7 +6026,7 @@
         <source>Zoom in, key: '+'</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">266,267</context>
+          <context context-type="linenumber">307,308</context>
         </context-group>
         <target>Mărește, tasta: '+'</target>
       </trans-unit>
@@ -5974,7 +6034,7 @@
         <source>Pause</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">279</context>
+          <context context-type="linenumber">320</context>
         </context-group>
         <target>Pauză</target>
       </trans-unit>
@@ -5982,7 +6042,7 @@
         <source>Auto play</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">285</context>
+          <context context-type="linenumber">326</context>
         </context-group>
         <target>Redare automată</target>
       </trans-unit>
@@ -5990,7 +6050,7 @@
         <source>Start over from the first photo (key: right arrow)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">72</context>
         </context-group>
         <target>Reia de la prima fotografie (tastă: săgeată dreapta)</target>
       </trans-unit>
@@ -5998,7 +6058,7 @@
         <source>key: right arrow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">63</context>
+          <context context-type="linenumber">73</context>
         </context-group>
         <target>tasta: săgeată dreapta</target>
       </trans-unit>
@@ -6006,7 +6066,7 @@
         <source>Jump to the last photo (key: left arrow)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">75</context>
         </context-group>
         <target>Jump to the last photo (key: left arrow)</target>
       </trans-unit>
@@ -6014,7 +6074,7 @@
         <source>key: left arrow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">76</context>
         </context-group>
         <target>tasta: săgeată stânga</target>
       </trans-unit>
@@ -6022,7 +6082,7 @@
         <source>This file is not available anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">353</context>
+          <context context-type="linenumber">376</context>
         </context-group>
         <target>Acest fișier nu mai este disponibil.</target>
       </trans-unit>
@@ -6030,11 +6090,11 @@
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">428</context>
+          <context context-type="linenumber">451</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">97</context>
+          <context context-type="linenumber">108</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/navigator/navigator.gallery.component.ts</context>
@@ -6046,19 +6106,11 @@
         </context-group>
         <target>Acasă</target>
       </trans-unit>
-      <trans-unit id="314315645942131479" datatype="html">
-        <source>Info</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">3,4</context>
-        </context-group>
-        <target>Informații</target>
-      </trans-unit>
       <trans-unit id="770516408014371538" datatype="html">
         <source>Title and description of the media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">9,10</context>
+          <context context-type="linenumber">30,31</context>
         </context-group>
         <target>Titlul și descrierea fișierului media</target>
       </trans-unit>
@@ -6066,7 +6118,7 @@
         <source>Title and caption</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">12</context>
+          <context context-type="linenumber">33</context>
         </context-group>
         <target>Titlu și descriere</target>
       </trans-unit>
@@ -6074,7 +6126,7 @@
         <source>File information and properties</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">65</context>
         </context-group>
         <target>Informații și proprietăți ale fișierului</target>
       </trans-unit>
@@ -6082,7 +6134,7 @@
         <source>File information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">67</context>
         </context-group>
         <target>Informații despre fișier</target>
       </trans-unit>
@@ -6090,7 +6142,7 @@
         <source>Filename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">49</context>
+          <context context-type="linenumber">70</context>
         </context-group>
         <target>Numele fișierului</target>
       </trans-unit>
@@ -6098,7 +6150,7 @@
         <source>Image dimensions in pixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">53</context>
+          <context context-type="linenumber">74</context>
         </context-group>
         <target>Dimensiunile imaginii în pixeli</target>
       </trans-unit>
@@ -6106,7 +6158,7 @@
         <source>Megapixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">57</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <target>Megapixeli</target>
       </trans-unit>
@@ -6114,7 +6166,7 @@
         <source>File size on disk</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">60,61</context>
+          <context context-type="linenumber">81,82</context>
         </context-group>
         <target>Dimensiunea fișierului pe disc</target>
       </trans-unit>
@@ -6122,7 +6174,7 @@
         <source>Companion video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="linenumber">90</context>
         </context-group>
         <target>Videoclip asociat</target>
       </trans-unit>
@@ -6130,7 +6182,7 @@
         <source>Live Photo video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">71</context>
+          <context context-type="linenumber">92</context>
         </context-group>
         <target>Videoclip Live Photo</target>
       </trans-unit>
@@ -6138,7 +6190,7 @@
         <source>Video filename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">95</context>
         </context-group>
         <target>Numele fișierului video</target>
       </trans-unit>
@@ -6146,7 +6198,7 @@
         <source>Video dimensions in pixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">100,101</context>
         </context-group>
         <target>Dimensiunile videoclipului în pixeli</target>
       </trans-unit>
@@ -6154,7 +6206,7 @@
         <source>Video file size on disk</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">84,85</context>
+          <context context-type="linenumber">105,106</context>
         </context-group>
         <target>Dimensiunea fișierului video pe disc</target>
       </trans-unit>
@@ -6162,7 +6214,7 @@
         <source>Video duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">89,90</context>
+          <context context-type="linenumber">110,111</context>
         </context-group>
         <target>Durata videoclipului</target>
       </trans-unit>
@@ -6170,7 +6222,7 @@
         <source>When this photo or video was taken</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">120</context>
         </context-group>
         <target>Când a fost făcută această fotografie sau acest videoclip</target>
       </trans-unit>
@@ -6178,7 +6230,7 @@
         <source>Creation date and time</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">101</context>
+          <context context-type="linenumber">122</context>
         </context-group>
         <target>Data și ora creării</target>
       </trans-unit>
@@ -6186,7 +6238,7 @@
         <source>Click to search for media from the same date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">104</context>
+          <context context-type="linenumber">125</context>
         </context-group>
         <target>Apasă pentru a căuta fișiere media din aceeași zi</target>
       </trans-unit>
@@ -6194,7 +6246,7 @@
         <source>Detailed time information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
         <target>Informații detaliate despre oră</target>
       </trans-unit>
@@ -6202,7 +6254,7 @@
         <source>Video technical information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">127,128</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
         <target>Informații tehnice despre videoclip</target>
       </trans-unit>
@@ -6210,7 +6262,7 @@
         <source>Video properties</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">151</context>
         </context-group>
         <target>Proprietățile videoclipului</target>
       </trans-unit>
@@ -6218,7 +6270,7 @@
         <source>How long the video is</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">138</context>
+          <context context-type="linenumber">159</context>
         </context-group>
         <target>Cât durează videoclipul</target>
       </trans-unit>
@@ -6226,7 +6278,7 @@
         <source>duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">139</context>
+          <context context-type="linenumber">160</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/progress/job-progress.settings.component.html</context>
@@ -6238,7 +6290,7 @@
         <source>Frames per second - video smoothness</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">144</context>
+          <context context-type="linenumber">165</context>
         </context-group>
         <target>Cadre pe secundă - fluiditatea videoclipului</target>
       </trans-unit>
@@ -6246,7 +6298,7 @@
         <source>Data rate - video quality indicator</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">149</context>
+          <context context-type="linenumber">170</context>
         </context-group>
         <target>Debit de date - indicator al calității videoclipului</target>
       </trans-unit>
@@ -6254,7 +6306,7 @@
         <source>bit rate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">171</context>
         </context-group>
         <target>rata de biți</target>
       </trans-unit>
@@ -6262,7 +6314,7 @@
         <source>Camera and lens information used to take this photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">182</context>
         </context-group>
         <target>Informații despre camera și obiectivul folosite pentru această fotografie</target>
       </trans-unit>
@@ -6270,7 +6322,7 @@
         <source>Camera information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">163</context>
+          <context context-type="linenumber">184</context>
         </context-group>
         <target>Informații despre cameră</target>
       </trans-unit>
@@ -6278,7 +6330,7 @@
         <source>ISO sensitivity - higher values for darker conditions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
         <target>Sensibilitate ISO - valori mai mari pentru condiții mai întunecate</target>
       </trans-unit>
@@ -6286,7 +6338,7 @@
         <source>Aperture - lower numbers mean more background blur</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">197,198</context>
         </context-group>
         <target>Diafragmă - numere mai mici înseamnă fundal mai estompat</target>
       </trans-unit>
@@ -6294,7 +6346,7 @@
         <source>Shutter speed - how long the sensor was exposed to light</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">202,203</context>
         </context-group>
         <target>Timp de expunere - cât timp a fost expus senzorul la lumină</target>
       </trans-unit>
@@ -6302,7 +6354,7 @@
         <source>Focal length - zoom level of the lens</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">187</context>
+          <context context-type="linenumber">208</context>
         </context-group>
         <target>Distanță focală - nivelul de zoom al obiectivului</target>
       </trans-unit>
@@ -6310,7 +6362,7 @@
         <source>Specific lens model used</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">192</context>
+          <context context-type="linenumber">213</context>
         </context-group>
         <target>Modelul obiectivului folosit</target>
       </trans-unit>
@@ -6318,7 +6370,7 @@
         <source>Keywords and people tags associated with this media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">220</context>
+          <context context-type="linenumber">241</context>
         </context-group>
         <target>Cuvinte cheie și etichete de persoane asociate acestui fișier media</target>
       </trans-unit>
@@ -6326,7 +6378,7 @@
         <source>Keywords and people</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">222</context>
+          <context context-type="linenumber">243</context>
         </context-group>
         <target>Cuvinte cheie și persoane</target>
       </trans-unit>
@@ -6334,7 +6386,7 @@
         <source>Location information where this media was captured</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">249,250</context>
+          <context context-type="linenumber">270,271</context>
         </context-group>
         <target>Informații despre locul în care a fost capturat acest fișier media</target>
       </trans-unit>
@@ -6342,7 +6394,7 @@
         <source>Location information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">252</context>
+          <context context-type="linenumber">273</context>
         </context-group>
         <target>Informații despre locație</target>
       </trans-unit>
@@ -6350,7 +6402,7 @@
         <source>Click location parts to search for media from the same area</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">276,277</context>
         </context-group>
         <target>Apasă pe părți ale locației pentru a căuta fișiere media din aceeași zonă</target>
       </trans-unit>
@@ -6358,7 +6410,7 @@
         <source>Click GPS coordinates to search for nearby media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">272</context>
+          <context context-type="linenumber">293</context>
         </context-group>
         <target>Apasă pe coordonatele GPS pentru a căuta fișiere media din apropiere</target>
       </trans-unit>
@@ -6382,7 +6434,7 @@
         <source>The photo is not available anymore. Showing the first one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">369</context>
+          <context context-type="linenumber">406</context>
         </context-group>
         <target>Fotografia nu mai este disponibilă. Se afișează prima.</target>
       </trans-unit>
@@ -6678,6 +6730,14 @@
         </context-group>
         <target>Creare link aleatoriu</target>
       </trans-unit>
+      <trans-unit id="3200342440195656274" datatype="html">
+        <source>Insert</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/autocomplete-list/autocomplete-list.search.gallery.component.html</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+        <target>Inserează</target>
+      </trans-unit>
       <trans-unit id="7855486785870381218" datatype="html">
         <source>Exact match (e.g.: bb matches for ' bb ')</source>
         <context-group purpose="location">
@@ -6738,11 +6798,11 @@
         <source>At least this many</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">19</context>
+          <context context-type="linenumber">18,19</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">25,26</context>
+          <context context-type="linenumber">23,24</context>
         </context-group>
         <target>Cel puțin atâtea</target>
       </trans-unit>
@@ -6750,11 +6810,11 @@
         <source>Add</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="linenumber">46</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">55,56</context>
+          <context context-type="linenumber">47,48</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
@@ -6790,7 +6850,7 @@
         <source>Matching type</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">77,78</context>
+          <context context-type="linenumber">68,69</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/directory-search-list/directory-search-list.settings.component.html</context>
@@ -6802,7 +6862,7 @@
         <source>Search text</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">93,94</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
         <target>Text de căutat</target>
       </trans-unit>
@@ -6810,7 +6870,7 @@
         <source>From</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">121,122</context>
+          <context context-type="linenumber">123,124</context>
         </context-group>
         <target>De la</target>
       </trans-unit>
@@ -6818,7 +6878,7 @@
         <source>Location or coordinates (lat, lng)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">124,125</context>
+          <context context-type="linenumber">126,127</context>
         </context-group>
         <target>Locație sau coordonate (lat, lng)</target>
       </trans-unit>
@@ -6826,7 +6886,7 @@
         <source>start date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">141,142</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
         <target>data de început</target>
       </trans-unit>
@@ -6834,7 +6894,7 @@
         <source>end date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">152,153</context>
+          <context context-type="linenumber">150,151</context>
         </context-group>
         <target>data de sfârșit</target>
       </trans-unit>
@@ -6842,7 +6902,7 @@
         <source>Minimum Rating</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">167,168</context>
+          <context context-type="linenumber">165,166</context>
         </context-group>
         <target>Nota minimă</target>
       </trans-unit>
@@ -6850,7 +6910,7 @@
         <source>Maximum Rating</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
         <target>Nota maximă</target>
       </trans-unit>
@@ -6858,7 +6918,7 @@
         <source>Minimum Person count</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">193,194</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
         <target>Număr minim de persoane</target>
       </trans-unit>
@@ -6882,7 +6942,7 @@
         <source>Maximum Resolution</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">234,235</context>
         </context-group>
         <target>Rezoluție maximă</target>
       </trans-unit>
@@ -6890,7 +6950,7 @@
         <source>Landscape</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">254,255</context>
         </context-group>
         <target>Peisaj</target>
       </trans-unit>
@@ -6898,7 +6958,7 @@
         <source>Portrait</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">256,257</context>
+          <context context-type="linenumber">255,256</context>
         </context-group>
         <target>Portret</target>
       </trans-unit>
@@ -6906,7 +6966,7 @@
         <source>Last</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">265,266</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
         <target>Ultimele</target>
       </trans-unit>
@@ -6914,7 +6974,7 @@
         <source>Last N Days</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">268,269</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
         <target>Ultimele N zile</target>
       </trans-unit>
@@ -6922,7 +6982,7 @@
         <source>Ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">284</context>
+          <context context-type="linenumber">279</context>
         </context-group>
         <target>În urmă</target>
       </trans-unit>
@@ -6930,7 +6990,7 @@
         <source>Day(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">299,300</context>
+          <context context-type="linenumber">294,295</context>
         </context-group>
         <target>Zile în urmă</target>
       </trans-unit>
@@ -6938,7 +6998,7 @@
         <source>Week(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">300,301</context>
+          <context context-type="linenumber">295,296</context>
         </context-group>
         <target>Săptămâni în urmă</target>
       </trans-unit>
@@ -6946,7 +7006,7 @@
         <source>Month(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">301,302</context>
+          <context context-type="linenumber">296,297</context>
         </context-group>
         <target>Luni în urmă</target>
       </trans-unit>
@@ -6954,7 +7014,7 @@
         <source>Year(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">302,303</context>
+          <context context-type="linenumber">297,298</context>
         </context-group>
         <target>Ani în urmă</target>
       </trans-unit>
@@ -6962,7 +7022,7 @@
         <source>Every week</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">303,304</context>
+          <context context-type="linenumber">298,299</context>
         </context-group>
         <target>În fiecare săptămână</target>
       </trans-unit>
@@ -6970,7 +7030,7 @@
         <source>Every Month</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">304,305</context>
+          <context context-type="linenumber">299,300</context>
         </context-group>
         <target>În fiecare lună</target>
       </trans-unit>
@@ -6978,17 +7038,9 @@
         <source>Every year</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">305,306</context>
+          <context context-type="linenumber">300,301</context>
         </context-group>
         <target>În fiecare an</target>
-      </trans-unit>
-      <trans-unit id="3200342440195656274" datatype="html">
-        <source>Insert</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search-field-base/search-field-base.gallery.component.html</context>
-          <context context-type="linenumber">76</context>
-        </context-group>
-        <target>Inserează</target>
       </trans-unit>
       <trans-unit id="5466947574428856253" datatype="html">
         <source>Save search to album</source>
@@ -7927,7 +7979,7 @@
         <source>readonly</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">353</context>
+          <context context-type="linenumber">358</context>
         </context-group>
         <target>doar citire</target>
       </trans-unit>
@@ -7935,7 +7987,7 @@
         <source>default value</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">355</context>
+          <context context-type="linenumber">360</context>
         </context-group>
         <target>valoare implicită</target>
       </trans-unit>
@@ -7943,7 +7995,7 @@
         <source>The value must be between <x id="MIN" equiv-text="min"/> and <x id="MAX" equiv-text="max"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">402</context>
+          <context context-type="linenumber">407</context>
         </context-group>
         <target>Valoarea trebuie să fie între <x id="MIN" equiv-text="min"/> și <x id="MAX" equiv-text="max"/>.</target>
       </trans-unit>
@@ -7951,7 +8003,7 @@
         <source>The value must be at least <x id="MIN" equiv-text="min"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">404</context>
+          <context context-type="linenumber">409</context>
         </context-group>
         <target>Valoarea trebuie să fie cel puțin <x id="MIN" equiv-text="min"/>.</target>
       </trans-unit>
@@ -7959,7 +8011,7 @@
         <source>The value must be at most <x id="MAX" equiv-text="max"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">406</context>
+          <context context-type="linenumber">411</context>
         </context-group>
         <target>Valoarea trebuie să fie cel mult <x id="MAX" equiv-text="max"/>.</target>
       </trans-unit>
@@ -7995,11 +8047,19 @@
         </context-group>
         <target>Repornește</target>
       </trans-unit>
+      <trans-unit id="7057296628438451302" datatype="html">
+        <source>The urls of this extension start with <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code class=&quot;user-select-all&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ extensionUrl }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+        <target>The urls of this extension start with <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code class=&quot;user-select-all&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ extensionUrl }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
+      </trans-unit>
       <trans-unit id="1167814139360386006" datatype="html">
         <source>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
-          <context context-type="linenumber">159,160</context>
+          <context context-type="linenumber">162,163</context>
         </context-group>
         <target>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</target>
       </trans-unit>
@@ -8007,7 +8067,7 @@
         <source>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">164,165</context>
         </context-group>
         <target>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</target>
       </trans-unit>
@@ -8015,7 +8075,7 @@
         <source>Can't save: invalid form.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">166</context>
+          <context context-type="linenumber">169</context>
         </context-group>
         <target>Nu se poate salva: formular nevalid.</target>
       </trans-unit>
@@ -8023,7 +8083,7 @@
         <source>Can't save: not changed.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">169</context>
+          <context context-type="linenumber">172</context>
         </context-group>
         <target>Nu se poate salva: nimic modificat.</target>
       </trans-unit>
@@ -8031,7 +8091,7 @@
         <source>Can't save: saving in progress.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">172</context>
+          <context context-type="linenumber">175</context>
         </context-group>
         <target>Nu se poate salva: salvare în curs.</target>
       </trans-unit>
@@ -8039,7 +8099,7 @@
         <source>Click to save.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">174</context>
+          <context context-type="linenumber">177</context>
         </context-group>
         <target>Apasă pentru a salva.</target>
       </trans-unit>
@@ -8047,7 +8107,7 @@
         <source>settings saved</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">329</context>
+          <context context-type="linenumber">342</context>
         </context-group>
         <target>setări salvate</target>
       </trans-unit>
@@ -8055,15 +8115,15 @@
         <source>Success</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">330</context>
+          <context context-type="linenumber">343</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">398</context>
+          <context context-type="linenumber">419</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">417</context>
+          <context context-type="linenumber">438</context>
         </context-group>
         <target>Succes</target>
       </trans-unit>
@@ -8071,7 +8131,7 @@
         <source>Extension deleted successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">397</context>
+          <context context-type="linenumber">418</context>
         </context-group>
         <target>Extensia a fost ștearsă</target>
       </trans-unit>
@@ -8079,7 +8139,7 @@
         <source>Failed to delete extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">402</context>
+          <context context-type="linenumber">423</context>
         </context-group>
         <target>Extensia nu a putut fi ștearsă</target>
       </trans-unit>
@@ -8087,7 +8147,7 @@
         <source>Extension reloaded successfully</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">416</context>
+          <context context-type="linenumber">437</context>
         </context-group>
         <target>Extensia a fost reîncărcată</target>
       </trans-unit>
@@ -8095,7 +8155,7 @@
         <source>Failed to reload extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.ts</context>
-          <context context-type="linenumber">421</context>
+          <context context-type="linenumber">442</context>
         </context-group>
         <target>Extensia nu a putut fi reîncărcată</target>
       </trans-unit>

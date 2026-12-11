@@ -342,6 +342,8 @@ input[type="range"].zoom-progress::-moz-range-track {
 
 .dropdown-menu {
   min-width: auto;
+  /* long labels (e.g. of extension actions in other languages) wrap instead of making the menu wider than the screen */
+  max-width: calc(100vw - 1rem);
 }
 
 canvas {
@@ -349,4 +351,32 @@ canvas {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+}
+
+/* the actions of extensions */
+/* the buttons of the top bar look like the icons they were: no button border or background */
+button.top-button {
+  border: 0;
+  line-height: inherit;
+}
+
+.controls .control-button:focus-visible {
+  opacity: 1;
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+
+.extension-action app-extension-action-icon {
+  font-size: 0.85em;
+}
+
+.no-click {
+  cursor: auto;
+}
+
+.extension-action-item {
+  display: flex;
+  align-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

@@ -1,0 +1,48 @@
+<div class="autocomplete-list" role="listbox" [id]="listId()"
+  (mouseenter)="hoverChange.emit(true)" (mouseleave)="hoverChange.emit(false)">
+  @for (item of items(); track item; let i = $index) {
+    <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -- the keyboard picks with the arrow keys and Enter in the field -->
+    <div class="autocomplete-item text-start" role="option"
+      [class.autocomplete-item-selected]="highlighted() === i"
+      [attr.aria-selected]="highlighted() === i"
+      (mouseenter)="highlight.emit(i)"
+      (click)="pick.emit(item)"
+      >
+      <div>
+        <span>
+          @switch (item.type) {
+            @case (SearchQueryTypes.caption) {
+              <ng-icon name="ionTextOutline" />
+            }
+            @case (SearchQueryTypes.directory) {
+              <ng-icon name="ionFolderOutline" />
+            }
+            @case (SearchQueryTypes.file_name) {
+              <ng-icon name="ionImageOutline" />
+            }
+            @case (SearchQueryTypes.keyword) {
+              <ng-icon name="ionPricetagOutline" />
+            }
+            @case (SearchQueryTypes.person) {
+              <ng-icon name="ionPersonOutline" />
+            }
+            @case (SearchQueryTypes.position) {
+              <ng-icon name="ionLocationOutline" />
+            }
+            @case (SearchQueryTypes.distance) {
+              <ng-icon name="ionLocationOutline" />
+            }
+          }
+        </span>
+        {{item.preText}}<strong>{{item.highLightText}}</strong>{{item.postText}}
+        @if (showInsert()) {
+          <ng-icon name="ionChevronForwardOutline"
+            class="insert-button float-end"
+            (click)="onInsert(item, $event)"
+            title="Insert"
+            i18n-title />
+        }
+      </div>
+    </div>
+  }
+</div>

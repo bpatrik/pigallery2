@@ -25,26 +25,49 @@ import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
 
 
+/**
+ * Runs before the app's step. Gets its arguments as a list (changed by the earlier `before` handlers) and returns them, changed or not.
+ * To skip the app's step: set `event.stopPropagation = true` and return its output instead.
+ * Then the app's step, the later `before` handlers and every `after` handler are skipped.
+ */
 export type IExtensionBeforeEventHandler<I extends unknown[], O> = (input: I, event: { stopPropagation: boolean }) => Promise<I | O>;
 /**
- * input: is the original input: this is output of all before handler. This value was also piped to app's function
- * output: is the output of the app's function or the previous after handler
+ * Runs after the app's step and returns its output, changed or not.
+ * `input`: the arguments the app's step got, after every `before` handler.
+ * `output`: what the app's step (or the previous `after` handler) returned.
  */
 export type IExtensionAfterEventHandler<I extends unknown[], O> = (data: { input: I, output: O }) => Promise<O>;
 
 
+/**
+ * One step of the app that extensions can hook into. `I` is the list of its arguments, `O` what it returns.
+ * Handlers of all extensions run in the order they were added.
+ */
 export interface IExtensionEvent<I extends unknown[], O> {
+  /** Adds a handler that runs before the app's step, see {@link IExtensionBeforeEventHandler}. */
   before: (handler: IExtensionBeforeEventHandler<I, O>) => void;
+  /** Adds a handler that runs after the app's step, see {@link IExtensionAfterEventHandler}. */
   after: (handler: IExtensionAfterEventHandler<I, O>) => void;
 }
 
 /**
- * All main event callbacks in the app
+ * The steps of the app that extensions can hook into, see {@link IExtensionEvent}.
+ * Indexing events (`DiskManager`, `MetadataLoader`) only run while a folder is indexed: reindex to see their effect.
  */
 export interface IExtensionEvents {
   gallery: {
     /**
-     * Events for Directory and Album covers
+     * Events of albums
+     */
+    AlbumManager: {
+      /**
+       * An admin (or the album write role) deletes an album, e.g. on the Albums page. Input: the id of the album.
+       * `before` still finds the album in the DB; `after` only runs if it was deleted.
+       */
+      deleteAlbum: IExtensionEvent<[id: number], void>;
+    },
+    /**
+     * Picking the cover photo of a folder or an album, for the user of the session. Return `null` for no cover.
      */
     CoverManager: {
       getCoverForAlbum: IExtensionEvent<[session: SessionContext, {
@@ -57,14 +80,17 @@ export interface IExtensionEvents {
           path: string;
         }], CoverPhotoDTOWithID | null>
     },
+    /**
+     * The per-user cache of a folder: its media counts, dates and cover, by what the user may see.
+     */
     ProjectedCacheManager: {
       /**
-       * Invalidates directory covers and caches for a given directory and every parent
+       * Clears the caches (counts, covers) of a folder and every parent, e.g. after the folder was indexed.
        */
       invalidateDirectoryCache: IExtensionEvent<[DirectoryPathDTO], void>;
       /**
-       * Returns the projected directory cache for a given directory
-       * ProjectedDirectoryCacheEntity contains information, like the number of photos, videos, etc..
+       * Computes the cache of a folder for the user of the session, when it isn't cached yet:
+       * the number of photos and videos, their dates and the cover.
        */
       getCacheForDirectory: IExtensionEvent<[connection: DataSource, session: SessionContext, dir: {
         id: number,
@@ -74,37 +100,36 @@ export interface IExtensionEvents {
     },
     VideoConverter: {
       /**
-       * Converts videos with ffmpeg
+       * Converts a video with ffmpeg (transcoding to the configured format and size).
        */
       convert: IExtensionEvent<[VideoConverterInput], void>
     },
     ImageRenderer: {
       /**
-       * Renders a thumbnail or photo
+       * Renders a thumbnail or a resized photo with sharp, from a media file or an SVG.
        */
       render: IExtensionEvent<[MediaRendererInput | SvgRendererInput], void>
     },
     /**
-     * Reads exif, iptc, etc.. metadata for photos/videos
+     * Reads the metadata (EXIF, IPTC, XMP, ...) of a photo or video while indexing. Input: the absolute path of the file.
      */
     MetadataLoader: {
-      // input: file path
-      loadVideoMetadata: IExtensionEvent<[string], VideoMetadata>,
-      // input: file path
-      loadPhotoMetadata: IExtensionEvent<[string], PhotoMetadata>
+      loadVideoMetadata: IExtensionEvent<[fullPath: string], VideoMetadata>,
+      loadPhotoMetadata: IExtensionEvent<[fullPath: string], PhotoMetadata>
     },
     /**
-     * Scans the storage for a given directory and returns the list of child directories,
-     * photos, videos and metafiles
+     * Reads a folder from the disk while indexing.
      */
     DiskManager: {
+      /** Decides whether a sub-folder is skipped (`true`) while scanning its parent. */
       excludeDir: IExtensionEvent<[{
         name: string,
         parentDirRelativeName: string,
         parentDirAbsoluteName: string
       }], boolean>,
+      /** Lists a folder (relative to the media folder): its sub-folders, photos, videos and meta files, with their metadata. */
       scanDirectory: IExtensionEvent<[
-        string,
+        relativeDirectoryName: string,
         DirectoryScanSettings], ParentDirectoryDTO>
     }
   };
@@ -115,14 +140,12 @@ export interface IExtensionEvents {
  * The managers return everything, also what the user of a request may not see. Prefer the other APIs of {@link IExtensionObject}.
  */
 export interface IExtensionApp {
+  /** The app's Express app. Routes you add here have no role or access checks; remove them in `cleanUp`. */
   expressApp: express.Express;
+  /** The app's managers (gallery, search, indexing, ...). They change between versions without notice. */
   objectManagers: ObjectManagers;
+  /** The app's whole config, also the private values (e.g. secrets). Never send it to the browser. */
   config: PrivateConfigClass;
-}
-
-export interface IMediaRequestBody {
-  data: UIFormData;
-  media: string;
 }
 
 /**
@@ -155,7 +178,9 @@ export interface ExtensionRequest<B = unknown> {
   query: Request['query'];
   /** The JSON body, `{}` if the request has none. */
   body: B;
+  /** The logged-in user (a sharing link is a `LimitedGuest`). */
   user: UserDTO;
+  /** Pass it to `extension.gallery`: it only returns what this user may see. */
   session: ExtensionSession;
 }
 
@@ -168,12 +193,36 @@ export type ExtensionPublicRequest<B = unknown> = Omit<ExtensionRequest<B>, 'use
 };
 
 /**
- * What a media route callback gets: the media of `body.media`, already checked against what the user may see (projection: allow and block lists, sharing).
+ * What a media route callback gets: the media of the `*mediaPath` of the url, already checked against what the user may see
+ * (projection: allow and block lists, sharing).
  */
-export interface ExtensionMediaRequest extends ExtensionRequest<IMediaRequestBody> {
+export interface ExtensionMediaRequest extends ExtensionRequest {
+  /**
+   * The other params of the path, e.g. `file` of `/hls/*mediaPath/:file`: always one string each (a single path segment),
+   * as a media route has no other wildcard. An optional param that is not in the url is missing.
+   */
+  params: Record<string, string>;
   media: MediaEntity;
   /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
   repository: IExtensionMediaRepository;
+}
+
+/**
+ * What a raw media route callback gets (see {@link IExtensionRESTRoute.mediaRawResponse}): the checked media, its file and the
+ * Express `req` and `res` to answer with.
+ */
+export interface ExtensionMediaRawRequest extends ExtensionRequest {
+  /**
+   * The other params of the path, e.g. `file` of `/hls/*mediaPath/:file`: always one string each (a single path segment),
+   * as a media route has no other wildcard. An optional param that is not in the url is missing.
+   */
+  params: Record<string, string>;
+  media: MediaEntity;
+  /** The absolute path of the media file, inside the media folder. The file may be gone since the last indexing. */
+  fullPath: string;
+  req: Request;
+  /** Its `Cache-Control` is already `private, no-cache` (revalidate with the ETag); set your own before sending to change it. */
+  res: Response;
 }
 
 /**
@@ -205,6 +254,14 @@ export interface IExtensionMediaRepository {
  */
 export interface IExtensionGallery {
   /**
+   * A session that sees every media, directory, person and album: no allow or block lists, no sharing.
+   * Its user is `system` (id 0) with the Admin role. For background work that no user started, e.g. a scheduled
+   * job or an event handler that tags every new photo. Use the session of the request everywhere else.
+   * DANGEROUS: never use it to answer a request or to send data to a client: it would show the user media they may not see.
+   */
+  systemSession(): ExtensionSession;
+
+  /**
    * The media at the path (relative to the media folder, e.g. `2024/trip/photo.jpg`).
    * Throws an {@link ExtensionError} 404 if it does not exist or the user may not see it.
    */
@@ -216,6 +273,9 @@ export interface IExtensionGallery {
    */
   getMediaList(session: ExtensionSession, paths: string[]): Promise<MediaEntity[]>;
 
+  /**
+   * Finds, saves and deletes media, only those the user of the session may see. See {@link IExtensionMediaRepository}.
+   */
   getMediaRepository(session: ExtensionSession): IExtensionMediaRepository;
 
   /**
@@ -238,6 +298,8 @@ export interface IExtensionGallery {
    */
   getAlbums(session: ExtensionSession): Promise<AlbumBaseDTO[]>;
 }
+
+type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 
 type IdentifierStart = 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't'
   | 'u' | 'v' | 'w' | 'x' | 'y' | 'z' | Uppercase<'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q'
@@ -268,6 +330,38 @@ export type ExtensionRoutePath<P extends string> =
  */
 export type ExtensionRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionRoutePath<P[K]> };
 
+// true if a '{' of the path is not closed
+type HasOpenBrace<P extends string> =
+  P extends `${string}{${infer Rest}`
+    ? Rest extends `${string}}${infer After}` ? HasOpenBrace<After> : true
+    : false;
+
+type MediaPathError = 'A media route needs one *mediaPath wildcard (not in {...}, the media path) and no other wildcard, e.g. /rate/*mediaPath or /hls/*mediaPath/:file';
+
+// the path has exactly one *mediaPath, outside of {...}, and no other wildcard
+type CheckMediaPath<P extends string> =
+  P extends `${infer Before}*mediaPath${infer After}`
+    ? Before extends `${string}*${string}` ? MediaPathError
+      : After extends `${string}*${string}` | `${IdentifierStart | Digit}${string}` ? MediaPathError
+        : HasOpenBrace<Before> extends true ? MediaPathError : P
+    : MediaPathError;
+
+/**
+ * The path of a media route (see {@link IExtensionRESTRoute.mediaJsonResponse} and {@link IExtensionRESTRoute.mediaRawResponse}): an {@link ExtensionRoutePath} with one
+ * `*mediaPath` wildcard for the media path, e.g. `/rate/*mediaPath`. Other params may come before or after it, but no other
+ * wildcard: `/thumb/:size/*mediaPath` or `/hls/*mediaPath/:file`. A param after it is one path segment.
+ * At runtime, a path without it is logged and not registered.
+ */
+export type ExtensionMediaRoutePath<P extends string> =
+  ExtensionRoutePath<P> extends P
+    ? string extends P ? P : CheckMediaPath<P>
+    : ExtensionRoutePath<P>;
+
+/**
+ * Checks every path of a media route literal at compile time, see {@link ExtensionMediaRoutePath}.
+ */
+export type ExtensionMediaRoutePaths<P extends readonly string[]> = { readonly [K in keyof P]: ExtensionMediaRoutePath<P[K]> };
+
 /**
  * Every callback gets one object ({@link ExtensionRequest}); a callback that declares more than one parameter
  * (the positional arguments before 4.0) is logged and its route is not registered.
@@ -276,18 +370,37 @@ export type ExtensionRoutePaths<P extends readonly string[]> = { readonly [K in 
  */
 export interface IExtensionRESTRoute {
   /**
-   * Looks for `body.media` for the media path and calls the callback with that media,
-   * if the user may see it (404 otherwise, also for a missing media).
-   * Sends a pigallery2 standard JSON object (`'ok'`) or the error back to the client.
-   * Doesn't work on `RESTApi.get`: a GET request has no body.
-   * @param paths RESTapi paths, relative to the extension base endpoint, see {@link ExtensionRoutePath}
+   * Calls the callback with the media of the `*mediaPath` of the url, if the user may see it (404 otherwise, also for a missing media).
+   * E.g. `get.mediaJsonResponse(['/info/*mediaPath'], ...)` answers `GET /pgapi/extension/<extensionId>/info/2024/trip/photo.jpg`.
+   * Sends a pigallery2 standard JSON object with the return value of the callback (`'ok'` if it returns nothing) or the error back to the client.
+   * The other params of the path (e.g. `:file` of `/hls/*mediaPath/:file`) are single path segments: `''`, `.`, `..` and values
+   * with `/`, `\` or a NUL are answered with 404. Still, never use a param as a file path without your own check.
+   * Not on `RESTApi.use` (logged and not registered).
+   * @param paths RESTapi paths, relative to the extension base endpoint, each with one `*mediaPath`, see {@link ExtensionMediaRoutePath}.
+   * Before 4.0, the media path was `body.media`: a path without `*mediaPath` is logged and not registered.
    * @param minRole the lowest role that may call it. Required: a route without it is logged and not registered.
    * @param invalidateDirectory set to true if the callback changes the media or its directory other than through `repository`
    * (writes through `repository` invalidate on their own). Invalidation is resource-intensive.
    * @param cb function callback
    * @return newly added REST api path
    */
-  mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string;
+  mediaJsonResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, invalidateDirectory: boolean, cb: (req: ExtensionMediaRequest) => unknown): string;
+
+  /**
+   * Like {@link mediaJsonResponse}, but the callback answers itself through `res`: for streaming a file (a converted video,
+   * HLS segments, a generated image), with `res.sendFile` for Range, ETag and Last-Modified support.
+   * The callback must end the response. Before anything was sent, a thrown {@link ExtensionError} is answered with its status;
+   * anything else thrown is logged, and the client gets a generic 500 or, once sending started, a cut connection.
+   * The response is `private, no-cache` unless the callback sets its own `Cache-Control`.
+   * Not on `RESTApi.use` (logged and not registered).
+   * DANGEROUS: only the media itself is checked. A file you serve besides it (e.g. from a param) is your own check:
+   * keep it inside your folder with `extension.paths.resolveInside(folder, file)`.
+   * @param paths RESTapi paths, relative to the extension base endpoint, each with one `*mediaPath`, see {@link ExtensionMediaRoutePath}
+   * @param minRole the lowest role that may call it. Required: a route without it is logged and not registered.
+   * @param cb function callback
+   * @return newly added REST api path
+   */
+  mediaRawResponse<const P extends readonly string[]>(paths: ExtensionMediaRoutePaths<P>, minRole: UserRoles, cb: (req: ExtensionMediaRawRequest) => void | Promise<void>): string;
 
   /**
    * Sends a pigallery2 standard JSON object with the return value of the callback or the error back to the client.
@@ -313,12 +426,32 @@ export interface IExtensionRESTRoute {
   rawMiddleware<const P extends readonly string[]>(paths: ExtensionRoutePaths<P>, minRole: UserRoles | null, mw: (req: Request, res: Response, next: NextFunction) => void | Promise<void>): string;
 }
 
+/**
+ * Your own routes, under `/pgapi/extension/<extensionId>/`, by HTTP method.
+ * E.g. `RESTApi.get.jsonResponse(['/stats'], UserRoles.User, ({session}) => ...)` answers `GET /pgapi/extension/<extensionId>/stats`.
+ * Don't write these urls yourself: use {@link IExtensionRESTApi.url} here and `context.api` in client code.
+ * The id is your folder name, so the urls change with it.
+ */
 export interface IExtensionRESTApi {
-  use: IExtensionRESTRoute;
+  /** Every method, like Express's `router.use` (it also matches longer paths). No media routes: they need a method. */
+  use: Omit<IExtensionRESTRoute, 'mediaJsonResponse' | 'mediaRawResponse'>;
+  /** Routes for `GET`: reading data. */
   get: IExtensionRESTRoute;
+  /** Routes for `POST`: changing or creating something. */
   post: IExtensionRESTRoute;
+  /** Routes for `PUT`. */
   put: IExtensionRESTRoute;
+  /** Routes for `DELETE`. */
   delete: IExtensionRESTRoute;
+
+  /**
+   * The url of one of your routes, e.g. for a link in a message or a callback url for another service:
+   * `url('/stats')` is `<publicUrl>/pgapi/extension/<extensionId>/stats`, with the app's url base and your id encoded.
+   * Without the app's public url setting (Server.publicUrl) it is relative to the host (`/pgapi/extension/...`).
+   * Build it when you need it: it changes if the admin renames your folder or changes these settings.
+   * @param path a path of your routes, with its params filled in (encode them yourself)
+   */
+  url(path: string): string;
 }
 
 export interface IExtensionDB {
@@ -330,14 +463,16 @@ export interface IExtensionDB {
   getSQLConnection(): Promise<DataSource>;
 
   /**
-   * Adds SQL tables to typeorm
-   * @param tables
+   * Adds your own tables: TypeORM entity classes (`@Entity()`). The app creates them if they are missing.
+   * They survive reindexing, but not a DB rebuild after an app upgrade. Keep them portable between SQLite and MySQL.
+   * Tables that no extension uses any more are dropped on start (`Extensions.cleanUpUnusedTables`).
+   * @param tables the entity classes, e.g. `[NoteEntity]`
    */
   // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   setExtensionTables(tables: Function[]): Promise<void>;
 
   /**
-   * Exposes all tables. You can use this if you van to have a foreign key to a built-in table.
+   * The entity classes of every table, also the app's own, e.g. for a foreign key from your table to a built-in one.
    * DANGEROUS: the app's internal tables, with no projection checks; they change between versions and are
    * dropped on a DB rebuild.
    */
@@ -346,15 +481,21 @@ export interface IExtensionDB {
 }
 
 export interface IExtensionConfig<C> {
+  /**
+   * The current settings of the extension, an instance of the class that `config.js` set with `setConfigTemplate`.
+   * Read it when you need a value: the admin may change it at any time.
+   */
   getConfig(): C;
 }
 
 export interface IExtensionMessengers {
   /**
-   * Adds a new messenger that the user can select e.g.: for sending top pick photos
-   * @param name Name of the messenger (also used as id)
-   * @param config config metadata for this messenger
-   * @param callbacks messenger logic
+   * Adds a messenger: a way to send photos that the admin can pick, e.g. in the *Top pick* job.
+   * A name that the app or another extension already uses (e.g. `Email`) is logged and skipped;
+   * adding one of your own names again replaces it.
+   * @param name name of the messenger, also its id
+   * @param config the settings the admin fills in for it (e.g. a chat id); `sendMedia` gets their values
+   * @param callbacks `sendMedia` sends the photos, with their thumbnail paths
    */
   addMessenger<C extends Record<string, unknown> = Record<string, unknown>>(name: string, config: DynamicConfig[], callbacks: {
     sendMedia: (config: C, media: MediaDTOWithThPath[]) => Promise<void>
@@ -363,19 +504,28 @@ export interface IExtensionMessengers {
 
 export interface IExtensionObject<C = void> {
   /**
-   * ID of the extension that is internally used. By default, the name and ID matches if there is no collision.
+   * The id of the extension: its folder name. It is its key in the settings and the first segment of its urls
+   * (`/pgapi/extension/<extensionId>/`, encoded). Unique, and it only changes if the admin renames the folder.
    */
   extensionId: string,
 
   /**
-   * Name of the extension
+   * The name of the extension: `name` of its package.json, or its folder name. Two extensions may have the same name.
    */
   extensionName: string,
 
   /**
-   * Inner functionality of the app.
-   * DANGEROUS: no projection or media access checks, see {@link IExtensionApp}.
-   * If you want to go deeper than the standard exposed APIs, you can try doing so here.
+   * The version of the extension API the app offers. It is the app version (e.g. `4.1.0` or `4.1.0-edge`):
+   * the extension API is versioned with the app, and `engines.pigallery2` of the package.json is checked against it.
+   * Use it for features newer than the lowest version of that range, e.g. `semver.gte(extension.apiVersion, '4.1.0-0')`.
+   * Don't send it to the browser: only admins may learn the app version (it tells which known bugs a server has).
+   */
+  apiVersion: string,
+
+  /**
+   * The app's internals, for what the other APIs can't do.
+   * DANGEROUS: no projection or media access checks, and they change between versions without notice, see {@link IExtensionApp}.
+   * Undo what you change through it in `cleanUp`.
    */
   _app: IExtensionApp;
 
@@ -385,89 +535,137 @@ export interface IExtensionObject<C = void> {
   gallery: IExtensionGallery;
 
   /**
-   * Create extension related configuration
+   * The settings of the extension, as `config.js` declares them (see {@link IServerExtensionConfig}).
    */
   config: IExtensionConfig<C>;
 
   /**
-   * Create new SQL tables and access SQL connection
+   * Your own DB tables, and the DB connection.
    */
   db: IExtensionDB;
 
   /**
-   * Paths to the main components of the app.
+   * The app's folders (`ImageFolder`, `TempFolder`, `ExtensionFolder`, ...) and path helpers:
+   * `resolveInside(folder, file)` keeps a path from a request inside a folder.
    */
   paths: ProjectPathClass;
   /**
-   * Logger of the app
+   * The app's log (`error`, `warn`, `info`, `debug`, `verbose`, `silly`); the lines are tagged with the extension.
    */
   Logger: ILogger;
   /**
-   * Main app events. Use this change indexing, cover or serving gallery
+   * Hooks into the app's own steps: indexing, metadata, thumbnails, video conversion, covers, caches. See {@link IExtensionEvents}.
    */
   events: IExtensionEvents;
   /**
-   * Use this to define REST calls related to the extension
+   * Your own urls, under `/pgapi/extension/<extensionId>/`. See {@link IExtensionRESTApi}.
    */
   RESTApi: IExtensionRESTApi;
 
   /**
-   * Object to manipulate messengers.
-   * Messengers are used to send messages (like emails) from the app.
-   * One type of message is a list of selected photos.
+   * New ways to send photos from the app (like the built-in email), e.g. for the *Top pick* job.
    */
   messengers: IExtensionMessengers;
 
   /**
-   * Use this to add UI changes to the app.
-   * This is the place to add new buttons, change the UI, etc..
+   * What the extension adds to the app's pages: buttons on the photos, and its own code and files for the browser.
    */
   ui: IUIExtension<C>;
 }
 
 export interface IUIExtension<_C> {
   /**
-   * Adds a button to the UI, e.g. on the media tiles of the grid.
+   * Adds a button to the UI: on the media tiles of the grid, in the lightbox's top bar, in its info panel, see `UIActionPlacements`.
    * With `action.handler`, a click (after the form popup, if it has `action.form`) runs the handler on the server,
-   * on a route that the app generates. Without `action`, the button is only an indicator (not clickable).
-   * An invalid action is logged and skipped.
+   * on a route that the app generates (one for all placements). Without `action`, the button is only an indicator (not clickable).
+   * `when` only hides the button: the server checks the role and that the user may see the media, the handler the rest.
+   * An invalid action is logged and skipped; an unknown placement is logged and dropped.
    */
   addAction<D = UIFormData>(action: UIAction<D>): void;
+
+  /**
+   * Runs a JavaScript ES module of the extension in the browser, on every page: code without its own UI, like an Angular service.
+   * Its default export is a class that implements `ExtensionModule`: the app loads it when the app starts
+   * (after the login, never on the login page), creates it and calls its `onInit(context)` once. Keep it small.
+   * Only the declared files are served, and only to logged-in users with at least `minRole`; nothing else of the extension folder.
+   * An invalid module (e.g. not a .js or .mjs file inside the extension folder) is logged and skipped.
+   * @param relativePath - path of the file inside the extension folder, with '/' separators, e.g. 'client/start.js'
+   * @param options - minRole: the lowest role that gets the module. Default: `User`, so sharing links don't get it.
+   */
+  addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void;
+
+  /**
+   * Serves a JavaScript ES module of the extension that shows something, like an Angular component: e.g. an action's popup.
+   * Its default export is a class that implements `ExtensionElement`. The app loads it the first time it is needed
+   * (e.g. the first click on the action) and creates a new instance for every use; a module that nothing uses never loads.
+   * Served like {@link addClientModule}: only to logged-in users with at least `minRole`. An invalid file is logged and skipped.
+   * @param relativePath - path of the file inside the extension folder, with '/' separators, e.g. 'client/popup.js'
+   * @param options - minRole: the lowest role that gets the element. Default: `User`, so sharing links don't get it.
+   * @returns the element, e.g. for `action.element`
+   */
+  addClientElement(relativePath: string, options?: { minRole?: UserRoles }): ClientElementRef;
+
+  /**
+   * Serves the files of a folder of the extension to the browser, next to the client modules: e.g. CSS, images,
+   * code-split chunks of a module, or a library's ES module build inside `node_modules` (e.g. 'node_modules/some-lib/dist').
+   * The URLs mirror the extension folder, so a module reaches them with relative URLs:
+   * `import './chunk.js'` or `new URL('./assets/logo.png', import.meta.url)`.
+   * Only files inside the folder are served (no dotfiles), and only to logged-in users with at least `minRole`.
+   * The extension folder itself and `node_modules` as a whole can't be declared. An invalid folder is logged and skipped.
+   * @param relativePath - path of the folder inside the extension folder, with '/' separators, e.g. 'client/assets'
+   * @param options - minRole: the lowest role that gets the files. Default: `User`, so sharing links don't get them.
+   */
+  addClientAssets(relativePath: string, options?: { minRole?: UserRoles }): void;
+}
+
+/**
+ * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element`.
+ */
+export interface ClientElementRef {
+  /** Relative to the extension folder. */
+  readonly path: string;
 }
 
 export interface IExtensionConfigInit<C> {
   /**
-   * Sets the config tempalte class
-   * @param template
+   * Sets the class of the extension's settings: a typeconfig `@SubConfigClass` with `@ConfigProperty` fields.
+   * The admin page shows them under the extension; `extension.config.getConfig()` returns their values.
+   * @param template the class, e.g. `MyConfig`
    */
   setConfigTemplate(template: new() => C): void;
 }
 
 /**
- * Extension interface. All extension is expected to implement and export these methods.
- * This is the content of the server.js file
+ * What `server.js` exports (CommonJS, loaded with `require()`).
  */
 export interface IServerExtension<C> {
 
+  /**
+   * Optional. Called when the extension is reloaded, switched off or deleted, when the app restarts its services,
+   * and after a failing `init` (so be ready for a half-done `init`).
+   * Stop here what the extension started itself: timers, child processes, watchers, changes through `_app`.
+   * The app removes everything registered through `extension` (actions, routes, events, messengers) after it.
+   */
   cleanUp?: (extension: IExtensionObject<C>) => Promise<void>;
 
   /**
-   * Extension init function. Extension should at minimum expose this function.
-   * @param extension
+   * Required. Called once when the extension loads: at app start, and when it is installed, switched on or reloaded.
+   * Register everything here through `extension`. If it throws, the app logs it and calls `cleanUp`.
+   * @param extension the extension's access to the app
    */
   init(extension: IExtensionObject<C>): Promise<void>;
 }
 
 
 /**
- * Extension config interface. All extensions can implement and export these methods.
- * This is the content of the config.js file.
+ * What `config.js` exports, if the extension has settings. It is loaded before the extension's npm packages are installed,
+ * so it may only import packages of the app (e.g. `typeconfig`).
  */
 export interface IServerExtensionConfig<C> {
 
   /**
-   * This function can be called any time. It should only set the config template class
-   * @param extension
+   * May be called at any time, also before `init`: only call `setConfigTemplate` here.
+   * @param extension where to set the class of the settings
    */
   initConfig(extension: IExtensionConfigInit<C>): void;
 
@@ -481,7 +679,9 @@ export interface MediaActionArgs<D = UIFormData> {
   media: MediaEntity;
   /** What the form popup sent (`{}` without a form). Check it: it comes from the browser. */
   data: D;
+  /** Who clicked. */
   user: UserDTO;
+  /** Pass it to `extension.gallery`: it only returns what this user may see. */
   session: ExtensionSession;
   /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
   repository: IExtensionMediaRepository;
@@ -496,7 +696,7 @@ export interface MediaActionArgs<D = UIFormData> {
  *   label: 'Add to favorites',
  *   svgIcon: {viewBox: '0 0 512 512', items: '<path d="…"/>'},
  *   target: 'media',
- *   placements: ['mediaTile'],
+ *   placements: {mediaTile: {}, lightbox: {}}, // on the tiles on hover, and in the lightbox's top bar (its menu on a phone)
  *   when: {media: 'photo', metadata: [{field: 'keywords', comparator: '!contains', value: 'favorite'}]},
  *   action: {
  *     after: 'reloadContent',
@@ -510,23 +710,50 @@ export interface MediaActionArgs<D = UIFormData> {
  */
 export interface UIAction<D = UIFormData> extends UIActionBase {
   /**
-   * What a click does. Without it, the button is only an indicator.
+   * What a click does: the built-in form popup (or none), or your own element as the popup. Never both.
+   * Without it, the button is only an indicator.
    */
-  action?: {
-    /** A form popup that collects `data` first. Without it, a click runs the handler straight away. */
-    form?: UIFormDTO;
-    /** What the app does after the handler succeeded. Default: 'none'. */
-    after?: UIActionAfter;
-    /**
-     * Refresh the cached data of the folders of the media after the handler (also if it failed halfway).
-     * Default: true. Set it to false if the gallery doesn't change: invalidation is resource-intensive.
-     * Writes through `repository` invalidate their folders anyway.
-     */
-    invalidateDirectory?: boolean;
-    /**
-     * Runs on the server once per media, one after the other; the first error stops it.
-     * Throw an {@link ExtensionError} to show its message in the popup. The default `when.minRole` is `User`.
-     */
-    handler: (args: MediaActionArgs<D>) => unknown;
-  };
+  action?: UIFormActionRun<D> | UIElementActionRun<D>;
+}
+
+/**
+ * What a click of an action does, the same for both kinds of popup.
+ */
+interface UIActionRunBase<D> {
+  /** What the app does after the handler succeeded. Default: 'none'. */
+  after?: UIActionAfter;
+  /**
+   * Refresh the cached data of the folders of the media after the handler (also if it failed halfway).
+   * Default: true. Set it to false if the gallery doesn't change: invalidation is resource-intensive.
+   * Writes through `repository` invalidate their folders anyway.
+   */
+  invalidateDirectory?: boolean;
+  /**
+   * Runs on the server once per media, one after the other; the first error stops it.
+   * Throw an {@link ExtensionError} to show its message in the popup. The default `when.minRole` is `User`.
+   */
+  handler: (args: MediaActionArgs<D>) => unknown;
+}
+
+/**
+ * A click runs the handler after the built-in form popup, or straight away without `form`.
+ */
+export interface UIFormActionRun<D = UIFormData> extends UIActionRunBase<D> {
+  /** A form popup that collects `data` first. */
+  form?: UIFormDTO;
+  /** Not with `form`: see {@link UIElementActionRun}. */
+  element?: never;
+}
+
+/**
+ * A click shows your element as the popup; what it submits arrives as `data`.
+ */
+export interface UIElementActionRun<D = unknown> extends UIActionRunBase<D> {
+  /**
+   * The element: what {@link IUIExtension.addClientElement} returned. Its default export is an
+   * `ExtensionElement<UIActionElementEnvironment<D>>`. Users who see the action must reach the element's `minRole`.
+   */
+  element: ClientElementRef;
+  /** Not with `element`: see {@link UIFormActionRun}. */
+  form?: never;
 }

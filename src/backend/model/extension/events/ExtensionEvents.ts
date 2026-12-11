@@ -1,0 +1,36 @@
+import {IExtensionEvents} from '../IExtension';
+import {ExtensionEvent} from './ExtensionEvent';
+
+/**
+ * The hook points of the core managers (see ExtensionDecorator), one set for the whole life of the app.
+ * Extensions add their handlers through their extension object, which removes them again on unload.
+ */
+export const extensionEvents: IExtensionEvents = {
+  gallery: {
+    AlbumManager: {
+      deleteAlbum: new ExtensionEvent()
+    },
+    MetadataLoader: {
+      loadPhotoMetadata: new ExtensionEvent(),
+      loadVideoMetadata: new ExtensionEvent()
+    },
+    CoverManager: {
+      getCoverForDirectory: new ExtensionEvent(),
+      getCoverForAlbum: new ExtensionEvent(),
+    },
+    ProjectedCacheManager: {
+      invalidateDirectoryCache: new ExtensionEvent(),
+      getCacheForDirectory: new ExtensionEvent()
+    },
+    DiskManager: {
+      excludeDir: new ExtensionEvent(),
+      scanDirectory: new ExtensionEvent()
+    },
+    ImageRenderer: {
+      render: new ExtensionEvent()
+    },
+    VideoConverter: {
+      convert: new ExtensionEvent()
+    }
+  }
+};

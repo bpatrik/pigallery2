@@ -90,6 +90,8 @@ zip, and admins see it in the app ("What's new" popup once per version, about pa
   `## Under the hood`, `## Further changes`, `## Bug fixes`, with full issue/PR links (the app does not link a bare `#1234`)
   and the contributors (`by @name in [#1234](...)`). Drop empty sections. Resolve the `TODO` comments with the maintainer.
   Keep the comment at the top. The maintainer edits it in the IDE.
+- Remove the edge version tags at the end of the lines (` [3.9.4-edge]`, see the top comment), also for an RC:
+  `perl -pi -e 's/ \[\d+\.\d+\.\d+-edge\][ \t]*$//' RELEASE_NOTES.md`. They only tell edge admins which lines are new.
 - For a release after its RC, rerun this step if anything landed since the RC.
 
 ## 4. Version bump
@@ -123,7 +125,7 @@ come from a Playwright spec, so they show the current UI.
 - Look at every new screenshot (Read the PNGs; for the GIF, a contact sheet of its frames:
   `node_modules/ffmpeg-static/ffmpeg -i test/playwright/screenshots/demo.mp4 -vf "fps=1/2,scale=480:-1,tile=5x5" -frames:v 1 <tmp>/sheet.png`) and compare it with the one in `docs/assets` with the same name:
   loading spinners, missing map tiles or thumbnails, toasts or dev-only UI mean a rerun, not a copy.
-- Copy the good ones over the same names in `docs/assets/`. Images the spec doesn't make (`extension.png`, `events.png`, icons) stay as they are; mention them if the UI they show changed a lot.
+- Copy the good ones over the same names in `docs/assets/`. Images the spec doesn't make (`extension.png`, icons) stay as they are; mention them if the UI they show changed a lot.
 - The maintainer checks the image diff in the IDE.
 
 Then the maintainer commits, the release PR is merged, and CI on master must be green
@@ -218,7 +220,8 @@ Remind the maintainer to post it; they post it themselves. Read "Past announceme
 - Bump master to the next patch prerelease: `npm version X.Y.(Z+1)-edge --no-git-tag-version`
   (commit `Version bump to X.Y.(Z+1)-edge`); the next release decides whether it becomes a minor or major.
 - Reset `RELEASE_NOTES.md` to its top comment and the five empty headings (Breaking changes, Main new features,
-  Under the hood, Further changes, Bug fixes), in the same commit. Edge never opens the "What's new" popup by itself.
+  Under the hood, Further changes, Bug fixes), in the same commit. From here on, new lines get the edge version tag again
+  (` [X.Y.(Z+1)-edge]`), which opens the "What's new" popup for edge admins.
 - Wrap up with what was released, links (release, Docker Hub), and anything left open.
 - A few days after the release (or at the next release's step 8c, if nobody did it then), ask how the announcement went and
   add a line to "Past announcements": reactions, Reddit views / upvotes / comments, and what to do differently.

@@ -1,4 +1,4 @@
-import {Component, forwardRef, input, output, signal} from '@angular/core';
+import {Component, DestroyRef, forwardRef, inject, input, output, signal} from '@angular/core';
 import {
   DatePatternFrequency,
   DatePatternSearch,
@@ -29,6 +29,13 @@ import { DatePipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {StringifySearchType} from '../../../../pipes/StringifySearchType';
 import {TextSearchMatchingTypes} from './TextSearchMatchingTypes';
+import {AutoCompleteService, RenderableAutoCompleteItem} from '../autocomplete.service';
+import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
+import {GallerySearchAutoCompleteListComponent} from '../autocomplete-list/autocomplete-list.search.gallery.component';
+import {Config} from '../../../../../../common/config/public/Config';
+
+// a query builder has many rows, each with its own suggestion list
+let nextSuggestionListId = 0;
 
 @Component({
   selector: 'app-gallery-search-query-entry',
@@ -50,7 +57,8 @@ import {TextSearchMatchingTypes} from './TextSearchMatchingTypes';
     FormsModule,
     NgIconComponent,
     DatePipe,
-    StringifySearchType
+    StringifySearchType,
+    GallerySearchAutoCompleteListComponent
 ]
 })
 export class GallerySearchQueryEntryComponent
@@ -65,12 +73,134 @@ export class GallerySearchQueryEntryComponent
 
   public readonly locationInputText = signal<string>('');
 
+  // the suggestions of a text row: the values of the row's type
+  private static readonly SUGGESTION_DELAY = 200; // ms; every request is a database query on the server
+  private readonly autoCompleteService = inject(AutoCompleteService);
+  readonly suggestions = signal<AutoCompleteRenderItem[]>([]);
+  readonly highlightedSuggestion = signal(-1);
+  readonly suggestionListId = 'query-entry-suggestions-' + nextSuggestionListId++;
+  private mouseOverSuggestions = false;
+  private textInFocus = false;
+  private suggestionTimer: ReturnType<typeof setTimeout> | undefined;
+  // only the latest request may show its server results
+  private suggestionRequest = 0;
+
   constructor() {
     this.SearchQueryTypesEnum = Utils.enumToArray(SearchQueryTypes);
     // Range queries need to be added as AND with min and max sub entry
     this.SearchQueryTypesEnum = this.SearchQueryTypesEnum.filter(
       (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION
     );
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.suggestionTimer));
+  }
+
+  onTextFocus(): void {
+    this.textInFocus = true;
+  }
+
+  onTextBlur(): void {
+    this.textInFocus = false;
+    // a click on a suggestion takes the focus from the field before the click
+    if (!this.mouseOverSuggestions) {
+      this.closeSuggestions();
+    }
+  }
+
+  // waits for a pause in the typing before it asks the server
+  onTextInput(): void {
+    clearTimeout(this.suggestionTimer);
+    this.suggestionTimer = setTimeout(() => this.suggest().catch(console.error),
+      GallerySearchQueryEntryComponent.SUGGESTION_DELAY);
+  }
+
+  setMouseOverSuggestions(value: boolean): void {
+    this.mouseOverSuggestions = value;
+  }
+
+  pickSuggestionDown($event: Event): void {
+    if (this.suggestions().length === 0) {
+      return;
+    }
+    // the arrow would move the cursor to the end of the field
+    $event.preventDefault();
+    this.highlightedSuggestion.update((i) => Math.min(i + 1, this.suggestions().length - 1));
+  }
+
+  pickSuggestionUp($event: Event): void {
+    if (this.suggestions().length === 0) {
+      return;
+    }
+    $event.preventDefault();
+    this.highlightedSuggestion.update((i) => Math.max(i - 1, 0));
+  }
+
+  // Enter takes the picked suggestion; without one it submits the form as before (e.g. searches in the search dialog)
+  onTextEnter($event: Event): void {
+    const item = this.suggestions()[this.highlightedSuggestion()];
+    if (!item) {
+      return;
+    }
+    $event.preventDefault();
+    this.takeSuggestion(item);
+  }
+
+  // Escape closes the suggestions, not the dialog around the query builder
+  onTextEscape($event: Event): void {
+    if (this.suggestions().length === 0) {
+      return;
+    }
+    $event.preventDefault();
+    $event.stopPropagation();
+    this.closeSuggestions();
+  }
+
+  takeSuggestion(item: AutoCompleteRenderItem): void {
+    this.AsTextQuery.value = item.text;
+    this.onChange();
+    this.closeSuggestions();
+  }
+
+  private closeSuggestions(): void {
+    clearTimeout(this.suggestionTimer);
+    this.suggestionRequest++;
+    this.mouseOverSuggestions = false;
+    this.highlightedSuggestion.set(-1);
+    this.suggestions.set([]);
+  }
+
+  private async suggest(): Promise<void> {
+    const text = this.IsTextQuery ? (this.AsTextQuery.value ?? '').trim() : '';
+    if (!Config.Search.AutoComplete.enabled || !this.textInFocus || text === '') {
+      this.closeSuggestions();
+      return;
+    }
+    const request = ++this.suggestionRequest;
+    const type = this.queryEntry()?.type;
+    const result = this.autoCompleteService.autoCompleteValues(text, type === SearchQueryTypes.any_text ? null : type ?? null);
+    this.showSuggestions(result.items, text);
+    if (!result.more) {
+      return;
+    }
+    const items = await result.more;
+    if (request === this.suggestionRequest) {
+      this.showSuggestions(items, text);
+    }
+  }
+
+  private showSuggestions(items: RenderableAutoCompleteItem[], text: string): void {
+    // the row takes only the value, so a value of several types (e.g. a keyword and a place) is listed once
+    const values = new Set<string>();
+    const unique = items.filter((item) => {
+      if (values.has(item.value)) {
+        return false;
+      }
+      values.add(item.value);
+      return true;
+    });
+    const picked = this.suggestions()[this.highlightedSuggestion()]?.text;
+    this.suggestions.set(unique.map((item) => new AutoCompleteRenderItem(item.value, text, item.type, item.value)));
+    // the server results keep the suggestion picked meanwhile
+    this.highlightedSuggestion.set(unique.findIndex((item) => item.value === picked));
   }
 
   get IsTextQuery(): boolean {
@@ -171,6 +301,8 @@ export class GallerySearchQueryEntryComponent
   }
 
   onChangeType(): void {
+    // the suggestions were for the old type
+    this.closeSuggestions();
     const entry = this.queryEntry();
     if (!entry) {
       return;

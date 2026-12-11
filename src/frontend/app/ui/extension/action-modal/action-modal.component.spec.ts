@@ -1,12 +1,33 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {Router, provideRouter} from '@angular/router';
 import {ActionModalComponent} from './action-modal.component';
-import {ExtensionActionService} from '../../../model/extension-action.service';
+import {ExtensionActionService} from '../extension-action.service';
 import {NetworkService} from '../../../model/network/network.service';
 import {NotificationService} from '../../../model/notification.service';
 import {ContentLoaderService} from '../../gallery/contentLoader.service';
-import {ClientExtensionAction} from '../../../model/extension.service';
+import {ClientExtensionAction} from '../extension.service';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
-import {UIFormDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {
+  ExtensionClientContext,
+  ExtensionElement,
+  UIActionElementEnvironment,
+  UIFormDTO
+} from '../../../../../common/entities/extension/IClientUIConfig';
+import {ExtensionModuleService} from '../extension-module.service';
+import {ExtensionContextService} from '../extension-context.service';
+
+type TagsEnvironment = UIActionElementEnvironment<{ tags: string[] }>;
+
+/** The element popup of the tests: it keeps what it got, so the test can submit through it. */
+class ModalTestPopup implements ExtensionElement<TagsEnvironment> {
+  static last: { context: ExtensionClientContext, ui: TagsEnvironment } | null = null;
+  readonly tag = 'modal-test-popup';
+  readonly template = '<p>tags</p>';
+
+  onInit(context: ExtensionClientContext, ui: TagsEnvironment): void {
+    ModalTestPopup.last = {context, ui};
+  }
+}
 
 describe('ActionModalComponent', () => {
   let fixture: ComponentFixture<ActionModalComponent>;
@@ -22,7 +43,7 @@ describe('ActionModalComponent', () => {
   } as unknown as MediaDTO;
 
   const action = (id: string, form: UIFormDTO, after: 'none' | 'reloadContent' = 'none'): ClientExtensionAction => ({
-    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: ''}, target: 'media', placements: ['mediaTile'],
+    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: ''}, target: 'media', placements: {mediaTile: {}},
     action: {form, after}
   });
   const noteForm: UIFormDTO = {customFields: [{id: 'note', label: 'Note', type: 'string', keepValue: true}]};
@@ -31,12 +52,19 @@ describe('ActionModalComponent', () => {
     network = {postJson: vi.fn(() => Promise.resolve('ok'))};
     notification = {success: vi.fn(), error: vi.fn()};
     contentLoader = {reloadCurrentContent: vi.fn(() => Promise.resolve())};
+    ModalTestPopup.last = null;
     await TestBed.configureTestingModule({
       imports: [ActionModalComponent],
       providers: [
         {provide: NetworkService, useValue: network},
         {provide: NotificationService, useValue: notification},
         {provide: ContentLoaderService, useValue: contentLoader},
+        {
+          provide: ExtensionModuleService,
+          useValue: {getElement: () => Promise.resolve(ModalTestPopup)}
+        },
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({apiVersion: 1, extensionId, locale: 'en'})}},
+        provideRouter([{path: 'gallery', canActivate: [() => false], children: []}, {path: '**', children: []}]),
       ],
     }).compileComponents();
     service = TestBed.inject(ExtensionActionService);
@@ -45,8 +73,8 @@ describe('ActionModalComponent', () => {
   });
 
   const el = (): HTMLElement => fixture.nativeElement;
-  const open = async (a: ClientExtensionAction): Promise<void> => {
-    await service.click(a, media);
+  const open = async (a: ClientExtensionAction, m = media): Promise<void> => {
+    await service.click(a, m);
     fixture.detectChanges();
     await fixture.whenStable();
   };
@@ -79,6 +107,22 @@ describe('ActionModalComponent', () => {
       data: {fields: {caption: 'At the sea'}, customFields: {note: 'hello'}}
     });
     expect(notification.success).toHaveBeenCalled();
+    expect(el().querySelector('.modal')).toBeNull();
+  });
+
+  it('should close on Escape and keep the key from the page under it (e.g. the lightbox)', async () => {
+    const closed = new KeyboardEvent('keydown', {key: 'Escape', cancelable: true});
+    document.dispatchEvent(closed);
+    // nothing open: the key is the page's
+    expect(closed.defaultPrevented).toBe(false);
+
+    await open(action('edit', noteForm));
+    const escape = new KeyboardEvent('keydown', {key: 'Escape', cancelable: true});
+    document.dispatchEvent(escape);
+    fixture.detectChanges();
+
+    expect(escape.defaultPrevented).toBe(true);
+    expect(service.modal()).toBeNull();
     expect(el().querySelector('.modal')).toBeNull();
   });
 
@@ -140,6 +184,40 @@ describe('ActionModalComponent', () => {
     expect(metadata.faces[0].name).toBe('Alice');
   });
 
+  it('should edit the creation date with a date picker in the time zone of the photo', async () => {
+    // 10:30:15 UTC, taken at 12:30:15 local time
+    const dated = {...media, metadata: {...media.metadata, creationDate: Date.UTC(2024, 5, 1, 10, 30, 15), creationDateOffset: '+02:00'}} as MediaDTO;
+    await open(action('date', {fields: ['creationDate', 'creationDateOffset']}), dated);
+    const date = el().querySelector<HTMLInputElement>('#action-field-creationDate')!;
+    expect(date.type).toBe('datetime-local');
+    expect(date.value).toBe('2024-06-01T12:30:15');
+
+    await type('#action-field-creationDate', '2024-06-02T08:00:05');
+    // a corrected time zone keeps the time the photo shows
+    await type('#action-field-creationDateOffset', '-05:00');
+    expect(el().querySelector<HTMLInputElement>('#action-field-creationDate')!.value).toBe('2024-06-02T08:00:05');
+    await submit();
+
+    expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/date', {
+      items: ['2024/trip/Árvíztűrő.jpg'],
+      data: {fields: {creationDate: Date.UTC(2024, 5, 2, 13, 0, 5), creationDateOffset: '-05:00'}}
+    });
+  });
+
+  it('should show the creation date in UTC when the photo has no time zone', async () => {
+    const dated = {...media, metadata: {...media.metadata, creationDate: Date.UTC(2024, 5, 1, 10, 30, 15)}} as MediaDTO;
+    await open(action('date', {fields: ['creationDate']}), dated);
+    expect(el().querySelector<HTMLInputElement>('#action-field-creationDate')!.value).toBe('2024-06-01T10:30:15');
+
+    await type('#action-field-creationDate', '2024-06-02T08:00:05');
+    await submit();
+
+    expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/date', {
+      items: ['2024/trip/Árvíztűrő.jpg'],
+      data: {fields: {creationDate: Date.UTC(2024, 5, 2, 8, 0, 5)}}
+    });
+  });
+
   it('should fall back to the label as header and need the required fields', async () => {
     await open(action('confirm', {customFields: [{id: 'sure', label: 'I am sure', type: 'boolean', required: true}]}));
     expect(el().querySelector('.modal-title')!.textContent).toBe('Label of confirm');
@@ -197,6 +275,81 @@ describe('ActionModalComponent', () => {
     network.postJson.mockRejectedValueOnce({message: 'Nope'});
     await service.click(a, media);
     expect(notification.error).toHaveBeenCalledWith(expect.stringContaining('Nope'));
+  });
+
+  describe('element popup', () => {
+    const elementAction: ClientExtensionAction = {
+      extensionId: 'ext', id: 'tags', label: 'Edit tags', svgIcon: {items: ''}, target: 'media', placements: {mediaTile: {}},
+      action: {element: 'client/tags.js', after: 'none'}
+    };
+    const popup = (): { context: ExtensionClientContext, ui: TagsEnvironment } => ModalTestPopup.last!;
+    const openPopup = async (): Promise<void> => {
+      await open(elementAction);
+      // the element is created after its module loaded
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('should show the element with the media, and post what it submits', async () => {
+      await openPopup();
+
+      expect(el().querySelector('.modal-title')!.textContent).toBe('Edit tags');
+      expect(el().querySelector('form')).toBeNull();
+      expect(el().querySelector('modal-test-popup')!.shadowRoot!.textContent).toBe('tags');
+      expect(popup().ui.items).toEqual([media]);
+      // and the shared context of the extension
+      expect(popup().context.extensionId).toBe('ext');
+      expect(popup().context.apiVersion).toBe(1);
+
+      await popup().ui.submit({tags: ['lake', 'sea']});
+      fixture.detectChanges();
+
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/tags', {
+        items: ['2024/trip/Árvíztűrő.jpg'],
+        data: {tags: ['lake', 'sea']}
+      });
+      expect(notification.success).toHaveBeenCalled();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should keep the popup open on an error, show it and reject with it', async () => {
+      network.postJson.mockRejectedValueOnce(new Error('No tags given'));
+      await openPopup();
+
+      await expect(popup().ui.submit({tags: []})).rejects.toThrow('No tags given');
+      fixture.detectChanges();
+
+      expect(el().querySelector('.alert-danger')!.textContent).toContain('No tags given');
+      expect(el().querySelector('modal-test-popup')).not.toBeNull();
+
+      // the next submit works
+      await popup().ui.submit({tags: ['lake']});
+      fixture.detectChanges();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should close when another page opens, not when the navigation was cancelled', async () => {
+      const router = TestBed.inject(Router);
+      await openPopup();
+
+      await expect(router.navigateByUrl('/gallery')).resolves.toBe(false);
+      fixture.detectChanges();
+      expect(el().querySelector('.modal')).not.toBeNull();
+
+      await expect(router.navigateByUrl('/search/lake')).resolves.toBe(true);
+      fixture.detectChanges();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should close without running the action', async () => {
+      await openPopup();
+
+      popup().ui.close();
+      fixture.detectChanges();
+
+      expect(el().querySelector('.modal')).toBeNull();
+      expect(network.postJson).not.toHaveBeenCalled();
+    });
   });
 
   it('should do nothing for an indicator', async () => {

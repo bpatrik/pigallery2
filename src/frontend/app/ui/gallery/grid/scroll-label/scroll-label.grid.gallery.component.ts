@@ -1,4 +1,5 @@
-import {Component, OnDestroy, computed, inject, input, output, signal} from '@angular/core';
+import {Component, LOCALE_ID, OnDestroy, computed, inject, input, output, signal} from '@angular/core';
+import {formatDate} from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {GridLayout} from '../GridLayout';
 import {GridScroller} from '../GridScroller';
@@ -6,10 +7,13 @@ import {GallerySortingService, ScrollLabelFn} from '../../navigator/sorting.serv
 import {GroupByTypes, SortByDirectionalTypes} from '../../../../../../common/entities/SortingMethods';
 import {PageHelper} from '../../../../model/page.helper';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
+import {RailTick, ScrollTimeline, TimelineGroup} from './ScrollTimeline';
 
 /**
  * The label of the first visible photo of the grid (e.g. its month), next to the scrollbar thumb while the page scrolls (#1209).
  * On a touch screen it is also a handle to drag the page with, like the thumb of a scrollbar.
+ * While the page is sought (scrolled fast or the handle dragged), a timeline of the groups of the order (e.g. years and months)
+ * fades in next to the scrollbar (or the handle).
  */
 @Component({
   selector: 'app-gallery-grid-scroll-label',
@@ -23,6 +27,7 @@ import {ScrollRestorationService} from '../../../../model/scroll-restoration.ser
 export class GalleryGridScrollLabelComponent implements OnDestroy {
   private sortingService = inject(GallerySortingService);
   private scrollRestoration = inject(ScrollRestorationService);
+  private locale = inject(LOCALE_ID);
 
   readonly layout = input.required<GridLayout | null>();
   readonly scroller = input.required<GridScroller>();
@@ -33,32 +38,55 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
   // no scrollbar thumb to drag on a phone: the label is a handle there
   readonly touchOnly = typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches;
   readonly scrollLabel = signal<ScrollLabel | null>(null);
+  // false while the label fades out after the scroll stopped (the CSS fades it); it is removed after that
+  readonly shown = signal(false);
+  // the timeline fades in (CSS) once the page is sought, and stays until the label hides
+  readonly railShown = signal(false);
   // the top of the dragged handle on the screen; null if it is not dragged
   readonly dragTop = signal<number | null>(null);
   readonly dragging = computed(() => this.dragTop() !== null);
   // the dragged handle: where the finger holds it, and where the handle and the page were when it was grabbed
   private drag: { pointerId: number, offset: number, startTop: number, startScrollY: number } | null = null;
+  // the groups of the grid for the timeline: its months when it is ordered by date, otherwise the labels (e.g. the first letters)
+  private readonly timelineGroups = computed((): { months: boolean, groups: TimelineGroup<number | string>[] } => {
+    const layout = this.layout();
+    const labelFn = this.labelFn();
+    if (!layout || !labelFn) {
+      return {months: false, groups: []};
+    }
+    const month = labelFn.month;
+    return month ? {months: true, groups: ScrollTimeline.groups(layout, month)} :
+      {months: false, groups: ScrollTimeline.groups(layout, m => m.metadata ? labelFn.label(m) || null : null)};
+  });
+  // how fast the page is scrolled: the px it scrolled, fading with SEEK_DECAY_MS; the timeline shows when it is fast (seeking, not reading)
+  private seek = 0;
+  private seekTime = 0;
+  private seekScrollY = PageHelper.ScrollY;
   private frame: number | null = null;
   private hideTimer: number | null = null;
+  private removeTimer: number | null = null;
 
   ngOnDestroy(): void {
     if (this.frame !== null) {
       cancelAnimationFrame(this.frame);
       this.frame = null;
     }
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
-      this.hideTimer = null;
-    }
+    this.clearTimers();
   }
 
   onScroll(): void {
+    const now = performance.now();
+    const scrollY = PageHelper.ScrollY;
+    this.seek = this.seek * Math.exp(-(now - this.seekTime) / SEEK_DECAY_MS) + Math.abs(scrollY - this.seekScrollY);
+    this.seekTime = now;
+    this.seekScrollY = scrollY;
     if (this.frame !== null) {
       return;
     }
     // a browser back or forward scrolls the page itself (#1308), the user did not scroll
     if (this.scrollRestoration.restoreTarget() !== null || (!this.touchOnly && !this.labelFn())) {
-      this.scrollLabel.set(null);
+      this.seek = 0;
+      this.remove();
       return;
     }
     this.frame = window.requestAnimationFrame((): void => {
@@ -81,6 +109,8 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
     this.drag = {pointerId: event.pointerId, offset: event.clientY - top, startTop, startScrollY: this.scroller().bigJumpStart()};
     this.dragTop.set(startTop);
     this.dragChange.emit(true);
+    // the timeline at once: the handle is grabbed to seek
+    this.update();
   }
 
   /** The handle follows the finger and scrolls the page, like the thumb of a scrollbar. */
@@ -156,33 +186,106 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
     // on a touch screen it is the handle to drag the page, also without a label; only for long pages
     const handle = this.touchOnly && maxScrollY > window.innerHeight * HANDLE_MIN_SCREENS;
     if (maxScrollY <= 0 || (!text && !handle)) {
-      this.scrollLabel.set(null);
+      this.remove();
       return;
     }
     const order = labelFn?.order ?? null;
     const rating = text && order === GroupByTypes.Rating ? parseInt(text, 10) : null;
+    const railY = this.railY(maxScrollY, navbarBottom);
+    // the dragged handle is a big jump: on a touch screen it is where a big jump to the screen would put it, like the timeline
+    const thumbCenter = this.touchOnly ? railY(this.scroller().bigJumpStart() / maxScrollY) :
+      GalleryGridScrollLabelComponent.thumbCenter(PageHelper.ScrollY, maxScrollY);
+    // sought: a screen in about SEEK_DECAY_MS (reading scrolls less), or the handle is grabbed
+    if (this.drag || this.seek >= window.innerHeight * SEEK_SCREENS) {
+      this.railShown.set(true);
+    }
     this.scrollLabel.set({
       text,
       order,
       handle,
       // like the group header of the rating
       stars: rating === null ? [] : [0, 1, 2, 3, 4].map(i => i < rating),
-      thumbCenter: GalleryGridScrollLabelComponent.thumbCenter(PageHelper.ScrollY, maxScrollY),
-      navbarBottom
+      thumbCenter,
+      navbarBottom,
+      rail: this.railShown() ? this.rail(railY, maxScrollY, navbarBottom, thumbCenter) : null
     });
+    this.shown.set(true);
     this.hideLater();
   }
 
-  private hideLater(): void {
-    if (this.hideTimer !== null) {
-      clearTimeout(this.hideTimer);
+  /**
+   * Where the scrollbar thumb (or on a touch screen the handle) is, when the page is at this ratio (0-1) of its scroll:
+   * px from the top of the screen, its middle.
+   */
+  private railY(maxScrollY: number, navbarBottom: number): (ratio: number) => number {
+    const ratio = (r: number): number => Math.min(1, Math.max(0, r));
+    if (!this.touchOnly) {
+      return (r: number): number => GalleryGridScrollLabelComponent.thumbCenter(ratio(r) * maxScrollY, maxScrollY);
     }
+    // the track of the dragged handle, see onHandlePointerMove()
+    const handle = HANDLE_HEIGHT_REM * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    const length = Math.max(0, window.innerHeight - navbarBottom - handle);
+    return (r: number): number => navbarBottom + handle / 2 + ratio(r) * length;
+  }
+
+  /**
+   * The timeline: a dot where a group (e.g. a month) starts, at where the thumb (or the handle) is when its first photo is at the top of the screen.
+   * Only on long pages.
+   */
+  private rail(railY: (ratio: number) => number, maxScrollY: number, navbarBottom: number, thumbCenter: number): ScrollRail | null {
+    const layout = this.layout();
+    const {months, groups} = this.timelineGroups();
+    if (!layout || groups.length < 2 || maxScrollY <= window.innerHeight * HANDLE_MIN_SCREENS) {
+      return null;
+    }
+    const scroller = this.scroller();
+    // the first photo is at the top of the screen, below the navbar, like the label shows it
+    const y = (line: number): number => railY(scroller.bigJumpPageY(layout.top(line) - navbarBottom) / maxScrollY);
+    const top = railY(0);
+    const bottom = railY(1);
+    const avoid = {y: thumbCenter, px: RAIL_LABEL_AVOID_PX};
+    const ticks = months ?
+      ScrollTimeline.dateTicks(groups.map(g => ({key: g.key as number, count: g.count, y: y(g.line)})), bottom - top, avoid,
+        (month: number) => formatDate(Date.UTC(Math.floor(month / 12), month % 12, 1), 'MMM', this.locale, 'UTC')) :
+      ScrollTimeline.labelTicks(groups.map(g => ({key: '' + g.key, count: g.count, y: y(g.line)})), bottom - top, avoid);
+    return ticks.length ? {top, bottom, ticks} : null;
+  }
+
+  /** A while after the scroll stopped, the label and the timeline fade out (CSS), then they are removed. */
+  private hideLater(): void {
+    this.clearTimers();
     this.hideTimer = window.setTimeout((): void => {
       this.hideTimer = null;
-      if (!this.drag) {
-        this.scrollLabel.set(null);
+      if (this.drag) {
+        return;
       }
+      this.shown.set(false);
+      this.railShown.set(false);
+      this.seek = 0;
+      this.removeTimer = window.setTimeout((): void => {
+        this.removeTimer = null;
+        this.scrollLabel.set(null);
+      }, FADE_OUT_MS);
     }, this.touchOnly ? HANDLE_VISIBLE_MS : LABEL_VISIBLE_MS);
+  }
+
+  /** At once, without a fade (e.g. the page is too short or a browser back scrolls it). */
+  private remove(): void {
+    this.clearTimers();
+    this.shown.set(false);
+    this.railShown.set(false);
+    this.scrollLabel.set(null);
+  }
+
+  private clearTimers(): void {
+    if (this.hideTimer !== null) {
+      clearTimeout(this.hideTimer);
+      this.hideTimer = null;
+    }
+    if (this.removeTimer !== null) {
+      clearTimeout(this.removeTimer);
+      this.removeTimer = null;
+    }
   }
 }
 
@@ -191,6 +294,23 @@ const LABEL_VISIBLE_MS = 1000;
 const HANDLE_VISIBLE_MS = 2000;
 // a page shorter than this many screens scrolls well without the handle
 const HANDLE_MIN_SCREENS = 3;
+// the height of the handle, like in the CSS
+const HANDLE_HEIGHT_REM = 2.75;
+// no label of the timeline this close (px) to the middle of the handle: the label of the handle is there
+const RAIL_LABEL_AVOID_PX = 26;
+// how fast the scroll speed fades (ms): the px scrolled this long ago count about a third
+const SEEK_DECAY_MS = 500;
+// the timeline fades in when the page scrolled this many screens in about SEEK_DECAY_MS:
+// reading scrolls less, a fling or the scrollbar thumb goes further
+const SEEK_SCREENS = 1;
+// how long the label and the timeline fade out, like in the CSS
+const FADE_OUT_MS = 300;
+
+interface ScrollRail {
+  top: number; // px from the top of the screen, where the rail starts
+  bottom: number;
+  ticks: RailTick[];
+}
 
 interface ScrollLabel {
   text: string;
@@ -199,4 +319,5 @@ interface ScrollLabel {
   stars: boolean[]; // filled or not, for the rating order
   thumbCenter: number; // px from the top of the screen, the middle of the scrollbar thumb
   navbarBottom: number; // px, the label stays below the navbar
+  rail: ScrollRail | null; // the timeline of the groups (e.g. years and months); only once the page is sought, on long pages
 }

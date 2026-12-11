@@ -196,6 +196,12 @@ export class GallerySortingService {
     return;
   }
 
+  /** The month of the media as year * 12 + month (0-11), in the same time zone as formatMediaDate(). */
+  private static mediaMonth(m: MediaDTO): number {
+    const d = new Date(Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset === true));
+    return d.getUTCFullYear() * 12 + d.getUTCMonth();
+  }
+
   private formatMediaDate(m: MediaDTO, format: string): string {
     if (Config.Gallery.ignoreTimestampOffset === true) {
       //Datepipe used this way, converts creationDate to date in local time.
@@ -255,7 +261,11 @@ export class GallerySortingService {
     switch (method) {
       case SortByTypes.Date:
         // coarser than the day of the group headers, but with the same time zone handling
-        return {order: method, label: (m: MediaDTO) => m.metadata?.creationDate ? this.formatMediaDate(m, 'MMMM y') : ''};
+        return {
+          order: method,
+          label: (m: MediaDTO) => m.metadata?.creationDate ? this.formatMediaDate(m, 'MMMM y') : '',
+          month: (m: MediaDTO) => m.metadata?.creationDate ? GallerySortingService.mediaMonth(m) : null
+        };
       case SortByTypes.Directory:
         return {order: method, label: (m: MediaDTO) => this.directoryName(this.directoryPath(m))};
       case SortByTypes.Name:
@@ -365,6 +375,8 @@ export class GallerySortingService {
 export interface ScrollLabelFn {
   order: SortByDirectionalTypes;
   label: (m: MediaDTO) => string;
+  // the month of the media (year * 12 + month), for the timeline next to the scrollbar; only when the order is by date
+  month?: (m: MediaDTO) => number | null;
 }
 
 export interface MediaGroup {
