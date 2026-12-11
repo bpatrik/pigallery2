@@ -43,7 +43,7 @@ export class InfoPanelPlaceComponent {
   readonly sections = computed((): ClientExtensionSection[] => {
     const shown = this.rows();
     const here = this.extensionService.infoPanelSections().filter(s => InfoPanelPlaceComponent.place(s.placements.infoPanel?.after, shown) === this.after());
-    return MediaSectionsComponent.matching(here, this.media(), this.authService.user()?.role);
+    return ExtensionActionHelper.mediaSections(here, this.media(), this.authService.user()?.role);
   });
 
   /**

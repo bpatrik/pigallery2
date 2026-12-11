@@ -356,7 +356,7 @@ Like Angular's services and components, there are two kinds, and a file is only 
 - A **client element** (`addClientElement`, the class implements `ExtensionElement`): something the app shows, e.g. your popup (see above).
   The app loads it the first time it is needed (e.g. the first click on the action whose `element` it is, or a page with its section)
   and creates a new instance for every use; an element that nothing uses never loads. Where its data changes (e.g. a section, when another folder opens),
-  the same instance gets the new data through `onChange(environment)`.
+  the same instance gets the new data through `onChange(data)`.
 - A **client module** (`addClientModule`, the class implements `ExtensionModule`): code without its own UI. The app loads it
   when the app starts, creates it once per page and calls `onInit(context)` (it may be async):
 
@@ -446,6 +446,8 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
 A section shows your own client element (see [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement))
 in a fixed place of the app, e.g. an "about" text or a keyword cloud above the folders of the gallery.
 The app creates it when the page shows and `when` matches, and gives it the new data when something else opens.
+A section is either in the gallery or about one media (in the lightbox and/or its info panel): their elements get
+different data, so one section can't be in both. For both, add two sections.
 
 ```ts
 // server.ts
@@ -460,25 +462,25 @@ extension.ui.addSection({
 
 ```ts
 // client/folder-info.mts (built to .mjs)
-import type {ExtensionClientContext, ExtensionElement, UIGallerySectionEnvironment} from 'pigallery2-extension-kit';
+import type {
+  ExtensionClientContext, UIGallerySectionData, UIGallerySectionElement, UIGallerySectionEnvironment
+} from 'pigallery2-extension-kit';
 
-export default class FolderInfo implements ExtensionElement<UIGallerySectionEnvironment> {
+export default class FolderInfo implements UIGallerySectionElement {
   readonly tag = 'myext-folder-info';
   readonly template = '<p class="info"></p>';
   readonly styles = 'p { margin: 0; }';
+  private root!: ShadowRoot;
 
-  onInit(context: ExtensionClientContext, page: UIGallerySectionEnvironment): void {
-    this.show(page);
+  // once: keep the root (and the context, if you need it)
+  onInit(context: ExtensionClientContext, environment: UIGallerySectionEnvironment): void {
+    this.root = environment.root;
   }
 
-  // another folder or search opened, or the open one reloaded: the same element, new data
-  onChange(page: UIGallerySectionEnvironment): void {
-    this.show(page);
-  }
-
-  private show(page: UIGallerySectionEnvironment): void {
+  // the page to show: right after onInit, then again for another folder or search, or a reload of the open one
+  onChange(page: UIGallerySectionData): void {
     const where = page.view === 'search' ? 'This search' : page.directory === '' ? 'The start page' : page.directory;
-    page.root.querySelector('.info')!.textContent = `${where} has ${page.media.length} photos and videos`;
+    this.root.querySelector('.info')!.textContent = `${where} has ${page.media.length} photos and videos`;
   }
 }
 ```
@@ -488,15 +490,15 @@ export default class FolderInfo implements ExtensionElement<UIGallerySectionEnvi
 An object with one key per place, and that place's options as its value (`{}` for the defaults); the section shows nowhere else.
 A place the app doesn't know (e.g. of a later version) is logged and dropped; the section needs at least one it knows.
 
-| Place | Where | Options | The element gets |
+| Place | Where | Options | `onChange` gets |
 |---|---|---|---|
-| `gallery` | On the page of a folder or a search. | `position`: `'aboveFolders'` (default) at the top, above the sub-folders; `'belowFolders'` below the sub-folders, above the blog and the map; `'abovePhotos'` right above the photos. `views`: the pages that show it, from `'root'` (the start page), `'folder'` (any other folder) and `'search'`; default all of them. | `UIGallerySectionEnvironment`, see below. |
-| `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIMediaSectionEnvironment`, see below. |
-| `lightbox` | In the lightbox, under the text of the caption at the bottom left. | `position`: `'caption'` (default, and for now the only one). It fades with the controls (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small, one or two lines. | `UIMediaSectionEnvironment`, see below. |
+| `gallery` | On the page of a folder or a search. | `position`: `'aboveFolders'` (default) at the top, above the sub-folders; `'belowFolders'` below the sub-folders, above the blog and the map; `'abovePhotos'` right above the photos. `views`: the pages that show it, from `'root'` (the start page), `'folder'` (any other folder) and `'search'`; default all of them. | `UIGallerySectionData`, see below. |
+| `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIMediaSectionData`, see below. |
+| `lightbox` | In the lightbox, under the text of the caption at the bottom left. | `position`: `'caption'` (default, and for now the only one). It fades with the controls (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small, one or two lines. | `UIMediaSectionData`, see below. |
 
 Several sections in one place show one under the other, in the order of the extensions and their `addSection` calls.
 
-What a gallery section gets besides its `root`:
+What the `onChange` of a gallery section gets (`UIGallerySectionData`):
 
 | Member | What it is |
 |---|---|
@@ -505,7 +507,7 @@ What a gallery section gets besides its `root`:
 | `searchQuery` | The open search, `null` on a folder. |
 | `media` | The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. |
 
-What a section in the lightbox or its info panel gets besides its `root`; it changes on next and previous, and when the photo reloads (e.g. after an action):
+What the `onChange` of a section in the lightbox or its info panel gets (`UIMediaSectionData`); it changes on next and previous, and when the photo reloads (e.g. after an action):
 
 | Member | What it is |
 |---|---|
@@ -515,7 +517,7 @@ What a section in the lightbox or its info panel gets besides its `root`; it cha
 ```ts
 extension.ui.addSection({
   id: 'lens-info',
-  element: extension.ui.addClientElement('client/lens-info.mjs'),  // an ExtensionElement<UIMediaSectionEnvironment>
+  element: extension.ui.addClientElement('client/lens-info.mjs'),  // a UIMediaSectionElement
   placements: {infoPanel: {after: 'camera'}},
   when: {media: 'photo'}                                              // checked again on next and previous
 });
@@ -537,14 +539,16 @@ The gallery shows many, so there only `minRole` counts (the app logs a warning i
 
 ### Its element
 
-- The element is an `ExtensionElement` of the place's environment, e.g. `ExtensionElement<UIGallerySectionEnvironment>`.
-  Its `onInit`, `styles`, `template` and `tag` work as in a popup (see above).
-- Implement `onChange(environment)`: the app calls it on the same element with the new data (another folder or search,
-  the next photo, or a reload of the open one, e.g. after an action), and `root` stays the same. Without `onChange`, the app removes the
-  element and creates a new one for every change. The app may also create it again (e.g. while a folder that it hasn't
-  cached yet loads), so show everything in `onInit` too, as in the example.
+- The element implements `UIGallerySectionElement` in the gallery, `UIMediaSectionElement` in the lightbox and its info panel.
+  Its `styles`, `template` and `tag` work as in a popup (see above).
+- `onInit(context, environment)` runs once: `environment` has its `root` and its `place` (`'gallery'`, `'infoPanel'` or `'lightbox'`,
+  e.g. to style it smaller under the caption). Keep the `root`; don't render data here.
+- `onChange(data)` gets the data to show: right after `onInit`, then on the same element with every change (another folder or search,
+  the next photo, or a reload of the open one, e.g. after an action). Render everything here.
+- The calls never overlap: the next `onChange` waits until the previous one (and its promise) is done, and gets only the newest data.
+  So an `onChange` that loads something may be slow; one that never finishes stops the updates of its element (only of its own).
 - `onDestroy()` runs when the page doesn't show it anymore (e.g. a view it isn't in, or another page of the app).
-- A section that fails (its module can't be loaded, or its `onInit` or `onChange` throws) leaves its place empty:
+- A section that fails (its module can't be loaded, or its `onInit` or `onChange` throws) leaves its place empty until the next data:
   the error is in the browser console, and admins get one notification per page if the module failed to load.
 - Keys typed into a text field of your element (`input`, `textarea`, `select`, an editable element) are its own:
   the lightbox doesn't page or close on them.

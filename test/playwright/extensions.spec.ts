@@ -317,12 +317,14 @@ test.describe('Extension actions', () => {
       // the same section under the caption, with the photo
       const caption = page.locator('app-lightbox-controls .controls-bottom-left-title [data-extension-section="e2e-ui/media-caption"] e2e-ui-media-section');
       await expect(caption.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: no');
+      await expect(caption).toHaveAttribute('data-place', 'lightbox');
       await page.keyboard.press('i');
       const marked = infoPanel(page).locator('.keywords').getByText('e2e-marked');
 
       // the section of the info panel: right after the file row, with the photo and its thumbnail
       const section = infoPanel(page).locator('[data-info-row="file"] + app-extension-info-panel-place e2e-ui-media-section');
       await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: no');
+      await expect(section).toHaveAttribute('data-place', 'infoPanel');
       await expect.poll(() => section.locator('.thumbnail').evaluate((img: HTMLImageElement) => img.complete ? img.naturalWidth : 0)).toBeGreaterThan(0);
       // the keys typed into its field are its own: no lightbox shortcut (i closes the panel, f goes full screen, arrows page)
       const field = section.getByLabel('E2E section field');

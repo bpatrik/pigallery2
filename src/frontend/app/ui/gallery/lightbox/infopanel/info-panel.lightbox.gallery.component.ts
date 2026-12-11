@@ -25,7 +25,6 @@ import {FileSizePipe} from '../../../../pipes/FileSizePipe';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {InfoPanelPlaceComponent} from '../../../extension/info-panel-place/info-panel-place.component';
-
 import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {UIInfoPanelRow} from '../../../../../../common/entities/extension/IClientUIConfig';
 
@@ -262,7 +261,6 @@ export class InfoPanelLightboxComponent {
     } as DateSearch);
   });
 
-  // the rows that the media has data for, in their order
   // the rows the media has data for, in their order (ExtensionActionUtils.infoPanelRows: extensions refer to them);
   // `file` and `map` (the space of the map, also without one) always show
   public readonly rows = computed((): UIInfoPanelRow[] => {

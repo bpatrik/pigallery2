@@ -2,9 +2,7 @@ import {Component, computed, input} from '@angular/core';
 import type {ClientExtensionSection} from '../extension.service';
 import {SlotComponent} from '../slot/slot.component';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
-import {UIMediaSectionEnvironment} from '../../../../../common/entities/extension/IClientUIConfig';
-import {UserRoles} from '../../../../../common/entities/UserDTO';
-import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
+import {UIMediaSectionData, UISectionPlacement} from '../../../../../common/entities/extension/IClientUIConfig';
 import {Media} from '../../gallery/Media';
 
 /**
@@ -20,18 +18,15 @@ export class MediaSectionsComponent {
   // the size of the thumbnail the sections get: the smallest one
   private static readonly THUMBNAIL_SIZE = 1;
 
-  /** The sections to show; see {@link matching}. */
+  /** The sections to show, already filtered (`ExtensionActionHelper.mediaSections`). */
   readonly sections = input.required<ClientExtensionSection[]>();
   readonly media = input.required<MediaDTO>();
+  /** Where they are: in the info panel or the lightbox. */
+  readonly place = input.required<Extract<UISectionPlacement, 'infoPanel' | 'lightbox'>>();
 
-  // what the sections get: a new one only with a new media (next, previous or a reload)
-  readonly environment = computed((): Omit<UIMediaSectionEnvironment, 'root'> => {
+  // what the sections' onChange gets: a new one only with a new media (next, previous or a reload)
+  readonly data = computed((): UIMediaSectionData => {
     const media = this.media();
     return {media, thumbnailUrl: new Media(media, MediaSectionsComponent.THUMBNAIL_SIZE, MediaSectionsComponent.THUMBNAIL_SIZE).getThumbnailPath()};
   });
-
-  /** The sections whose `when` matches the media and the role. */
-  static matching(sections: ClientExtensionSection[], media: MediaDTO | undefined, role: UserRoles | undefined): ClientExtensionSection[] {
-    return media ? sections.filter(s => ExtensionActionUtils.matchesWhen(s.when, media, role)) : [];
-  }
 }

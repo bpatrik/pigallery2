@@ -6,32 +6,35 @@ import type {ClientExtensionSection} from '../extension.service';
 import {
   ExtensionClientContext,
   ExtensionElement,
-  ExtensionElementEnvironment
+  UIGallerySectionEnvironment
 } from '../../../../../common/entities/extension/IClientUIConfig';
 
-type TestEnvironment = ExtensionElementEnvironment & { folder?: string };
+interface TestData {
+  folder: string;
+}
 
 describe('SlotComponent', () => {
   let fixture: ComponentFixture<SlotComponent>;
   // per module: what happened to its elements
   let log: string[];
 
-  // shows the folder of its environment, and follows it
-  const elementOf = (name: string, fails = false): ExtensionElementClass => class implements ExtensionElement<TestEnvironment> {
+  // shows the folder of its data
+  const elementOf = (name: string, fails = false): ExtensionElementClass => class implements ExtensionElement<UIGallerySectionEnvironment, TestData> {
     readonly tag = 'slot-test-' + name;
     readonly template = '<p></p>';
+    private root!: ShadowRoot;
 
-    onInit(_context: ExtensionClientContext, environment: TestEnvironment): void {
+    onInit(_context: ExtensionClientContext, environment: UIGallerySectionEnvironment): void {
       if (fails) {
         throw new Error('onInit failed');
       }
-      environment.root.querySelector('p')!.textContent = environment.folder ?? '';
-      log.push(name + ' init ' + environment.folder);
+      this.root = environment.root;
+      log.push(name + ' init ' + environment.place);
     }
 
-    onChange(environment: TestEnvironment): void {
-      environment.root.querySelector('p')!.textContent = environment.folder ?? '';
-      log.push(name + ' change ' + environment.folder);
+    onChange(data: TestData): void {
+      this.root.querySelector('p')!.textContent = data.folder;
+      log.push(name + ' change ' + data.folder);
     }
 
     onDestroy(): void {
@@ -64,11 +67,13 @@ describe('SlotComponent', () => {
     vi.restoreAllMocks();
   });
 
-  const render = async (sections: ClientExtensionSection[], environment: Record<string, unknown>): Promise<void> => {
+  const render = async (sections: ClientExtensionSection[], data: TestData): Promise<void> => {
     fixture.componentRef.setInput('sections', sections);
-    fixture.componentRef.setInput('environment', environment);
+    fixture.componentRef.setInput('place', 'gallery');
+    fixture.componentRef.setInput('data', data);
     fixture.detectChanges();
     await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve));
     fixture.detectChanges();
   };
   // the tag and the text of each element that shows
@@ -76,30 +81,31 @@ describe('SlotComponent', () => {
     .map((e: HTMLElement) => [...e.querySelectorAll('*')].find(child => child.shadowRoot)!)
     .map((host: Element) => host.tagName.toLowerCase() + ': ' + host.shadowRoot!.querySelector('p')!.textContent);
 
-  it('should show the elements of the sections in their order, with the environment', async () => {
+  it('should show the elements of the sections in their order: onInit gets the place, onChange the data', async () => {
     await render([section('about'), section('cloud')], {folder: 'trip'});
 
     expect(shown()).toEqual(['slot-test-about: trip', 'slot-test-cloud: trip']);
     expect(fixture.nativeElement.querySelector('[data-extension-section="ext/cloud"]')).not.toBeNull();
+    expect(log).toEqual(['about init gallery', 'cloud init gallery', 'about change trip', 'cloud change trip']);
   });
 
-  it('should keep the elements and give them a new environment', async () => {
+  it('should keep the elements and give them the new data', async () => {
     const sections = [section('about'), section('cloud')];
     await render(sections, {folder: 'trip'});
     await render(sections, {folder: 'lake'});
 
     expect(shown()).toEqual(['slot-test-about: lake', 'slot-test-cloud: lake']);
-    expect(log).toEqual(['about init trip', 'cloud init trip', 'about change lake', 'cloud change lake']);
+    expect(log.slice(4)).toEqual(['about change lake', 'cloud change lake']);
   });
 
   it('should remove only the element of a section that leaves, and create the one that comes', async () => {
-    const environment = {folder: 'trip'};
-    await render([section('about'), section('cloud')], environment);
+    const data = {folder: 'trip'};
+    await render([section('about'), section('cloud')], data);
     log = [];
-    await render([section('cloud'), section('map')], environment);
+    await render([section('cloud'), section('map')], data);
 
     expect(shown()).toEqual(['slot-test-cloud: trip', 'slot-test-map: trip']);
-    expect(log).toEqual(['about destroy', 'map init trip']);
+    expect(log).toEqual(['about destroy', 'map init gallery', 'map change trip']);
   });
 
   it('should leave no trace of a failing element, and show the others', async () => {

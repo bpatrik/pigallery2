@@ -100,7 +100,7 @@ export class ControlsLightboxComponent implements OnDestroy {
   readonly bottomLeftSubtitle = computed((): string | null => this.getText(this.lightboxService.bottomLeftSubtitle()));
   // the sections of extensions under the caption, for the shown media
   readonly captionExtensionSections = computed((): ClientExtensionSection[] =>
-    MediaSectionsComponent.matching(this.extensionService.lightboxSections(), this.activePhoto()?.media, this.authService.user()?.role));
+    ExtensionActionHelper.mediaSections(this.extensionService.lightboxSections(), this.activePhoto()?.media, this.authService.user()?.role));
   readonly canDownload = this.authService.canDownload;
   readonly isPhoto = computed((): boolean => !!this.activePhoto()?.isPhoto());
   readonly isVideo = computed((): boolean => !!this.activePhoto()?.isVideo());

@@ -838,7 +838,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       it('should warn about unknown placements and a media filter that never applies', () => {
         expect(extWarnings).to.deep.equal([
           'Section for-admins: skipping the placements this version doesn\'t know: tile',
-          'Section for-guests: when.media and when.metadata don\'t apply in its placements, only when.minRole'
+          'Section for-guests: when.media and when.metadata don\'t apply in the gallery, only when.minRole'
         ]);
       });
 
@@ -870,6 +870,16 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           expect(extErrors[0], message).to.contain('Skipping section').and.to.contain(message);
         }
         expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken']);
+      });
+
+      it('should skip a section in the gallery and about one media at once, which the types reject', async () => {
+        extErrors.length = 0;
+        // a plain JS extension can still send it
+        // @ts-expect-error -- the gallery and the media places give their elements other data
+        ext.ui.addSection(section('mixed', {placements: {gallery: {}, infoPanel: {}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined with infoPanel or lightbox');
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.not.include('mixed');
       });
     });
   });

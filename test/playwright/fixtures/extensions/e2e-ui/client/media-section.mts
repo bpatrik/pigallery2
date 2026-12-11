@@ -3,26 +3,26 @@
 // not the lightbox's shortcuts. onChange updates the same element, so the field keeps what was typed.
 import type {
   ExtensionClientContext,
-  ExtensionElement,
+  UIMediaSectionData,
+  UIMediaSectionElement,
   UIMediaSectionEnvironment
 } from '../../../../../../src/common/entities/extension/IClientUIConfig.js';
 
-export default class MediaSection implements ExtensionElement<UIMediaSectionEnvironment> {
+export default class MediaSection implements UIMediaSectionElement {
   readonly tag = 'e2e-ui-media-section';
   readonly template = '<p class="what"></p><img class="thumbnail" alt="Thumbnail" width="40"><input aria-label="E2E section field">';
   readonly styles = 'p { margin: 0; }';
+  private root!: ShadowRoot;
 
   onInit(_context: ExtensionClientContext, environment: UIMediaSectionEnvironment): void {
-    this.show(environment);
+    this.root = environment.root;
+    // the place, e.g. for a theme or a test
+    this.root.host.setAttribute('data-place', environment.place);
   }
 
-  onChange(environment: UIMediaSectionEnvironment): void {
-    this.show(environment);
-  }
-
-  private show(environment: UIMediaSectionEnvironment): void {
-    const marked = (environment.media.metadata.keywords ?? []).includes('e2e-marked') ? 'yes' : 'no';
-    environment.root.querySelector('.what')!.textContent = `E2E media section: ${environment.media.name}, marked: ${marked}`;
-    environment.root.querySelector<HTMLImageElement>('.thumbnail')!.src = environment.thumbnailUrl;
+  onChange({media, thumbnailUrl}: UIMediaSectionData): void {
+    const marked = (media.metadata.keywords ?? []).includes('e2e-marked') ? 'yes' : 'no';
+    this.root.querySelector('.what')!.textContent = `E2E media section: ${media.name}, marked: ${marked}`;
+    this.root.querySelector<HTMLImageElement>('.thumbnail')!.src = thumbnailUrl;
   }
 }

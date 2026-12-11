@@ -1,4 +1,4 @@
 @for (section of sections(); track section.key) {
   <app-extension-element class="extension-section" [attr.data-extension-section]="section.key"
-    [extensionId]="section.extensionId" [module]="section.element" [environment]="environment()" [hideFailure]="true" />
+    [extensionId]="section.extensionId" [module]="section.element" [environment]="environment()" [data]="data()" [hideFailure]="true" />
 }

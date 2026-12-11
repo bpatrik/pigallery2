@@ -2,6 +2,7 @@ import {
   UIGallerySectionPosition,
   UIGalleryView,
   UILightboxSectionPosition,
+  UIMediaSectionPlacements,
   UISectionPlacement,
   UISectionPlacements
 } from '../../../../../common/entities/extension/IClientUIConfig';
@@ -11,8 +12,6 @@ import {isOptional, UIValidation} from './UIValidation';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 
 const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox'];
-// the places that show one media: `when.media` and `when.metadata` only apply there
-const MEDIA_PLACEMENTS: UISectionPlacement[] = ['infoPanel', 'lightbox'];
 const GALLERY_POSITIONS: UIGallerySectionPosition[] = ['aboveFolders', 'belowFolders', 'abovePhotos'];
 const GALLERY_VIEWS: UIGalleryView[] = ['root', 'folder', 'search'];
 const LIGHTBOX_POSITIONS: UILightboxSectionPosition[] = ['caption'];
@@ -38,21 +37,21 @@ export class UISectionValidation {
   }
 
   /**
-   * True if `when` filters by media, but the section is in no place that shows one media: the filter never applies.
+   * True if `when` filters by media, but the section is in the gallery: the filter never applies there (it shows many).
    */
   public static ignoresMediaFilter(section: UISection): boolean {
-    return (section.when?.media !== undefined || (section.when?.metadata?.length ?? 0) > 0) &&
-      !MEDIA_PLACEMENTS.some(p => section.placements[p] !== undefined);
+    return (section.when?.media !== undefined || (section.when?.metadata?.length ?? 0) > 0) && section.placements.gallery !== undefined;
   }
 
   /**
    * The placements of a valid section without the unknown ones, as a copy with only the known options.
    */
   public static knownPlacements(placements: UISectionPlacements): UISectionPlacements {
-    const known: UISectionPlacements = {};
     if (placements.gallery) {
-      known.gallery = {position: placements.gallery.position, views: placements.gallery.views ? [...placements.gallery.views] : undefined};
+      const gallery = placements.gallery;
+      return {gallery: {position: gallery.position, views: gallery.views ? [...gallery.views] : undefined}};
     }
+    const known: UIMediaSectionPlacements = {};
     if (placements.infoPanel) {
       known.infoPanel = {after: placements.infoPanel.after};
     }
@@ -83,6 +82,10 @@ export class UISectionValidation {
     const error = UIValidation.validatePlacements(placements, PLACEMENTS, '{gallery: {}}');
     if (error) {
       return error;
+    }
+    // the elements get other data in the gallery than about one media: one element can't serve both
+    if (placements.gallery !== undefined && (placements.infoPanel !== undefined || placements.lightbox !== undefined)) {
+      return 'placements.gallery can\'t be combined with infoPanel or lightbox (their elements get other data): add two sections';
     }
     if (!isOptional(placements.gallery?.position, p => GALLERY_POSITIONS.includes(p))) {
       return 'placements.gallery.position must be one of ' + GALLERY_POSITIONS.join(', ');

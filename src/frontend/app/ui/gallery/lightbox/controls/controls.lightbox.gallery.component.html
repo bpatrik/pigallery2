@@ -292,7 +292,7 @@
               <!-- the sections of extensions (placements.lightbox) -->
               @if (activePhoto(); as activePhoto) {
                 @if (captionExtensionSections().length > 0) {
-                  <app-extension-media-sections class="caption-extension-sections" [sections]="captionExtensionSections()" [media]="activePhoto.media" />
+                  <app-extension-media-sections class="caption-extension-sections" place="lightbox" [sections]="captionExtensionSections()" [media]="activePhoto.media" />
                 }
               }
             </div>

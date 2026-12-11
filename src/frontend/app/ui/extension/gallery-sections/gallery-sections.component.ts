@@ -5,7 +5,7 @@ import type {ClientExtensionSection} from '../extension.service';
 import {ContentLoaderService} from '../../gallery/contentLoader.service';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {
-  UIGallerySectionEnvironment,
+  UIGallerySectionData,
   UIGallerySectionPosition,
   UIGalleryView
 } from '../../../../../common/entities/extension/IClientUIConfig';
@@ -28,8 +28,8 @@ export class GallerySectionsComponent {
   private authService = inject(AuthenticationService);
   private extensionService = inject(ExtensionService);
 
-  // what the sections get: the page and the folder or search that is open; null while nothing is
-  readonly environment = computed((): Omit<UIGallerySectionEnvironment, 'root'> | null => {
+  // what the sections' onChange gets: the page and the folder or search that is open; null while nothing is
+  readonly data = computed((): UIGallerySectionData | null => {
     const content = this.contentLoader.content();
     if (content?.searchResult) {
       return {view: 'search', directory: null, searchQuery: content.searchResult.searchQuery, media: content.searchResult.media ?? []};
@@ -45,7 +45,7 @@ export class GallerySectionsComponent {
 
   // the sections of this position, for the page that is open and the user's role
   readonly sections = computed((): ClientExtensionSection[] => {
-    const view: UIGalleryView | undefined = this.environment()?.view;
+    const view: UIGalleryView | undefined = this.data()?.view;
     if (!view) {
       return [];
     }

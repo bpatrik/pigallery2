@@ -1,6 +1,6 @@
 ---
 name: pigallery2-extension
-description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel or under the lightbox caption (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
 ---
 
 # Developing a PiGallery2 extension
@@ -72,9 +72,11 @@ extensions/<name>/
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
   custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
-- **Sections** (`ui.addSection`, an own element in a fixed place: `placements: {gallery: {position, views}}`, `{infoPanel: {after}}` or `{lightbox: {position: 'caption'}}`):
-  implement `onChange(environment)` and update the same element there (another folder or search opened); render everything
-  in `onInit` too, as the app may still create the element again. Never keep data from an earlier environment.
+- **Sections** (`ui.addSection`, an own element in a fixed place: `placements: {gallery: {position, views}}`, or about one media
+  `{infoPanel: {after}}` and/or `{lightbox: {position: 'caption'}}`; never gallery and a media place in one section: add two).
+  The element implements `UIGallerySectionElement` or `UIMediaSectionElement`: `onInit` only keeps `environment.root`
+  (and `place`), `onChange(data)` renders, also the first time. Its calls never overlap and get only the newest data,
+  so an async `onChange` must finish (a hanging one freezes the element). Never keep data from an earlier call.
   Default `minRole` is `User` (no sharing links); in the gallery only `when.minRole` counts, in the info panel and the lightbox
   `when.media` / `metadata` apply too. Under the caption it inherits white text with a shadow and fades with the controls: keep it small. For the photo's image use the environment's `thumbnailUrl`, never build app urls. It shows on every page of its
   views: keep it cheap, prefer the environment's `media` to a request per page.

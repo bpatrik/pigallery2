@@ -9,7 +9,7 @@ import {ExtensionModuleService} from '../extension-module.service';
 import {ContentLoaderService} from '../../gallery/contentLoader.service';
 import {ContentWrapperWithError} from '../../../../../common/entities/ContentWrapper';
 import {AuthenticationService} from '../../../model/network/authentication.service';
-import {UIGallerySectionPlacement, UIGallerySectionPosition} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIGallerySectionData, UIGallerySectionPlacement, UIGallerySectionPosition} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {SearchQueryTypes, TextSearch} from '../../../../../common/entities/SearchQueryDTO';
@@ -64,7 +64,8 @@ describe('GallerySectionsComponent', () => {
     show('aboveFolders');
     openFolder('./', '.');
     expect(ids()).toEqual(['top', 'root-only']);
-    expect(slot()!.environment()).toEqual({view: 'root', directory: '', searchQuery: null, media: [photo]});
+    expect(slot()!.data()).toEqual({view: 'root', directory: '', searchQuery: null, media: [photo]});
+    expect(slot()!.place()).toBe('gallery');
     show('belowFolders');
     expect(ids()).toEqual(['middle']);
     show('abovePhotos');
@@ -75,14 +76,14 @@ describe('GallerySectionsComponent', () => {
     show('abovePhotos');
     openFolder('2024/', 'Árvíztűrő tükörfúrógép');
     expect(ids()).toEqual(['photos', 'folders-and-search']);
-    expect(slot()!.environment()).toEqual({view: 'folder', directory: '2024/Árvíztűrő tükörfúrógép', searchQuery: null, media: [photo]});
+    expect(slot()!.data()).toEqual({view: 'folder', directory: '2024/Árvíztűrő tükörfúrógép', searchQuery: null, media: [photo]});
   });
 
   it('should know the start page in either form', () => {
     show('aboveFolders');
     openFolder('.', '');
-    expect(slot()!.environment()['view']).toBe('root');
-    expect(slot()!.environment()['directory']).toBe('');
+    expect((slot()!.data() as UIGallerySectionData).view).toBe('root');
+    expect((slot()!.data() as UIGallerySectionData).directory).toBe('');
   });
 
   it('should give a search its query', () => {
@@ -91,7 +92,7 @@ describe('GallerySectionsComponent', () => {
     content.set({searchResult: {searchQuery, media: [photo], directories: [], metaFile: [], resultOverflow: false}} as unknown as ContentWrapperWithError);
     fixture.detectChanges();
     expect(ids()).toEqual(['photos', 'folders-and-search']);
-    expect(slot()!.environment()).toEqual({view: 'search', directory: null, searchQuery, media: [photo]});
+    expect(slot()!.data()).toEqual({view: 'search', directory: null, searchQuery, media: [photo]});
   });
 
   it('should show the sections of a higher role only to it', () => {
@@ -103,15 +104,15 @@ describe('GallerySectionsComponent', () => {
     expect(ids()).toEqual(['top', 'admins']);
   });
 
-  it('should keep the environment while the folder stays, and give a new one for another folder', () => {
+  it('should keep the data while the folder stays, and give a new one for another folder', () => {
     show('aboveFolders');
     openFolder('2024/', 'trip');
-    const first = slot()!.environment();
+    const first = slot()!.data();
     user.set({role: UserRoles.Admin});
     fixture.detectChanges();
-    expect(slot()!.environment()).toBe(first);
+    expect(slot()!.data()).toBe(first);
     openFolder('2024/', 'lake');
-    expect(slot()!.environment()).not.toBe(first);
+    expect(slot()!.data()).not.toBe(first);
   });
 
   it('should show no slot while nothing is open', () => {

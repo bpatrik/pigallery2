@@ -586,11 +586,11 @@ export interface IUIExtension<_C> {
   /**
    * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders,
    * in the lightbox's info panel after one of its rows, or in the lightbox under the caption.
-   * The element is what {@link addClientElement} returned; its default export is an `ExtensionElement` of the place's
-   * environment (e.g. `ExtensionElement<UIGallerySectionEnvironment>` in the gallery, `UIMediaSectionEnvironment` in the lightbox and its info panel).
-   * The app creates it when its page shows and `when` matches, gives it the new data through `onChange` (e.g. another folder,
-   * or the next photo) and removes it when it doesn't
-   * show anymore. Implement `onChange`: without it, the app creates the element again for every change.
+   * A section is either in the gallery or about one media (the info panel and/or the lightbox), not both: add two for both.
+   * The element is what {@link addClientElement} returned; its default export implements `UIGallerySectionElement` in the gallery,
+   * `UIMediaSectionElement` in the lightbox and its info panel.
+   * The app creates it when its page shows and `when` matches: `onInit` gets its `root`, then `onChange` the data to show,
+   * again on every change (e.g. another folder, or the next photo). It removes the element when it doesn't show anymore.
    * A failing element (it can't be loaded, or its `onInit` or `onChange` throws) is logged and leaves its place empty.
    * An invalid section is logged and skipped; an unknown placement is logged and dropped.
    */
@@ -641,7 +641,8 @@ export interface IUIExtension<_C> {
  *   element: about,
  *   placements: {gallery: {views: ['root']}} // at the top of the start page
  * });
- * // in the lightbox's info panel, right after the camera row, only for photos
+ * // in the lightbox's info panel, right after the camera row, only for photos;
+ * // its own section: the gallery gives other data than the info panel
  * extension.ui.addSection({
  *   id: 'lens-info',
  *   element: extension.ui.addClientElement('client/lens-info.mjs'),

@@ -116,7 +116,7 @@ export class UIExtension<C> implements IUIExtension<C> {
       this.extensionObject.Logger.warn(`Section ${section.id}: skipping the placements this version doesn't know: ${unknown.join(', ')}`);
     }
     if (UISectionValidation.ignoresMediaFilter(section)) {
-      this.extensionObject.Logger.warn(`Section ${section.id}: when.media and when.metadata don't apply in its placements, only when.minRole`);
+      this.extensionObject.Logger.warn(`Section ${section.id}: when.media and when.metadata don't apply in the gallery, only when.minRole`);
     }
     // toSectionDTO() sends only the known placements
     this.sections.push(section);

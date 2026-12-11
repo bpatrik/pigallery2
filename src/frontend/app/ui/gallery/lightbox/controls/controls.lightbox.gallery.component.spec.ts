@@ -750,10 +750,10 @@ describe('ControlsLightboxComponent', () => {
       const box = query('.controls-bottom-left-title')!;
       expect([...box.children].map(e => e.className.split(' ')[0])).toEqual(['controls-title-text', 'caption-extension-sections']);
       expect(slot()!.sections().map(s => s.id)).toEqual(['taken', 'for-admins']);
-      expect((slot()!.environment() as { media: PhotoDTO }).media.name).toBe('autumn hike.jpg');
+      expect((slot()!.data() as { media: PhotoDTO }).media.name).toBe('autumn hike.jpg');
       fixture.componentRef.setInput('activePhoto', photo('lake.jpg'));
       fixture.detectChanges();
-      expect((slot()!.environment() as { media: PhotoDTO }).media.name).toBe('lake.jpg');
+      expect((slot()!.data() as { media: PhotoDTO }).media.name).toBe('lake.jpg');
     });
 
     it('should show the caption box for them also without a caption text', () => {
