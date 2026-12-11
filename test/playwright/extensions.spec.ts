@@ -314,7 +314,9 @@ test.describe('Extension actions', () => {
       // `when` sees the new keyword: the other button of the toggle shows, in both places
       await expect(topBar(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
       await expect(topBar(page).getByRole('button', {name: 'Mark', exact: true})).toHaveCount(0);
-      await expect(infoPanel(page).getByRole('button', {name: 'Unmark'})).toBeVisible();
+      // right after the keywords (`infoPanel: {after: 'keywords'}`), not at the top with the other buttons
+      await expect(infoPanel(page).locator('[data-info-row="keywords"] + app-extension-info-panel-actions')
+        .getByRole('button', {name: 'Unmark'})).toBeVisible();
       await expect(marked).toBeVisible();
       expect(shownPhoto(page)).toBe(PHOTO);
 

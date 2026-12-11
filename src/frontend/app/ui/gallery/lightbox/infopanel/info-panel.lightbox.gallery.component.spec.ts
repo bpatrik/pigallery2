@@ -6,7 +6,8 @@ import {ExtensionService} from '../../../extension/extension.service';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 
-import {INFO_PANEL_ROWS, InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.component';
+import {InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.component';
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {QueryService} from '../../../../model/query.service';
 import {MapService} from '../../map/map.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
@@ -304,7 +305,7 @@ describe('InfoPanelLightboxComponent - rows', () => {
     isSearchResult = true;
     fixture = TestBed.createComponent(InfoPanelLightboxComponent);
     setMedia(full);
-    expect(shownRows()).toEqual(INFO_PANEL_ROWS);
+    expect(shownRows()).toEqual(ExtensionActionUtils.infoPanelRows);
   });
 
   it('should show only the file and the space of the map without data', () => {
@@ -351,5 +352,15 @@ describe('InfoPanelLightboxComponent - actions of extensions', () => {
     fixture.componentInstance.extensionAction.subscribe(clicked);
     buttons.querySelector('button')!.click();
     expect(clicked).toHaveBeenCalledWith(expect.objectContaining({id: 'tag'}));
+  });
+
+  it('should show a button that asks for a row right after it', () => {
+    (TestBed.inject(ExtensionService) as unknown as MockExtensionService).infoPanelActions.set([{
+      extensionId: 'ext', id: 'dated', label: 'Fix the date', svgIcon: {items: '<path d="M0 0"/>'},
+      target: 'media', placements: {infoPanel: {after: 'date'}}, action: {after: 'none'}
+    }]);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('[data-info-row="date"] + app-extension-info-panel-actions button');
+    expect(button?.textContent?.trim()).toBe('Fix the date');
   });
 });

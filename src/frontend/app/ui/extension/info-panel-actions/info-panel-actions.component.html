@@ -1,6 +1,6 @@
-@if (rows().length > 0) {
+@if (buttons().length > 0) {
   <div class="extension-actions">
-    @for (row of rows(); track row.key) {
+    @for (row of buttons(); track row.key) {
       @if (row.clickable) {
         <button type="button" class="btn btn-sm btn-outline-secondary extension-action"
           (click)="action.emit(row.action)">

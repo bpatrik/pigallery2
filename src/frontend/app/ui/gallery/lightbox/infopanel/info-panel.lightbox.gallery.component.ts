@@ -26,12 +26,8 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {InfoPanelActionsComponent} from '../../../extension/info-panel-actions/info-panel-actions.component';
 
-/**
- * The rows of the info panel, in the order they are shown. Each shows only if the media has its data,
- * except `file` and `map` (the space of the map, also without one).
- */
-export const INFO_PANEL_ROWS = ['title', 'folder', 'file', 'livePhoto', 'date', 'video', 'camera', 'rating', 'keywords', 'location', 'map'] as const;
-export type InfoPanelRow = typeof INFO_PANEL_ROWS[number];
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
+import {UIInfoPanelRow} from '../../../../../../common/entities/extension/IClientUIConfig';
 
 @Component({
   selector: 'app-info-panel',
@@ -267,9 +263,11 @@ export class InfoPanelLightboxComponent {
   });
 
   // the rows that the media has data for, in their order
-  public readonly rows = computed((): InfoPanelRow[] => {
+  // the rows the media has data for, in their order (ExtensionActionUtils.infoPanelRows: extensions refer to them);
+  // `file` and `map` (the space of the map, also without one) always show
+  public readonly rows = computed((): UIInfoPanelRow[] => {
     const metadata = this.media().metadata;
-    const shown: Record<InfoPanelRow, boolean> = {
+    const shown: Record<UIInfoPanelRow, boolean> = {
       title: !!(metadata.caption || metadata.title),
       folder: this.contentLoaderService.isSearchResult(),
       file: true,
@@ -282,7 +280,7 @@ export class InfoPanelLightboxComponent {
       location: this.hasTextPositionData() || this.hasGPS(),
       map: true
     };
-    return INFO_PANEL_ROWS.filter(row => shown[row]);
+    return ExtensionActionUtils.infoPanelRows.filter(row => shown[row]);
   });
 
   close(): void {

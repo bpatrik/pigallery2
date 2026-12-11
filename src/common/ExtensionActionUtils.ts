@@ -1,8 +1,13 @@
 import {UserRoles} from './entities/UserDTO';
 import {MediaDTO, MediaDTOUtils} from './entities/MediaDTO';
-import {IMetadataFilter, UIWhen} from './entities/extension/IClientUIConfig';
+import {IMetadataFilter, UIInfoPanelRow, UIWhen} from './entities/extension/IClientUIConfig';
 
 export const ExtensionActionUtils = {
+
+  /**
+   * The rows of the lightbox's info panel, in the order it shows them.
+   */
+  infoPanelRows: ['title', 'folder', 'file', 'livePhoto', 'date', 'video', 'camera', 'rating', 'keywords', 'location', 'map'] as readonly UIInfoPanelRow[],
 
   /**
    * The role an action needs if its `when.minRole` is not set: a clickable action is not for sharing links by default.

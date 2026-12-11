@@ -93,7 +93,8 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     label: 'Mark',
     svgIcon: icon,
     target: 'media',
-    placements: {lightbox: {}, infoPanel: {}},
+    // in the info panel right after the keywords it changes
+    placements: {lightbox: {}, infoPanel: {after: 'keywords'}},
     when: {media: 'photo', metadata: [...onTestPhoto, {field: 'keywords', comparator: '!contains', value: MARKED}]},
     action: {
       after: 'reloadContent',
@@ -108,7 +109,7 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     label: 'Unmark',
     svgIcon: icon,
     target: 'media',
-    placements: {lightbox: {}, infoPanel: {}},
+    placements: {lightbox: {}, infoPanel: {after: 'keywords'}},
     when: {media: 'photo', metadata: [...onTestPhoto, {field: 'keywords', comparator: 'contains', value: MARKED}]},
     action: {
       after: 'reloadContent',

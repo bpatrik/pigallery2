@@ -48,7 +48,7 @@ export class UIActionValidation {
       known.lightbox = {smallScreen: placements.lightbox.smallScreen, bigScreen: placements.lightbox.bigScreen};
     }
     if (placements.infoPanel) {
-      known.infoPanel = {};
+      known.infoPanel = {after: placements.infoPanel.after};
     }
     return known;
   }
@@ -91,6 +91,9 @@ export class UIActionValidation {
     const placements = action.placements;
     if (!isOptional(placements.mediaTile?.show, s => s === 'hover' || s === 'always')) {
       return 'placements.mediaTile.show must be \'hover\' or \'always\'';
+    }
+    if (!isOptional(placements.infoPanel?.after, r => ExtensionActionUtils.infoPanelRows.includes(r))) {
+      return 'placements.infoPanel.after must be one of ' + ExtensionActionUtils.infoPanelRows.join(', ');
     }
     for (const size of ['smallScreen', 'bigScreen'] as const) {
       if (!isOptional(placements.lightbox?.[size], s => s === 'menu' || s === 'topBar')) {

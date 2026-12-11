@@ -6,6 +6,7 @@ import type {ClientExtensionAction} from '../extension.service';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
+import {UIInfoPanelRow} from '../../../../../common/entities/extension/IClientUIConfig';
 
 describe('InfoPanelActionsComponent', () => {
   let fixture: ComponentFixture<InfoPanelActionsComponent>;
@@ -22,6 +23,13 @@ describe('InfoPanelActionsComponent', () => {
   const setMedia = (media: MediaDTO): void => {
     fixture.componentRef.setInput('media', media);
     fixture.detectChanges();
+  };
+  // the labels this place shows for the rows the panel shows
+  const labelsAt = (after: UIInfoPanelRow | null, shown: UIInfoPanelRow[]): string[] => {
+    fixture.componentRef.setInput('after', after);
+    fixture.componentRef.setInput('rows', shown);
+    fixture.detectChanges();
+    return rows().map(r => r.textContent!.replace('Label of ', '').trim());
   };
 
   beforeEach(async () => {
@@ -40,6 +48,7 @@ describe('InfoPanelActionsComponent', () => {
       ]
     }).compileComponents();
     fixture = TestBed.createComponent(InfoPanelActionsComponent);
+    fixture.componentRef.setInput('rows', ['file', 'date', 'map']);
     setMedia(photo('lake.jpg'));
   });
 
@@ -66,6 +75,33 @@ describe('InfoPanelActionsComponent', () => {
     fixture.componentInstance.action.subscribe(clicked);
     rows()[0].click();
     expect(clicked).toHaveBeenCalledWith(infoPanelActions()[0]);
+  });
+
+  describe('after a row', () => {
+    beforeEach(() => {
+      infoPanelActions.set([
+        action('top'),
+        action('after-date', {placements: {infoPanel: {after: 'date'}}}),
+        action('after-camera', {placements: {infoPanel: {after: 'camera'}}}),
+        action('after-title', {placements: {infoPanel: {after: 'title'}}})
+      ]);
+    });
+
+    it('should show each action only in its place', () => {
+      const shown: UIInfoPanelRow[] = ['title', 'file', 'date', 'camera', 'map'];
+      expect(labelsAt(null, shown)).toEqual(['top']);
+      expect(labelsAt('title', shown)).toEqual(['after-title']);
+      expect(labelsAt('date', shown)).toEqual(['after-date']);
+      expect(labelsAt('camera', shown)).toEqual(['after-camera']);
+      expect(labelsAt('file', shown)).toEqual([]);
+    });
+
+    // e.g. a photo without camera data, or without a title: the button doesn't disappear
+    it('should show an action whose row the media lacks after the closest row above it, or at the top', () => {
+      const shown: UIInfoPanelRow[] = ['file', 'date', 'map'];
+      expect(labelsAt('date', shown)).toEqual(['after-date', 'after-camera']);
+      expect(labelsAt(null, shown)).toEqual(['top', 'after-title']);
+    });
   });
 
   it('should show nothing without actions', () => {

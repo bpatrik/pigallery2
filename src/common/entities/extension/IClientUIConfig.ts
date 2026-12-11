@@ -130,7 +130,7 @@ export type UIActionTarget = 'media';
  * |-------------|-----------------------------------------------------------------------------|-------------------------------------------|
  * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
  * | `lightbox`  | an icon in the top bar of the lightbox (the full-size view), or an item in its ☰ menu | the media shown, again on next / previous |
- * | `infoPanel` | a button with icon and label at the top of the lightbox's info panel        | the media shown, again on next / previous |
+ * | `infoPanel` | a button with icon and label in the lightbox's info panel: at its top, or after one of its rows | the media shown, again on next / previous |
  *
  * E.g. `{mediaTile: {show: 'always'}, lightbox: {}}`: always on the tiles, and in the lightbox (in its menu on a phone).
  * The same action may be in several places: one handler and one route serve all of them.
@@ -159,8 +159,21 @@ export interface UILightboxPlacement {
   bigScreen?: UILightboxSpot;
 }
 
-/** No options yet: the info panel always shows its buttons. */
-export type UIInfoPanelPlacement = Record<string, never>;
+/**
+ * A row of the lightbox's info panel, from top to bottom:
+ * `title` (title and caption), `folder` (only on a search), `file` (name, size, resolution), `livePhoto` (its video),
+ * `date`, `video` (length, bit rate), `camera`, `rating`, `keywords` (and faces), `location` and `map` (always last, at the bottom).
+ * A row shows only if the media has its data; `file` and `map` always do.
+ */
+export type UIInfoPanelRow = 'title' | 'folder' | 'file' | 'livePhoto' | 'date' | 'video' | 'camera' | 'rating' | 'keywords' | 'location' | 'map';
+
+export interface UIInfoPanelPlacement {
+  /**
+   * Show it right after this row, e.g. `'camera'` for a button about the camera data. Default: at the top of the panel.
+   * If the media has no such row (e.g. a photo without camera data), it shows after the closest row above it that does.
+   */
+  after?: UIInfoPanelRow;
+}
 
 /** A place a button can be in: a key of {@link UIActionPlacements}. */
 export type UIActionPlacement = keyof UIActionPlacements;

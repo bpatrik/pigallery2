@@ -220,7 +220,7 @@ One handler and one route serve all of them.
 |---|---|---|---|
 | `mediaTile` | An icon on the tile in the grid. | `show`: `'hover'` (default) only while the mouse is over the tile, so not on phones; `'always'` all the time, e.g. a badge. | The media of the tile. |
 | `lightbox` | An icon in the top bar of the lightbox, or an item with icon and label in its ☰ menu. | `smallScreen`: on small screens (below 768px, e.g. phones), `'menu'` (default) or `'topBar'`. `bigScreen`: on bigger ones, `'topBar'` (default) or `'menu'`. | The media shown, again on next and previous. |
-| `infoPanel` | A button with icon and label at the top of the lightbox's info panel (key `i`). | none yet | The media shown, again on next and previous. |
+| `infoPanel` | A button with icon and label in the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, e.g. `'keywords'` for a button that edits them; default: at the top. The rows from top to bottom: `title`, `folder` (only on a search), `file`, `livePhoto`, `date`, `video`, `camera`, `rating`, `keywords` (and faces), `location`, `map`. A media without that row (e.g. no camera data) shows the button after the closest row above it. | The media shown, again on next and previous. |
 
 E.g. `{mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar'}}` is a badge that never hides.
 

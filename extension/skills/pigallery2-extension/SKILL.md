@@ -56,7 +56,7 @@ extensions/<name>/
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the
   browser only. If the handler relies on them (e.g. photos only), it checks them again. The same action may be in several
-  `placements` (an object: `{mediaTile: {show?}, lightbox: {smallScreen?, bigScreen?}, infoPanel: {}}`): one handler serves all of them.
+  `placements` (an object: `{mediaTile: {show?}, lightbox: {smallScreen?, bigScreen?}, infoPanel: {after?}}` (`after`: a row of the info panel, e.g. `'keywords'`; default its top)): one handler serves all of them.
 - **Input:** `data`, `body`, `query` and `params` come from the browser. Validate them. Never use a param as a file path:
   `extension.paths.resolveInside(folder, file)` returns `null` if it would leave `folder`.
 - **Errors for users:** `throw new ExtensionError(status, message)` (kit). Plain JS without the kit:
