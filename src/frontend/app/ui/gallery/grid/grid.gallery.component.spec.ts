@@ -391,7 +391,7 @@ describe('GalleryGridComponent', () => {
       });
 
       it('should come back to the same place of the grid on a browser back', async () => {
-        // saved in the whole grid, see ScrollRestorationService.setScrollOffset()
+        // saved in the whole grid, see ScrollRestorationService.setScrollPosition()
         const target = Math.round(layout().totalHeight * 0.8);
         vi.spyOn(TestBed.inject(ScrollRestorationService), 'restoreTarget').mockReturnValue(target);
 

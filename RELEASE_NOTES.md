@@ -49,6 +49,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines. [3.8.1-edge]
 
 ## Bug fixes
+- Going back to the gallery from another page (e.g. the albums) shows the same photos again: content above them that shows up later (e.g. of an extension) no longer moves the page down [3.9.8-edge]
 - Reindexing clears what was removed from a photo or video (or its sidecar file): its caption, title, keywords, rating, faces, camera and GPS data, place and time zone stayed in the gallery and in searches before [3.9.2-edge]
 - Reindexing a folder no longer writes every photo and video of it to the DB again, only the changed ones (less disk writing on a Raspberry Pi and SD cards) [3.9.2-edge]
 - MySQL/MariaDB keep the GPS coordinates and the camera data (f-stop, exposure, focal length) exactly; they were rounded to 6 digits, which moved a photo on the map by up to about 10 m. The DB is rebuilt on the first start after the update (users are kept) [3.9.2-edge]
