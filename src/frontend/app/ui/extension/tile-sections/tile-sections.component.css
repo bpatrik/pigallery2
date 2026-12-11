@@ -1,0 +1,18 @@
+/* Not encapsulated: the extension's element (its own tag) is created outside Angular, so every rule starts with this tag. */
+
+/* a layer as big as the tile, over the photo; the tile places its own buttons, indicators and info bar above it.
+ A click goes through it to the photo: the elements inherit pointer-events, and give `auto` to their own clickable parts. */
+app-extension-tile-sections {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* every section, its container and the extension's element: as big as the tile, one over the other */
+app-extension-tile-sections .extension-tile-section,
+app-extension-tile-sections .extension-tile-section > div,
+app-extension-tile-sections .extension-tile-section > div > * {
+  position: absolute;
+  inset: 0;
+}

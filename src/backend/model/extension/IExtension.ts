@@ -585,12 +585,13 @@ export interface IUIExtension<_C> {
 
   /**
    * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders,
-   * in the lightbox's info panel after one of its rows, or in the lightbox under the caption.
-   * A section is either in the gallery or about one media (the info panel and/or the lightbox), not both: add two for both.
+   * in the lightbox's info panel after one of its rows, in the lightbox under the caption, or on the tiles of the grid.
+   * A section is either in the gallery or about one media (the info panel, the lightbox and/or the tiles), not both: add two for both.
    * The element is what {@link addClientElement} returned; its default export implements `UIGallerySectionElement` in the gallery,
-   * `UIMediaSectionElement` in the lightbox and its info panel.
+   * `UIMediaSectionElement` in the lightbox, its info panel and on the tiles.
    * The app creates it when its page shows and `when` matches: `onInit` gets its `root`, then `onChange` the data to show,
    * again on every change (e.g. another folder, or the next photo). It removes the element when it doesn't show anymore.
+   * On the tiles every tile on and near the screen has its own instance, see `UIMediaTileSectionPlacement`: keep that element light.
    * A failing element (it can't be loaded, or its `onInit` or `onChange` throws) is logged and leaves its place empty.
    * An invalid section is logged and skipped; an unknown placement is logged and dropped.
    */

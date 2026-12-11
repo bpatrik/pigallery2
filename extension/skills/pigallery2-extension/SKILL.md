@@ -1,6 +1,6 @@
 ---
 name: pigallery2-extension
-description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel or under the lightbox caption (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel, under the lightbox caption or on the photo tiles (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
 ---
 
 # Developing a PiGallery2 extension
@@ -73,13 +73,18 @@ extensions/<name>/
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
   custom element name starting with the extension's name. Never send `extension.apiVersion` to the browser.
 - **Sections** (`ui.addSection`, an own element in a fixed place: `placements: {gallery: {position, views}}`, or about one media
-  `{infoPanel: {after}}` and/or `{lightbox: {position: 'caption'}}`; never gallery and a media place in one section: add two).
+  `{infoPanel: {after}}`, `{lightbox: {position: 'caption'}}` and/or `{mediaTile: {show: 'hover' | 'always'}}`;
+  never gallery and a media place in one section: add two).
   The element implements `UIGallerySectionElement` or `UIMediaSectionElement`: `onInit` only keeps `environment.root`
   (and `place`), `onChange(data)` renders, also the first time. Its calls never overlap and get only the newest data,
   so an async `onChange` must finish (a hanging one freezes the element). Never keep data from an earlier call.
   Default `minRole` is `User` (no sharing links); in the gallery only `when.minRole` counts, in the info panel and the lightbox
   `when.media` / `metadata` apply too. Under the caption it inherits white text with a shadow and fades with the controls: keep it small. For the photo's image use the environment's `thumbnailUrl`, never build app urls. It shows on every page of its
   views: keep it cheap, prefer the environment's `media` to a request per page.
+- **Tile sections** (`mediaTile`): a layer as big as the tile, over the photo, one instance per tile near the screen (hundreds on a big screen).
+  No request per tile in `onInit`/`onChange` (load shared data once, e.g. in a client module); stop videos and timers in `onDestroy`.
+  Clicks go through the layer to the photo: give `pointer-events: auto` to the element's own buttons. `onChange` comes once per tile;
+  a reloaded media gets a new element. `show: 'hover'` never shows on phones (a tap opens the photo): use `'always'` for them.
 - **Urls:** never write `/pgapi/extension/...` yourself. Use `extension.RESTApi.url(path)` on the server and
   `context.api.url/getJson/postJson/mediaUrl/mediaPath` in the browser: the id in the url is the folder name,
   which the admin chooses.

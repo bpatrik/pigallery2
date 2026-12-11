@@ -143,9 +143,13 @@ test.describe('Navigation', () => {
     await expect(page.locator('app-gallery-grid app-gallery-grid-photo').last()).toBeInViewport();
     expect(Math.abs(await pageHeight() - height), 'it did not grow').toBeLessThan(50);
     await expect(photo(page, firstPhoto!), 'the photos far above are not rendered').toHaveCount(0);
+    // nor the elements of extensions on their tiles (the e2e extension's badge)
+    await expect(page.locator(`e2e-ui-tile-badge[data-media="${firstPhoto}"]`)).toHaveCount(0);
+    await expect(page.locator('app-gallery-grid app-gallery-grid-photo').last().locator('e2e-ui-tile-badge')).toBeAttached();
 
     await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
     await expect(photo(page, firstPhoto!)).toBeVisible();
+    await expect(page.locator(`e2e-ui-tile-badge[data-media="${firstPhoto}"]`)).toBeAttached();
   });
 
   // a phone has no scrollbar to grab: the scroll label is the handle, the finger drags its badge at the edge

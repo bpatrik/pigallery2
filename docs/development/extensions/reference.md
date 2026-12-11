@@ -11,7 +11,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 | Member | What it does | Section |
 |---|---|---|
 | `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
-| `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery. | [Sections](#sections-extensionuiaddsection) |
+| `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery, or a badge on the photos of the grid. | [Sections](#sections-extensionuiaddsection) |
 | `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
 | `RESTApi.get/post/put/delete/use`, `RESTApi.url` | Your own urls under `/pgapi/extension/<extensionId>/`, and the full url of one of them. | [REST API](#rest-api-extensionrestapi) |
 | `gallery` | Media, folders, persons and albums, only what the user may see. | [Gallery data](#gallery-data-extensiongallery) |
@@ -444,9 +444,9 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
 ## Sections: `extension.ui.addSection()`
 
 A section shows your own client element (see [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement))
-in a fixed place of the app, e.g. an "about" text or a keyword cloud above the folders of the gallery.
+in a fixed place of the app, e.g. an "about" text or a keyword cloud above the folders of the gallery, or a rating on the photos of the grid.
 The app creates it when the page shows and `when` matches, and gives it the new data when something else opens.
-A section is either in the gallery or about one media (in the lightbox and/or its info panel): their elements get
+A section is either in the gallery or about one media (in the lightbox, its info panel and/or on the tiles of the grid): their elements get
 different data, so one section can't be in both. For both, add two sections.
 
 ```ts
@@ -495,6 +495,7 @@ A place the app doesn't know (e.g. of a later version) is logged and dropped; th
 | `gallery` | On the page of a folder or a search. | `position`: `'aboveFolders'` (default) at the top, above the sub-folders; `'belowFolders'` below the sub-folders, above the blog and the map; `'abovePhotos'` right above the photos. `views`: the pages that show it, from `'root'` (the start page), `'folder'` (any other folder) and `'search'`; default all of them. | `UIGallerySectionData`, see below. |
 | `infoPanel` | In the lightbox's info panel (key `i`): at its top, or after one of its rows. | `after`: the row it comes after, as for an action's [`infoPanel`](#where-a-button-shows-placements), e.g. `'camera'`; default: at the top. In one place the buttons come first, then the sections. | `UIMediaSectionData`, see below. |
 | `lightbox` | In the lightbox, under the text of the caption at the bottom left. | `position`: `'caption'` (default, and for now the only one). It fades with the controls (unless the user keeps the captions on, key `c`), and inherits the caption's white text and its shadow: keep it small, one or two lines. | `UIMediaSectionData`, see below. |
+| `mediaTile` | On the tiles of the grid: a layer as big as the tile, over the photo. See [On the tiles](#on-the-tiles-of-the-grid-mediatile). | `show`: `'hover'` (default) only while the mouse is over the tile or it has the focus, so not on phones; `'always'` on every tile, e.g. a badge. `position`: `'cover'` (default, and for now the only one). | `UIMediaSectionData` of the tile's media, once. |
 
 Several sections in one place show one under the other, in the order of the extensions and their `addSection` calls.
 
@@ -507,12 +508,12 @@ What the `onChange` of a gallery section gets (`UIGallerySectionData`):
 | `searchQuery` | The open search, `null` on a folder. |
 | `media` | The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. |
 
-What the `onChange` of a section in the lightbox or its info panel gets (`UIMediaSectionData`); it changes on next and previous, and when the photo reloads (e.g. after an action):
+What the `onChange` of a section in the lightbox, its info panel or on a tile gets (`UIMediaSectionData`); in the lightbox it changes on next and previous, and when the photo reloads (e.g. after an action):
 
 | Member | What it is |
 |---|---|
-| `media` | The media the lightbox shows. |
-| `thumbnailUrl` | The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas. Use it as it is: the app built it, also with a base url. |
+| `media` | The media the lightbox or the tile shows. |
+| `thumbnailUrl` | The url of a small thumbnail of the media (also of a video), e.g. for an `<img>` or to read its colours in a canvas. On a tile, the one of the tile's size, so the browser usually has it already. Use it as it is: the app built it, also with a base url. |
 
 ```ts
 extension.ui.addSection({
@@ -530,18 +531,76 @@ extension.ui.addSection({
 });
 ```
 
+#### On the tiles of the grid: `mediaTile`
+
+A tile section is a layer as big as the tile, over the photo, e.g. a rating badge, or a video preview while the mouse is over it.
+The app's own parts of the tile stay above it: the buttons of actions (top left), the video and live photo indicators (top right)
+and the info bar (bottom, on hover). Place your content in the layer with CSS; what overflows the tile is cut off.
+
+- **Clicks go through it:** a click on the layer opens the photo, like a click on the photo. Give `pointer-events: auto` to your
+  own clickable parts (buttons, links, inputs): a click there is yours, and the photo doesn't open.
+- **One element per tile, only near the screen:** the grid only renders the tiles on and near the screen, so a big folder
+  has a few dozen to a few hundred of them, never one per photo. With `show: 'always'` the element is created when its tile
+  comes near the screen and removed when the tile scrolls away. With `show: 'hover'` it is created when the mouse enters the tile
+  (or the tile gets the focus) and removed shortly after it leaves. A phone has no hover: a tap opens the photo, so use `'always'` there.
+- **`onChange` once:** the element gets the tile's media once. A reload that changes the media (e.g. after an action) draws the tile again,
+  with a new element (`onInit` and `onChange` again).
+- **Keep it light:** every tile has its own instance. Don't send a request per tile from `onInit` or `onChange` for data that
+  one request could load for all of them (e.g. load it once in a [client module](#client-code-extensionuiaddclientmodule-and-addclientelement)),
+  and stop what you started (a video download, a timer) in `onDestroy`.
+- `environment.place` is `'mediaTile'`: one element can also be in the info panel and draw a bigger version there.
+
+```ts
+// server.ts: stars on every rated photo, and a preview while the mouse is over a video
+extension.ui.addSection({
+  id: 'rating-badge',
+  element: extension.ui.addClientElement('client/rating-badge.mjs'),
+  placements: {mediaTile: {show: 'always'}},
+  when: {media: 'photo', metadata: [{field: 'rating', comparator: '>=', value: 1}]}  // checked per tile
+});
+extension.ui.addSection({
+  id: 'video-preview',
+  element: extension.ui.addClientElement('client/video-preview.mjs'),
+  placements: {mediaTile: {show: 'hover'}},
+  when: {media: 'video'}
+});
+```
+
+```ts
+// client/rating-badge.mts (built to .mjs)
+import type {
+  ExtensionClientContext, PhotoMetadata, UIMediaSectionData, UIMediaSectionElement, UIMediaSectionEnvironment
+} from 'pigallery2-extension-kit';
+
+export default class RatingBadge implements UIMediaSectionElement {
+  readonly tag = 'myext-rating-badge';
+  readonly template = '<span class="stars"></span>';
+  // the layer is as big as the tile: put the badge into its bottom left corner
+  readonly styles = '.stars { position: absolute; left: 6px; bottom: 6px; color: gold; text-shadow: 0 0 3px #000; }';
+  private root!: ShadowRoot;
+
+  onInit(context: ExtensionClientContext, environment: UIMediaSectionEnvironment): void {
+    this.root = environment.root;
+  }
+
+  onChange({media}: UIMediaSectionData): void {
+    this.root.querySelector('.stars')!.textContent = '★'.repeat((media.metadata as PhotoMetadata).rating ?? 0);
+  }
+}
+```
+
 ### When a section shows: `when`
 
 Like an action's [`when`](#when-a-button-shows-when), but `minRole` defaults to `User`, so sharing links don't see a section unless you set
 `minRole: UserRoles.LimitedGuest` (its element needs that `minRole` too). `media` and `metadata` are about one media:
-in the lightbox and its info panel they apply, checked again on next and previous (a section that stops matching is removed).
+in the lightbox and its info panel they apply, checked again on next and previous (a section that stops matching is removed), and on each tile.
 The gallery shows many, so there only `minRole` counts (the app logs a warning if a section is only in the gallery and sets them anyway).
 
 ### Its element
 
-- The element implements `UIGallerySectionElement` in the gallery, `UIMediaSectionElement` in the lightbox and its info panel.
+- The element implements `UIGallerySectionElement` in the gallery, `UIMediaSectionElement` in the lightbox, its info panel and on the tiles.
   Its `styles`, `template` and `tag` work as in a popup (see above).
-- `onInit(context, environment)` runs once: `environment` has its `root` and its `place` (`'gallery'`, `'infoPanel'` or `'lightbox'`,
+- `onInit(context, environment)` runs once: `environment` has its `root` and its `place` (`'gallery'`, `'infoPanel'`, `'lightbox'` or `'mediaTile'`,
   e.g. to style it smaller under the caption). Keep the `root`; don't render data here.
 - `onChange(data)` gets the data to show: right after `onInit`, then on the same element with every change (another folder or search,
   the next photo, or a reload of the open one, e.g. after an action). Render everything here.
@@ -555,6 +614,7 @@ The gallery shows many, so there only `minRole` counts (the app logs a warning i
 - Keep it light: it shows on every page of its views, and the server is often a Raspberry Pi. If it needs data, prefer
   `media` (already in the browser) to a request per page.
 - The app gives it the full width of the page and some space below. Long text wraps; a wider element scrolls inside its own place.
+  On a tile it gets the tile, see [On the tiles](#on-the-tiles-of-the-grid-mediatile).
 
 ## REST API: `extension.RESTApi`
 

@@ -813,12 +813,17 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         ext.ui.addSection(section('lens-info', {placements: {infoPanel: {after: 'camera'}}, when: {media: 'photo'}}));
         // the lightbox shows one media too
         ext.ui.addSection(section('taken', {placements: {lightbox: {position: 'caption'}}, when: {media: 'video'}}));
+        // so does a tile; one element on the tiles and in the info panel, with an option of a later version
+        ext.ui.addSection(section('rating', {
+          placements: {mediaTile: {show: 'always', position: 'cover', size: 'big'} as UISection['placements']['mediaTile'], infoPanel: {}},
+          when: {metadata: [{field: 'rating', comparator: '>=', value: 1}]}
+        }));
         expect(extErrors).to.deep.equal([]);
       });
 
       it('should send each user only the sections of their role, none to a sharing link by default', async () => {
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken']);
-        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests', 'lens-info', 'taken']);
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating']);
+        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests', 'lens-info', 'taken', 'rating']);
         expect((await sections(agents[sharingGuest.name])).map(s => s.id)).to.deep.equal(['for-guests']);
         expect(await sections(request.agent(server.Server))).to.deep.equal([]);
       });
@@ -833,6 +838,10 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           {id: 'lens-info', element: 'client/popup.js', placements: {infoPanel: {after: 'camera'}}, when: {minRole: UserRoles.User, media: 'photo'}} as UISectionDTO);
         expect((await sections(agents[admin.name])).find(s => s.id === 'taken')).to.deep.equal(
           {id: 'taken', element: 'client/popup.js', placements: {lightbox: {position: 'caption'}}, when: {minRole: UserRoles.User, media: 'video'}} as UISectionDTO);
+        // without the unknown option
+        expect((await sections(agents[admin.name])).find(s => s.id === 'rating')).to.deep.equal(
+          {id: 'rating', element: 'client/popup.js', placements: {mediaTile: {show: 'always', position: 'cover'}, infoPanel: {}},
+            when: {minRole: UserRoles.User, metadata: [{field: 'rating', comparator: '>=', value: 1}]}} as UISectionDTO);
       });
 
       it('should warn about unknown placements and a media filter that never applies', () => {
@@ -848,7 +857,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           [null, 'not an object'],
           [section('bad id'), 'id must be'],
           [section('about'), 'already exists'],
-          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery, infoPanel, lightbox'],
+          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery, infoPanel, lightbox, mediaTile'],
           [section('only-unknown', {placements: {tile: {}} as UISection['placements']}), 'placements'],
           [section('bad-gallery', {placements: {gallery: true as unknown as object}}), 'placements.gallery must be an object'],
           [section('bad-position', {placements: {gallery: {position: 'top' as 'aboveFolders'}}}), 'placements.gallery.position'],
@@ -856,6 +865,9 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           [section('no-views', {placements: {gallery: {views: []}}}), 'placements.gallery.views'],
           [section('bad-row', {placements: {infoPanel: {after: 'lens' as 'camera'}}}), 'placements.infoPanel.after must be one of'],
           [section('bad-caption', {placements: {lightbox: {position: 'top' as 'caption'}}}), 'placements.lightbox.position must be one of caption'],
+          [section('bad-tile', {placements: {mediaTile: true as unknown as object}}), 'placements.mediaTile must be an object'],
+          [section('bad-show', {placements: {mediaTile: {show: 'never' as 'hover'}}}), 'placements.mediaTile.show must be \'hover\' or \'always\''],
+          [section('bad-tile-position', {placements: {mediaTile: {position: 'corner' as 'cover'}}}), 'placements.mediaTile.position must be one of cover'],
           [section('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
           [section('no-element', {element: undefined as unknown as ClientElementRef}), 'section.element must be what extension.ui.addClientElement() returned'],
           [section('module', {element: {path: 'client/guests.mjs'}}), 'section.element must be what'],
@@ -869,7 +881,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
           expect(extErrors, message).to.have.lengthOf(1);
           expect(extErrors[0], message).to.contain('Skipping section').and.to.contain(message);
         }
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken']);
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating']);
       });
 
       it('should skip a section in the gallery and about one media at once, which the types reject', async () => {
@@ -878,8 +890,15 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         // @ts-expect-error -- the gallery and the media places give their elements other data
         ext.ui.addSection(section('mixed', {placements: {gallery: {}, infoPanel: {}}}));
         expect(extErrors).to.have.lengthOf(1);
-        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined with infoPanel or lightbox');
-        expect((await sections(agents[admin.name])).map(s => s.id)).to.not.include('mixed');
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined with infoPanel, lightbox or mediaTile');
+        extErrors.length = 0;
+        // @ts-expect-error -- also not with the tiles
+        ext.ui.addSection(section('mixed-tile', {placements: {gallery: {}, mediaTile: {}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined');
+        const ids = (await sections(agents[admin.name])).map(s => s.id);
+        expect(ids).to.not.include('mixed');
+        expect(ids).to.not.include('mixed-tile');
       });
     });
   });

@@ -16,6 +16,7 @@ import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
 import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import {TileSectionsComponent} from '../../../extension/tile-sections/tile-sections.component';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {QueryService} from '../../../../model/query.service';
@@ -30,7 +31,8 @@ import {ScrollRestorationService} from '../../../../model/scroll-restoration.ser
     NgIconComponent,
     RouterLink,
     DurationPipe,
-    ActionIconComponent
+    ActionIconComponent,
+    TileSectionsComponent
 ]
 })
 export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
@@ -134,6 +136,9 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
     const rows = ExtensionActionHelper.rows('mediaTile', this.extensionService.mediaTileActions(), this.gridMedia().media, this.authService.user()?.role);
     return [...rows.filter(r => r.pinned), ...rows.filter(r => !r.pinned)];
   });
+
+  // the sections of extensions on the tiles; without them a tile has no layer for them
+  readonly extensionTileSections = this.extensionService.mediaTileSections;
 
   // the hover-only buttons exist only while the tile is hovered (or focused)
   readonly extensionActions = computed(() =>

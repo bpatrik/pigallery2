@@ -4,7 +4,8 @@
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
 // Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
 // its media section (after the file row of the test photo's info panel, and under its caption) has a text field whose keys are its own.
-import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
+// On the tiles: a badge on every photo (for users) with its own button on the test photo, and a layer while the test photo is hovered.
+import {APIRequestContext, devices, expect, Locator, Page, test} from '@playwright/test';
 import {
   ADMIN_SESSION, createDirectorySharingWithApi, deleteSharingsWithApi, expectApiOk, loginWithUi, logoutWithUi, NORMAL_USER, notLoggedIn,
   trackPendingApiRequests
@@ -25,6 +26,10 @@ const startedFor = (page: Page) => page.locator('html[data-e2e-ui-started-for]')
 const section = (page: Page) => page.locator('[data-extension-section="e2e-ui/folder-info"] e2e-ui-folder-section');
 const sectionText = (page: Page) => section(page).locator('.where');
 const photosSection = (page: Page) => page.locator('[data-extension-section="e2e-ui/photos-info"] e2e-ui-folder-section');
+const tileBadge = (page: Page) => tile(page).locator('e2e-ui-tile-badge');
+const tileBadgeButton = (page: Page) => tileBadge(page).getByRole('button', {name: 'E2E tile button'});
+const tileHover = (page: Page) => tile(page).locator('e2e-ui-tile-hover');
+const lightboxOpen = (page: Page): boolean => new URL(page.url()).searchParams.has('p');
 // the element of a section (its tag in the light DOM) comes right before the element
 const isBefore = (s: Locator, selector: string): Promise<boolean> => s.evaluate((e, sel) =>
   !!(e.compareDocumentPosition(document.querySelector(sel)!) & Node.DOCUMENT_POSITION_FOLLOWING), selector);
@@ -92,8 +97,8 @@ test.describe('Extension actions', () => {
 
   test('Admin should run an action with a custom element popup, and see its error', async ({page}) => {
     const allRequested = moduleRequests(page);
-    // all but the client module and the gallery section's element, which load with the page
-    const requested = (): string[] => allRequested.filter(u => !u.includes(START_MODULE) && !u.includes(SECTION_MODULE));
+    // all but the client module and the elements of the sections (gallery and tiles), which load with the page
+    const requested = (): string[] => allRequested.filter(u => !u.includes(START_MODULE) && !u.includes(SECTION_MODULE) && !u.includes('/client/tile-'));
     await openDir(page);
     await expect(startedFor(page)).toHaveAttribute('data-e2e-ui-started-for', 'admin');
     await tile(page).hover();
@@ -160,6 +165,61 @@ test.describe('Extension actions', () => {
     await page.goto('/search/big_ben');
     await expect(sectionText(page)).toHaveText(/^E2E section: Search, [1-9]\d* media$/);
     await expect(photosSection(page)).toHaveCount(0);
+  });
+
+  test('Admin should see the sections of the tiles: the badge always, the layer only while hovered, both letting the clicks through', async ({page}) => {
+    await openDir(page);
+    await expect(tileBadge(page).locator('.label')).toHaveText('E2E tile, marked: no');
+    await expect(tileBadge(page)).toHaveAttribute('data-place', 'mediaTile');
+    await expect(tileHover(page)).toHaveCount(0);
+
+    await tile(page).hover();
+    await expect(tileHover(page).locator('.what')).toHaveText('E2E hover: ' + PHOTO);
+    // the buttons of the tile are above the layers, and work
+    await noteButton(page).click();
+    await expect(modal(page).locator('.modal-title')).toHaveText('Add a note');
+    await page.keyboard.press('Escape');
+    await expect(modal(page)).toHaveCount(0);
+
+    // a click on the element's own button is its own: the photo doesn't open
+    await tileBadgeButton(page).click();
+    await expect(tileBadge(page)).toHaveAttribute('data-clicks', '1');
+    expect(lightboxOpen(page)).toBe(false);
+
+    // the mouse leaves: the layer goes (after the delay of the info bar), the badge stays
+    await page.mouse.move(0, 0);
+    await expect(tileHover(page)).toHaveCount(0);
+    await expect(tileBadge(page)).toBeVisible();
+
+    // a click on the badge (with the hover layer over the photo again) goes through both: the photo opens
+    const label = (await tileBadge(page).locator('.label').boundingBox())!;
+    await page.mouse.move(label.x + label.width / 2, label.y + label.height / 2);
+    await expect(tileHover(page)).toBeVisible();
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect.poll(() => lightboxOpen(page), {message: 'the lightbox opened'}).toBe(true);
+  });
+
+  test.describe('on a phone', () => {
+    // like the mobile project: a touch screen, without hover
+    const {viewport, userAgent, deviceScaleFactor, isMobile, hasTouch} = devices['Pixel 7'];
+    test.use({viewport, userAgent, deviceScaleFactor, isMobile, hasTouch});
+
+    test('Admin should see the badge on the tiles, but no hover layer, and open the photo with a tap through the badge', async ({page}) => {
+      await openDir(page);
+      await expect(tileBadge(page).locator('.label')).toHaveText('E2E tile, marked: no');
+      // the element's own button takes the tap
+      await tileBadgeButton(page).tap();
+      await expect(tileBadge(page)).toHaveAttribute('data-clicks', '1');
+      expect(lightboxOpen(page)).toBe(false);
+      // a tap is no hover: the tile never learns that the finger left
+      await expect(tileHover(page)).toHaveCount(0);
+
+      await tile(page).locator('.photo-link').tap();
+      await expect.poll(() => lightboxOpen(page), {message: 'the lightbox opened'}).toBe(true);
+      await expect(page.locator('app-gallery-lightbox-media img')).toBeVisible();
+      await expect(tileHover(page)).toHaveCount(0);
+    });
   });
 
   test('Other photos should not get the buttons', async ({page}) => {
@@ -229,8 +289,9 @@ test.describe('Extension actions', () => {
       await tile(page).hover();
       await expect(noteButton(page)).toHaveCount(0);
       await expect(popupButton(page)).toHaveCount(0);
-      // nor the gallery section, which is for users
+      // nor the sections, which are for users: in the gallery and on the tiles
       await expect(page.locator('e2e-ui-folder-section')).toHaveCount(0);
+      await expect(page.locator('app-extension-tile-sections')).toHaveCount(0);
 
       const res = await page.request.get('/pgapi/extensions/ui-config');
       await expectApiOk(res, 'getting the UI config');
@@ -350,12 +411,15 @@ test.describe('Extension actions', () => {
       await expect(section.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
       await expect(field).toHaveValue('fix');
       await expect(caption.locator('.what')).toHaveText('E2E media section: ' + PHOTO + ', marked: yes');
+      // the tile behind the lightbox got drawn again with the new data, and a new element
+      await expect(tileBadge(page).locator('.label')).toHaveText('E2E tile, marked: yes');
 
       // back as it was, for the other tests
       await infoPanel(page).getByRole('button', {name: 'Unmark'}).click();
       await expect(topBar(page).getByRole('button', {name: 'Mark', exact: true})).toBeVisible();
       await expect(marked).toHaveCount(0);
       expect(shownPhoto(page)).toBe(PHOTO);
+      await expect(tileBadge(page).locator('.label')).toHaveText('E2E tile, marked: no');
     });
   });
 });

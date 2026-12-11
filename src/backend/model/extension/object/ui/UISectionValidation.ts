@@ -3,6 +3,7 @@ import {
   UIGalleryView,
   UILightboxSectionPosition,
   UIMediaSectionPlacements,
+  UIMediaTileSectionPosition,
   UISectionPlacement,
   UISectionPlacements
 } from '../../../../../common/entities/extension/IClientUIConfig';
@@ -11,10 +12,11 @@ import {UISection} from '../../IExtension';
 import {isOptional, UIValidation} from './UIValidation';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 
-const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox'];
+const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox', 'mediaTile'];
 const GALLERY_POSITIONS: UIGallerySectionPosition[] = ['aboveFolders', 'belowFolders', 'abovePhotos'];
 const GALLERY_VIEWS: UIGalleryView[] = ['root', 'folder', 'search'];
 const LIGHTBOX_POSITIONS: UILightboxSectionPosition[] = ['caption'];
+const TILE_POSITIONS: UIMediaTileSectionPosition[] = ['cover'];
 
 /**
  * Checks the sections that extensions add (see UIExtension.addSection), with the checks all UI contributions share
@@ -58,6 +60,9 @@ export class UISectionValidation {
     if (placements.lightbox) {
       known.lightbox = {position: placements.lightbox.position};
     }
+    if (placements.mediaTile) {
+      known.mediaTile = {show: placements.mediaTile.show, position: placements.mediaTile.position};
+    }
     return known;
   }
 
@@ -84,8 +89,8 @@ export class UISectionValidation {
       return error;
     }
     // the elements get other data in the gallery than about one media: one element can't serve both
-    if (placements.gallery !== undefined && (placements.infoPanel !== undefined || placements.lightbox !== undefined)) {
-      return 'placements.gallery can\'t be combined with infoPanel or lightbox (their elements get other data): add two sections';
+    if (placements.gallery !== undefined && (placements.infoPanel !== undefined || placements.lightbox !== undefined || placements.mediaTile !== undefined)) {
+      return 'placements.gallery can\'t be combined with infoPanel, lightbox or mediaTile (their elements get other data): add two sections';
     }
     if (!isOptional(placements.gallery?.position, p => GALLERY_POSITIONS.includes(p))) {
       return 'placements.gallery.position must be one of ' + GALLERY_POSITIONS.join(', ');
@@ -98,6 +103,12 @@ export class UISectionValidation {
     }
     if (!isOptional(placements.lightbox?.position, p => LIGHTBOX_POSITIONS.includes(p))) {
       return 'placements.lightbox.position must be one of ' + LIGHTBOX_POSITIONS.join(', ');
+    }
+    if (!isOptional(placements.mediaTile?.show, s => s === 'hover' || s === 'always')) {
+      return 'placements.mediaTile.show must be \'hover\' or \'always\'';
+    }
+    if (!isOptional(placements.mediaTile?.position, p => TILE_POSITIONS.includes(p))) {
+      return 'placements.mediaTile.position must be one of ' + TILE_POSITIONS.join(', ');
     }
     return null;
   }

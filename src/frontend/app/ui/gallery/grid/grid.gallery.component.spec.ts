@@ -125,7 +125,7 @@ describe('GalleryGridComponent', () => {
         {provide: GalleryNavigatorService, useClass: MockGalleryNavigatorService},
         // for the tiles
         {provide: ThumbnailManagerService, useValue: {getThumbnail: () => ({Available: true, Error: false, loading: false, Src: '', destroy: (): void => undefined})}},
-        {provide: ExtensionService, useValue: {mediaTileActions: signal([])}},
+        {provide: ExtensionService, useValue: {mediaTileActions: signal([]), mediaTileSections: signal([])}},
         {provide: ExtensionActionService, useValue: {}},
         {provide: AuthenticationService, useValue: {canSearch: () => false, user: signal(null)}},
         {
