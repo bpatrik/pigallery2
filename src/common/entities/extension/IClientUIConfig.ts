@@ -533,6 +533,83 @@ export type UIMediaSectionElement = ExtensionElement<UIMediaSectionEnvironment, 
  */
 export type UIMediaContentElement = ExtensionElement<UIMediaContentEnvironment, UIMediaSectionData>;
 
+/** The tab of a page in the navbar. */
+export interface UIPageNavLink {
+  /** The name of the tab, also the title of the browser tab. The admin can rename the tab in the settings. */
+  name: LocalizedText;
+  /** The icon of the page in the navbar's menu, where the tabs are on a phone (on a bigger screen they have no icon). A puzzle piece if not set. */
+  svgIcon?: IClientSVGIconConfig;
+}
+
+/** Who sees a page. */
+export type UIPageWhen = Pick<UIWhen, 'minRole'>;
+
+/**
+ * The parts of a page that the browser gets too.
+ */
+export interface UIPageBase {
+  /**
+   * Unique among the pages of the extension; letters, digits, '-' and '_'. It is in the url of the page: `/ext/<extension folder>/<id>`.
+   * Keep it the same between versions: a renamed id is a new page, with a new tab.
+   */
+  id: string;
+  /** Adds a tab for the page to the navbar, once. Without it the page has no tab, only its url. */
+  navLink?: UIPageNavLink;
+  /** The default `minRole` is `User`, so sharing links don't get the page. Others see the app's "Page not found". */
+  when?: UIPageWhen;
+}
+
+/**
+ * A page as the browser gets it.
+ */
+export interface UIPageDTO extends UIPageBase {
+  /** The path of the element's client module, as {@link UIClientModuleDTO.path}. */
+  element: string;
+}
+
+/**
+ * What the element of a page gets in `onInit` besides the shared context. The params of the url come through `onChange`.
+ */
+export interface UIPageEnvironment extends ExtensionElementEnvironment {
+  /** The place it is in: always `'page'`. */
+  place: 'page';
+  /** The url of the page without its params, for `context.navigate()`, e.g. `navigate(path + '?' + params)`. */
+  path: string;
+}
+
+/**
+ * The data of a page. The element gets it through `onChange`: first right after `onInit`, then again on the same instance
+ * when the params change (`context.navigate()` to the same page, or the browser's back button).
+ */
+export interface UIPageData {
+  /**
+   * The query params of the url, e.g. `?year=2024`. Keep the state of the page in them, so it survives a reload and the back button.
+   * A copy: change it and `navigate()` to it. `sk`, `ln` and `p` are the app's own: the page doesn't get them, don't use these names.
+   */
+  params: URLSearchParams;
+}
+
+/**
+ * The element of a page (see `extension.ui.addPage()`). It gets the area below the navbar, e.g.:
+ * ```ts
+ * export default class Timeline implements UIPageElement {
+ *   readonly tag = 'myext-timeline';
+ *   readonly template = '<h2></h2><button>Next year</button>';
+ *   private root!: ShadowRoot;
+ *   private year = 0;
+ *   onInit(context: ExtensionClientContext, environment: UIPageEnvironment): void {
+ *     this.root = environment.root;
+ *     this.root.querySelector('button')!.onclick = () => context.navigate(environment.path + '?year=' + (this.year + 1));
+ *   }
+ *   onChange({params}: UIPageData): void {
+ *     this.year = Number(params.get('year') ?? 2024);
+ *     this.root.querySelector('h2')!.textContent = String(this.year);
+ *   }
+ * }
+ * ```
+ */
+export type UIPageElement = ExtensionElement<UIPageEnvironment, UIPageData>;
+
 /**
  * A client module or element of an extension, as the browser gets it.
  */
@@ -552,6 +629,7 @@ export interface UIExtensionDTO {
   extensionId: string;
   actions: UIActionDTO[];
   sections: UISectionDTO[];
+  pages: UIPageDTO[];
   /** The client modules and elements the user may load. */
   modules: UIClientModuleDTO[];
 }
@@ -670,9 +748,10 @@ export interface ExtensionElementEnvironment {
  * }
  * ```
  * @typeParam E - what the place that shows the element gives once, to `onInit`: {@link UIActionElementEnvironment} in an action's popup,
- * {@link UIGallerySectionEnvironment}, {@link UIMediaSectionEnvironment} or {@link UIMediaContentEnvironment} in a section
+ * {@link UIGallerySectionEnvironment}, {@link UIMediaSectionEnvironment} or {@link UIMediaContentEnvironment} in a section, {@link UIPageEnvironment} on a page
  * @typeParam D - what the place gives to `onChange`: nothing in a popup; {@link UIGallerySectionData} or {@link UIMediaSectionData}
- * in a section. A section's element can use {@link UIGallerySectionElement}, {@link UIMediaSectionElement} or {@link UIMediaContentElement}, which set both.
+ * in a section. A section's element can use {@link UIGallerySectionElement}, {@link UIMediaSectionElement} or {@link UIMediaContentElement}, which set both;
+ * a page's element {@link UIPageElement}, with {@link UIPageData}.
  */
 export interface ExtensionElement<E extends ExtensionElementEnvironment = ExtensionElementEnvironment, D = never> {
   /**

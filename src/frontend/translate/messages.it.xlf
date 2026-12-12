@@ -159,7 +159,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1146</context>
+          <context context-type="linenumber">1169</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
@@ -443,11 +443,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">92</context>
+          <context context-type="linenumber">93</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">107</context>
+          <context context-type="linenumber">108</context>
         </context-group>
         <target>Cartella</target>
       </trans-unit>
@@ -595,7 +595,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1910</context>
+          <context context-type="linenumber">1933</context>
         </context-group>
         <target>OpenID Connect</target>
       </trans-unit>
@@ -607,7 +607,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1916</context>
+          <context context-type="linenumber">1939</context>
         </context-group>
         <target>Configura il SSO con app di autenticazione esterne come Authentik o Authelia</target>
       </trans-unit>
@@ -779,7 +779,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1622</context>
+          <context context-type="linenumber">1645</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
@@ -1045,11 +1045,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">79</context>
+          <context context-type="linenumber">80</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">106</context>
+          <context context-type="linenumber">107</context>
         </context-group>
         <target state="translated">Risoluzione</target>
         <target>Risoluzione</target>
@@ -1269,7 +1269,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1582</context>
+          <context context-type="linenumber">1605</context>
         </context-group>
         <target state="translated">Video</target>
         <target>Video</target>
@@ -1290,7 +1290,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1590</context>
+          <context context-type="linenumber">1613</context>
         </context-group>
         <target state="translated">Foto</target>
         <target>Foto</target>
@@ -1456,7 +1456,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">200</context>
+          <context context-type="linenumber">213</context>
         </context-group>
         <target>Duplicati</target>
       </trans-unit>
@@ -1484,7 +1484,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2070</context>
+          <context context-type="linenumber">2093</context>
         </context-group>
         <target>Estensioni</target>
       </trans-unit>
@@ -1496,11 +1496,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2079</context>
+          <context context-type="linenumber">2102</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">247</context>
+          <context context-type="linenumber">260</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.html</context>
@@ -1641,19 +1641,19 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1668</context>
+          <context context-type="linenumber">1691</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1857</context>
+          <context context-type="linenumber">1880</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1927</context>
+          <context context-type="linenumber">1950</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1939</context>
+          <context context-type="linenumber">1962</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
@@ -1682,11 +1682,11 @@
         <source>Extension folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">67</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">100</context>
         </context-group>
         <target>Cartella dell'estensione</target>
       </trans-unit>
@@ -1694,7 +1694,7 @@
         <source>Sub-folder of the given extension.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">63</context>
+          <context context-type="linenumber">70</context>
         </context-group>
         <target>Sottocartella dell'estensione.</target>
       </trans-unit>
@@ -1702,7 +1702,7 @@
         <source>Config</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">70</context>
+          <context context-type="linenumber">77</context>
         </context-group>
         <target>Configurazione</target>
       </trans-unit>
@@ -1710,7 +1710,7 @@
         <source>Repository url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">83</context>
+          <context context-type="linenumber">90</context>
         </context-group>
         <target>URL del repository</target>
       </trans-unit>
@@ -1718,7 +1718,7 @@
         <source>Repository url that points to a list of extensions in .md format.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">86</context>
+          <context context-type="linenumber">93</context>
         </context-group>
         <target>URL del repository che punta a un elenco di estensioni in formato .md.</target>
       </trans-unit>
@@ -1726,7 +1726,7 @@
         <source>Folder where the app stores all extensions. Individual extensions live in their own sub-folders.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">98</context>
+          <context context-type="linenumber">105</context>
         </context-group>
         <target>Cartella in cui l'app conserva tutte le estensioni. Ogni estensione si trova nella propria sottocartella.</target>
       </trans-unit>
@@ -1734,7 +1734,7 @@
         <source>Installed extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">105</context>
+          <context context-type="linenumber">112</context>
         </context-group>
         <target>Estensioni installate</target>
       </trans-unit>
@@ -1742,7 +1742,7 @@
         <source>Clean up unused tables</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">116</context>
+          <context context-type="linenumber">123</context>
         </context-group>
         <target>Elimina le tabelle inutilizzate</target>
       </trans-unit>
@@ -1750,7 +1750,7 @@
         <source>Automatically removes all tables from the DB that are not used anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
-          <context context-type="linenumber">119</context>
+          <context context-type="linenumber">126</context>
         </context-group>
         <target>Rimuove automaticamente dal database tutte le tabelle non più usate.</target>
       </trans-unit>
@@ -1943,15 +1943,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1261</context>
+          <context context-type="linenumber">1284</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1426</context>
+          <context context-type="linenumber">1449</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1568</context>
+          <context context-type="linenumber">1591</context>
         </context-group>
         <target>Attiva</target>
       </trans-unit>
@@ -2220,7 +2220,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1785</context>
+          <context context-type="linenumber">1808</context>
         </context-group>
         <target>Icona SVG</target>
       </trans-unit>
@@ -2414,27 +2414,47 @@
         </context-group>
         <target>URL</target>
       </trans-unit>
+      <trans-unit id="398773669472064908" datatype="html">
+        <source>Extension</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">693</context>
+        </context-group>
+        <target>Extension</target>
+      </trans-unit>
+      <trans-unit id="1407560924967345762" datatype="html">
+        <source>Page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">703</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/page-link-select/page-link-select.component.html</context>
+          <context context-type="linenumber">1</context>
+        </context-group>
+        <target>Page</target>
+      </trans-unit>
       <trans-unit id="8864288285279476751" datatype="html">
         <source>Method</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">707</context>
+          <context context-type="linenumber">730</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">731</context>
+          <context context-type="linenumber">754</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">755</context>
+          <context context-type="linenumber">778</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">780</context>
+          <context context-type="linenumber">803</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">805</context>
+          <context context-type="linenumber">828</context>
         </context-group>
         <target>Metodo</target>
       </trans-unit>
@@ -2442,23 +2462,23 @@
         <source>Ascending</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">714</context>
+          <context context-type="linenumber">737</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">738</context>
+          <context context-type="linenumber">761</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">762</context>
+          <context context-type="linenumber">785</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">787</context>
+          <context context-type="linenumber">810</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">812</context>
+          <context context-type="linenumber">835</context>
         </context-group>
         <target>Crescente</target>
       </trans-unit>
@@ -2466,11 +2486,11 @@
         <source>Default sorting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">830</context>
+          <context context-type="linenumber">853</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1679</context>
+          <context context-type="linenumber">1702</context>
         </context-group>
         <target>Ordinamento predefinito</target>
       </trans-unit>
@@ -2478,7 +2498,7 @@
         <source>Default sorting method for photo and video in a directory results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">833</context>
+          <context context-type="linenumber">856</context>
         </context-group>
         <target>Metodo di ordinamento predefinito di foto e video nei risultati di una cartella.</target>
       </trans-unit>
@@ -2486,7 +2506,7 @@
         <source>Default search sorting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">840</context>
+          <context context-type="linenumber">863</context>
         </context-group>
         <target>Ordinamento predefinito della ricerca</target>
       </trans-unit>
@@ -2494,7 +2514,7 @@
         <source>Default sorting method for photo and video in a search results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">843</context>
+          <context context-type="linenumber">866</context>
         </context-group>
         <target>Metodo di ordinamento predefinito di foto e video nei risultati di una ricerca.</target>
       </trans-unit>
@@ -2502,7 +2522,7 @@
         <source>Default grouping</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">850</context>
+          <context context-type="linenumber">873</context>
         </context-group>
         <target>Raggruppamento predefinito</target>
       </trans-unit>
@@ -2510,7 +2530,7 @@
         <source>Default grouping method for photo and video in a directory results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">854</context>
+          <context context-type="linenumber">877</context>
         </context-group>
         <target>Metodo di raggruppamento predefinito di foto e video nei risultati di una cartella.</target>
       </trans-unit>
@@ -2518,7 +2538,7 @@
         <source>Default search grouping</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">861</context>
+          <context context-type="linenumber">884</context>
         </context-group>
         <target>Raggruppamento predefinito della ricerca</target>
       </trans-unit>
@@ -2526,7 +2546,7 @@
         <source>Default grouping method for photo and video in a search results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">865</context>
+          <context context-type="linenumber">888</context>
         </context-group>
         <target>Metodo di raggruppamento predefinito di foto e video nei risultati di una ricerca.</target>
       </trans-unit>
@@ -2534,7 +2554,7 @@
         <source>Download Zip</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">876</context>
+          <context context-type="linenumber">899</context>
         </context-group>
         <target>Scarica ZIP</target>
       </trans-unit>
@@ -2542,7 +2562,7 @@
         <source>Enable zipped download of the listed directory or search results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">880</context>
+          <context context-type="linenumber">903</context>
         </context-group>
         <target>Attiva il download in ZIP della cartella elencata o dei risultati della ricerca.</target>
       </trans-unit>
@@ -2550,7 +2570,7 @@
         <source>Directory flattening</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">887</context>
+          <context context-type="linenumber">910</context>
         </context-group>
         <target>Appiattisci le cartelle</target>
       </trans-unit>
@@ -2558,7 +2578,7 @@
         <source>Adds a button to flatten the file structure, by listing the content of all subdirectories. (Won't work if the gallery has multiple folders with the same path.)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">892</context>
+          <context context-type="linenumber">915</context>
         </context-group>
         <target>Aggiunge un pulsante che appiattisce la struttura dei file elencando il contenuto di tutte le sottocartelle. (Non funziona se la galleria ha più cartelle con lo stesso percorso.)</target>
       </trans-unit>
@@ -2566,7 +2586,7 @@
         <source>Default grid size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">899</context>
+          <context context-type="linenumber">922</context>
         </context-group>
         <target>Dimensione predefinita della griglia</target>
       </trans-unit>
@@ -2574,7 +2594,7 @@
         <source>Default grid size that is used to render photos and videos.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">903</context>
+          <context context-type="linenumber">926</context>
         </context-group>
         <target>Dimensione predefinita della griglia usata per mostrare foto e video.</target>
       </trans-unit>
@@ -2582,7 +2602,7 @@
         <source>Show item count</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">911</context>
+          <context context-type="linenumber">934</context>
         </context-group>
         <target state="translated">Mostra il totale degli elementi</target>
         <target>Mostra il numero di elementi</target>
@@ -2591,7 +2611,7 @@
         <source>Shows the number photos and videos on the navigation bar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">914</context>
+          <context context-type="linenumber">937</context>
         </context-group>
         <target>Mostra il numero di foto e video nella barra di navigazione.</target>
       </trans-unit>
@@ -2599,7 +2619,7 @@
         <source>Links</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">922</context>
+          <context context-type="linenumber">945</context>
         </context-group>
         <target>Link</target>
       </trans-unit>
@@ -2607,7 +2627,7 @@
         <source>Visible links in the top menu.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">926</context>
+          <context context-type="linenumber">949</context>
         </context-group>
         <target>Link visibili nel menu in alto.</target>
       </trans-unit>
@@ -2615,7 +2635,7 @@
         <source>Navbar show delay</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">935</context>
+          <context context-type="linenumber">958</context>
         </context-group>
         <target>Ritardo di comparsa della barra</target>
       </trans-unit>
@@ -2623,7 +2643,7 @@
         <source>Ratio of the page height, you need to scroll to show the navigation bar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">939</context>
+          <context context-type="linenumber">962</context>
         </context-group>
         <target>Frazione dell'altezza della pagina da scorrere per mostrare la barra di navigazione.</target>
       </trans-unit>
@@ -2631,7 +2651,7 @@
         <source>Navbar hide delay</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">944</context>
+          <context context-type="linenumber">967</context>
         </context-group>
         <target>Ritardo di scomparsa della barra</target>
       </trans-unit>
@@ -2639,7 +2659,7 @@
         <source>Ratio of the page height, you need to scroll to hide the navigation bar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">948</context>
+          <context context-type="linenumber">971</context>
         </context-group>
         <target>Frazione dell'altezza della pagina da scorrere per nascondere la barra di navigazione.</target>
       </trans-unit>
@@ -2647,7 +2667,7 @@
         <source>Show scroll up button</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">954</context>
+          <context context-type="linenumber">977</context>
         </context-group>
         <target>Mostra il pulsante per tornare su</target>
       </trans-unit>
@@ -2655,7 +2675,7 @@
         <source>Set when the floating scroll-up button should be visible.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">958</context>
+          <context context-type="linenumber">981</context>
         </context-group>
         <target>Imposta quando è visibile il pulsante flottante per tornare in cima.</target>
       </trans-unit>
@@ -2663,7 +2683,7 @@
         <source>Show scroll label</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">964</context>
+          <context context-type="linenumber">987</context>
         </context-group>
         <target>Mostra l'etichetta di scorrimento</target>
       </trans-unit>
@@ -2671,7 +2691,7 @@
         <source>Set when the label (e.g.: month and year) of the first visible photo should be shown next to the scrollbar while scrolling. Date: only if the photos are ordered by date. Always: for every order except random.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">968</context>
+          <context context-type="linenumber">991</context>
         </context-group>
         <target>Imposta quando, durante lo scorrimento, accanto alla barra di scorrimento compare l'etichetta (ad es.: mese e anno) della prima foto visibile. Data: solo se le foto sono ordinate per data. Sempre: per ogni ordinamento tranne quello casuale.</target>
       </trans-unit>
@@ -2679,7 +2699,7 @@
         <source>Sorting and grouping</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">976</context>
+          <context context-type="linenumber">999</context>
         </context-group>
         <target>Ordinamento e raggruppamento</target>
       </trans-unit>
@@ -2687,7 +2707,7 @@
         <source>Top left titles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">992</context>
+          <context context-type="linenumber">1015</context>
         </context-group>
         <target>Titoli in alto a sinistra</target>
       </trans-unit>
@@ -2695,7 +2715,7 @@
         <source>Top left subtitles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1002</context>
+          <context context-type="linenumber">1025</context>
         </context-group>
         <target>Sottotitoli in alto a sinistra</target>
       </trans-unit>
@@ -2703,7 +2723,7 @@
         <source>Bottom left titles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1012</context>
+          <context context-type="linenumber">1035</context>
         </context-group>
         <target>Titoli in basso a sinistra</target>
       </trans-unit>
@@ -2711,7 +2731,7 @@
         <source>Bottom left subtitles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1022</context>
+          <context context-type="linenumber">1045</context>
         </context-group>
         <target>Sottotitoli in basso a sinistra</target>
       </trans-unit>
@@ -2719,7 +2739,7 @@
         <source>Enable auto update</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1034</context>
+          <context context-type="linenumber">1057</context>
         </context-group>
         <target>Attiva l'aggiornamento automatico</target>
       </trans-unit>
@@ -2727,7 +2747,7 @@
         <source>Enable auto polling for new photos and videos in the gallery.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1038</context>
+          <context context-type="linenumber">1061</context>
         </context-group>
         <target>Attiva il controllo automatico di nuove foto e video nella galleria.</target>
       </trans-unit>
@@ -2735,7 +2755,7 @@
         <source>Interval</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1045</context>
+          <context context-type="linenumber">1068</context>
         </context-group>
         <target>Intervallo</target>
       </trans-unit>
@@ -2743,7 +2763,7 @@
         <source>Frequency of the auto polling in seconds.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1050</context>
+          <context context-type="linenumber">1073</context>
         </context-group>
         <target>Frequenza del controllo automatico in secondi.</target>
       </trans-unit>
@@ -2751,7 +2771,7 @@
         <source>Default slideshow speed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1061</context>
+          <context context-type="linenumber">1084</context>
         </context-group>
         <target>Velocità predefinita della presentazione</target>
       </trans-unit>
@@ -2759,7 +2779,7 @@
         <source>Default time interval for displaying a photo in the slide show.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1066</context>
+          <context context-type="linenumber">1089</context>
         </context-group>
         <target>Intervallo di tempo predefinito per mostrare una foto nella presentazione.</target>
       </trans-unit>
@@ -2767,7 +2787,7 @@
         <source>Always show captions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1073</context>
+          <context context-type="linenumber">1096</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -2779,7 +2799,7 @@
         <source>If enabled, lightbox will always show caption by default, not only on hover.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1076</context>
+          <context context-type="linenumber">1099</context>
         </context-group>
         <target>Se attivo, il visualizzatore mostra sempre la didascalia per impostazione predefinita, non solo al passaggio del mouse.</target>
       </trans-unit>
@@ -2787,7 +2807,7 @@
         <source>Always show faces</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1082</context>
+          <context context-type="linenumber">1105</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -2799,7 +2819,7 @@
         <source>If enabled, lightbox will always show faces by default, not only on hover.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1085</context>
+          <context context-type="linenumber">1108</context>
         </context-group>
         <target>Se attivo, il visualizzatore mostra sempre i volti per impostazione predefinita, non solo al passaggio del mouse.</target>
       </trans-unit>
@@ -2807,7 +2827,7 @@
         <source>Loop Videos</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1091</context>
+          <context context-type="linenumber">1114</context>
         </context-group>
         <target>Ripeti i video</target>
       </trans-unit>
@@ -2815,7 +2835,7 @@
         <source>If enabled, lightbox will loop videos by default.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1094</context>
+          <context context-type="linenumber">1117</context>
         </context-group>
         <target>Se attivo, il visualizzatore ripete i video per impostazione predefinita.</target>
       </trans-unit>
@@ -2823,7 +2843,7 @@
         <source>Loop Slideshow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1101</context>
+          <context context-type="linenumber">1124</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -2835,7 +2855,7 @@
         <source>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1104</context>
+          <context context-type="linenumber">1127</context>
         </context-group>
         <target>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</target>
       </trans-unit>
@@ -2843,7 +2863,7 @@
         <source>Load full resolution image on zoom.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1111</context>
+          <context context-type="linenumber">1134</context>
         </context-group>
         <target>Carica l'immagine a piena risoluzione con lo zoom.</target>
       </trans-unit>
@@ -2851,7 +2871,7 @@
         <source>Enables loading the full resolution image on zoom in the lightbox (preview).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1114</context>
+          <context context-type="linenumber">1137</context>
         </context-group>
         <target>Attiva il caricamento dell'immagine a piena risoluzione quando si ingrandisce nel visualizzatore (anteprima).</target>
       </trans-unit>
@@ -2859,7 +2879,7 @@
         <source>Load full image if previews are too small</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1121</context>
+          <context context-type="linenumber">1144</context>
         </context-group>
         <target>Carica l'immagine intera se le anteprime sono troppo piccole</target>
       </trans-unit>
@@ -2867,7 +2887,7 @@
         <source>When enabled, the lightbox will load the full resolution image if all available preview thumbnails are too small for the current view.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1124</context>
+          <context context-type="linenumber">1147</context>
         </context-group>
         <target>Se attivo, il visualizzatore carica l'immagine a piena risoluzione quando tutte le anteprime disponibili sono troppo piccole per la vista attuale.</target>
       </trans-unit>
@@ -2875,7 +2895,7 @@
         <source>Titles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1131</context>
+          <context context-type="linenumber">1154</context>
         </context-group>
         <target>Titoli</target>
       </trans-unit>
@@ -2883,7 +2903,7 @@
         <source>Set these to customize the text (caption, location, etc.) in the lightbox that are always visible over the photo (not in the info panel).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1135</context>
+          <context context-type="linenumber">1158</context>
         </context-group>
         <target>Personalizza il testo (didascalia, luogo, ecc.) del visualizzatore sempre visibile sopra la foto (non nel pannello informazioni).</target>
       </trans-unit>
@@ -2891,7 +2911,7 @@
         <source>Name of the theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1148</context>
+          <context context-type="linenumber">1171</context>
         </context-group>
         <target>Nome del tema</target>
       </trans-unit>
@@ -2899,7 +2919,7 @@
         <source>Theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1154</context>
+          <context context-type="linenumber">1177</context>
         </context-group>
         <target>Tema</target>
       </trans-unit>
@@ -2907,7 +2927,7 @@
         <source>Adds these css settings as it is to the end of the body tag of the page.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1156</context>
+          <context context-type="linenumber">1179</context>
         </context-group>
         <target>Aggiunge queste impostazioni CSS così come sono alla fine del tag body della pagina.</target>
       </trans-unit>
@@ -2915,7 +2935,7 @@
         <source>Enable themes and color modes.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1264</context>
+          <context context-type="linenumber">1287</context>
         </context-group>
         <target>Attiva temi e modalità colore.</target>
       </trans-unit>
@@ -2923,7 +2943,7 @@
         <source>Default theme mode</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1271</context>
+          <context context-type="linenumber">1294</context>
         </context-group>
         <target>Modalità tema predefinita</target>
       </trans-unit>
@@ -2931,7 +2951,7 @@
         <source>Sets the default theme mode that is used for the application.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1274</context>
+          <context context-type="linenumber">1297</context>
         </context-group>
         <target>Imposta la modalità tema predefinita dell'applicazione.</target>
       </trans-unit>
@@ -2939,7 +2959,7 @@
         <source>Selected theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1281</context>
+          <context context-type="linenumber">1304</context>
         </context-group>
         <target>Tema selezionato</target>
       </trans-unit>
@@ -2947,7 +2967,7 @@
         <source>Selected theme to use on the site.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1285</context>
+          <context context-type="linenumber">1308</context>
         </context-group>
         <target>Tema da usare sul sito.</target>
       </trans-unit>
@@ -2955,7 +2975,7 @@
         <source>Selected theme CSS</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1293</context>
+          <context context-type="linenumber">1316</context>
         </context-group>
         <target>CSS del tema selezionato</target>
       </trans-unit>
@@ -2963,7 +2983,7 @@
         <source>Adds these CSS settings as it is to the end of the body tag of the page.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1297</context>
+          <context context-type="linenumber">1320</context>
         </context-group>
         <target>Aggiunge queste impostazioni CSS così come sono alla fine del tag body della pagina.</target>
       </trans-unit>
@@ -2971,7 +2991,7 @@
         <source>Cache</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1308</context>
+          <context context-type="linenumber">1331</context>
         </context-group>
         <target state="translated">Cache</target>
         <target>Cache</target>
@@ -2980,7 +3000,7 @@
         <source>Caches directory contents and search results for better performance.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1311</context>
+          <context context-type="linenumber">1334</context>
         </context-group>
         <target state="translated">Memorizza nella cache i contenuti delle directory e i risultati della ricerca per migliorare le prestazioni.</target>
         <target>Memorizza nella cache il contenuto delle cartelle e i risultati delle ricerche per prestazioni migliori.</target>
@@ -2989,7 +3009,7 @@
         <source>Sort directories by date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1318</context>
+          <context context-type="linenumber">1341</context>
         </context-group>
         <target>Ordina le cartelle per data</target>
       </trans-unit>
@@ -2997,7 +3017,7 @@
         <source>If enabled, directories will be sorted by date, like photos, otherwise by name. Directory date is the last modification time of that directory not the creation date of the oldest photo.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1321</context>
+          <context context-type="linenumber">1344</context>
         </context-group>
         <target>Se attivo, le cartelle sono ordinate per data, come le foto, altrimenti per nome. La data di una cartella è l'ora della sua ultima modifica, non la data di creazione della foto più vecchia.</target>
       </trans-unit>
@@ -3005,7 +3025,7 @@
         <source>Ignore timestamp offsets (use local time)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1328</context>
+          <context context-type="linenumber">1351</context>
         </context-group>
         <target>Ignora i fusi orari (usa l'ora locale)</target>
       </trans-unit>
@@ -3013,7 +3033,7 @@
         <source>If enabled, timestamp offsets are ignored, meaning that the local times of pictures are used for searching, sorting and grouping. If disabled, global time is used and pictures with no timestamp are assumed to be in UTC (offset +00:00).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1331</context>
+          <context context-type="linenumber">1354</context>
         </context-group>
         <target>Se attivo, i fusi orari vengono ignorati, cioè per ricerca, ordinamento e raggruppamento si usa l'ora locale delle foto. Se disattivo, si usa l'ora globale e le foto senza fuso orario sono considerate in UTC (scostamento +00:00).</target>
       </trans-unit>
@@ -3021,7 +3041,7 @@
         <source>On scroll thumbnail prioritising</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1341</context>
+          <context context-type="linenumber">1364</context>
         </context-group>
         <target>Priorità alle miniature durante lo scorrimento</target>
       </trans-unit>
@@ -3029,7 +3049,7 @@
         <source>Those thumbnails will be rendered first that are in view.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1344</context>
+          <context context-type="linenumber">1367</context>
         </context-group>
         <target>Vengono generate per prime le miniature visibili.</target>
       </trans-unit>
@@ -3037,7 +3057,7 @@
         <source>Navigation bar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1350</context>
+          <context context-type="linenumber">1373</context>
         </context-group>
         <target>Barra di navigazione</target>
       </trans-unit>
@@ -3045,7 +3065,7 @@
         <source>Caption first naming</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1359</context>
+          <context context-type="linenumber">1382</context>
         </context-group>
         <target state="translated">Denomina con didascalia</target>
         <target>Didascalia al posto del nome</target>
@@ -3054,7 +3074,7 @@
         <source>Show the caption (IPTC 120) tags from the EXIF data instead of the filenames.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1362</context>
+          <context context-type="linenumber">1385</context>
         </context-group>
         <target state="translated">Mostra i tag delle didascalie (IPTC 120) dai dati EXIF invece dei nomi dei file.</target>
         <target>Mostra la didascalia (IPTC 120) dei dati EXIF invece del nome del file.</target>
@@ -3063,7 +3083,7 @@
         <source>Lightbox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1370</context>
+          <context context-type="linenumber">1393</context>
         </context-group>
         <target>Visualizzatore</target>
       </trans-unit>
@@ -3071,7 +3091,7 @@
         <source>Photo and video preview window.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1374</context>
+          <context context-type="linenumber">1397</context>
         </context-group>
         <target>Finestra di anteprima di foto e video.</target>
       </trans-unit>
@@ -3079,7 +3099,7 @@
         <source>Themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1381</context>
+          <context context-type="linenumber">1404</context>
         </context-group>
         <target>Temi</target>
       </trans-unit>
@@ -3087,7 +3107,7 @@
         <source>Pigallery2 uses Bootstrap 5.3 (https://getbootstrap.com/docs/5.3) for design (css, layout). In dark mode it sets 'data-bs-theme="dark"' to the &lt;html&gt; to take advantage bootstrap's color modes. For theming, read more at: https://getbootstrap.com/docs/5.3/customize/color-modes/</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1385</context>
+          <context context-type="linenumber">1408</context>
         </context-group>
         <target>Pigallery2 usa Bootstrap 5.3 (https://getbootstrap.com/docs/5.3) per il design (css, layout). In modalità scura imposta 'data-bs-theme="dark"' su &lt;html&gt; per sfruttare le modalità colore di Bootstrap. Per i temi, maggiori informazioni su: https://getbootstrap.com/docs/5.3/customize/color-modes/</target>
       </trans-unit>
@@ -3095,7 +3115,7 @@
         <source>Inline blog starts open</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1391</context>
+          <context context-type="linenumber">1414</context>
         </context-group>
         <target>Blog in linea aperto all'avvio</target>
       </trans-unit>
@@ -3103,7 +3123,7 @@
         <source>Makes inline blog (*.md files content) auto-open.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1395</context>
+          <context context-type="linenumber">1418</context>
         </context-group>
         <target>Apre automaticamente il blog in linea (contenuto dei file *.md).</target>
       </trans-unit>
@@ -3111,7 +3131,7 @@
         <source>Top blog starts open</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1402</context>
+          <context context-type="linenumber">1425</context>
         </context-group>
         <target>Blog in alto aperto all'avvio</target>
       </trans-unit>
@@ -3119,7 +3139,7 @@
         <source>Makes top blog (*.md files content) auto-open.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1406</context>
+          <context context-type="linenumber">1429</context>
         </context-group>
         <target>Apre automaticamente il blog in alto (contenuto dei file *.md).</target>
       </trans-unit>
@@ -3127,7 +3147,7 @@
         <source>Auto update</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1413</context>
+          <context context-type="linenumber">1436</context>
         </context-group>
         <target>Aggiornamento automatico</target>
       </trans-unit>
@@ -3135,7 +3155,7 @@
         <source>makes the gallery poll the backend for new photos in the given directory or search</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1416</context>
+          <context context-type="linenumber">1439</context>
         </context-group>
         <target>fa controllare alla galleria se ci sono nuove foto nella cartella o ricerca attuale</target>
       </trans-unit>
@@ -3143,7 +3163,7 @@
         <source>Supported formats with transcoding</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1436</context>
+          <context context-type="linenumber">1459</context>
         </context-group>
         <target>Formati supportati con transcodifica</target>
       </trans-unit>
@@ -3151,7 +3171,7 @@
         <source>Video formats that are supported after transcoding (with the built-in ffmpeg support).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1441</context>
+          <context context-type="linenumber">1464</context>
         </context-group>
         <target>Formati video supportati dopo la transcodifica (con ffmpeg integrato).</target>
       </trans-unit>
@@ -3159,7 +3179,7 @@
         <source>Supported formats without transcoding</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1450</context>
+          <context context-type="linenumber">1473</context>
         </context-group>
         <target>Formati supportati senza transcodifica</target>
       </trans-unit>
@@ -3167,7 +3187,7 @@
         <source>Video formats that are supported also without transcoding. Browser supported formats: https://www.w3schools.com/html/html5_video.asp</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1455</context>
+          <context context-type="linenumber">1478</context>
         </context-group>
         <target>Formati video supportati anche senza transcodifica. Formati supportati dai browser: https://www.w3schools.com/html/html5_video.asp</target>
       </trans-unit>
@@ -3175,7 +3195,7 @@
         <source>Map Icon size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1468</context>
+          <context context-type="linenumber">1491</context>
         </context-group>
         <target>Dimensione dell'icona sulla mappa</target>
       </trans-unit>
@@ -3183,7 +3203,7 @@
         <source>Icon size (used on maps).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1472</context>
+          <context context-type="linenumber">1495</context>
         </context-group>
         <target state="translated">Dimensione icona (usato sulle mappe).</target>
         <target>Dimensione dell'icona (usata sulle mappe).</target>
@@ -3192,7 +3212,7 @@
         <source>Person thumbnail size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1478</context>
+          <context context-type="linenumber">1501</context>
         </context-group>
         <target>Dimensione della miniatura della persona</target>
       </trans-unit>
@@ -3200,7 +3220,7 @@
         <source>Person (face) thumbnail size.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1482</context>
+          <context context-type="linenumber">1505</context>
         </context-group>
         <target>Dimensione della miniatura della persona (volto).</target>
       </trans-unit>
@@ -3208,7 +3228,7 @@
         <source>Thumbnail and photo preview sizes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1489</context>
+          <context context-type="linenumber">1512</context>
         </context-group>
         <target>Dimensioni di miniature e anteprime</target>
       </trans-unit>
@@ -3216,7 +3236,7 @@
         <source>Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1493</context>
+          <context context-type="linenumber">1516</context>
         </context-group>
         <target>Dimensioni delle miniature e delle anteprime delle foto. Viene usata la dimensione più adatta (più piccola per le miniature di foto e video, più grande per l'anteprima). Più dimensioni danno una qualità migliore, ma richiedono più spazio e CPU. Se la dimensione è 240, il lato corto della miniatura sarà di 240 pixel.</target>
       </trans-unit>
@@ -3224,7 +3244,7 @@
         <source>Concurrent photo generation limit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1509</context>
+          <context context-type="linenumber">1532</context>
         </context-group>
         <target>Limite di generazione simultanea di foto</target>
       </trans-unit>
@@ -3232,7 +3252,7 @@
         <source>Supported photo formats</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1521</context>
+          <context context-type="linenumber">1544</context>
         </context-group>
         <target>Formati foto supportati</target>
       </trans-unit>
@@ -3240,7 +3260,7 @@
         <source>Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1525</context>
+          <context context-type="linenumber">1548</context>
         </context-group>
         <target>Formati foto supportati. Il browser deve supportarli nativamente. Anche il pacchetto sharp (libvips) deve poterli convertire.</target>
       </trans-unit>
@@ -3248,7 +3268,7 @@
         <source>Enable GPX compressing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1553</context>
+          <context context-type="linenumber">1576</context>
         </context-group>
         <target>Attiva la compressione GPX</target>
       </trans-unit>
@@ -3256,7 +3276,7 @@
         <source>Enables lossy (based on delta time and distance. Too frequent points are removed) GPX compression.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1558</context>
+          <context context-type="linenumber">1581</context>
         </context-group>
         <target>Attiva la compressione GPX con perdita (basata su intervallo di tempo e distanza; i punti troppo fitti vengono rimossi).</target>
       </trans-unit>
@@ -3264,7 +3284,7 @@
         <source>Pairs Apple Live Photo still images with their companion video clips using Content Identifier metadata.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1572</context>
+          <context context-type="linenumber">1595</context>
         </context-group>
         <target>Abbina le immagini statiche delle Live Photo di Apple ai rispettivi video tramite il metadato Content Identifier.</target>
       </trans-unit>
@@ -3272,7 +3292,7 @@
         <source>Live Photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1598</context>
+          <context context-type="linenumber">1621</context>
         </context-group>
         <target>Live Photo</target>
       </trans-unit>
@@ -3280,7 +3300,7 @@
         <source>*.gpx files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1610</context>
+          <context context-type="linenumber">1633</context>
         </context-group>
         <target>File *.gpx</target>
       </trans-unit>
@@ -3288,7 +3308,7 @@
         <source>Reads *.gpx files and renders them on the map.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1615</context>
+          <context context-type="linenumber">1638</context>
         </context-group>
         <target>Legge i file *.gpx e li mostra sulla mappa.</target>
       </trans-unit>
@@ -3296,7 +3316,7 @@
         <source>Markdown files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1632</context>
+          <context context-type="linenumber">1655</context>
         </context-group>
         <target>File Markdown</target>
       </trans-unit>
@@ -3304,7 +3324,7 @@
         <source>Reads *.md files in a directory and shows the next to the map.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1636</context>
+          <context context-type="linenumber">1659</context>
         </context-group>
         <target>Legge i file *.md di una cartella e li mostra accanto alla mappa.</target>
       </trans-unit>
@@ -3312,7 +3332,7 @@
         <source>*.pg2conf files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1643</context>
+          <context context-type="linenumber">1666</context>
         </context-group>
         <target>File *.pg2conf</target>
       </trans-unit>
@@ -3320,7 +3340,7 @@
         <source>Reads *.pg2conf files (You can use it for custom sorting and saved search (albums)).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1647</context>
+          <context context-type="linenumber">1670</context>
         </context-group>
         <target>Legge i file *.pg2conf (puoi usarli per ordinamenti personalizzati e ricerche salvate (album)).</target>
       </trans-unit>
@@ -3328,7 +3348,7 @@
         <source>Supported formats</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1654</context>
+          <context context-type="linenumber">1677</context>
         </context-group>
         <target>Formati supportati</target>
       </trans-unit>
@@ -3336,7 +3356,7 @@
         <source>The app will read and process these files.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1658</context>
+          <context context-type="linenumber">1681</context>
         </context-group>
         <target>L'app leggerà ed elaborerà questi file.</target>
       </trans-unit>
@@ -3344,7 +3364,7 @@
         <source>Default sorting on the faces page</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1682</context>
+          <context context-type="linenumber">1705</context>
         </context-group>
         <target>Ordinamento predefinito nella pagina dei volti</target>
       </trans-unit>
@@ -3352,7 +3372,7 @@
         <source>Override keywords</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1689</context>
+          <context context-type="linenumber">1712</context>
         </context-group>
         <target state="translated">Ignorare le parole chiave</target>
         <target>Sostituisci le parole chiave</target>
@@ -3361,7 +3381,7 @@
         <source>If a photo has the same face (person) name and keyword, the app removes the duplicate, keeping the face only.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1693</context>
+          <context context-type="linenumber">1716</context>
         </context-group>
         <target state="translated">Se una foto ha lo stesso volto (persona) nome e parola chiave, l'applicazione rimuove il duplicato, mantenendo solo il volto.</target>
         <target>Se una foto ha un volto (persona) e una parola chiave con lo stesso nome, l'app rimuove il duplicato e mantiene solo il volto.</target>
@@ -3370,7 +3390,7 @@
         <source>Face starring right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1698</context>
+          <context context-type="linenumber">1721</context>
         </context-group>
         <target state="translated">Ruoli che possono rendere preferita una faccia</target>
         <target>Permesso di aggiungere volti ai preferiti</target>
@@ -3379,7 +3399,7 @@
         <source>Required minimum right to star (favourite) a face.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1703</context>
+          <context context-type="linenumber">1726</context>
         </context-group>
         <target>Permesso minimo richiesto per aggiungere un volto ai preferiti.</target>
       </trans-unit>
@@ -3387,7 +3407,7 @@
         <source>Face listing right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1708</context>
+          <context context-type="linenumber">1731</context>
         </context-group>
         <target>Permesso di visualizzare i volti</target>
       </trans-unit>
@@ -3395,7 +3415,7 @@
         <source>Required minimum right to show the faces tab.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1713</context>
+          <context context-type="linenumber">1736</context>
         </context-group>
         <target>Permesso minimo richiesto per mostrare la scheda dei volti.</target>
       </trans-unit>
@@ -3403,7 +3423,7 @@
         <source>Page title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1724</context>
+          <context context-type="linenumber">1747</context>
         </context-group>
         <target state="translated">Titolo pagina</target>
         <target>Titolo della pagina</target>
@@ -3412,7 +3432,7 @@
         <source>If you access the page from local network it's good to know the public url for creating sharing link.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1731</context>
+          <context context-type="linenumber">1754</context>
         </context-group>
         <target>Se accedi alla pagina dalla rete locale, è utile conoscere l'URL pubblico per creare i link di condivisione.</target>
       </trans-unit>
@@ -3420,7 +3440,7 @@
         <source>Page public url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1733</context>
+          <context context-type="linenumber">1756</context>
         </context-group>
         <target state="translated">URL pubblica</target>
         <target>URL pubblico della pagina</target>
@@ -3429,7 +3449,7 @@
         <source>If you access the gallery under a sub url (like: https://mydomain.com/myGallery), set it here. If it is not working you might miss the '/' from the beginning of the url.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1742</context>
+          <context context-type="linenumber">1765</context>
         </context-group>
         <target>Se accedi alla galleria tramite un sottopercorso (come: https://mydomain.com/myGallery), impostalo qui. Se non funziona, potrebbe mancare la '/' iniziale.</target>
       </trans-unit>
@@ -3437,7 +3457,7 @@
         <source>Url Base</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1744</context>
+          <context context-type="linenumber">1767</context>
         </context-group>
         <target state="translated">Url Base</target>
         <target>URL di base</target>
@@ -3446,7 +3466,7 @@
         <source>Api path</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1758</context>
+          <context context-type="linenumber">1781</context>
         </context-group>
         <target>Percorso dell'API</target>
       </trans-unit>
@@ -3454,7 +3474,7 @@
         <source>Injects the content of this between the &lt;head&gt;&lt;/head&gt; HTML tags of the app. (You can use it to add analytics or custom code to the app).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1770</context>
+          <context context-type="linenumber">1793</context>
         </context-group>
         <target>Inserisce questo contenuto tra i tag HTML &lt;head&gt;&lt;/head&gt; dell'app. (Puoi usarlo per aggiungere statistiche o codice personalizzato.).</target>
       </trans-unit>
@@ -3462,7 +3482,7 @@
         <source>Custom HTML Head</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1772</context>
+          <context context-type="linenumber">1795</context>
         </context-group>
         <target>HTML head personalizzato</target>
       </trans-unit>
@@ -3470,7 +3490,7 @@
         <source>Sets the icon of the app. Rendered icons are cached in the tmp folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1790</context>
+          <context context-type="linenumber">1813</context>
         </context-group>
         <target>Imposta l'icona dell'app. Le icone generate sono memorizzate nella cartella tmp.</target>
       </trans-unit>
@@ -3478,7 +3498,7 @@
         <source>Reload client on server update</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1799</context>
+          <context context-type="linenumber">1822</context>
         </context-group>
         <target>Ricarica il client quando il server si aggiorna</target>
       </trans-unit>
@@ -3486,7 +3506,7 @@
         <source>If set the UI will auto reload when client related config changed or the app was restarted (except when the UI shows the settings page).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1803</context>
+          <context context-type="linenumber">1826</context>
         </context-group>
         <target>Se attivo, l'interfaccia si ricarica automaticamente quando la configurazione del client cambia o l'app viene riavviata (tranne quando è aperta la pagina delle impostazioni).</target>
       </trans-unit>
@@ -3494,7 +3514,7 @@
         <source>Hide sponsor links</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1810</context>
+          <context context-type="linenumber">1833</context>
         </context-group>
         <target>Nascondi i link di sostegno</target>
       </trans-unit>
@@ -3502,7 +3522,7 @@
         <source>Hides the links that ask for supporting the development of PiGallery2 (on the about page and in the release notes).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1813</context>
+          <context context-type="linenumber">1836</context>
         </context-group>
         <target>Nasconde i link che invitano a sostenere lo sviluppo di PiGallery2 (nella pagina Informazioni e nelle note di rilascio).</target>
       </trans-unit>
@@ -3510,7 +3530,7 @@
         <source>Display name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1867</context>
+          <context context-type="linenumber">1890</context>
         </context-group>
         <target>Nome visualizzato</target>
       </trans-unit>
@@ -3518,7 +3538,7 @@
         <source>Shown on the login button (client-visible).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1873</context>
+          <context context-type="linenumber">1896</context>
         </context-group>
         <target>Mostrato sul pulsante di accesso (visibile al client).</target>
       </trans-unit>
@@ -3526,7 +3546,7 @@
         <source>Password protection</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1890</context>
+          <context context-type="linenumber">1913</context>
         </context-group>
         <target state="translated">Protezione con password</target>
         <target>Protezione con password</target>
@@ -3535,7 +3555,7 @@
         <source>Enables user management with login to password protect the gallery.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1892</context>
+          <context context-type="linenumber">1915</context>
         </context-group>
         <target>Attiva la gestione degli utenti con accesso per proteggere la galleria con una password.</target>
       </trans-unit>
@@ -3543,7 +3563,7 @@
         <source>Default user right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1898</context>
+          <context context-type="linenumber">1921</context>
         </context-group>
         <target>Permesso utente predefinito</target>
       </trans-unit>
@@ -3551,7 +3571,7 @@
         <source>Default user right when password protection is disabled.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1903</context>
+          <context context-type="linenumber">1926</context>
         </context-group>
         <target>Permesso utente predefinito quando la protezione con password è disattivata.</target>
       </trans-unit>
@@ -3559,7 +3579,7 @@
         <source>Minimum user role</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1947</context>
+          <context context-type="linenumber">1970</context>
         </context-group>
         <target>Ruolo utente minimo</target>
       </trans-unit>
@@ -3567,7 +3587,7 @@
         <source>Minimum user role to enable file upload.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1951</context>
+          <context context-type="linenumber">1974</context>
         </context-group>
         <target>Ruolo utente minimo per poter caricare file.</target>
       </trans-unit>
@@ -3575,7 +3595,7 @@
         <source>Require uploader.pg2conf</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1958</context>
+          <context context-type="linenumber">1981</context>
         </context-group>
         <target>Richiedi uploader.pg2conf</target>
       </trans-unit>
@@ -3583,7 +3603,7 @@
         <source>Only enable upload in folder where an ".uploader.pg2conf" is present in the folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1960</context>
+          <context context-type="linenumber">1983</context>
         </context-group>
         <target>Consente il caricamento solo nelle cartelle che contengono un file ".uploader.pg2conf".</target>
       </trans-unit>
@@ -3591,7 +3611,7 @@
         <source>Maximum file size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1967</context>
+          <context context-type="linenumber">1990</context>
         </context-group>
         <target>Dimensione massima del file</target>
       </trans-unit>
@@ -3599,7 +3619,7 @@
         <source>Larger files are not uploaded. A reverse proxy in front of the gallery has its own limit (e.g. client_max_body_size of nginx): set it at least this high.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1972</context>
+          <context context-type="linenumber">1995</context>
         </context-group>
         <target>I file più grandi non vengono caricati. Un reverse proxy davanti alla galleria ha un proprio limite (ad es. client_max_body_size di nginx): impostalo almeno a questo valore.</target>
       </trans-unit>
@@ -3607,7 +3627,7 @@
         <source>Blocked extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1980</context>
+          <context context-type="linenumber">2003</context>
         </context-group>
         <target>Estensioni bloccate</target>
       </trans-unit>
@@ -3615,7 +3635,7 @@
         <source>Files with these extensions cannot be uploaded, even if they are supported. *.pg2conf files control sorting, saved searches and upload permission of a folder, *.svg files can contain scripts.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1983</context>
+          <context context-type="linenumber">2006</context>
         </context-group>
         <target>I file con queste estensioni non possono essere caricati, anche se supportati. I file *.pg2conf controllano l'ordinamento, le ricerche salvate e il permesso di caricamento di una cartella, i file *.svg possono contenere script.</target>
       </trans-unit>
@@ -3623,7 +3643,7 @@
         <source>Gallery</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2000</context>
+          <context context-type="linenumber">2023</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -3635,7 +3655,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">161</context>
+          <context context-type="linenumber">166</context>
         </context-group>
         <target state="translated">Galleria</target>
         <target>Galleria</target>
@@ -3644,7 +3664,7 @@
         <source>Album</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2015</context>
+          <context context-type="linenumber">2038</context>
         </context-group>
         <target>Album</target>
       </trans-unit>
@@ -3652,7 +3672,7 @@
         <source>Search</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2028</context>
+          <context context-type="linenumber">2051</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -3685,7 +3705,7 @@
         <source>Map</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2040</context>
+          <context context-type="linenumber">2063</context>
         </context-group>
         <target state="translated">Mappa</target>
         <target>Mappa</target>
@@ -3694,7 +3714,7 @@
         <source>Faces</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2049</context>
+          <context context-type="linenumber">2072</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -3718,7 +3738,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">151</context>
+          <context context-type="linenumber">156</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -3731,7 +3751,7 @@
         <source>Random photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2058</context>
+          <context context-type="linenumber">2081</context>
         </context-group>
         <target>Foto casuale</target>
       </trans-unit>
@@ -3739,7 +3759,7 @@
         <source>This feature enables you to generate 'random photo' urls. That URL returns a photo random selected from your gallery. You can use the url with 3rd party application like random changing desktop background. Note: With the current implementation, random link also requires login.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2062</context>
+          <context context-type="linenumber">2085</context>
         </context-group>
         <target>Questa funzione permette di generare URL di 'foto casuale'. L'URL restituisce una foto scelta a caso dalla tua galleria. Puoi usarlo con app di terze parti, ad esempio per uno sfondo del desktop che cambia a caso. Nota: con l'implementazione attuale anche il link casuale richiede l'accesso.</target>
       </trans-unit>
@@ -4420,15 +4440,23 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">142</context>
+          <context context-type="linenumber">147</context>
         </context-group>
         <target>Album</target>
+      </trans-unit>
+      <trans-unit id="2727748076360073618" datatype="html">
+        <source>Extension page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
+          <context context-type="linenumber">74</context>
+        </context-group>
+        <target>Extension page</target>
       </trans-unit>
       <trans-unit id="6252070156626006029" datatype="html">
         <source>None</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">77</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <target>Nessuno</target>
       </trans-unit>
@@ -4436,7 +4464,7 @@
         <source>File</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">79</context>
         </context-group>
         <target>File</target>
       </trans-unit>
@@ -4444,7 +4472,7 @@
         <source>Size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">80</context>
+          <context context-type="linenumber">81</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4461,11 +4489,11 @@
         <source>Caption</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">81</context>
+          <context context-type="linenumber">82</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">109</context>
+          <context context-type="linenumber">110</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4481,7 +4509,7 @@
         <source>Title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">82</context>
+          <context context-type="linenumber">83</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4493,7 +4521,7 @@
         <source>Keywords</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">83</context>
+          <context context-type="linenumber">84</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4509,7 +4537,7 @@
         <source>Persons</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">84</context>
+          <context context-type="linenumber">85</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/gallery-statistic/gallery-statistic.component.html</context>
@@ -4522,7 +4550,7 @@
         <source>Location</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">85</context>
+          <context context-type="linenumber">86</context>
         </context-group>
         <target>Luogo</target>
       </trans-unit>
@@ -4530,11 +4558,11 @@
         <source>Date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">86</context>
+          <context context-type="linenumber">87</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">102</context>
+          <context context-type="linenumber">103</context>
         </context-group>
         <target>Data</target>
       </trans-unit>
@@ -4542,7 +4570,7 @@
         <source>Camera</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">87</context>
+          <context context-type="linenumber">88</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4554,7 +4582,7 @@
         <source>Lens</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">89</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4570,7 +4598,7 @@
         <source>Iso</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">90</context>
         </context-group>
         <target>ISO</target>
       </trans-unit>
@@ -4578,7 +4606,7 @@
         <source>f-stop</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">90</context>
+          <context context-type="linenumber">91</context>
         </context-group>
         <target>Apertura (f)</target>
       </trans-unit>
@@ -4586,7 +4614,7 @@
         <source>Focal length</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">91</context>
+          <context context-type="linenumber">92</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4602,7 +4630,7 @@
         <source>Title or Caption</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">94</context>
         </context-group>
         <target>Titolo o didascalia</target>
       </trans-unit>
@@ -4610,7 +4638,7 @@
         <source>Title or Directory</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">94</context>
+          <context context-type="linenumber">95</context>
         </context-group>
         <target>Titolo o cartella</target>
       </trans-unit>
@@ -4618,7 +4646,7 @@
         <source>Title or Caption or Directory</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">95</context>
+          <context context-type="linenumber">96</context>
         </context-group>
         <target>Titolo, didascalia o cartella</target>
       </trans-unit>
@@ -4626,7 +4654,7 @@
         <source>And</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">98</context>
+          <context context-type="linenumber">99</context>
         </context-group>
         <target>E</target>
       </trans-unit>
@@ -4634,7 +4662,7 @@
         <source>Or</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">100</context>
         </context-group>
         <target>O</target>
       </trans-unit>
@@ -4642,7 +4670,7 @@
         <source>Some of</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">100</context>
+          <context context-type="linenumber">101</context>
         </context-group>
         <target>Alcuni di</target>
       </trans-unit>
@@ -4650,7 +4678,7 @@
         <source>Any text</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">101</context>
+          <context context-type="linenumber">102</context>
         </context-group>
         <target>Qualsiasi testo</target>
       </trans-unit>
@@ -4658,7 +4686,7 @@
         <source>Distance</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">104</context>
         </context-group>
         <target>Distanza</target>
       </trans-unit>
@@ -4666,7 +4694,7 @@
         <source>Rating</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">104</context>
+          <context context-type="linenumber">105</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
@@ -4678,7 +4706,7 @@
         <source>Person count</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">105</context>
+          <context context-type="linenumber">106</context>
         </context-group>
         <target>Numero di persone</target>
       </trans-unit>
@@ -4686,7 +4714,7 @@
         <source>File name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">108</context>
+          <context context-type="linenumber">109</context>
         </context-group>
         <target>Nome del file</target>
       </trans-unit>
@@ -4694,7 +4722,7 @@
         <source>Orientation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">110</context>
+          <context context-type="linenumber">111</context>
         </context-group>
         <target>Orientamento</target>
       </trans-unit>
@@ -4702,7 +4730,7 @@
         <source>Date pattern</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">111</context>
+          <context context-type="linenumber">112</context>
         </context-group>
         <target>Schema di data</target>
       </trans-unit>
@@ -4710,7 +4738,7 @@
         <source>Position</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">112</context>
+          <context context-type="linenumber">113</context>
         </context-group>
         <target>Posizione</target>
       </trans-unit>
@@ -4718,7 +4746,7 @@
         <source>Person</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">113</context>
+          <context context-type="linenumber">114</context>
         </context-group>
         <target>Persona</target>
       </trans-unit>
@@ -4726,7 +4754,7 @@
         <source>Keyword</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">114</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>Parola chiave</target>
       </trans-unit>
@@ -4868,7 +4896,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">269</context>
+          <context context-type="linenumber">282</context>
         </context-group>
         <target>Informazioni</target>
       </trans-unit>
@@ -4973,19 +5001,19 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">471</context>
+          <context context-type="linenumber">485</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">544</context>
+          <context context-type="linenumber">558</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">588</context>
+          <context context-type="linenumber">602</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">630</context>
+          <context context-type="linenumber">644</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
@@ -5577,6 +5605,30 @@
         </context-group>
         <target>The browser code of the extension <x id="extensionId" equiv-text="extensionId"/> failed. The rest of the app works; the details are in the browser console.</target>
       </trans-unit>
+      <trans-unit id="2813613212189354833" datatype="html">
+        <source>Select a page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/page-link-select/page-link-select.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <target>Select a page</target>
+      </trans-unit>
+      <trans-unit id="4050107960965769772" datatype="html">
+        <source>Missing page: <x id="INTERPOLATION" equiv-text="{{ missing.extensionId }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ missing.extensionPageId }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/page-link-select/page-link-select.component.html</context>
+          <context context-type="linenumber">7,9</context>
+        </context-group>
+        <target>Missing page: <x id="INTERPOLATION" equiv-text="{{ missing.extensionId }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ missing.extensionPageId }}"/></target>
+      </trans-unit>
+      <trans-unit id="5712047694252060952" datatype="html">
+        <source>The page could not be loaded. Please reload the app.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/extension/page/page.component.html</context>
+          <context context-type="linenumber">11,12</context>
+        </context-group>
+        <target>The page could not be loaded. Please reload the app.</target>
+      </trans-unit>
       <trans-unit id="1262530507063329624" datatype="html">
         <source>No faces to show.</source>
         <context-group purpose="location">
@@ -5658,7 +5710,7 @@
         <source>Light</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">119</context>
+          <context context-type="linenumber">124</context>
         </context-group>
         <target>Chiaro</target>
       </trans-unit>
@@ -5666,7 +5718,7 @@
         <source>Dark</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">123</context>
+          <context context-type="linenumber">128</context>
         </context-group>
         <target>Scuro</target>
       </trans-unit>
@@ -5674,7 +5726,7 @@
         <source>Auto</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">128</context>
+          <context context-type="linenumber">133</context>
         </context-group>
         <target>Automatico</target>
       </trans-unit>
@@ -5682,7 +5734,7 @@
         <source>Tools</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">189</context>
+          <context context-type="linenumber">202</context>
         </context-group>
         <target>Strumenti</target>
       </trans-unit>
@@ -5690,7 +5742,7 @@
         <source>key: c</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">206</context>
+          <context context-type="linenumber">219</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -5702,7 +5754,7 @@
         <source>Fix navbar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">206,207</context>
+          <context context-type="linenumber">219,220</context>
         </context-group>
         <target>Blocca la barra di navigazione</target>
       </trans-unit>
@@ -5710,7 +5762,7 @@
         <source>Automatically shows new photos and videos</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">219</context>
+          <context context-type="linenumber">232</context>
         </context-group>
         <target>Mostra automaticamente nuove foto e video</target>
       </trans-unit>
@@ -5718,7 +5770,7 @@
         <source>Auto update gallery</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">220,221</context>
+          <context context-type="linenumber">233,234</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/photo-frame-builder/photo-frame-builder.gallery.component.html</context>
@@ -5730,7 +5782,7 @@
         <source>Settings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">261</context>
+          <context context-type="linenumber">274</context>
         </context-group>
         <target state="translated">Impostazioni</target>
         <target>Impostazioni</target>
@@ -5739,7 +5791,7 @@
         <source>Logout</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
-          <context context-type="linenumber">276</context>
+          <context context-type="linenumber">289</context>
         </context-group>
         <target state="translated">Logout</target>
         <target>Esci</target>
@@ -5928,7 +5980,7 @@
         <source>Search for "<x id="QUERY" equiv-text="query"/>" matched nothing.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">129</context>
+          <context context-type="linenumber">131</context>
         </context-group>
         <target>La ricerca di "<x id="QUERY" equiv-text="query"/>" non ha trovato nulla.</target>
       </trans-unit>
@@ -5936,7 +5988,7 @@
         <source>Check the spelling or try fewer words.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">132</context>
         </context-group>
         <target>Controlla l'ortografia o prova con meno parole.</target>
       </trans-unit>
@@ -5944,11 +5996,11 @@
         <source>This folder is empty.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">139</context>
+          <context context-type="linenumber">141</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">144</context>
+          <context context-type="linenumber">146</context>
         </context-group>
         <target>Questa cartella è vuota.</target>
       </trans-unit>
@@ -5956,7 +6008,7 @@
         <source>Upload some photos: drop them here or use the button below.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
-          <context context-type="linenumber">140</context>
+          <context context-type="linenumber">142</context>
         </context-group>
         <target>Upload some photos: drop them here or use the button below.</target>
       </trans-unit>
@@ -6108,7 +6160,7 @@
         <source>Zoom out, key: '-'</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">300,301</context>
+          <context context-type="linenumber">306,307</context>
         </context-group>
         <target state="translated">Rimpiccolisci immagine: premi -</target>
         <target>Riduci, tasto: '-'</target>
@@ -6117,7 +6169,7 @@
         <source>Zoom in, key: '+'</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">307,308</context>
+          <context context-type="linenumber">313,314</context>
         </context-group>
         <target state="translated">Ingrandisci immagine: premi +</target>
         <target>Ingrandisci, tasto: '+'</target>
@@ -6126,7 +6178,7 @@
         <source>Pause</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">320</context>
+          <context context-type="linenumber">326</context>
         </context-group>
         <target>Pausa</target>
       </trans-unit>
@@ -6134,7 +6186,7 @@
         <source>Auto play</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">326</context>
+          <context context-type="linenumber">332</context>
         </context-group>
         <target>Riproduzione automatica</target>
       </trans-unit>
@@ -6142,7 +6194,7 @@
         <source>Start over from the first photo (key: right arrow)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">72</context>
+          <context context-type="linenumber">81</context>
         </context-group>
         <target>Ricomincia dalla prima foto (tasto: freccia destra)</target>
       </trans-unit>
@@ -6150,7 +6202,7 @@
         <source>key: right arrow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">73</context>
+          <context context-type="linenumber">82</context>
         </context-group>
         <target state="translated">tasto: freccia destra</target>
         <target>tasto: freccia destra</target>
@@ -6159,7 +6211,7 @@
         <source>Jump to the last photo (key: left arrow)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">75</context>
+          <context context-type="linenumber">84</context>
         </context-group>
         <target>Jump to the last photo (key: left arrow)</target>
       </trans-unit>
@@ -6167,7 +6219,7 @@
         <source>key: left arrow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">76</context>
+          <context context-type="linenumber">85</context>
         </context-group>
         <target state="translated">tasto: freccia sinistra</target>
         <target>tasto: freccia sinistra</target>
@@ -6176,7 +6228,7 @@
         <source>This file is not available anymore.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">376</context>
+          <context context-type="linenumber">425</context>
         </context-group>
         <target>Questo file non è più disponibile.</target>
       </trans-unit>
@@ -6184,11 +6236,11 @@
         <source>Home</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">451</context>
+          <context context-type="linenumber">500</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.ts</context>
-          <context context-type="linenumber">108</context>
+          <context context-type="linenumber">104</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/navigator/navigator.gallery.component.ts</context>
@@ -6204,7 +6256,7 @@
         <source>Title and description of the media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">30,31</context>
+          <context context-type="linenumber">14,15</context>
         </context-group>
         <target>Titolo e descrizione del media</target>
       </trans-unit>
@@ -6212,7 +6264,7 @@
         <source>Title and caption</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">17</context>
         </context-group>
         <target>Titolo e didascalia</target>
       </trans-unit>
@@ -6220,7 +6272,7 @@
         <source>File information and properties</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">51</context>
         </context-group>
         <target>Informazioni e proprietà del file</target>
       </trans-unit>
@@ -6228,7 +6280,7 @@
         <source>File information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">67</context>
+          <context context-type="linenumber">53</context>
         </context-group>
         <target>Informazioni sul file</target>
       </trans-unit>
@@ -6236,7 +6288,7 @@
         <source>Filename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">70</context>
+          <context context-type="linenumber">56</context>
         </context-group>
         <target>Nome del file</target>
       </trans-unit>
@@ -6244,7 +6296,7 @@
         <source>Image dimensions in pixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">60</context>
         </context-group>
         <target>Dimensioni dell'immagine in pixel</target>
       </trans-unit>
@@ -6252,7 +6304,7 @@
         <source>Megapixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">64</context>
         </context-group>
         <target>Megapixel</target>
       </trans-unit>
@@ -6260,7 +6312,7 @@
         <source>File size on disk</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">81,82</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
         <target>Dimensione del file sul disco</target>
       </trans-unit>
@@ -6268,7 +6320,7 @@
         <source>Companion video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">90</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <target>Video associato</target>
       </trans-unit>
@@ -6276,7 +6328,7 @@
         <source>Live Photo video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">92</context>
+          <context context-type="linenumber">80</context>
         </context-group>
         <target>Video della Live Photo</target>
       </trans-unit>
@@ -6284,7 +6336,7 @@
         <source>Video filename</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">95</context>
+          <context context-type="linenumber">83</context>
         </context-group>
         <target>Nome del file video</target>
       </trans-unit>
@@ -6292,7 +6344,7 @@
         <source>Video dimensions in pixels</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">100,101</context>
+          <context context-type="linenumber">88,89</context>
         </context-group>
         <target>Dimensioni del video in pixel</target>
       </trans-unit>
@@ -6300,7 +6352,7 @@
         <source>Video file size on disk</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">105,106</context>
+          <context context-type="linenumber">93,94</context>
         </context-group>
         <target>Dimensione del file video sul disco</target>
       </trans-unit>
@@ -6308,7 +6360,7 @@
         <source>Video duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">110,111</context>
+          <context context-type="linenumber">98,99</context>
         </context-group>
         <target>Durata del video</target>
       </trans-unit>
@@ -6316,7 +6368,7 @@
         <source>When this photo or video was taken</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">120</context>
+          <context context-type="linenumber">108</context>
         </context-group>
         <target>Quando è stata scattata questa foto o girato questo video</target>
       </trans-unit>
@@ -6324,7 +6376,7 @@
         <source>Creation date and time</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">122</context>
+          <context context-type="linenumber">110</context>
         </context-group>
         <target>Data e ora di creazione</target>
       </trans-unit>
@@ -6332,7 +6384,7 @@
         <source>Click to search for media from the same date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">125</context>
+          <context context-type="linenumber">113</context>
         </context-group>
         <target>Fai clic per cercare media della stessa data</target>
       </trans-unit>
@@ -6340,7 +6392,7 @@
         <source>Detailed time information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">138,139</context>
+          <context context-type="linenumber">126,127</context>
         </context-group>
         <target>Informazioni dettagliate sull'orario</target>
       </trans-unit>
@@ -6348,7 +6400,7 @@
         <source>Video technical information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">148,149</context>
+          <context context-type="linenumber">136,137</context>
         </context-group>
         <target>Informazioni tecniche del video</target>
       </trans-unit>
@@ -6356,7 +6408,7 @@
         <source>Video properties</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">151</context>
+          <context context-type="linenumber">139</context>
         </context-group>
         <target>Proprietà del video</target>
       </trans-unit>
@@ -6364,7 +6416,7 @@
         <source>How long the video is</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">159</context>
+          <context context-type="linenumber">147</context>
         </context-group>
         <target>Quanto dura il video</target>
       </trans-unit>
@@ -6372,7 +6424,7 @@
         <source>duration</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">160</context>
+          <context context-type="linenumber">148</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/progress/job-progress.settings.component.html</context>
@@ -6385,7 +6437,7 @@
         <source>Frames per second - video smoothness</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">165</context>
+          <context context-type="linenumber">153</context>
         </context-group>
         <target>Fotogrammi al secondo - fluidità del video</target>
       </trans-unit>
@@ -6393,7 +6445,7 @@
         <source>Data rate - video quality indicator</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">170</context>
+          <context context-type="linenumber">158</context>
         </context-group>
         <target>Velocità dei dati - indicatore della qualità del video</target>
       </trans-unit>
@@ -6401,7 +6453,7 @@
         <source>bit rate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">171</context>
+          <context context-type="linenumber">159</context>
         </context-group>
         <target state="translated">bit rate</target>
         <target>bitrate</target>
@@ -6410,7 +6462,7 @@
         <source>Camera and lens information used to take this photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">182</context>
+          <context context-type="linenumber">171</context>
         </context-group>
         <target>Informazioni su fotocamera e obiettivo usati per scattare questa foto</target>
       </trans-unit>
@@ -6418,7 +6470,7 @@
         <source>Camera information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">184</context>
+          <context context-type="linenumber">173</context>
         </context-group>
         <target>Informazioni sulla fotocamera</target>
       </trans-unit>
@@ -6426,7 +6478,7 @@
         <source>ISO sensitivity - higher values for darker conditions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">192,193</context>
+          <context context-type="linenumber">181,182</context>
         </context-group>
         <target>Sensibilità ISO - valori più alti per ambienti più bui</target>
       </trans-unit>
@@ -6434,7 +6486,7 @@
         <source>Aperture - lower numbers mean more background blur</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">197,198</context>
+          <context context-type="linenumber">186,187</context>
         </context-group>
         <target>Apertura - numeri più bassi significano sfondo più sfocato</target>
       </trans-unit>
@@ -6442,7 +6494,7 @@
         <source>Shutter speed - how long the sensor was exposed to light</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">202,203</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
         <target>Tempo di esposizione - per quanto tempo il sensore è stato esposto alla luce</target>
       </trans-unit>
@@ -6450,7 +6502,7 @@
         <source>Focal length - zoom level of the lens</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">208</context>
+          <context context-type="linenumber">197</context>
         </context-group>
         <target>Lunghezza focale - livello di zoom dell'obiettivo</target>
       </trans-unit>
@@ -6458,7 +6510,7 @@
         <source>Specific lens model used</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">213</context>
+          <context context-type="linenumber">202</context>
         </context-group>
         <target>Modello di obiettivo usato</target>
       </trans-unit>
@@ -6466,7 +6518,7 @@
         <source>Keywords and people tags associated with this media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">241</context>
+          <context context-type="linenumber">232</context>
         </context-group>
         <target>Parole chiave e tag delle persone associati a questo media</target>
       </trans-unit>
@@ -6474,7 +6526,7 @@
         <source>Keywords and people</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">243</context>
+          <context context-type="linenumber">234</context>
         </context-group>
         <target>Parole chiave e persone</target>
       </trans-unit>
@@ -6482,7 +6534,7 @@
         <source>Location information where this media was captured</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">270,271</context>
+          <context context-type="linenumber">261,262</context>
         </context-group>
         <target>Informazioni sul luogo in cui è stato ripreso questo media</target>
       </trans-unit>
@@ -6490,7 +6542,7 @@
         <source>Location information</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">273</context>
+          <context context-type="linenumber">264</context>
         </context-group>
         <target>Informazioni sul luogo</target>
       </trans-unit>
@@ -6498,7 +6550,7 @@
         <source>Click location parts to search for media from the same area</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">276,277</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
         <target>Fai clic sulle parti del luogo per cercare media della stessa zona</target>
       </trans-unit>
@@ -6506,7 +6558,7 @@
         <source>Click GPS coordinates to search for nearby media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/infopanel/info-panel.lightbox.gallery.component.html</context>
-          <context context-type="linenumber">293</context>
+          <context context-type="linenumber">284</context>
         </context-group>
         <target>Fai clic sulle coordinate GPS per cercare media nelle vicinanze</target>
       </trans-unit>
@@ -6929,15 +6981,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">555,556</context>
+          <context context-type="linenumber">569,570</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">601,602</context>
+          <context context-type="linenumber">615,616</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">643,644</context>
+          <context context-type="linenumber">657,658</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
@@ -8043,11 +8095,19 @@
         </context-group>
         <target>Aggiungi gruppo di temi dei tracciati</target>
       </trans-unit>
+      <trans-unit id="7038858677943996696" datatype="html">
+        <source>Name (default: the page's own)</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
+          <context context-type="linenumber">446</context>
+        </context-group>
+        <target>Name (default: the page's own)</target>
+      </trans-unit>
       <trans-unit id="3138682220834083018" datatype="html">
         <source>Add Link</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">481,482</context>
+          <context context-type="linenumber">495,496</context>
         </context-group>
         <target>Aggiungi link</target>
       </trans-unit>
@@ -8055,7 +8115,7 @@
         <source>Experimental</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">675,676</context>
+          <context context-type="linenumber">689,690</context>
         </context-group>
         <target>Sperimentale</target>
       </trans-unit>
@@ -8063,7 +8123,7 @@
         <source>';' separated list.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">679,680</context>
+          <context context-type="linenumber">693,694</context>
         </context-group>
         <target>Elenco separato da ';'.</target>
       </trans-unit>
@@ -8071,7 +8131,7 @@
         <source>See</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">684</context>
+          <context context-type="linenumber">698</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
@@ -8083,7 +8143,7 @@
         <source>Reset database after changing this settings!</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">690,691</context>
+          <context context-type="linenumber">704,705</context>
         </context-group>
         <target>Reimposta il database dopo aver modificato queste impostazioni!</target>
       </trans-unit>
@@ -8091,7 +8151,7 @@
         <source>Restart server after changing this settings!</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
-          <context context-type="linenumber">695,696</context>
+          <context context-type="linenumber">709,710</context>
         </context-group>
         <target>Riavvia il server dopo aver modificato queste impostazioni!</target>
       </trans-unit>
@@ -8099,7 +8159,7 @@
         <source>default</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">250</context>
+          <context context-type="linenumber">252</context>
         </context-group>
         <target>predefinito</target>
       </trans-unit>
@@ -8107,7 +8167,7 @@
         <source>readonly</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">358</context>
+          <context context-type="linenumber">360</context>
         </context-group>
         <target state="translated">Sola lettura</target>
         <target>sola lettura</target>
@@ -8116,7 +8176,7 @@
         <source>default value</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">360</context>
+          <context context-type="linenumber">362</context>
         </context-group>
         <target state="translated">valore di default</target>
         <target>valore predefinito</target>
@@ -8125,7 +8185,7 @@
         <source>The value must be between <x id="MIN" equiv-text="min"/> and <x id="MAX" equiv-text="max"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">407</context>
+          <context context-type="linenumber">409</context>
         </context-group>
         <target>Il valore deve essere tra <x id="MIN" equiv-text="min"/> e <x id="MAX" equiv-text="max"/>.</target>
       </trans-unit>
@@ -8133,7 +8193,7 @@
         <source>The value must be at least <x id="MIN" equiv-text="min"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">409</context>
+          <context context-type="linenumber">411</context>
         </context-group>
         <target>Il valore deve essere almeno <x id="MIN" equiv-text="min"/>.</target>
       </trans-unit>
@@ -8141,7 +8201,7 @@
         <source>The value must be at most <x id="MAX" equiv-text="max"/>.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.ts</context>
-          <context context-type="linenumber">411</context>
+          <context context-type="linenumber">413</context>
         </context-group>
         <target>Il valore deve essere al massimo <x id="MAX" equiv-text="max"/>.</target>
       </trans-unit>

@@ -440,6 +440,20 @@
                         [id]="'link_n_'+idName+i" required>
                     </div>
                   }
+                  @if (link.type === NavigationLinkTypes.extensionPage) {
+                    <div class="col">
+                      <input type="text" class="form-control"
+                        placeholder="Name (default: the page's own)" i18n-placeholder
+                        [(ngModel)]="link.name"
+                        [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="onChange($event)"
+                        [name]="'link_n_'+idName+i"
+                        [id]="'link_n_'+idName+i">
+                    </div>
+                    <div class="col">
+                      <app-extension-page-link-select [link]="link" [inputId]="'link_e_'+idName+i" (changed)="onChange(null)" />
+                    </div>
+                  }
                   @if (link.type === NavigationLinkTypes.url || link.type === NavigationLinkTypes.search) {
                     <div class="col"
                       >

@@ -88,14 +88,14 @@ test.describe('Gallery sanity', () => {
   test.use(desktopViewport({width: 1400, height: 800}));
 
   test('Gallery should look right for an admin', {tag: '@sanity'}, async ({page}) => {
-    await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces'], search: true, share: true, admin: true});
+    await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces', 'E2E timeline'], search: true, share: true, admin: true});
   });
 
   test.describe('normal user', () => {
     test.use(asNormalUser);
 
     test('Gallery should look right for a normal user', {tag: '@sanity'}, async ({page}) => {
-      await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces'], search: true, share: true, admin: false});
+      await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces', 'E2E timeline'], search: true, share: true, admin: false});
     });
   });
 });

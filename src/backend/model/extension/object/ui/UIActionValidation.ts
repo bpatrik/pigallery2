@@ -70,8 +70,9 @@ export class UIActionValidation {
     if (!isString(action.label) || action.label.trim() === '') {
       return 'label must be a non-empty string';
     }
-    if (!action.svgIcon || !isString(action.svgIcon.items) || !isOptional(action.svgIcon.viewBox, isString)) {
-      return 'svgIcon must be {viewBox?: string, items: string}';
+    const iconError = UIValidation.validateIcon(action.svgIcon);
+    if (iconError) {
+      return iconError;
     }
     if (action.target !== 'media') {
       return 'target must be \'media\'';

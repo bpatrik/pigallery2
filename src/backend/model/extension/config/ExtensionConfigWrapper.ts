@@ -26,6 +26,10 @@ export class ExtensionConfigWrapper {
       if (!ExtensionConfigWrapper.fileExists(pc)) {
         await pc.load();
       }
+      if (throwOnError) {
+        // load() logs a file that is not a JSON and goes on with the defaults
+        JSON.parse(await fs.promises.readFile((pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '', 'utf8'));
+      }
       await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {

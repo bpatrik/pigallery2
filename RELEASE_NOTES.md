@@ -24,6 +24,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Extensions can also show a line of their own under the caption of the full-size view, e.g. how long ago a photo was taken [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.8-edge]
 - Extensions can show their own content on the photos of the grid, e.g. the rating of every photo, or a short preview while the mouse is over a video [#1047](https://github.com/bpatrik/pigallery2/issues/1047) [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
 - Extensions can show a photo or video themselves, in the full-size view and on the photos of the grid: always, or only when your browser can't show it. E.g. an extension can play a video your browser can't (by converting it on the fly), with the usual video controls, keys and slideshow [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
+- Extensions can add their own pages to the app, e.g. a timeline, with a tab in the navbar. The tab is yours: rename or remove it, or add it again, in the navbar settings [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.10-edge]
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it [3.9.8-edge]
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135) [3.8.1-edge]
 

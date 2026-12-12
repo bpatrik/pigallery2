@@ -53,6 +53,13 @@ export class ServerExtensionsEntryConfig {
   @ConfigProperty({type: 'boolean', volatile: true})
   appVersionMatches: boolean = true;
 
+  /**
+   * The ids of the extension's pages that already got a tab in the navbar, so a tab the admin removed doesn't come back.
+   * secret: the settings page never gets it, so saving the settings can't change it.
+   */
+  @ConfigProperty({type: 'array', arrayType: 'string', tags: {secret: true}})
+  linkedPages: string[] = [];
+
   @ConfigProperty({
     type: 'string',
     readonly: true,

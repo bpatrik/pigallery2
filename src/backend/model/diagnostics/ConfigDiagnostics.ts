@@ -305,6 +305,10 @@ export class ConfigDiagnostics {
     if (link.type === NavigationLinkTypes.url && (!link.url || link.url.trim().length === 0)) {
       throw new Error(`${what} is an url link without an url`);
     }
+    // a page that is missing now is fine: the extension may be off, or not loaded yet (on start)
+    if (link.type === NavigationLinkTypes.extensionPage && (!link.extensionId || !link.extensionPageId)) {
+      throw new Error(`${what} is an extension page link without a page`);
+    }
   }
 
   static testNavBarConfig(navBar: NavBarConfig): void {

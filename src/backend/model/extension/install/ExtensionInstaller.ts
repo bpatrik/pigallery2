@@ -11,6 +11,7 @@ import {Logger} from '../../../Logger';
 import {ExtensionRepository} from './ExtensionRepository';
 import {ExtensionListItem} from '../../../../common/entities/extension/ExtensionListItem';
 import {ExtensionConfigWrapper} from '../config/ExtensionConfigWrapper';
+import {ExtensionPageLinks} from '../config/ExtensionPageLinks';
 
 const LOG_TAG = '[ExtensionInstaller]';
 
@@ -98,7 +99,7 @@ export class ExtensionInstaller {
   }
 
   /**
-   * Removes the folder of the extension and its entry of the config.
+   * Removes the folder of the extension, its entry of the config and the navbar tabs of its pages.
    * @param id - comes from the request: it only reaches the file path if it is a folder of the extension folder
    */
   public async remove(id: string): Promise<void> {
@@ -116,8 +117,10 @@ export class ExtensionInstaller {
 
     const original = await ExtensionConfigWrapper.original(false, true);
     original.Extensions.extensions.removeProperty(id);
+    ExtensionPageLinks.remove(original, id);
     await original.save();
     Config.Extensions.extensions.removeProperty(id);
+    ExtensionPageLinks.remove(Config, id);
   }
 
   private async downloadFile(url: string, outputPath: string): Promise<void> {

@@ -12,6 +12,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 |---|---|---|
 | `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
 | `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery, or a badge on the photos of the grid. It can also show a photo or video itself, in the place of the app's, e.g. a video the browser can't play. | [Sections](#sections-extensionuiaddsection) |
+| `ui.addPage()` | Your own page in the app, with its own url and a tab in the navbar, e.g. a timeline. | [Pages](#pages-extensionuiaddpage) |
 | `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
 | `RESTApi.get/post/put/delete/use`, `RESTApi.url` | Your own urls under `/pgapi/extension/<extensionId>/`, and the full url of one of them. | [REST API](#rest-api-extensionrestapi) |
 | `gallery` | Media, folders, persons and albums, only what the user may see. | [Gallery data](#gallery-data-extensiongallery) |
@@ -174,8 +175,8 @@ returns what that user may see. The handlers of UI actions and media routes get 
 !!! note
     The DB is a cache of the photo folder. Changes you save to the media (`repository.save()`) are lost on the next
     reindexing of the folder. Your own tables survive reindexing, but a DB rebuild (e.g. after an upgrade that changes
-    the DB) drops every table and keeps only the users. Data that must last belongs in a file, or next to the photo
-    (e.g. an `.xmp` sidecar that the indexer reads).
+    the DB) drops every table and keeps only the users. Data that must last belongs in a [file](#data-that-must-last),
+    or next to the photo (e.g. an `.xmp` sidecar that the indexer reads).
 
 ## UI actions: `extension.ui.addAction()`
 
@@ -690,6 +691,79 @@ The gallery shows many, so there only `minRole` counts (the app logs a warning i
 - The app gives it the full width of the page and some space below. Long text wraps; a wider element scrolls inside its own place.
   On a tile it gets the tile, see [On the tiles](#on-the-tiles-of-the-grid-mediatile).
 
+## Pages: `extension.ui.addPage()`
+
+A page shows your own client element (see [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement)) below the navbar,
+at its own url: `/ext/<extension folder>/<page id>`. Links to it work also after a reload, and after a login.
+
+```ts
+// server.ts
+extension.ui.addPage({
+  id: 'years',                                         // unique among your pages: letters, digits, - and _
+  element: extension.ui.addClientElement('client/years.mjs'),
+  navLink: {                                           // optional: adds a tab to the navbar
+    name: {en: 'Years', de: 'Jahre'},
+    svgIcon: {items: '<path d="..."/>'}                // optional: its icon in the menu of a phone
+  },
+  when: {minRole: UserRoles.User}                      // optional; User is the default, so sharing links don't get it
+});
+// the data of the page: only what the user may see (countPhotos: your own function)
+extension.RESTApi.get.jsonResponse(['/years/:year'], UserRoles.User, async ({params, session}) =>
+  countPhotos(extension, session, Number(params.year)));
+```
+
+```ts
+// client/years.mts (built to .mjs)
+import type {ExtensionClientContext, UIPageData, UIPageElement, UIPageEnvironment} from 'pigallery2-extension-kit';
+
+export default class Years implements UIPageElement {
+  readonly tag = 'myext-years';
+  readonly template = '<h2></h2><p></p><button type="button">Previous year</button>';
+  private context!: ExtensionClientContext;
+  private root!: ShadowRoot;
+  private year = 0;
+
+  // once: keep the context and the root, and add the listeners
+  onInit(context: ExtensionClientContext, environment: UIPageEnvironment): void {
+    this.context = context;
+    this.root = environment.root;
+    // the year is in the url: this calls onChange with the new one, on the same element
+    this.root.querySelector('button')!.onclick = () => context.navigate(`${environment.path}?year=${this.year - 1}`);
+  }
+
+  // the params of the url: right after onInit, then every time they change (also with the back button)
+  async onChange({params}: UIPageData): Promise<void> {
+    this.year = Number(params.get('year') ?? new Date().getFullYear());
+    this.root.querySelector('h2')!.textContent = String(this.year);
+    const count = await this.context.api.getJson<number>('/years/' + this.year);
+    this.root.querySelector('p')!.textContent = `${count} photos`;
+  }
+}
+```
+
+- **Keep the state of the page in the url** (`?year=2024`), so a reload, the back button and a shared link bring it back.
+  The names `sk`, `ln` and `p` are the app's own: your page doesn't get them.
+- The element gets no media. Ask for its data on your own [routes](#rest-api-extensionrestapi), and for a big gallery in pages
+  (e.g. a year or 100 photos at a time), not everything at once: the server is often a Raspberry Pi.
+- `onChange` calls never overlap, as in a [section](#its-element). `onDestroy()` runs when the user leaves the page.
+- If the element fails, the page shows an error, and the navbar keeps working. The error is in the browser console.
+- A user without the `minRole` gets the app's "Page not found", as for a page that doesn't exist. The page's element needs a `minRole` that is
+  not higher than the page's. It only hides the page: your routes check the role and the session themselves.
+- A wrong page (e.g. an id that is used already) is logged and skipped.
+
+### Its tab
+
+The app adds the tab of a new page once, at the end of the navbar, when the extension loads. From then on it belongs to the admin, who can rename it,
+remove it and add it again in the navbar settings (*Gallery* → *Navigation bar* → *Links*, link type *Extension page*). An update or a restart doesn't change it.
+
+- The app remembers the page by the extension's folder and the page's `id`. **Keep the `id` the same between versions**: a page with a new `id`, or an
+  extension in a renamed folder, is a new page with a new tab, and the old tab stays in the settings as missing.
+- The tab shows your `navLink.name` until the admin renames it. The name is also the title of the browser tab. Keep it short: a long one is cut.
+- On a phone the tabs are in the navbar's menu, with icons: yours is `navLink.svgIcon` (the same format as an [action's](#ui-actions-extensionuiaddaction)),
+  a puzzle piece without it. On a bigger screen the tabs have no icons.
+- Only users who may open the page see its tab. While the extension is off, the tab is hidden and comes back with it; deleting the extension on the admin page removes it.
+- If the tab is the first link of the navbar, the page is the start page of the app for the users who may open it.
+
 ## REST API: `extension.RESTApi`
 
 Routes live under `/pgapi/extension/<extensionId>/`. Don't write these urls yourself: they change with the folder name and the app's url settings.
@@ -833,10 +907,16 @@ const conn = await extension.db.getSQLConnection();
 await conn.getRepository(NoteEntity).save({text: 'hello'});
 ```
 
-- Your tables survive reindexing, but not a DB rebuild (see the note in [Who sees what](#who-sees-what)).
+- Your tables survive reindexing, but not a DB rebuild (see [below](#data-that-must-last)).
   Tables that no extension uses any more are dropped on start (`Extensions.cleanUpUnusedTables`).
 - Keep your queries portable: the app runs on SQLite and MySQL/MariaDB.
 - `getSQLConnection()` can read every table. DANGEROUS for the app's tables: use `extension.gallery` for media.
+
+### Data that must last
+
+A DB rebuild (e.g. after an upgrade of the app) drops the tables of `setExtensionTables` too. Keep data that you can't create again in a file
+of your own in `extension.paths.DBFolder`, named after your extension, e.g. `my-extension.json` or an SQLite file `my-extension.db`:
+the app never touches it, and it is usually part of the admin's backup.
 
 ## Settings: `config.js`
 

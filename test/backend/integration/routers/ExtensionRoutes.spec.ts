@@ -20,8 +20,8 @@ import {SQLConnection} from '../../../../src/backend/model/database/SQLConnectio
 import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
 import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
-import {UIActionDTO, UIExtensionDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
-import {ClientElementRef, UIAction, UISection} from '../../../../src/backend/model/extension/IExtension';
+import {UIActionDTO, UIExtensionDTO, UIPageDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
+import {ClientElementRef, UIAction, UIPage, UISection} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
 import AdmZip from 'adm-zip';
 import {ConfigClassBuilder} from 'typeconfig/node';
@@ -926,6 +926,55 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         expect(ids).to.not.include('mixed-tile');
         expect(ids).to.not.include('mixed-content');
         expect(ids).to.not.include('content-and-caption');
+      });
+    });
+
+    describe('pages', () => {
+      const popup: ClientElementRef = {path: 'client/popup.js'};
+      const adminsOnly: ClientElementRef = {path: ACCENTED_MODULE};
+      const pages = async (agent: ReturnType<typeof request.agent>): Promise<UIPageDTO[]> =>
+        ((await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[])
+          .find(c => c.extensionId === 'route-test')?.pages ?? [];
+
+      it('should send each user only the pages of their role, none to a sharing link by default', async () => {
+        extErrors.length = 0;
+        // anything else on the page stays on the server
+        ext.ui.addPage({id: 'timeline', element: popup, navLink: {name: {en: 'Timeline', hu: 'Idővonal'}, svgIcon: {...icon, secret: 1}}, secret: 1} as UIPage);
+        ext.ui.addPage({id: 'for-admins', element: adminsOnly, when: {minRole: UserRoles.Admin}});
+        expect(extErrors).to.deep.equal([]);
+
+        const timeline = {id: 'timeline', element: 'client/popup.js', navLink: {name: {en: 'Timeline', hu: 'Idővonal'}, svgIcon: icon}, when: {minRole: UserRoles.User}};
+        expect(await pages(agents[admin.name])).to.deep.equal([
+          timeline, {id: 'for-admins', element: ACCENTED_MODULE, when: {minRole: UserRoles.Admin}}
+        ]);
+        expect(await pages(agents[restricted.name])).to.deep.equal([timeline]);
+        expect(await pages(agents[sharingGuest.name])).to.deep.equal([]);
+        expect(await pages(request.agent(server.Server))).to.deep.equal([]);
+      });
+
+      it('should log and skip invalid pages', async () => {
+        const invalid: [unknown, string][] = [
+          [null, 'not an object'],
+          [{id: 'a/b', element: popup}, 'id must be'],
+          [{element: popup}, 'id must be'],
+          [{id: 'timeline', element: popup}, 'already exists'],
+          [{id: 'x'}, 'page.element must be'],
+          [{id: 'x', element: {path: 'client/missing.js'}}, 'page.element must be'],
+          [{id: 'x', element: adminsOnly}, 'lower than the minRole of its element'],
+          [{id: 'x', element: popup, when: {minRole: 'Admin'}}, 'when.minRole'],
+          [{id: 'x', element: popup, navLink: {}}, 'navLink.name'],
+          [{id: 'x', element: popup, navLink: {name: ' '}}, 'navLink.name'],
+          [{id: 'x', element: popup, navLink: {name: {en: 1}}}, 'navLink.name'],
+          [{id: 'x', element: popup, navLink: {name: 'x', svgIcon: {}}}, 'navLink.svgIcon must be'],
+          [{id: 'x', element: popup, navLink: {name: 'x', svgIcon: null}}, 'navLink.svgIcon must be'],
+        ];
+        for (const [p, message] of invalid) {
+          extErrors.length = 0;
+          ext.ui.addPage(p as UIPage);
+          expect(extErrors, message).to.have.lengthOf(1);
+          expect(extErrors[0], message).to.contain('Skipping page').and.to.contain(message);
+        }
+        expect((await pages(agents[admin.name])).map(p => p.id)).to.deep.equal(['timeline', 'for-admins']);
       });
     });
   });

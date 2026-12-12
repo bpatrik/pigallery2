@@ -1,0 +1,12 @@
+<select class="form-select" [id]="inputId()" [name]="inputId()" aria-label="Page" i18n-aria-label
+  [ngModel]="selected()" (ngModelChange)="select($event)" [compareWith]="isSamePage">
+  @if (!selected()) {
+    <option [ngValue]="null" disabled i18n>Select a page</option>
+  }
+  @if (missing(); as missing) {
+    <option [ngValue]="missing" i18n>Missing page: {{ missing.extensionId }} / {{ missing.extensionPageId }}</option>
+  }
+  @for (page of pages(); track page.key) {
+    <option [ngValue]="{extensionId: page.extensionId, extensionPageId: page.id}">{{ page.name || page.id }} ({{ page.extensionId }})</option>
+  }
+</select>

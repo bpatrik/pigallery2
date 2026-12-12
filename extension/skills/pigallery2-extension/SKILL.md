@@ -1,6 +1,6 @@
 ---
 name: pigallery2-extension
-description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel, under the lightbox caption or on the photo tiles, or in the place of a photo or video (ui.addSection), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel, under the lightbox caption or on the photo tiles, or in the place of a photo or video (ui.addSection), own pages with a navbar tab (ui.addPage), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
 ---
 
 # Developing a PiGallery2 extension
@@ -17,7 +17,7 @@ keep the extension small, and prefer plain JavaScript with no build step unless 
 
 1. **The typings, with full JSDoc.** With the kit installed (`npm install pigallery2-extension-kit`):
    - `node_modules/pigallery2-extension-kit/lib/backend/model/extension/IExtension.d.ts`: the server API (`IExtensionObject` and everything under it).
-   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, sections, forms, `when`, browser modules and elements.
+   - `node_modules/pigallery2-extension-kit/lib/common/entities/extension/IClientUIConfig.d.ts`: actions, sections, pages, forms, `when`, browser modules and elements.
    - `node_modules/pigallery2-extension-kit/index.d.ts`: what the kit exports.
    Without the kit, the same files are in the app's source: `src/backend/model/extension/IExtension.ts` and
    `src/common/entities/extension/IClientUIConfig.ts` (https://github.com/bpatrik/pigallery2).
@@ -67,7 +67,7 @@ extensions/<name>/
   watchers, open files and changes through `_app` are the extension's job in `cleanUp(extension)`.
 - **Data lasts only in files:** the DB is a cache of the photo folder. Metadata saved with `repository.save()` is lost on
   the next rescan of the folder; own tables survive rescans but not a DB rebuild after an app upgrade. Data that must last
-  goes into a file (or an `.xmp` sidecar). Tell the user this when they save metadata.
+  goes into a file of its own in `extension.paths.DBFolder`, named after the extension (or an `.xmp` sidecar). Tell the user this when they save metadata.
 - **Weak server:** the server is a Raspberry Pi class device. Avoid loading whole tables, N+1 queries and heavy work per request;
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique
@@ -93,6 +93,12 @@ extensions/<name>/
   Can't show it? Call `environment.giveUp()` (the next element or the app's own takes over), don't leave it blank.
   In the lightbox: call `environment.registerPlayer(video)` for a video, or the controls, Space and the slideshow can't drive it;
   start playing yourself. It gets no clicks (the controls are on top), so build no own controls. Fill the element (100% width and height).
+- **Pages** (`ui.addPage({id, element, navLink?: {name, svgIcon?}, when?: {minRole}})`, a `UIPageElement` at `/ext/<extension folder>/<id>`):
+  never change a page's `id` (or the extension's folder) between versions: it would be a new page with a new tab. The app adds the tab of `navLink` once;
+  then it belongs to the admin (rename, remove, add again in the navbar settings), so never try to change it.
+  Keep the state of the page in the url: `context.navigate(environment.path + '?year=2024')` calls `onChange({params})` on the same element
+  (`sk`, `ln` and `p` are the app's own params). Load its data from own routes, and for big galleries in pages, never everything at once.
+  `minRole` (default `User`) only hides the page: the routes check the role and the session themselves.
 - **Urls:** never write `/pgapi/extension/...` yourself. Use `extension.RESTApi.url(path)` on the server and
   `context.api.url/getJson/postJson/mediaUrl/mediaPath` in the browser: the id in the url is the folder name,
   which the admin chooses.

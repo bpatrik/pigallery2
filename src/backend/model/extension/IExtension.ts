@@ -19,7 +19,7 @@ import {PersonDTO} from '../../../common/entities/PersonDTO';
 import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
 import {DirectoryScanSettings} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
-import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO, UISectionBase} from '../../../common/entities/extension/IClientUIConfig';
+import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO, UIPageBase, UISectionBase} from '../../../common/entities/extension/IClientUIConfig';
 import {MediaEntity} from '../database/enitites/MediaEntity';
 import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
@@ -599,6 +599,18 @@ export interface IUIExtension<_C> {
   addSection(section: UISection): void;
 
   /**
+   * Adds a page of your own to the app, at `/ext/<extension folder>/<page id>`: the navbar stays, your element gets the area below it.
+   * The element is what {@link addClientElement} returned; its default export implements `UIPageElement`.
+   * The app creates it when the page opens: `onInit` gets its `root`, then `onChange` the params of the url, again on every change of them.
+   * It removes the element when the user leaves the page. A failing element shows an error on the page.
+   * With `navLink`, the page gets a tab at the end of the navbar the first time the app loads it. From then on the tab is the admin's:
+   * they can rename or remove it in the settings, and a removed tab doesn't come back.
+   * Call it in `init`: a page added later opens by its url, but gets its tab only if it is there at the end of `init`.
+   * An invalid page is logged and skipped.
+   */
+  addPage(page: UIPage): void;
+
+  /**
    * Runs a JavaScript ES module of the extension in the browser, on every page: code without its own UI, like an Angular service.
    * Its default export is a class that implements `ExtensionModule`: the app loads it when the app starts
    * (after the login, never on the login page), creates it and calls its `onInit(context)` once. Keep it small.
@@ -674,7 +686,25 @@ export interface UISection extends UISectionBase {
 }
 
 /**
- * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element` or a section's `element`.
+ * A page of an extension, see {@link IUIExtension.addPage}.
+ * Example:
+ * ```ts
+ * extension.ui.addPage({
+ *   id: 'timeline',
+ *   element: extension.ui.addClientElement('client/timeline.mjs'),
+ *   navLink: {name: {en: 'Timeline', de: 'Zeitleiste'}}
+ * });
+ * ```
+ */
+export interface UIPage extends UIPageBase {
+  /**
+   * The element: what {@link IUIExtension.addClientElement} returned. Users who see the page must reach the element's `minRole`.
+   */
+  element: ClientElementRef;
+}
+
+/**
+ * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element` or the `element` of a section or a page.
  */
 export interface ClientElementRef {
   /** Relative to the extension folder. */

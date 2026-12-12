@@ -23,6 +23,10 @@ describe('ExtensionService', () => {
       {id: 'rating', element: id + '.js', placements: {mediaTile: {show: 'always'}, infoPanel: {}}},
       {id: 'later', element: id + '.js', placements: {} as never}
     ],
+    pages: [
+      {id: 'timeline', element: id + '.js', navLink: {name: {hu: 'Idővonal', en: 'Timeline'}}, when: {minRole: UserRoles.User}},
+      {id: 'hidden', element: id + '.js', when: {minRole: UserRoles.User}}
+    ],
     modules: [
       {kind: 'element', path: id + '.js', url: '/extension/ext/ui/files/' + id + '.js?v=1'},
       {kind: 'module', path: 'start.js', url: '/extension/ext/ui/files/start.js?v=1'}
@@ -38,6 +42,10 @@ describe('ExtensionService', () => {
         {provide: NetworkService, useValue: network},
       ]
     });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('should load the actions again after login and logout', async () => {
@@ -94,6 +102,45 @@ describe('ExtensionService', () => {
     await service.reload();
     expect(service.gallerySections()).toEqual([]);
     expect(service.mediaTileSections()).toEqual([]);
+    expect(service.pages()).toEqual([]);
+  });
+
+  it('should list the pages with the name of their tab, and know when those of the user are there', async () => {
+    const service = TestBed.inject(ExtensionService);
+    TestBed.tick();
+    expect(service.ready()).toBe(true);
+    expect(service.pages()).toEqual([]);
+
+    user.set({role: UserRoles.User});
+    expect(service.ready()).toBe(false);
+    let resolved = false;
+    const whenReady = service.whenReady().then(() => resolved = true);
+    await Promise.resolve();
+    expect(resolved).toBe(false);
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+    await whenReady;
+    expect(service.ready()).toBe(true);
+    expect(service.pages().map(p => [p.key, p.name])).toEqual([['ext/timeline', 'Timeline'], ['ext/hidden', '']]);
+    expect(service.findPage('ext', 'hidden')?.element).toBe('for-user.js');
+    expect(service.findPage('ext', 'unknown')).toBeUndefined();
+    expect(service.findPage(undefined, undefined)).toBeUndefined();
+  });
+
+  it('should be ready without the pages, and say so, if they could not be loaded', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    network.getJson.mockRejectedValueOnce(new Error('offline'));
+    user.set({role: UserRoles.User});
+    const service = TestBed.inject(ExtensionService);
+    TestBed.tick();
+    await vi.waitFor(() => expect(service.ready()).toBe(true));
+    expect(service.loadFailed()).toBe(true);
+    expect(service.pages()).toEqual([]);
+
+    await service.reload();
+    expect(service.loadFailed()).toBe(false);
+    expect(service.pages()).toHaveLength(2);
   });
 
   // the service starts with the first tile, which may come after the login on the login page (that brought no actions)
