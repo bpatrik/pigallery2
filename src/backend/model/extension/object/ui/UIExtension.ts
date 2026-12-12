@@ -1,12 +1,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {ExtensionObject} from '../ExtensionObject';
-import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO, UISectionDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO, UIPageDTO, UISectionDTO} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
-import {ClientElementRef, IUIExtension, UIAction, UISection} from '../../IExtension';
+import {ClientElementRef, IUIExtension, UIAction, UIPage, UISection} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {UIRoutes} from './UIRoutes';
 import {UIActionValidation} from './UIActionValidation';
+import {UIPageValidation} from './UIPageValidation';
 import {UISectionValidation} from './UISectionValidation';
 import {isClientPath, isOptional, isString, isUserRole, normalizeClientPath, UIValidation} from './UIValidation';
 import {ProjectPath} from '../../../../ProjectPath';
@@ -31,6 +32,8 @@ export class UIExtension<C> implements IUIExtension<C> {
   public readonly actions: UIAction<unknown>[] = [];
   /** The valid sections, in the order they were added. */
   public readonly sections: UISection[] = [];
+  /** The valid pages, in the order they were added. */
+  public readonly pages: UIPage[] = [];
   /** The valid client modules and assets folders, in the order they were added. */
   private readonly clientFiles: ClientFiles[] = [];
   private readonly routes: UIRoutes;
@@ -48,7 +51,7 @@ export class UIExtension<C> implements IUIExtension<C> {
     return {
       id: action.id,
       label: action.label,
-      svgIcon: {viewBox: action.svgIcon.viewBox, items: action.svgIcon.items},
+      svgIcon: UIValidation.toIconDTO(action.svgIcon),
       target: action.target,
       placements: UIActionValidation.knownPlacements(action.placements),
       when: UIValidation.toWhenDTO(action.when, UIActionValidation.minRole(action)),
@@ -122,6 +125,16 @@ export class UIExtension<C> implements IUIExtension<C> {
     this.sections.push(section);
   }
 
+  public addPage(page: UIPage): void {
+    const error = UIPageValidation.validate(page, this.pages) ??
+      this.validateElement(page.element, UIPageValidation.minRole(page), 'page');
+    if (error) {
+      this.extensionObject.Logger.error(`Skipping page ${isString(page?.id) ? page.id : ''}: ${error}`);
+      return;
+    }
+    this.pages.push(page);
+  }
+
   public addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void {
     this.addClientFiles('module', relativePath, options);
   }
@@ -165,6 +178,21 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   /**
+   * The pages that a user with the role may open, as the browser gets them. None without a role (e.g. the login page).
+   */
+  public getPageDTOs(role: UserRoles | undefined): UIPageDTO[] {
+    if (role === undefined) {
+      return [];
+    }
+    return this.pages.filter(p => role >= UIPageValidation.minRole(p)).map(p => ({
+      id: p.id,
+      element: p.element.path,
+      navLink: p.navLink ? {name: p.navLink.name, svgIcon: p.navLink.svgIcon && UIValidation.toIconDTO(p.navLink.svgIcon)} : undefined,
+      when: {minRole: UIPageValidation.minRole(p)}
+    }));
+  }
+
+  /**
    * The client modules and elements that a user with the role may load. None without a role (e.g. the login page).
    */
   public getModuleDTOs(role: UserRoles | undefined): UIClientModuleDTO[] {
@@ -201,9 +229,9 @@ export class UIExtension<C> implements IUIExtension<C> {
    * Why the element of a UI contribution is invalid, or null if it is valid.
    * @param element - what the extension gave: from a plain JS extension it may be anything
    * @param minRole - the role the contribution needs: its users must reach the element's
-   * @param owner - what the element belongs to, for the messages: `'action'` is `action.element`, `'section'` the section's `element`
+   * @param owner - what the element belongs to, for the messages: `'action'` is `action.element`, `'section'` and `'page'` their `element`
    */
-  private validateElement(element: unknown, minRole: UserRoles, owner: 'action' | 'section'): string | null {
+  private validateElement(element: unknown, minRole: UserRoles, owner: 'action' | 'section' | 'page'): string | null {
     const field = owner + '.element';
     const files = this.clientFiles.find(c => c.kind === 'element' && c.path === (element as Partial<ClientElementRef> | null)?.path);
     if (!files) {

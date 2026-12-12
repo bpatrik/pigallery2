@@ -12,6 +12,7 @@ import {extensionEvents} from './events/ExtensionEvents';
 import * as util from 'node:util';
 import {ServerExtensionsEntryConfig} from '../../../common/config/private/subconfigs/ServerExtensionsConfig';
 import {ExtensionConfigTemplateLoader} from './config/ExtensionConfigTemplateLoader';
+import {ExtensionPageLinks} from './config/ExtensionPageLinks';
 import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig';
 import {SessionContext} from '../SessionContext';
 import {ExtensionAppVersion} from './install/ExtensionAppVersion';
@@ -180,7 +181,7 @@ export class ExtensionManager implements IObjectManager {
     return [...this.loaded.values()].map(({object}) => object)
       .map(obj => ({
         extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role), sections: obj.ui.getSectionDTOs(role),
-        modules: obj.ui.getModuleDTOs(role)
+        pages: obj.ui.getPageDTOs(role), modules: obj.ui.getModuleDTOs(role)
       }))
       .filter(dto => dto.actions.length > 0 || dto.sections.length > 0 || dto.modules.length > 0);
   }
@@ -268,6 +269,7 @@ export class ExtensionManager implements IObjectManager {
         await this.unload(id);
         throw new Error(`Extension "${id}" failed to start: ${String(err)}`, {cause: err});
       }
+      await ExtensionPageLinks.add(id, extObj.ui.pages.filter(p => p.navLink).map(p => p.id));
     }
   }
 

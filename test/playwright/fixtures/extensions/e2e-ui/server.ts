@@ -9,6 +9,7 @@
 // (client/tile-hover.mts).
 // In the place of a video the browser can't play (the .mkv of 'extension actions/playback'): a player of a small test video in the lightbox, and a label
 // on its tile (client/media-player.mts).
+// And two pages with one element (client/timeline-page.mts): one with a tab (for users), so all e2e tests run with one more tab, and one for admins without.
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
@@ -178,6 +179,11 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     placements: {lightboxContent: {on: 'error'}, mediaTileContent: {on: 'error'}},
     when: {media: 'video', fileExtensions: ['mkv']}
   });
+
+  // one element, two pages
+  const timelinePage = extension.ui.addClientElement('client/timeline-page.mjs');
+  extension.ui.addPage({id: 'timeline', element: timelinePage, navLink: {name: {en: 'E2E timeline'}}});
+  extension.ui.addPage({id: 'admin-page', element: timelinePage, when: {minRole: UserRoles.Admin}});
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);
 

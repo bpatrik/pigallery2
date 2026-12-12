@@ -686,15 +686,38 @@ export class NavigationLinkConfig {
     }
   })
   url?: string;
-
+  // an extensionPage link: the page may be missing (e.g. the extension is off), the link stays valid
+  @ConfigProperty({
+    type: 'string',
+    tags: {
+      name: $localize`Extension`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+      relevant: (c: NavigationLinkConfig) => c.type === NavigationLinkTypes.extensionPage
+    }
+  })
+  extensionId?: string;
+  @ConfigProperty({
+    type: 'string',
+    tags: {
+      name: $localize`Page`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+      relevant: (c: NavigationLinkConfig) => c.type === NavigationLinkTypes.extensionPage
+    }
+  })
+  extensionPageId?: string;
 
   constructor(type: NavigationLinkTypes = NavigationLinkTypes.gallery,
-              name?: string, SearchQuery?: SearchQueryDTO, url?: string) {
+              name?: string, SearchQuery?: SearchQueryDTO, url?: string,
+              extensionId?: string, extensionPageId?: string) {
 
     this.type = type;
     this.name = name;
     this.SearchQuery = SearchQuery;
     this.url = url;
+    this.extensionId = extensionId;
+    this.extensionPageId = extensionPageId;
   }
 }
 

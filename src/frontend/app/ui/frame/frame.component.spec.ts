@@ -8,6 +8,7 @@ import {AuthenticationService} from '../../model/network/authentication.service'
 import {NotificationService} from '../../model/notification.service';
 import {QueryService} from '../../model/query.service';
 import {NavigationService} from '../../model/navigation.service';
+import {ClientExtensionPage, ExtensionService} from '../extension/extension.service';
 import {ThemeService} from '../../model/theme.service';
 import {GalleryService} from '../gallery/gallery.service';
 import {UploaderService} from '../gallery/uploader/uploader.service';
@@ -29,6 +30,7 @@ describe('FrameComponent', () => {
   let component: FrameComponent;
   let url: ReturnType<typeof signal<string>>;
   let originalLinks: NavigationLinkConfig[];
+  const extensionPages = signal<ClientExtensionPage[]>([]);
 
   const searchQuery = {
     type: SearchQueryTypes.keyword,
@@ -64,6 +66,11 @@ describe('FrameComponent', () => {
         {provide: NotificationService, useValue: {}},
         {provide: QueryService, useValue: {}},
         {provide: NavigationService, useValue: {url}},
+        {
+          provide: ExtensionService, useValue: {
+            findPage: (e: string, p: string) => extensionPages().find(x => x.extensionId === e && x.id === p)
+          }
+        },
         {provide: ThemeService, useValue: {}},
         {provide: GalleryService, useValue: {}},
         {provide: UploaderService, useValue: {}},
@@ -104,10 +111,53 @@ describe('FrameComponent', () => {
     url.set('/search/' + encodeURIComponent(JSON.stringify({...searchQuery, value: 'Mountains'})));
     expect(activeLinks()['Lake']).toBe(false);
   });
+
+  describe('tabs of extension pages', () => {
+    const EXT = 'Árvíz (tűrő)';
+    const link = (pageId: string, name?: string): NavigationLinkConfig =>
+      new NavigationLinkConfig(NavigationLinkTypes.extensionPage, name, undefined, undefined, EXT, pageId);
+    const page = (id: string, name: string): ClientExtensionPage => ({id, name, extensionId: EXT, key: EXT + '/' + id} as ClientExtensionPage);
+    const tabs = () => component.navbarLinkItems().filter(i => i.link.type === NavigationLinkTypes.extensionPage);
+    const create = (...links: NavigationLinkConfig[]): void => {
+      Config.Gallery.NavBar.links = links;
+      component = TestBed.createComponent(FrameComponent).componentInstance;
+    };
+
+    afterEach(() => extensionPages.set([]));
+
+    it('should have the own name of the page until the admin sets one', () => {
+      extensionPages.set([page('timeline', 'Idővonal'), page('map', '')]);
+      create(link('timeline'), link('timeline', 'My years'), link('timeline', ''), link('map'));
+      expect(tabs().map(i => i.extensionPage?.name)).toEqual(['Idővonal', 'My years', 'Idővonal', 'map']);
+      expect(tabs()[0].extensionPage!.route).toEqual(['/ext', EXT, 'timeline']);
+    });
+
+    it('should only show while the user may open the page, e.g. after a login and a logout', () => {
+      create(link('timeline', 'Years'));
+      expect(tabs().map(i => i.extensionPage)).toEqual([undefined]);
+      extensionPages.set([page('timeline', '')]);
+      expect(tabs()[0].extensionPage).toBeDefined();
+      extensionPages.set([]);
+      expect(tabs()[0].extensionPage).toBeUndefined();
+    });
+
+    it('should be active only on its own page', () => {
+      extensionPages.set([page('time', ''), page('timeline', '')]);
+      create(link('time'), link('timeline'));
+      // as the router writes the url
+      url.set('/ext/%C3%81rv%C3%ADz%20%28t%C5%B1r%C5%91%29/timeline?year=2024');
+      expect(tabs().map(i => i.active)).toEqual([false, true]);
+      url.set('/gallery');
+      expect(tabs().map(i => i.active)).toEqual([false, false]);
+    });
+  });
 });
 
 describe('FrameComponent template', () => {
+  let pages: Record<string, Partial<ClientExtensionPage>>;
+
   beforeEach(() => {
+    pages = {};
     // the constructor asks for it; it needs window.matchMedia, which jsdom lacks
     vi.spyOn(DeviceHelper, 'isTouchDevice').mockReturnValue(false);
     TestBed.configureTestingModule({
@@ -123,6 +173,7 @@ describe('FrameComponent template', () => {
         {provide: NotificationService, useValue: {numberOfNotifications: signal(0)}},
         {provide: QueryService, useValue: {params: signal({})}},
         {provide: NavigationService, useValue: {url: signal('/gallery')}},
+        {provide: ExtensionService, useValue: {findPage: (_e: string, p: string) => pages[p]}},
         {provide: ThemeService, useValue: {mode: signal(ThemeModes.light)}},
         {provide: GalleryService, useValue: {autoPollInterval: 0}},
         {provide: UploaderService, useValue: {canUpload: signal(false)}},
@@ -149,6 +200,30 @@ describe('FrameComponent template', () => {
     expect(menu.style.display).not.toBe('none');
     expect(menu.querySelector('app-gallery-search')).not.toBeNull();
   });
+
+  it('should show the icon of an extension page in the menu, or the default one', async () => {
+    const originalLinks = Config.Gallery.NavBar.links;
+    Config.Gallery.NavBar.links = ['with-icon', 'without'].map(id =>
+      new NavigationLinkConfig(NavigationLinkTypes.extensionPage, undefined, undefined, undefined, 'ext', id));
+    const page = (id: string, svgIcon?: { items: string }) => ({id, name: id, extensionId: 'ext', key: 'ext/' + id, navLink: {name: id, svgIcon}});
+    pages = {'with-icon': page('with-icon', {items: '<circle r="5"/>'}), without: page('without')};
+    try {
+      const fixture = TestBed.createComponent(FrameComponent);
+      await fixture.whenStable();
+      const el = fixture.nativeElement as HTMLElement;
+      el.querySelector<HTMLElement>('#button-frame-menu')!.click();
+      await fixture.whenStable();
+      const items = [...document.querySelectorAll<HTMLElement>('a.dropdown-item.custom-name')];
+      expect(items.map(i => i.textContent.trim())).toEqual(['with-icon', 'without']);
+      expect(items[0].querySelector('app-extension-action-icon circle')).not.toBeNull();
+      expect(items[0].querySelector('ng-icon')).toBeNull();
+      expect(items[1].querySelector('app-extension-action-icon')).toBeNull();
+      expect(items[1].querySelector('ng-icon')).not.toBeNull();
+      fixture.destroy();
+    } finally {
+      Config.Gallery.NavBar.links = originalLinks;
+    }
+  });
 });
 
 // #1315: the navbar menu shows the number of server notifications to the admins
@@ -174,6 +249,7 @@ describe('FrameComponent notification badge', () => {
         {provide: ToastService, useValue: {registerGroup: (): void => undefined, open: (): void => undefined}},
         {provide: QueryService, useValue: {params: signal({})}},
         {provide: NavigationService, useValue: {url: signal('/gallery')}},
+        {provide: ExtensionService, useValue: {findPage: () => undefined}},
         {provide: ThemeService, useValue: {mode: signal(ThemeModes.light)}},
         {provide: GalleryService, useValue: {autoPollInterval: 0}},
         {provide: UploaderService, useValue: {canUpload: signal(false)}},

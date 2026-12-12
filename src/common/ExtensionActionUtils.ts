@@ -22,6 +22,12 @@ export const ExtensionActionUtils = {
     '/extension/' + encodeURIComponent(extensionId),
 
   /**
+   * The url of an extension's page in the app, without the app's base url. Also encodes '(' and ')': Angular's router can't parse them in a path.
+   */
+  pagePath: (extensionId: string, pageId: string): string =>
+    '/ext/' + encodeURIComponent(extensionId).replace(/\(/g, '%28').replace(/\)/g, '%29') + '/' + pageId,
+
+  /**
    * The route that runs an action, relative to the api path.
    */
   actionPath: (extensionId: string, actionId: string): string =>

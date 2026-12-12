@@ -1,4 +1,4 @@
-import {MetadataFilterComparator, UIWhen} from '../../../../../common/entities/extension/IClientUIConfig';
+import {IClientSVGIconConfig, MetadataFilterComparator, UIWhen} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {Utils} from '../../../../../common/Utils';
 
@@ -26,6 +26,16 @@ export class UIValidation {
   /** An id of a UI contribution: letters, digits, '-' and '_'. */
   public static isId(id: unknown): id is string {
     return isString(id) && ID.test(id);
+  }
+
+  /** Why the icon is invalid, or null. */
+  public static validateIcon(icon: IClientSVGIconConfig | null | undefined): string | null {
+    return !icon || !isString(icon.items) || !isOptional(icon.viewBox, isString) ? 'svgIcon must be {viewBox?: string, items: string}' : null;
+  }
+
+  /** Only what the browser needs of the icon: anything else on it stays on the server. */
+  public static toIconDTO({viewBox, items}: IClientSVGIconConfig): IClientSVGIconConfig {
+    return {viewBox, items};
   }
 
   /**

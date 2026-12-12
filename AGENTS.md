@@ -195,6 +195,9 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
 - **Extension clean up**: the app undoes everything an extension registers through its extension object
   (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
   changes through `_app`) is the extension author's job in `cleanUp`.
+- **Settings that point to something of an extension** (e.g. the navbar link of its page) stay valid while that is missing (extension off,
+  failing or not installed): the settings check accepts them, the app skips them, the admin page shows them as missing.
+  Deleting the extension removes such a setting only if it is useless without the extension and clearly belongs to it.
 
 - **Projection-aware caching**: directory/album/person/search results are cached per user projection
   (allow/deny lists + sharing context) via `ProjectedCacheManager` and `Projected*CacheEntity`.

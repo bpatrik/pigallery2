@@ -56,6 +56,15 @@ describe('ConfigDiagnostics', () => {
         .to.not.throw();
     });
 
+    it('should accept the link of a missing extension page, but not a link without a page', () => {
+      const link = (extensionId?: string, extensionPageId?: string): NavigationLinkConfig =>
+        new NavigationLinkConfig(NavigationLinkTypes.extensionPage, undefined, undefined, undefined, extensionId, extensionPageId);
+      expect(() => ConfigDiagnostics.testNavigationLink(link('not installed', 'timeline'))).to.not.throw();
+      for (const l of [link(), link('ext'), link(undefined, 'timeline'), link('', '')]) {
+        expect(() => ConfigDiagnostics.testNavigationLink(l)).to.throw(/without a page/);
+      }
+    });
+
     it('should reject an unknown link type', () => {
       expect(() => ConfigDiagnostics.testNavigationLink({type: 99} as unknown as NavigationLinkConfig))
         .to.throw(/unknown type/);

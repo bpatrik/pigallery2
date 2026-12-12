@@ -8,7 +8,9 @@ import {SettingsEntryComponent} from './settings-entry.component';
 import {ConfigStyle, SettingsService} from '../../settings.service';
 import {SearchQueryParserService} from '../../../gallery/search/search-query-parser.service';
 import {WebConfig} from '../../../../../../common/config/private/WebConfig';
-import {TAGS} from '../../../../../../common/config/public/ClientConfig';
+import {NavigationLinkConfig, TAGS} from '../../../../../../common/config/public/ClientConfig';
+import {NavigationLinkTypes} from '../../../../../../common/config/Enums';
+import {ClientExtensionPage, ExtensionService} from '../../../extension/extension.service';
 import {RecursiveState, StatefulConfig} from '../RecursiveState';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
@@ -104,6 +106,51 @@ describe('SettingsEntryComponent', () => {
     await fixture.whenStable();
     expect(error()).toBeNull();
   });
+
+  // the navbar links of the settings page, with a page of an extension that is installed
+  it('should add, change, rename and remove the link of an extension page', async () => {
+    const wc = WebConfigClassBuilder.attachPrivateInterface(new WebConfig()) as IWebConfigClassPrivate<TAGS> & WebConfig;
+    wc.Gallery.NavBar.links = [new NavigationLinkConfig(NavigationLinkTypes.gallery)];
+    const st = (wc.Gallery.NavBar as unknown as StatefulConfig).__state['links'];
+    const page = {id: 'timeline', name: 'Timeline', extensionId: 'ext', key: 'ext/timeline'} as ClientExtensionPage;
+    TestBed.configureTestingModule({providers: [{provide: ExtensionService, useValue: {
+      pages: signal([page]), findPage: (e: string, p: string) => e === 'ext' && p === 'timeline' ? page : undefined
+    }}]});
+    const {fixture} = setUp(st);
+    const links = (): NavigationLinkConfig[] => st.value as NavigationLinkConfig[];
+    const el = fixture.nativeElement as HTMLElement;
+    const settle = async (): Promise<void> => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const pick = async (select: HTMLSelectElement, text: string): Promise<void> => {
+      select.selectedIndex = [...select.options].findIndex(o => o.text.trim() === text);
+      select.dispatchEvent(new Event('change'));
+      await settle();
+    };
+    await settle();
+
+    // an existing link can be changed into one
+    await pick(el.querySelector('select')!, 'Extension page');
+    await pick(el.querySelector('app-extension-page-link-select select')!, 'Timeline (ext)');
+    expect(links()[0]).toMatchObject({type: NavigationLinkTypes.extensionPage, extensionId: 'ext', extensionPageId: 'timeline'});
+
+    const name = el.querySelector('input[type=text]') as HTMLInputElement;
+    expect(name.required).toBe(false);
+    name.value = 'Idővonal';
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    expect(links()[0].name).toBe('Idővonal');
+
+    el.querySelector<HTMLButtonElement>('.btn-primary.float-end')!.click();
+    await settle();
+    expect(links()).toHaveLength(2);
+    el.querySelector<HTMLButtonElement>('.btn-danger')!.click();
+    await settle();
+    expect(links()).toHaveLength(1);
+    expect(el.querySelector('app-extension-page-link-select')).toBeNull();
+  });
+
   describe('enabled switch of an extension', () => {
     // the enabled state of an installed extension, as the settings page gets it (rootConfig is set by the TemplateComponent)
     const enabledState = (entry: Partial<ServerExtensionsEntryConfig>): { st: RecursiveState, conf: ServerExtensionsEntryConfig } => {
