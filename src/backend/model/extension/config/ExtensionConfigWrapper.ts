@@ -14,7 +14,11 @@ const LOG_TAG = '[ExtensionConfigWrapper]';
  */
 export class ExtensionConfigWrapper {
 
-  static async original(showDetailedError = false): Promise<PrivateConfigClass & IConfigClass> {
+  /**
+   * The saved config, with the env and CLI settings on top.
+   * @param throwOnError - throw if the file can't be fully read. Otherwise the rest of it is at its defaults, so saving it would lose settings.
+   */
+  static async original(showDetailedError = false, throwOnError = false): Promise<PrivateConfigClass & IConfigClass> {
     const pc = ExtensionConfigWrapper.create();
     try {
       // make sure the config file exists by the time we load it.
@@ -25,6 +29,9 @@ export class ExtensionConfigWrapper {
       await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
+      if (throwOnError) {
+        throw new Error('Can\'t read the config file: ' + String(e), {cause: e});
+      }
       ExtensionConfigWrapper.onLoadError(e, showDetailedError);
     }
     return pc;

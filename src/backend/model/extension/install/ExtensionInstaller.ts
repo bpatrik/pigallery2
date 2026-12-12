@@ -114,7 +114,7 @@ export class ExtensionInstaller {
       fs.rmSync(extPath, {recursive: true, force: true});
     }
 
-    const original = await ExtensionConfigWrapper.original();
+    const original = await ExtensionConfigWrapper.original(false, true);
     original.Extensions.extensions.removeProperty(id);
     await original.save();
     Config.Extensions.extensions.removeProperty(id);

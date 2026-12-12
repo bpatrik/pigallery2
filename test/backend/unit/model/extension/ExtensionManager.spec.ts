@@ -5,6 +5,8 @@ import * as path from 'node:path';
 import * as http from 'node:http';
 import {AddressInfo} from 'node:net';
 import {ServerExtensionsEntryConfig} from '../../../../../src/common/config/private/subconfigs/ServerExtensionsConfig';
+import {ConfigClassBuilder} from 'typeconfig/node';
+import {ExtensionConfigWrapper} from '../../../../../src/backend/model/extension/config/ExtensionConfigWrapper';
 import {ExtensionManager} from '../../../../../src/backend/model/extension/ExtensionManager';
 import {ExtensionEvent} from '../../../../../src/backend/model/extension/events/ExtensionEvent';
 import {extensionEvents} from '../../../../../src/backend/model/extension/events/ExtensionEvents';
@@ -162,6 +164,23 @@ module.exports.init = async (ext) => {
         await expectError(() => em.deleteExtension(key), 'Invalid extension');
         expect(fs.existsSync(victim), key).to.be.true;
         expect(fs.existsSync(extFolder), key).to.be.true;
+      }
+    });
+
+    it('should not save a config that it could not read fully when it deletes an extension', async () => {
+      const em = new ExtensionManager();
+      fs.mkdirSync(path.join(extFolder, 'to-delete'));
+      const config = await ExtensionConfigWrapper.original();
+      const configPath = (ConfigClassBuilder.attachPrivateInterface(config).__options as { configPath: string }).configPath;
+      const file = fs.readFileSync(configPath, 'utf8');
+      // everything after the broken value would be saved with its default
+      const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, broken);
+      try {
+        await expectError(() => em.deleteExtension('to-delete'), 'Can\'t read the config file');
+        expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+      } finally {
+        fs.writeFileSync(configPath, file);
       }
     });
 
