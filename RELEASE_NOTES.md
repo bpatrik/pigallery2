@@ -51,6 +51,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines. [3.8.1-edge]
 
 ## Bug fixes
+- Deleting an extension no longer resets other settings to their defaults when `config.json` has an invalid value: it shows an error instead [3.9.9-edge]
 - A live photo whose short video your browser can't play no longer shows "Error during loading the video." over the photo: the photo stays, without its LIVE badge [3.9.9-edge]
 - The slideshow moves on from a video that can't be played instead of stopping there [3.9.9-edge]
 - Going back to the gallery from another page (e.g. the albums) shows the same photos again: content above them that shows up later (e.g. of an extension) no longer moves the page down [3.9.8-edge]
