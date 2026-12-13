@@ -4,6 +4,7 @@ import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
 import type {ReadableStream as NodeReadableStream} from 'node:stream/web';
 import AdmZip from 'adm-zip';
+import * as semver from 'semver';
 import {ProjectPath} from '../../../ProjectPath';
 import {Utils} from '../../../../common/Utils';
 import {Config} from '../../../../common/config/private/Config';
@@ -14,6 +15,12 @@ import {ExtensionConfigWrapper} from '../config/ExtensionConfigWrapper';
 import {ExtensionPageLinks} from '../config/ExtensionPageLinks';
 
 const LOG_TAG = '[ExtensionInstaller]';
+
+/** The fields of an extension's package.json that the app reads. */
+export interface ExtensionPackageJson {
+  name?: string;
+  dependencies?: Record<string, string>;
+}
 
 /**
  * The files of the extensions: the list of the repository, downloading and unpacking an extension, and removing it.
@@ -30,6 +37,40 @@ export class ExtensionInstaller {
     if (!Utils.isPlainPathSegment(id)) {
       throw new Error(`Invalid extension id: ${id}`);
     }
+  }
+
+  /**
+   * The folder of the extension. Throws if the id isn't a plain folder name.
+   * @param id - the extension id (its folder name), e.g. from a request
+   */
+  public static extensionPath(id: string): string {
+    ExtensionInstaller.checkId(id);
+    const extPath = ProjectPath.resolveInside(ProjectPath.ExtensionFolder, id);
+    if (!extPath) {
+      throw new Error(`Invalid extension id: ${id}`);
+    }
+    return extPath;
+  }
+
+  /**
+   * Whether every dependency of the package.json is in the node_modules of the extension, in a fitting version.
+   * If not, the extension needs an `npm install`. It doesn't run every time: `--omit=dev` deletes the dev dependencies of a developer.
+   * @param extPath - the folder of the extension
+   */
+  public static hasDependencies(extPath: string, pkg: ExtensionPackageJson): boolean {
+    return Object.entries(pkg.dependencies ?? {}).every(([name, range]) => {
+      try {
+        const pkgPath = ProjectPath.resolveInside(path.join(extPath, 'node_modules'), path.join(name, 'package.json'));
+        if (!pkgPath) {
+          return false;
+        }
+        const installed = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { version?: string };
+        // a range can also be an url, a path or an alias: then it is enough that the package is there
+        return semver.validRange(range) === null || semver.satisfies(installed.version ?? '', range, {includePrerelease: true});
+      } catch {
+        return false;
+      }
+    });
   }
 
   /**

@@ -20,6 +20,9 @@ import {Logger} from '../../../../../src/backend/Logger';
 import {MessengerRepository} from '../../../../../src/backend/model/messenger/MessengerRepository';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {SessionContext} from '../../../../../src/backend/model/SessionContext';
+import {ExtensionConfigTemplateLoader} from '../../../../../src/backend/model/extension/config/ExtensionConfigTemplateLoader';
+import {PrivateConfigClass} from '../../../../../src/common/config/private/PrivateConfigClass';
+import AdmZip from 'adm-zip';
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
@@ -184,6 +187,16 @@ module.exports.init = async (ext) => {
       }
     });
 
+    it('should not load anything outside of the extension folder on reload', async () => {
+      const em = new ExtensionManager();
+      fs.writeFileSync(path.join(victim, 'server.js'), 'module.exports.init = async () => { global.__extVictimLoaded = true; };');
+      for (const key of ['..', '../victim', path.join('..', 'victim'), '.', '']) {
+        await expectError(() => em.reloadExtension(key), 'Invalid extension');
+      }
+      expect((global as any).__extVictimLoaded).to.be.undefined;
+      expect([...em.loaded.keys()]).to.deep.equal([]);
+    });
+
     it('should not install an extension into a folder outside of the extension folder', async () => {
       const em = new ExtensionManager();
       for (const id of ['../victim', '..', 'a/b', 'a\\b']) {
@@ -293,6 +306,285 @@ module.exports.cleanUp = async () => {
       await em.reloadExtension(folder);
 
       expect(await ping()).to.equal('200 v2');
+    });
+  });
+
+  /**
+   * ↻ loads whatever changed in the folder of the extension: a folder copied in while the app runs, a changed config.js.
+   * The settings live in the running config and in config.json (test/tmp/config.json in the tests).
+   */
+  describe('reload of the files on disk', () => {
+    const tmpDir = path.join(__dirname, 'tmp_ext_reload_files');
+    const extFolder = path.join(tmpDir, 'extensions');
+    let origExtFolder: string;
+    let origWarn: typeof Logger.warn;
+    let origError: typeof Logger.error;
+    let warnings: string[];
+    let configPath: string;
+    let em: ExtensionManager;
+    // the settings each extension saw in its last init, by folder
+    const seen = (): Record<string, unknown> => (global as any).__extReloadFilesSeen;
+
+    const writeServer = (folder: string, code = ''): void => {
+      fs.mkdirSync(path.join(extFolder, folder), {recursive: true});
+      fs.writeFileSync(path.join(extFolder, folder, 'server.js'), `
+module.exports.init = async (ext) => {
+  global.__extReloadFilesSeen[ext.extensionId] = JSON.parse(JSON.stringify(ext.config.getConfig() ?? null));
+  ${code}
+};
+`);
+    };
+
+    // a compiled typeconfig class, like the one of a TypeScript config.ts; settings: name -> [type, default]
+    const writeConfigJs = (folder: string, settings: Record<string, [string, unknown]>, base = extFolder): void => {
+      fs.writeFileSync(path.join(base, folder, 'config.js'), `
+const {SubConfigClass, ConfigProperty} = require('typeconfig/common');
+class Settings {
+  constructor() {
+    ${Object.entries(settings).map(([k, [, d]]) => `this.${k} = ${JSON.stringify(d)};`).join('\n    ')}
+  }
+}
+for (const [key, type] of ${JSON.stringify(Object.entries(settings).map(([k, [t]]) => [k, t]))}) {
+  const d = ConfigProperty({type})(Settings.prototype, key, undefined);
+  if (d) {
+    Object.defineProperty(Settings.prototype, key, d);
+  }
+}
+const Template = SubConfigClass({softReadonly: true})(Settings);
+module.exports.initConfig = (e) => e.setConfigTemplate(Template);
+`);
+    };
+
+    const entry = (config: { Extensions: { extensions: unknown } }, folder: string): ServerExtensionsEntryConfig =>
+      (config.Extensions.extensions as Record<string, ServerExtensionsEntryConfig>)[folder];
+    const settings = (config: { Extensions: { extensions: unknown } }, folder: string): Record<string, unknown> =>
+      entry(config, folder).configs as unknown as Record<string, unknown>;
+
+    // the app starts: the extensions of the folder get their entries, with the values of config.json
+    const startApp = async (): Promise<void> => {
+      ExtensionConfigTemplateLoader.Instance.loadExtensionTemplates(Config);
+      const saved = await ExtensionConfigWrapper.original(false, true);
+      for (const key of Config.Extensions.extensions.keys()) {
+        (Config.Extensions.extensions as unknown as Record<string, unknown>)[key] =
+          (entry(saved, key) as unknown as { toJSON: (o: object) => unknown }).toJSON({});
+      }
+      await (em as any).loadAll();
+    };
+
+    // what an admin saved on the settings page: in the running config and in config.json
+    const saveSettings = async (change: (config: PrivateConfigClass) => void): Promise<void> => {
+      const saved = await ExtensionConfigWrapper.original(false, true);
+      change(saved);
+      await saved.save();
+      change(Config);
+    };
+
+    const expectError = async (fn: () => Promise<unknown>, msg: string): Promise<void> => {
+      let err: Error = null!;
+      try {
+        await fn();
+      } catch (e) {
+        err = e as Error;
+      }
+      expect(err, msg).to.not.be.null;
+      expect(err.message).to.contain(msg);
+    };
+
+    const resetTemplateLoader = (): void => {
+      (ExtensionConfigTemplateLoader.Instance as any).extensionList = [];
+      (ExtensionConfigTemplateLoader.Instance as any).extensionTemplates = [];
+    };
+
+    beforeEach(async () => {
+      origExtFolder = ProjectPath.ExtensionFolder;
+      fs.mkdirSync(extFolder, {recursive: true});
+      ProjectPath.ExtensionFolder = extFolder;
+      Config.Extensions.enabled = true;
+      for (const key of [...Config.Extensions.extensions.keys()]) {
+        Config.Extensions.extensions.removeProperty(key);
+      }
+      resetTemplateLoader();
+      configPath = (ConfigClassBuilder.attachPrivateInterface(await ExtensionConfigWrapper.original()).__options as { configPath: string }).configPath;
+      fs.rmSync(configPath, {force: true});
+      (global as any).__extReloadFilesSeen = {};
+      warnings = [];
+      origWarn = Logger.warn;
+      origError = Logger.error;
+      Logger.warn = (...args: unknown[]): void => {
+        warnings.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+      };
+      Logger.error = (): void => {
+        // expected errors of the failing reloads
+      };
+      em = new ExtensionManager();
+    });
+
+    afterEach(async () => {
+      // the events live as long as the app: a manager left running would keep its handlers for the next tests
+      await em.cleanUp();
+      Logger.warn = origWarn;
+      Logger.error = origError;
+      ProjectPath.ExtensionFolder = origExtFolder;
+      for (const key of [...Config.Extensions.extensions.keys()]) {
+        Config.Extensions.extensions.removeProperty(key);
+      }
+      resetTemplateLoader();
+      // the next test writes other files to the same paths
+      ExtensionConfigTemplateLoader.clearRequireCache(extFolder);
+      fs.rmSync(configPath, {force: true});
+      fs.rmSync(tmpDir, {recursive: true, force: true});
+      delete (global as any).__extReloadFilesSeen;
+    });
+
+    after(TestHelper.resetConfig);
+
+    it('should load an extension that was copied into the extensions folder after the app started', async () => {
+      await startApp();
+      writeServer('copied');
+      writeConfigJs('copied', {greeting: ['string', 'hello']});
+
+      await em.reloadExtension('copied');
+
+      expect([...em.loaded.keys()]).to.deep.equal(['copied']);
+      expect(seen()['copied']).to.deep.equal({greeting: 'hello'});
+      expect(settings(await ExtensionConfigWrapper.original(false, true), 'copied')['greeting']).to.equal('hello');
+    });
+
+    it('should use the changed config.js: keep the values that fit, add the new settings, and reset the others with a log', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x'], retyped: ['unsignedInt', 1], removed: ['string', 'r'], alsoRetyped: ['string', 'one']});
+      await startApp();
+      await saveSettings(c => {
+        Object.assign(settings(c, 'ext'), {kept: 'admin', retyped: 5, removed: 'gone', alsoRetyped: 'two'});
+        entry(c, 'ext').ignoreAppVersion = true;
+        entry(c, 'ext').linkedPages = ['page'];
+        c.Messaging.Email.emailFrom = 'kept@example.com';
+      });
+
+      writeConfigJs('ext', {kept: ['string', 'x'], retyped: ['boolean', true], added: ['string', 'new'], alsoRetyped: ['unsignedInt', 7]});
+      await em.reloadExtension('ext');
+
+      const expected = {kept: 'admin', retyped: true, added: 'new', alsoRetyped: 7};
+      expect(seen()['ext']).to.deep.equal(expected);
+      expect(entry(Config, 'ext').ignoreAppVersion).to.be.true;
+      expect(entry(Config, 'ext').linkedPages).to.deep.equal(['page']);
+      expect(warnings.join('\n')).to.contain('"retyped"').and.to.contain('"alsoRetyped"');
+      // config.json can be read with the new config.js, and kept the rest of the app's settings
+      const saved = await ExtensionConfigWrapper.original(false, true);
+      expect(JSON.parse(JSON.stringify(settings(saved, 'ext')))).to.deep.equal(expected);
+      expect(entry(saved, 'ext').ignoreAppVersion).to.be.true;
+      expect(entry(saved, 'ext').linkedPages).to.deep.equal(['page']);
+      expect(saved.Messaging.Email.emailFrom).to.equal('kept@example.com');
+      expect(fs.readFileSync(configPath, 'utf8')).to.not.contain('"removed"');
+    });
+
+    it('should keep the settings and the running extension if the changed config.js throws', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x']});
+      await startApp();
+      await saveSettings(c => {
+        settings(c, 'ext')['kept'] = 'admin';
+      });
+      const file = fs.readFileSync(configPath, 'utf8');
+
+      fs.writeFileSync(path.join(extFolder, 'ext', 'config.js'), 'throw new Error("broken config.js");');
+      await expectError(() => em.reloadExtension('ext'), 'broken config.js');
+
+      expect([...em.loaded.keys()]).to.deep.equal(['ext']);
+      expect(settings(Config, 'ext')['kept']).to.equal('admin');
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(file);
+    });
+
+    it('should reload changed code without saving, also if config.json can\'t be read', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x']});
+      await startApp();
+      const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, broken);
+
+      writeServer('ext', 'global.__extReloadFilesSeen.v2 = true;');
+      await em.reloadExtension('ext');
+
+      expect(seen()['v2']).to.be.true;
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+    });
+
+    it('should not reload an extension whose settings changed if config.json can\'t be read', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x']});
+      await startApp();
+      const broken = JSON.stringify({Map: {enabled: 'not a boolean'}, Jobs: {maxSavedProgress: 77}});
+      fs.writeFileSync(configPath, broken);
+
+      writeConfigJs('ext', {kept: ['string', 'x'], added: ['string', 'new']});
+      await expectError(() => em.reloadExtension('ext'), 'Can\'t read the config file');
+
+      expect(fs.readFileSync(configPath, 'utf8')).to.equal(broken);
+      expect([...em.loaded.keys()]).to.deep.equal(['ext']);
+      expect(JSON.parse(JSON.stringify(settings(Config, 'ext')))).to.deep.equal({kept: 'x'});
+    });
+
+    it('should keep the settings that were just saved when the extension is switched off and on', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x']});
+      await startApp();
+
+      let before = ExtensionManager.getLoadSettings();
+      await saveSettings(c => {
+        entry(c, 'ext').enabled = false;
+        settings(c, 'ext')['kept'] = 'admin';
+      });
+      await em.applyLoadSettings(before);
+      expect([...em.loaded.keys()]).to.deep.equal([]);
+
+      before = ExtensionManager.getLoadSettings();
+      await saveSettings(c => {
+        entry(c, 'ext').enabled = true;
+      });
+      await em.applyLoadSettings(before);
+
+      expect([...em.loaded.keys()]).to.deep.equal(['ext']);
+      expect(seen()['ext']).to.deep.equal({kept: 'admin'});
+      expect(settings(await ExtensionConfigWrapper.original(false, true), 'ext')['kept']).to.equal('admin');
+    });
+
+    it('should leave the other extensions running when a reload fails', async () => {
+      writeServer('a');
+      writeServer('b');
+      writeConfigJs('b', {kept: ['string', 'x']});
+      await startApp();
+
+      fs.writeFileSync(path.join(extFolder, 'b', 'config.js'), 'throw new Error("broken config.js");');
+      await expectError(() => em.reloadExtension('b'), 'broken config.js');
+      expect([...em.loaded.keys()].sort()).to.deep.equal(['a', 'b']);
+
+      writeConfigJs('b', {kept: ['string', 'x']});
+      writeServer('b', 'throw new Error("broken init");');
+      await expectError(() => em.reloadExtension('b'), 'broken init');
+      expect([...em.loaded.keys()]).to.deep.equal(['a']);
+    });
+
+    it('should keep the settings when an extension is installed over its installed copy', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x']});
+      await startApp();
+      await saveSettings(c => {
+        settings(c, 'ext')['kept'] = 'admin';
+      });
+
+      // the new version, as the repository would send it
+      const update = path.join(tmpDir, 'update');
+      fs.cpSync(path.join(extFolder, 'ext'), path.join(update, 'ext'), {recursive: true});
+      writeConfigJs('ext', {kept: ['string', 'x'], added: ['string', 'new']}, update);
+      const zipPath = path.join(extFolder, 'ext.zip');
+      const zip = new AdmZip();
+      zip.addLocalFolder(path.join(update, 'ext'));
+      zip.writeZip(zipPath);
+      em.installer.download = async () => ({id: 'ext', zipPath});
+
+      await em.installExtension('ext');
+
+      expect(seen()['ext']).to.deep.equal({kept: 'admin', added: 'new'});
     });
   });
 

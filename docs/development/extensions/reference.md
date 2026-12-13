@@ -66,8 +66,9 @@ extensions/myextension/
   (`/pgapi/extension/<extensionId>/`). It may contain any character a folder name can; urls encode it.
   Renaming the folder changes the urls and starts the extension with new settings.
   The name shown in logs comes from `package.json`, or the folder name without one.
-- With a `package.json` but no `node_modules`, the app runs `npm install --omit=dev` before loading the extension.
-  Dev dependencies (TypeScript, type packages) are not installed on the server.
+- If a package of `dependencies` in `package.json` is missing from `node_modules` or doesn't fit its version range,
+  the app runs `npm install --omit=dev` before loading the extension (also on reload ↻). Otherwise it doesn't, so it never deletes
+  the dev dependencies (TypeScript, type packages) of your development copy. Dev dependencies are not installed on the server.
 - The app loads `server.js` with `require()`, so it must be CommonJS.
 
 ### Supported app versions
@@ -151,6 +152,13 @@ export const cleanUp = async (extension: IExtensionObject<MyConfig>): Promise<vo
 - If `init` throws, the app logs it, calls `cleanUp` (so be ready for a half-done `init`) and removes what `init` registered.
   On start, the other extensions still load; on reload, install or switching it on, the admin gets the error.
 - If `cleanUp` throws, the app logs it and still removes everything you registered.
+- **Reload (↻)** reads the extension's folder again: `server.js` and every file it requires, `config.js` (see [Settings](#settings-configjs)),
+  the npm packages of `package.json` (installed if needed), and a folder that was copied into the extensions folder while the app runs.
+  If `config.js` throws, the reload fails and the running version stays. Still needs an app restart:
+    - a native npm package (one with a `.node` file) that is already loaded: Node.js can't load it twice;
+    - code outside the extension's folder, e.g. a dependency linked with `npm link` or `file:`;
+    - removing an extension table from the DB (`Extensions.cleanUpUnusedTables` drops it on start).
+  Your browser code loads once per page: reload the browser page too.
 - Registering through an extension object after its `cleanUp` (e.g. from a timer you didn't stop) is logged and skipped.
 - `extension.extensionId` is the folder name, so it is unique; `extension.extensionName` is the name (two extensions may share it).
 
@@ -941,6 +949,11 @@ export const initConfig = (extension: { setConfigTemplate: (cfg: typeof MyConfig
 The settings show up on the admin page under the extension. `extension.config.getConfig().favouriteNumber` returns the
 current value; if you only read a setting in `init`, a change takes effect after a reload of the extension.
 
+When you change `config.js`, reload the extension (↻): the admin's saved values are kept,
+a new setting gets its default, a removed one is dropped from `config.json`, and a saved value that doesn't fit the new type any more
+gets its default (the server log says which). Don't only restart the app after you changed the type of a setting: then the app
+can't read `config.json` fully (everything after that value gets its default) until it is fixed by hand. Prefer a new setting name over a new type.
+
 ## Other APIs
 
 - `extension.messengers.addMessenger(name, config, {sendMedia})`: a new messenger, e.g. for the *Top pick* job to send photos with.
@@ -952,7 +965,8 @@ current value; if you only read a setting in `init`, a change takes effect after
 
 ## Development tips
 
-- **Edit loop:** compile, then press the reload button (↻) next to the extension on the admin page (or restart the app).
+- **Edit loop:** compile, then press the reload button (↻) next to the extension on the admin page: no restart needed,
+  also for a changed `config.js` or a new npm dependency (see [Lifecycle](#lifecycle) for what still needs one).
   Run the app against a throwaway config and DB while developing, so your real gallery isn't touched:
   `node ./src/backend/index --config-path=/tmp/pg/config.json --Database-dbFolder=/tmp/pg`, with your extension
   in the app's `extensions` folder (see [Imports](#imports) for why it must stay inside the app's folder).
@@ -972,4 +986,5 @@ current value; if you only read a setting in `init`, a change takes effect after
    the repository link, the README link and a zip download link (e.g. GitHub's `archive/refs/heads/main.zip`).
 
 The app reads the online version of that file, so a new extension shows up on every server without an app release.
-When installing, it unpacks the zip into the extensions folder (a single top folder in the zip is removed) and runs `npm install --omit=dev`.
+When installing, it unpacks the zip into the extensions folder (a single top folder in the zip is removed) and runs `npm install --omit=dev`
+if a dependency is missing.

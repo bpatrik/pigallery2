@@ -102,6 +102,10 @@ stateDiagram-v2
   end note
 ```
 
+**Reload (↻)** reads the extension's folder again: its code, its settings (the values the admin saved are kept) and the npm packages
+it needs. A folder you copied into the extensions folder while the app runs works too. Only a few things still need an app restart,
+e.g. an npm package with native code that is already loaded. See [the reference](reference.md#lifecycle).
+
 ### What happens when someone clicks your button
 
 The app does the boring and the risky parts: it checks who clicked and whether they may see that photo,
