@@ -50,7 +50,8 @@ export class RenderingMWs {
     entry.name += ` (${Math.round(Buffer.byteLength(body) / 1000)} kB)`; // before compression
     req.timing = {...req.timing, '4.json': entry};
     ServerTimingMWs.setHeader(req, res);
-    res.type('json').send(body);
+    res.set('Content-Type', 'application/json'); // not res.type(): CodeQL does not see that it is not HTML
+    res.send(body);
   }
 
   public static renderSessionUser(
