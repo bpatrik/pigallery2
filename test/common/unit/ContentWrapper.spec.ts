@@ -94,6 +94,92 @@ describe('ContentWrapper', () => {
     expect(ContentWrapperUtils.unpack(ContentWrapperUtils.pack(Utils.clone(cw)))).to.deep.equals(cleanUpCW(cw));
   });
 
+  describe('packed format', () => {
+    const directory = {id: 5, path: './', name: 'Árvíztűrő'};
+    const photo = () => ({
+      id: 1, name: 'a.jpg', directory: {...directory}, missingThumbnails: 4,
+      metadata: {
+        size: {width: 40, height: 30}, creationDate: 2000, creationDateOffset: '+02:00', fileSize: 9,
+        rating: 5, caption: 'caption', title: 'title', keywords: ['k1', 'k2'],
+        faces: [{name: 'Person', box: {top: 1, left: 2, height: 3, width: 4}}],
+        cameraData: {ISO: 100, make: 'make', model: 'model', lens: 'lens', fStop: 2, exposure: 0.5, focalLength: 35},
+        positionData: {country: 'country', city: 'city', state: 'state', GPSData: {latitude: 47, longitude: 0}},
+        bitRate: null, duration: null, fps: null
+      }
+    });
+    // a photo with nothing but the mandatory data, like the DB returns it
+    const emptyPhoto = () => ({
+      id: 2, name: 'b.jpg', directory: {...directory},
+      metadata: {
+        size: {width: 1, height: 2}, creationDate: 0, creationDateOffset: undefined, fileSize: 0,
+        rating: 0, caption: '', title: null, keywords: [], faces: null,
+        cameraData: {ISO: null, make: null, model: null, lens: null, fStop: 0, exposure: null, focalLength: null},
+        positionData: {country: null, city: null, state: null, GPSData: {latitude: null, longitude: null}},
+        bitRate: null, duration: null, fps: null
+      }
+    });
+    const video = () => ({
+      id: 3, name: 'c.MP4', directory: {...directory}, liveVideoPath: 'l.mov', liveVideoInfo: {name: 'l.mov', fps: null},
+      metadata: {
+        size: {width: 1, height: 2}, creationDate: 1000, fileSize: 3, bitRate: 7, duration: 8, fps: 25,
+        caption: 'c', faces: [], cameraData: {ISO: 1}, positionData: {country: 'country'}, keywords: ['k2']
+      }
+    });
+
+    const packedMedia = [
+      {
+        n: 'a.jpg', t: 4, m: {
+          d: [40, 30], t: 2, o: 120, s: 9, r: 5, a: 'caption', title: 'title', k: [0, 1], f: [[1, 2, 3, 4, 0]],
+          c: {i: 100, m: 0, o: 1, l: 0, s: 2, e: 0.5, a: 35}, p: {c: 2, cy: 3, s: 4, g: [47, 0]}
+        }
+      },
+      {n: 'b.jpg', m: {d: [1, 2], t: 0, s: 0, rating: 0, caption: '', c: {fStop: 0}}},
+      {n: 'c.MP4', l: 'l.mov', li: {name: 'l.mov'}, m: {d: [1, 2], t: 1, s: 3, bitRate: 7, duration: 8, fps: 25, k: [1]}}
+    ];
+    const packedMap = {
+      faces: ['Person'], keywords: ['k1', 'k2', 'country', 'city', 'state'], lens: ['lens'], camera: ['make', 'model']
+    };
+
+    it('should pack a search result', () => {
+      const searchQuery = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+      const packed = ContentWrapperUtils.pack({
+        searchResult: {
+          searchQuery, resultOverflow: false, directories: [], media: [photo(), emptyPhoto(), video()],
+          metaFile: [{id: 4, name: 'd.gpx', directory: {...directory}}]
+        } as unknown as SearchResultDTO
+      });
+      expect(packed).to.deep.equal({
+        map: {...packedMap, directories: [{path: './', name: 'Árvíztűrő'}]},
+        searchResult: {
+          searchQuery, resultOverflow: false,
+          media: packedMedia.map(m => ({...m, d: 0})),
+          metaFile: [{n: 'd.gpx', d: 0}]
+        }
+      });
+    });
+
+    it('should pack a directory', () => {
+      const packed = ContentWrapperUtils.pack({
+        directory: {
+          ...directory, lastModified: 1, cache: {id: 1, valid: true, projectionKey: 'key', mediaCount: 3, oldestMedia: null},
+          media: [photo(), emptyPhoto(), video()], metaFile: [{id: 4, name: 'd.gpx', directory: {...directory}}],
+          directories: [{id: 6, path: 'Árvíztűrő/', name: 'sub', media: [], parent: {}, cache: {mediaCount: 0, cover: photo()}}]
+        } as unknown as ParentDirectoryDTO
+      });
+      const {id, ...cover} = photo();
+      expect(Utils.clone(packed)).to.deep.equal({
+        map: packedMap,
+        directory: {
+          ...directory, lastModified: 1, cache: {mediaCount: 3}, media: packedMedia, metaFile: [{n: 'd.gpx'}],
+          directories: [{
+            id: 6, path: 'Árvíztűrő/', name: 'sub',
+            cache: {mediaCount: 0, cover: Utils.removeNullOrEmptyObj({...cover, directory: {path: './', name: 'Árvíztűrő'}})}
+          }]
+        }
+      });
+    });
+  });
+
   describe('equals', () => {
 
     it('should directory equal', () => {

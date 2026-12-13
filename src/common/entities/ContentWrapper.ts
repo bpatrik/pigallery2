@@ -43,7 +43,7 @@ export interface PackedContentWrapperWithError extends PackedContentWrapper {
 }
 
 /**
- * The packer renames and drops the fields of the DTOs in place.
+ * The packer builds new media objects with short field names, the unpacker renames the fields in place.
  * The interfaces below list both the DTO and the packed field names of each level,
  * so the same object can be read before and after a field is renamed.
  * Map fields (e.g. `l` of the camera) hold the index of the value in PackedContentWrapper.map.
@@ -133,7 +133,7 @@ interface PackedDirectory {
     valid?: boolean;
     cover?: { id?: number; directory: DirectoryPathDTO } | null;
   };
-  media?: MediaDTO[];
+  media?: PackedFile[];
   metaFile?: PackedFile[];
   directories?: PackedDirectory[];
 }
@@ -149,6 +149,20 @@ const toIndex = (map: string[], reverseMap: Map<string, number>, value: string):
     map.push(value);
   }
   return index;
+};
+
+const isSet = <T>(value: T | null | undefined): value is T => value !== null && value !== undefined;
+
+const hasFields = (o: object): boolean => Object.keys(o).length > 0;
+
+/**
+ * Copies a field under its packed name. A falsy value (e.g. rating: 0) keeps its name, an empty one is skipped.
+ */
+const packField = <T extends object>(from: T, to: T, name: keyof T, packedName: keyof T): void => {
+  const value = from[name];
+  if (isSet(value)) {
+    to[value ? packedName : name] = value;
+  }
 };
 
 export class ContentWrapperUtils {
@@ -406,177 +420,120 @@ export class ContentWrapperUtils {
   }
 
 
-  private static mapify(cw: PackedContentWrapper, media: PackedFile, isSearchResult: boolean): void {
-    const reverseMap = cw.reverseMap!; // pack() sets it for the time of packing
-    if (isSearchResult) {
-      const k = JSON.stringify(media.directory);
-      if (!reverseMap.directories.has(k)) {
-        reverseMap.directories.set(k, cw.map.directories.length);
-        cw.map.directories.push(media.directory!);
-      }
-      media.d = reverseMap.directories.get(k);
-      delete media.directory;
+  private static directoryIndex(cw: PackedContentWrapper, directory: DirectoryPathDTO): number {
+    const reverseMap = cw.reverseMap!.directories; // pack() sets it for the time of packing
+    const key = directory.path + '/' + directory.name;
+    let index = reverseMap.get(key);
+    if (index === undefined) {
+      index = cw.map.directories.length;
+      reverseMap.set(key, index);
+      cw.map.directories.push({path: directory.path, name: directory.name});
     }
-
-
-    media.n = media.name;
-    delete media.name;
-
-    if (typeof media.missingThumbnails !== 'undefined') {
-      media.t = media.missingThumbnails;
-      delete media.missingThumbnails;
-    }
-
-    if (typeof media.liveVideoPath !== 'undefined') {
-      media.l = media.liveVideoPath;
-      delete media.liveVideoPath;
-    }
-
-    if (typeof media.liveVideoInfo !== 'undefined') {
-      media.li = media.liveVideoInfo;
-      delete media.liveVideoInfo;
-    }
-
-    if (media.metadata) {
-      const metadata = media.metadata;
-      metadata.d = [metadata.size!.width, metadata.size!.height];
-      delete metadata.size;
-      metadata.s = metadata.fileSize;
-      delete metadata.fileSize;
-
-      metadata.t = metadata.creationDate! / 1000; // skip millies
-      delete metadata.creationDate;
-
-      if (metadata.creationDateOffset) {
-        metadata.o = Utils.getOffsetMinutes(metadata.creationDateOffset); // offset in minutes
-        delete metadata.creationDateOffset;
-      }
-
-      if (metadata.rating) {
-        metadata.r = metadata.rating;
-        delete metadata.rating;
-      }
-      if (metadata.caption) {
-        metadata.a = metadata.caption;
-        delete metadata.caption;
-      }
-
-      if (metadata.faces) {
-        metadata.f = metadata.faces.map(face => [...face.b!, toIndex(cw.map.faces, reverseMap.faces, face.name)]);
-        delete metadata.faces;
-      }
-
-      if (metadata.keywords) {
-        metadata.k = metadata.keywords.map(k => toIndex(cw.map.keywords, reverseMap.keywords, k));
-        delete metadata.keywords;
-      }
-      if (metadata.cameraData) {
-        const cameraData = metadata.cameraData;
-        if (cameraData.lens) {
-          cameraData.l = toIndex(cw.map.lens, reverseMap.lens, cameraData.lens);
-          delete cameraData.lens;
-        }
-        if (cameraData.make) {
-          cameraData.m = toIndex(cw.map.camera, reverseMap.camera, cameraData.make);
-          delete cameraData.make;
-        }
-        if (cameraData.model) {
-          cameraData.o = toIndex(cw.map.camera, reverseMap.camera, cameraData.model);
-          delete cameraData.model;
-        }
-
-        if (cameraData.ISO) {
-          cameraData.i = cameraData.ISO;
-          delete cameraData.ISO;
-        }
-        if (cameraData.fStop) {
-          cameraData.s = cameraData.fStop;
-          delete cameraData.fStop;
-        }
-        if (cameraData.exposure) {
-          cameraData.e = cameraData.exposure;
-          delete cameraData.exposure;
-        }
-        if (cameraData.focalLength) {
-          cameraData.a = cameraData.focalLength;
-          delete cameraData.focalLength;
-        }
-
-        metadata.c = cameraData;
-        delete metadata.cameraData;
-      }
-      if (metadata.positionData) {
-        const positionData = metadata.positionData;
-        if (positionData.country) {
-          positionData.c = toIndex(cw.map.keywords, reverseMap.keywords, positionData.country);
-          delete positionData.country;
-        }
-        if (positionData.city) {
-          positionData.cy = toIndex(cw.map.keywords, reverseMap.keywords, positionData.city);
-          delete positionData.city;
-        }
-        if (positionData.state) {
-          positionData.s = toIndex(cw.map.keywords, reverseMap.keywords, positionData.state);
-          delete positionData.state;
-        }
-
-        if (positionData.GPSData) {
-          positionData.g = [positionData.GPSData.latitude, positionData.GPSData.longitude];
-          delete positionData.GPSData;
-        }
-        metadata.p = positionData;
-        delete metadata.positionData;
-      }
-
-      media.m = metadata;
-      delete media.metadata;
-    }
-
+    return index;
   }
 
-  private static packMedia(cw: PackedContentWrapper, media: MediaDTO[], isSearchResult: boolean): void {
-
-    // clean up media
-    for (let i = 0; i < media.length; ++i) {
-      const m = media[i] as PackedFile;
-      const metadata: PackedMetadata = media[i].metadata;
-      delete m.id;
-
-      if (m.directory) {
-        if (isSearchResult) {
-          // keep the directory for search result
-          m.directory = {
-            path: m.directory.path,
-            name: m.directory.name,
-          };
-        } else {
-          // for gallery listing, photos belong to one directory,
-          // this can be deleted as the directory know its child
-          delete m.directory;
-        }
-      }
-
-      if (MediaDTOUtils.isPhoto(media[i])) {
-        delete metadata.bitRate;
-        delete metadata.duration;
-
-        // compress faces
-        if (metadata.faces) {
-          for (const f of metadata.faces) {
-            f.b = [f.box!.top, f.box!.left, f.box!.height, f.box!.width];
-            delete f.box;
-          }
-        }
-        ContentWrapperUtils.mapify(cw, m, isSearchResult);
-      } else if (MediaDTOUtils.isVideo(media[i])) {
-        delete metadata.caption;
-        delete metadata.cameraData;
-        delete metadata.faces;
-        delete metadata.positionData;
-        ContentWrapperUtils.mapify(cw, m, isSearchResult);
-      }
-      Utils.removeNullOrEmptyObj(m);
+  /**
+   * Packs a media or a meta file. This runs for every listed media, so it builds new objects without the empty fields:
+   * renaming and deleting the fields in place is several times slower.
+   */
+  private static packFile(cw: PackedContentWrapper, file: PackedFile, isSearchResult: boolean): PackedFile {
+    const {id, directory, name, missingThumbnails, liveVideoPath, liveVideoInfo, metadata, ...rest} = file;
+    const packed: PackedFile = Utils.removeNullOrEmptyObj(rest);
+    if (isSearchResult) {
+      // for gallery listing, photos belong to one directory, the client knows it
+      packed.d = ContentWrapperUtils.directoryIndex(cw, directory!);
     }
+    packed.n = name;
+    if (isSet(missingThumbnails)) {
+      packed.t = missingThumbnails;
+    }
+    if (isSet(liveVideoPath)) {
+      packed.l = liveVideoPath;
+    }
+    if (isSet(liveVideoInfo)) {
+      packed.li = Utils.removeNullOrEmptyObj(liveVideoInfo);
+    }
+    if (metadata) {
+      packed.m = ContentWrapperUtils.packMetadata(cw, metadata, MediaDTOUtils.isVideo(file as FileDTO));
+    }
+    return packed;
+  }
+
+  private static packMetadata(cw: PackedContentWrapper, metadata: PackedMetadata, isVideo: boolean): PackedMetadata {
+    const reverseMap = cw.reverseMap!; // pack() sets it for the time of packing
+    const {
+      size, fileSize, creationDate, creationDateOffset, rating, caption, faces, keywords, cameraData, positionData,
+      bitRate, duration, ...rest
+    } = metadata;
+    const packed: PackedMetadata = Utils.removeNullOrEmptyObj(rest);
+    packed.d = [size!.width, size!.height];
+    if (isSet(fileSize)) {
+      packed.s = fileSize;
+    }
+    packed.t = creationDate! / 1000; // skip millies
+    const offset = creationDateOffset ? Utils.getOffsetMinutes(creationDateOffset) : undefined; // offset in minutes
+    if (isSet(offset)) {
+      packed.o = offset;
+    }
+    packField(metadata, packed, 'rating', 'r');
+    if (keywords?.length) {
+      packed.k = keywords.map(k => toIndex(cw.map.keywords, reverseMap.keywords, k));
+    }
+
+    if (isVideo) {
+      if (isSet(bitRate)) {
+        packed.bitRate = bitRate;
+      }
+      if (isSet(duration)) {
+        packed.duration = duration;
+      }
+      return packed;
+    }
+
+    packField(metadata, packed, 'caption', 'a');
+    if (faces?.length) {
+      packed.f = faces.map(({box, name}) =>
+        [box!.top, box!.left, box!.height, box!.width, toIndex(cw.map.faces, reverseMap.faces, name)]);
+    }
+    if (cameraData) {
+      const c: PackedCameraData = {};
+      if (cameraData.lens) {
+        c.l = toIndex(cw.map.lens, reverseMap.lens, cameraData.lens);
+      }
+      if (cameraData.make) {
+        c.m = toIndex(cw.map.camera, reverseMap.camera, cameraData.make);
+      }
+      if (cameraData.model) {
+        c.o = toIndex(cw.map.camera, reverseMap.camera, cameraData.model);
+      }
+      packField(cameraData, c, 'ISO', 'i');
+      packField(cameraData, c, 'fStop', 's');
+      packField(cameraData, c, 'exposure', 'e');
+      packField(cameraData, c, 'focalLength', 'a');
+      if (hasFields(c)) {
+        packed.c = c;
+      }
+    }
+    if (positionData) {
+      const p: PackedPositionData = {};
+      if (positionData.country) {
+        p.c = toIndex(cw.map.keywords, reverseMap.keywords, positionData.country);
+      }
+      if (positionData.city) {
+        p.cy = toIndex(cw.map.keywords, reverseMap.keywords, positionData.city);
+      }
+      if (positionData.state) {
+        p.s = toIndex(cw.map.keywords, reverseMap.keywords, positionData.state);
+      }
+      const gps = positionData.GPSData;
+      if (gps && (isSet(gps.latitude) || isSet(gps.longitude))) {
+        p.g = [gps.latitude, gps.longitude];
+      }
+      if (hasFields(p)) {
+        packed.p = p;
+      }
+    }
+    return packed;
   }
 
   private static packDirectory(cw: PackedContentWrapper, dirIn: DirectoryBaseDTO | SearchResultDTO, isSearchResult = false): void {
@@ -592,20 +549,11 @@ export class ContentWrapperUtils {
       dir.cache.cover = Utils.clone(dir.cache.cover);
     }
 
-    if (dir.media) {
-      ContentWrapperUtils.packMedia(cw, dir.media, isSearchResult);
-    }
+    const media = dir.media?.map(m => ContentWrapperUtils.packFile(cw, m, isSearchResult));
+    delete dir.media; // added after the clean up below, as it is already clean
 
     if (dir.metaFile) {
-      for (const metaFile of dir.metaFile) {
-        if (isSearchResult) {
-          delete metaFile.directory!.id;
-        } else {
-          delete metaFile.directory;
-        }
-        delete metaFile.id;
-        ContentWrapperUtils.mapify(cw, metaFile, isSearchResult);
-      }
+      dir.metaFile = dir.metaFile.map(m => ContentWrapperUtils.packFile(cw, m, isSearchResult));
     }
     if (dir.directories) {
       for (const subDir of dir.directories) {
@@ -623,6 +571,9 @@ export class ContentWrapperUtils {
     delete dir.cache?.valid;
 
     Utils.removeNullOrEmptyObj(dir);
+    if (media?.length) {
+      dir.media = media;
+    }
   }
 
   private static deMapify(cw: PackedContentWrapper, media: PackedFile, isSearchResult: boolean): void {
