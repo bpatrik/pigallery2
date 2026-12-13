@@ -17,7 +17,8 @@ import {UIExtensionDTO} from '../../../common/entities/extension/IClientUIConfig
 import {SessionContext} from '../SessionContext';
 import {ExtensionAppVersion} from './install/ExtensionAppVersion';
 import {ExtensionInstallResultDTO} from '../../../common/entities/extension/ExtensionInstallResultDTO';
-import {ExtensionInstaller} from './install/ExtensionInstaller';
+import {ExtensionInstaller, ExtensionPackageJson} from './install/ExtensionInstaller';
+import {ExtensionConfigReloader} from './config/ExtensionConfigReloader';
 
 const exec = util.promisify((require('node:child_process') as typeof import('node:child_process')).exec);
 const LOG_TAG = '[ExtensionManager]';
@@ -96,7 +97,8 @@ export class ExtensionManager implements IObjectManager {
     const {id, zipPath} = await this.installer.download(repositoryId);
     await this.unload(id);
     this.installer.unpack(zipPath, id);
-    ExtensionConfigTemplateLoader.Instance.loadSingleExtension(id, Config);
+    // over an installed copy, its settings are kept
+    await ExtensionConfigReloader.reload(id);
     await this.load(id);
     Logger.debug(LOG_TAG, `Extension ${id} installed successfully`);
 
@@ -110,17 +112,18 @@ export class ExtensionManager implements IObjectManager {
   }
 
   /**
-   * Unloads the extension and loads it again, with its current code and settings.
-   * @param id - the extension id (its folder name and config key)
+   * Unloads the extension and loads it again with what is in its folder now: its code, its config.js and new dependencies.
+   * Also loads an extension that was copied into the folder after the app started.
+   * If its config.js fails, or its settings changed but config.json can't be read, it throws and the extension keeps running.
+   * @param id - the extension id (its folder name and config key), from the request
    */
   public async reloadExtension(id: string): Promise<void> {
     if (!Config.Extensions.enabled) {
       throw new Error('Extensions are disabled');
     }
-    if (!Config.Extensions.extensions[id]) {
-      throw new Error(`Extension ${id} not found in the configuration`);
-    }
+    ExtensionInstaller.checkId(id);
     Logger.debug(LOG_TAG, `Reloading extension ${id}`);
+    await ExtensionConfigReloader.reload(id);
     await this.load(id);
     Logger.debug(LOG_TAG, `Extension ${id} reloaded successfully`);
   }
@@ -151,7 +154,8 @@ export class ExtensionManager implements IObjectManager {
         continue;
       }
       try {
-        await this.reloadExtension(key);
+        // with the settings that were just saved; the files of the extension are not read again
+        await this.load(key);
       } catch (err) {
         Logger.error(LOG_TAG, `Can't load or unload extension "${key}" after its settings changed:`, err);
         throw new Error(`The settings are saved, but extension "${key}" failed to load or unload: ${String(err)}`, {cause: err});
@@ -184,19 +188,6 @@ export class ExtensionManager implements IObjectManager {
         pages: obj.ui.getPageDTOs(role), modules: obj.ui.getModuleDTOs(role)
       }))
       .filter(dto => dto.actions.length > 0 || dto.sections.length > 0 || dto.modules.length > 0);
-  }
-
-  /**
-   * Drops the modules of the extension folder (incl. its node_modules) from the require cache.
-   * Native addons stay: Node can't load them twice.
-   */
-  private static clearRequireCache(extPath: string): void {
-    const prefix = path.resolve(extPath) + path.sep;
-    for (const key of Object.keys(require.cache)) {
-      if (key.startsWith(prefix) && !key.endsWith('.node')) {
-        delete require.cache[key];
-      }
-    }
   }
 
   /**
@@ -240,19 +231,19 @@ export class ExtensionManager implements IObjectManager {
     }
 
     // require() caches the modules, so a reload would run the old code
-    ExtensionManager.clearRequireCache(extPath);
+    ExtensionConfigTemplateLoader.clearRequireCache(extPath);
 
     let name = id;
     if (fs.existsSync(packageJsonPath)) {
-      if (fs.existsSync(path.join(extPath, 'node_modules'))) {
-        Logger.debug(LOG_TAG, `node_modules folder exists. Skipping "npm install".`);
+      const pkg = require(packageJsonPath) as ExtensionPackageJson;
+      if (ExtensionInstaller.hasDependencies(extPath, pkg)) {
+        Logger.debug(LOG_TAG, `The dependencies of ${id} are installed. Skipping "npm install".`);
       } else {
-        Logger.silly(LOG_TAG, `Running: "npm install --prefer-offline --no-audit --progress=false --omit=dev" in ${extPath}`);
-        await exec('npm install  --no-audit --progress=false --omit=dev', {
+        Logger.silly(LOG_TAG, `Running: "npm install --no-audit --progress=false --omit=dev" in ${extPath}`);
+        await exec('npm install --no-audit --progress=false --omit=dev', {
           cwd: extPath
         });
       }
-      const pkg = require(packageJsonPath) as { name?: string };
       if (pkg.name) {
         name = pkg.name;
       }

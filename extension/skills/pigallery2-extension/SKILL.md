@@ -109,7 +109,10 @@ extensions/<name>/
 
 1. Clarify what should happen, for whom (which roles, sharing links too?), and where the data should live.
 2. Start from the smallest thing that works (one `addAction` or one route), in the user's language (JS or TS).
-3. To test: build if TypeScript, then press ↻ next to the extension on the admin page (or restart the app).
+3. To test: build if TypeScript, then press ↻ next to the extension on the admin page. It reads the folder again: code, `config.js`
+   (saved values kept, one that no longer fits its type gets its default) and missing npm dependencies; also a folder copied in while the app runs.
+   Still needs an app restart: an already loaded native npm package, code outside the folder (`npm link`, `file:`).
+   After changing the type of a setting, press ↻ instead of only restarting the app, or `config.json` can't be read fully.
    Develop against a test copy of the gallery, not the real one, e.g.
    `node ./src/backend/index --config-path=/tmp/pg/config.json --Database-dbFolder=/tmp/pg` from the app folder,
    with the extension inside the app's `extensions` folder.

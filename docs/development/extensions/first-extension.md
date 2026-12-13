@@ -132,7 +132,8 @@ An error with a `status` and `isExtensionError: true` shows its message in the p
 
 - **Who can click:** by default, users with the `User` role and above see the button; sharing links don't.
   Change it with `when: {minRole: ...}`. See [the reference](reference.md#when-a-button-shows-when).
-- **Edit, reload, repeat:** after every change to `server.js`, press ↻ on the admin page.
+- **Edit, reload, repeat:** after every change in your extension's folder, press ↻ on the admin page. It reads all of the folder again
+  (your code, its settings and the packages it needs), so the app doesn't need a restart. Reload the browser page too.
 
 ## Where to go next
 
