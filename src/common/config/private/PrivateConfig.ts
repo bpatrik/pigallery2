@@ -815,6 +815,7 @@ export class ServerLogConfig {
     tags: {
       name: $localize`Log file`,
       priority: ConfigPriority.advanced,
+      uiOptional: true,
       githubIssue: 519,
     },
     description: $localize`If set, the app also writes its log to this file (absolute or relative to the app's folder), e.g. for Fail2Ban. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.`
