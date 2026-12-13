@@ -38,6 +38,8 @@ export class GalleryCacheService {
   private static readonly USER = 'USER';
   private static readonly SLIDESHOW_SPEED = 'SLIDESHOW_SPEED';
   private static THEME_MODE = 'THEME_MODE';
+  /** About half of what browsers store (5M characters): a longer content that does not fit is not worth emptying the cache for */
+  private static readonly BIG_CONTENT_LENGTH = 2.5 * 1000 * 1000;
 
   constructor() {
     const authService = inject(AuthenticationService);
@@ -318,12 +320,7 @@ export class GalleryCacheService {
       item: cw,
     };
     const key = GalleryCacheService.SEARCH_PREFIX + JSON.stringify(cw.searchResult.searchQuery);
-    try {
-      localStorage.setItem(key, JSON.stringify(tmp));
-    } catch (e) {
-      this.reset();
-      console.error(e);
-    }
+    this.storeContent(key, JSON.stringify(tmp));
   }
 
   public getDirectory(directoryName: string): PackedContentWrapperWithError | null {
@@ -356,10 +353,19 @@ export class GalleryCacheService {
       return;
     }
 
+    this.storeContent(key, JSON.stringify(cw));
+  }
+
+  private storeContent(key: string, value: string): void {
     try {
       // try to fit it
-      localStorage.setItem(key, JSON.stringify(cw));
+      localStorage.setItem(key, value);
     } catch (e) {
+      if (value.length > GalleryCacheService.BIG_CONTENT_LENGTH) {
+        // the content itself is the problem (e.g. a flattened gallery), do not lose the rest of the cache for it
+        localStorage.removeItem(key); // its old version
+        return;
+      }
       this.reset();
       console.error(e);
     }

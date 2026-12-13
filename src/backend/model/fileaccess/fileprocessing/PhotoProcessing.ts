@@ -129,16 +129,28 @@ export class PhotoProcessing {
   }
 
   public static generateConvertedPath(mediaPath: string, size: number): string {
-    const file = path.basename(mediaPath);
-    const animated = Config.Media.Photo.animateGif && path.extname(mediaPath).toLowerCase() == '.gif';
     return path.join(
-      ProjectPath.TranscodedFolder,
-      ProjectPath.getRelativePathToImages(path.dirname(mediaPath)),
-      file + '_' + size + 'q' + Config.Media.Photo.quality +
+      PhotoProcessing.generateConvertedFolder(path.dirname(mediaPath)),
+      PhotoProcessing.generateConvertedName(path.basename(mediaPath), size)
+    );
+  }
+
+  /**
+   * The folder of the converted files of a media folder
+   */
+  public static generateConvertedFolder(mediaFolder: string): string {
+    return path.join(ProjectPath.TranscodedFolder, ProjectPath.getRelativePathToImages(mediaFolder));
+  }
+
+  /**
+   * The name of the converted file in its folder
+   */
+  public static generateConvertedName(mediaName: string, size: number): string {
+    const animated = Config.Media.Photo.animateGif && path.extname(mediaName).toLowerCase() == '.gif';
+    return mediaName + '_' + size + 'q' + Config.Media.Photo.quality +
       (animated ? 'anim' : '') +
       (Config.Media.Photo.smartSubsample ? 'cs' : '') +
-      PhotoProcessing.CONVERTED_EXTENSION
-    );
+      PhotoProcessing.CONVERTED_EXTENSION;
   }
 
   public static generatePersonThumbnailPath(

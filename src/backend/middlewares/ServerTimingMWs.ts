@@ -104,6 +104,34 @@ export const ServerTime = (id: string, name: string) => {
 const forcedDebug = process.env['NODE_ENV'] === 'debug';
 
 export class ServerTimingMWs {
+  public static isEnabled(): boolean {
+    return Config.Server.Log.logServerTiming !== false || forcedDebug;
+  }
+
+  /**
+   * Adds a text without a duration to the header (e.g. the number of listed media)
+   */
+  public static addInfo(req: Request, id: string, text: string): void {
+    req.timing = req.timing || {};
+    req.timing[id] = new ServerTimeEntry(text);
+  }
+
+  /**
+   * Writes everything that is measured so far to the header. Calling it again updates the header.
+   */
+  public static setHeader(req: Request, res: Response): void {
+    const l = Object.entries(req.timing ?? {})
+        .filter(([, entry]) => entry.endTime !== null || !entry.startHR) // started, but not finished
+        .map(([id, entry]) => id + (entry.endTime !== null ? `;dur=${entry.endTime}` : '') + `;desc="${entry.name}"`);
+    if (req._startTime !== undefined) {
+      // the dev tools of the browsers show the metric 'total' as the last one
+      l.push(`total;dur=${Date.now() - req._startTime};desc="Server"`);
+    }
+    if (l.length > 0) {
+      res.header('Server-Timing', l.join(', '));
+    }
+  }
+
   /**
    * Add server timing
    */
@@ -112,16 +140,9 @@ export class ServerTimingMWs {
       res: Response,
       next: NextFunction
   ): void {
-    if (
-        (Config.Server.Log.logServerTiming === false && !forcedDebug) ||
-        !req.timing
-    ) {
-      return next();
+    if (ServerTimingMWs.isEnabled()) {
+      ServerTimingMWs.setHeader(req, res);
     }
-    const l = Object.entries(req.timing)
-        .filter((e) => e[1].endTime)
-        .map((e) => `${e[0]};dur=${e[1].endTime};desc="${e[1].name}"`);
-    res.header('Server-Timing', l.join(', '));
     next();
   }
 }
