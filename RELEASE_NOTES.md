@@ -51,8 +51,11 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - New `Server.Log.file` setting: PiGallery2 can also write its log to a file (ISO dates, no colours, rotated at 10 MB), e.g. for Fail2Ban on hosts without journald like Unraid [#519](https://github.com/bpatrik/pigallery2/issues/519) [3.8.1-edge]
 - PiGallery2 warns (in the log and on the admin page) when a login comes through a reverse proxy that `Server.trustProxy` doesn't trust, as failed logins then show the proxy's IP [3.8.1-edge]
 - New default theme: `modern` (Settings → Gallery → Themes; `classic` is the old look): deeper colors, no tile borders, gradients behind the texts over photos and softer motion. The built-in themes (`classic`, `modern`) are always up to date and read-only in the settings; add a new theme to customize one. The look of the gallery is now set by CSS variables (e.g. `--item-radius`, `--overlay-background`), so custom themes can change it with a few lines. [3.8.1-edge]
+- Listing many photos at once (e.g. flattening the whole gallery) is much faster and blocks the server for a much shorter time: it looks up the existing thumbnails per folder instead of checking every file [3.9.10-edge]
+- `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, and the time and size of the JSON [3.9.10-edge]
 
 ## Bug fixes
+- A search result that is too big for the browser's storage no longer empties the whole client side cache and resets settings stored in the browser (e.g. the theme mode) [3.9.10-edge]
 - Saving the settings no longer resets other settings to their defaults when `config.json` has an invalid value: nothing is saved, and the error says what to fix in the file by hand [3.9.10-edge]
 - Deleting an extension no longer resets other settings to their defaults when `config.json` has an invalid value: it shows an error instead [3.9.9-edge]
 - A live photo whose short video your browser can't play no longer shows "Error during loading the video." over the photo: the photo stays, without its LIVE badge [3.9.9-edge]

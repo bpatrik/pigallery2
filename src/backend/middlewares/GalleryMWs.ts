@@ -17,7 +17,7 @@ import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,
 import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 import {LocationLookupException} from '../exceptions/LocationLookupException';
 import {SearchQueryTooLargeException} from '../exceptions/SearchQueryTooLargeException';
-import {ServerTime} from './ServerTimingMWs';
+import {ServerTime, ServerTimingMWs} from './ServerTimingMWs';
 import {SortByTypes} from '../../common/entities/SortingMethods';
 import {RequestParams} from './RequestParams';
 import {RequestSession} from './RequestSession';
@@ -326,6 +326,7 @@ export class GalleryMWs {
       stripContentId(cw.searchResult.media);
     }
 
+    ServerTimingMWs.addInfo(req, '5.media', `${(cw.directory ?? cw.searchResult)?.media?.length ?? 0} media`);
     req.resultPipe = ContentWrapperUtils.pack(cw);
 
     return next();
