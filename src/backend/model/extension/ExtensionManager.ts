@@ -216,7 +216,7 @@ export class ExtensionManager implements IObjectManager {
       return;
     }
 
-    const extPath = path.join(ProjectPath.ExtensionFolder, id);
+    const extPath = ExtensionInstaller.extensionPath(id);
     const serverExtPath = path.join(extPath, 'server.js');
     const packageJsonPath = path.join(extPath, 'package.json');
 
@@ -224,7 +224,6 @@ export class ExtensionManager implements IObjectManager {
       Logger.silly(LOG_TAG, `Skipping ${id} server initiation. server.js does not exists`);
       return;
     }
-    ExtensionInstaller.checkId(id);
 
     if (!ExtensionManager.supportsAppVersion(id, extPath, extConf)) {
       return;

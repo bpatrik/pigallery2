@@ -5,7 +5,7 @@ import {ConfigClassBuilder} from 'typeconfig/node';
 import {Config} from '../../../../common/config/private/Config';
 import {PrivateConfigClass} from '../../../../common/config/private/PrivateConfigClass';
 import {ServerExtensionsEntryConfig} from '../../../../common/config/private/subconfigs/ServerExtensionsConfig';
-import {ProjectPath} from '../../../ProjectPath';
+import {ExtensionInstaller} from '../install/ExtensionInstaller';
 import {Logger} from '../../../Logger';
 import {ExtensionConfigTemplateLoader, ExtensionTemplate} from './ExtensionConfigTemplateLoader';
 import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
@@ -35,7 +35,7 @@ export class ExtensionConfigReloader {
    * @param id - the extension id (its folder name), checked by the caller
    */
   public static async reload(id: string): Promise<void> {
-    const extPath = path.join(ProjectPath.ExtensionFolder, id);
+    const extPath = ExtensionInstaller.extensionPath(id);
     if (!fs.existsSync(path.join(extPath, 'server.js'))) {
       throw new Error(`Extension ${id} not found: its folder has no server.js`);
     }
@@ -80,6 +80,9 @@ export class ExtensionConfigReloader {
    * @param log - log the values that don't fit (only for one of the configs, so each shows once)
    */
   private static setEntry(config: PrivateConfigClass, id: string, template: ExtensionTemplate, values: EntryValues | undefined, log: boolean): void {
+    if (id === '__proto__' || id === 'constructor' || id === 'prototype') {
+      throw new Error(`Invalid extension id: ${id}`);
+    }
     const extensions = config.Extensions.extensions;
     if (extensions[id]) {
       extensions.removeProperty(id);
