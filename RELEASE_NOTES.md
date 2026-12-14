@@ -68,6 +68,8 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, the time and size of the JSON, and the time a folder waits for its covers and for indexing [3.9.10-edge]
 
 ## Bug fixes
+- A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.10-edge]
+- A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.10-edge]
 - Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.10-edge]
 - MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]

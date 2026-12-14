@@ -160,6 +160,24 @@ describe('JobManager (#1315)', () => {
     expect(brokenFileJob.InProgress).to.be.false;
   });
 
+  it('should start a job that allows a parallel run while another one is running, whatever the running one allows', async () => {
+    for (const runningAllows of [false, true]) {
+      await jobManager.run(countingJob.Name, {items: 100000}, true, runningAllows);
+      try {
+        await jobManager.run(brokenFileJob.Name, {indexedOnly: false}, true, true);
+        expect(brokenFileJob.InProgress).to.be.true;
+        await waitForJob(brokenFileJob.Name);
+        expect(countingJob.InProgress).to.be.true;
+        // the flag belongs to the job that starts
+        const err = await jobManager.run(brokenFileJob.Name, {indexedOnly: false}, true, false).then(() => null, (e: Error) => e);
+        expect(err?.message).to.contain('another is running');
+      } finally {
+        jobManager.stop(countingJob.Name);
+        await waitForJob(countingJob.Name);
+      }
+    }
+  });
+
   it('should process the other files when one file fails and log the failed one', async () => {
     for (const name of ['beach.jpg', 'broken.jpg', 'mountain.jpg']) {
       fs.writeFileSync(path.join(imageDir, name), '');
