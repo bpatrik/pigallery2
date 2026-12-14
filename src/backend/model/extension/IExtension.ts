@@ -13,6 +13,7 @@ import {PhotoMetadata} from '../../../common/entities/PhotoDTO';
 import {VideoMetadata} from '../../../common/entities/VideoDTO';
 import {MediaRendererInput, SvgRendererInput} from '../fileaccess/PhotoWorker';
 import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
+import {SearchResultDTO} from '../../../common/entities/SearchResultDTO';
 import {CoverPhotoDTOWithID} from '../database/CoverManager';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
 import {PersonDTO} from '../../../common/entities/PersonDTO';
@@ -65,6 +66,19 @@ export interface IExtensionEvents {
        * `before` still finds the album in the DB; `after` only runs if it was deleted.
        */
       deleteAlbum: IExtensionEvent<[id: number], void>;
+    },
+    /**
+     * Searching the gallery, for the user of the session.
+     */
+    SearchManager: {
+      /**
+       * Runs a search, for the search page and for downloading its result as a zip. Not for what only needs a part of the result
+       * or its size: the count and cover of albums, the random link and the *Top pick* job.
+       * `after` can add media to `output.media`, e.g. photos that look like the searched text. DANGEROUS: the app doesn't check them
+       * again, so load them with `extension.gallery` and {@link IExtensionGallery.getSession}, which only return what the user may see.
+       * The user waits for it, and an error fails the search: catch your own errors and return the `output` as it was.
+       */
+      search: IExtensionEvent<[session: SessionContext, query: SearchQueryDTO], SearchResultDTO>;
     },
     /**
      * Picking the cover photo of a folder or an album, for the user of the session. Return `null` for no cover.
@@ -260,6 +274,12 @@ export interface IExtensionGallery {
    * DANGEROUS: never use it to answer a request or to send data to a client: it would show the user media they may not see.
    */
   systemSession(): ExtensionSession;
+
+  /**
+   * The session for the other methods here, from the one that an event handler gets
+   * (e.g. the first input of `events.gallery.SearchManager.search`): it sees what the user of the event may see.
+   */
+  getSession(context: SessionContext): ExtensionSession;
 
   /**
    * The media at the path (relative to the media folder, e.g. `2024/trip/photo.jpg`).

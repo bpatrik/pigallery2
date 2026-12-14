@@ -849,6 +849,7 @@ All methods take the `session` of the request and only return what that user may
 | `getDirectory(session, path)` | A folder with its media and sub-folders, as the user sees it (`''` for the root). |
 | `getPersons(session)` | The persons with a face the user may see, with their face count. |
 | `getAlbums(session)` | The albums the user may see. |
+| `getSession(context)` | The `session` for these methods, from the one that an [event](#events-extensionevents) handler gets. |
 | `getMediaRepository(session)` | A repository: `find(where, {skip, take})`, `save(media)`, `delete(media)`. |
 
 The repository only touches media the user may see. `save` writes the `metadata` of existing media (persons follow
@@ -895,11 +896,38 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 | `VideoConverter.convert` | Converting a video. |
 | `CoverManager.getCoverForDirectory`, `getCoverForAlbum` | Picking the cover of a folder or album. |
 | `ProjectedCacheManager.getCacheForDirectory`, `invalidateDirectoryCache` | Reading and clearing the per-user folder caches. |
+| `SearchManager.search` | Running a search for the search page or the zip of its result, see [below](#adding-photos-to-a-search). |
 | `AlbumManager.deleteAlbum` | Deleting an album (input: its id). `before` still finds the album in the DB, `after` only runs if it was deleted, e.g. to clean up what your extension stored for it. |
 
 All of them are under `extension.events.gallery`. Indexing events only run while indexing: reindex (or reset the DB) to see their effect.
 
 Where these steps run when a folder is opened: see [the diagram](index.md#changing-what-the-app-does-events).
+
+### Adding photos to a search
+
+The `after` hook of `SearchManager.search` can add photos to the result, e.g. ones that look like the searched text:
+
+```ts
+extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
+  try {
+    const [context, query] = input;
+    const ids = await findSimilar(query); // your own: the ids of the matching photos, at most 1000
+    const found = new Set(output.media.map(m => m.id));
+    const repository = extension.gallery.getMediaRepository(extension.gallery.getSession(context));
+    const media = await repository.find({id: In(ids.filter(id => !found.has(id)))}); // In: from typeorm
+    output.media.push(...media);
+  } catch (e) {
+    extension.Logger.error('Similar photos failed', e); // the user still gets the normal result
+  }
+  return output;
+});
+```
+
+- The app doesn't check the added media again. `extension.gallery.getSession(context)` turns the first input of the event into
+  the `session` of the user who searches: load the media with it, never with `systemSession()`.
+- `query` is the parsed search, not the typed text: `dog on the beach` is an `AND` of four `any_text` queries.
+- The user waits for your handler, and an error in it fails the search: catch your own errors.
+- The count and cover of albums, the random link and the *Top pick* job don't run this event: they only see the app's own matches.
 
 ## Database: `extension.db`
 

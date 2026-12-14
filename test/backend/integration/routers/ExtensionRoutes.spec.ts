@@ -12,6 +12,7 @@ import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
 import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
+import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
 import {QueryParams} from '../../../../src/common/QueryParams';
 import {IExtensionObject} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionError} from '../../../../src/common/entities/extension/ExtensionError';
@@ -1101,6 +1102,50 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       }
       expect((await getFile(agents[admin.name], 'client/assets-other/other.css')).status).to.equal(404);
       expect((await getFile(agents[admin.name], 'server.js')).status).to.equal(404);
+    });
+  });
+
+  describe('search event', () => {
+    // the app gives the searched name to the extension, which adds every photo the user may see, or fails
+    const ADD_ALL = 'add all photos';
+
+    before(() => {
+      ext.events.gallery.SearchManager.search.after(async ({input, output}) => {
+        const [context, query] = input;
+        if ((query as TextSearch).value === ADD_ALL) {
+          const found = new Set(output.media.map(m => m.id));
+          output.media.push(...(await ext.gallery.getMediaRepository(ext.gallery.getSession(context)).find()).filter(m => !found.has(m.id)));
+        }
+        return output;
+      });
+    });
+
+    const search = async (user: TestUser, value: string): Promise<string[]> => {
+      const query: TextSearch = {type: SearchQueryTypes.any_text, value};
+      const res = await agents[user.name].get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)));
+      expect(res.body.error).to.equal(null);
+      return (ContentWrapperUtils.unpack(res.body.result).searchResult!.media ?? []).map(m => m.name).sort();
+    };
+
+    it('should send the media that the extension adds, only those the user may see', async () => {
+      expect(await search(admin, ADD_ALL)).to.include.members(['visible.jpg', ACCENTED, 'secret.jpg', 'Portrait.jpg', 'shared.jpg']);
+      const forRestricted = await search(restricted, ADD_ALL);
+      expect(forRestricted).to.include.members(['visible.jpg', ACCENTED, 'shared.jpg']);
+      expect(forRestricted).to.not.include.members(['secret.jpg']);
+      expect(forRestricted).to.not.include.members(['Portrait.jpg']);
+      expect(await search(sharingGuest, ADD_ALL)).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should leave the other searches as they are', async () => {
+      expect(await search(admin, 'visible.jpg')).to.deep.equal(['visible.jpg']);
+    });
+
+    it('should give the extension a session with the projection of the user', async () => {
+      const context = await ObjectManagers.getInstance().SessionManager.buildContext(
+        (await ObjectManagers.getInstance().UserManager.findOne({name: restricted.name}))!);
+      const session = ext.gallery.getSession(context);
+      expect(session.user.name).to.equal(restricted.name);
+      expect(session.projectionKey).to.equal((await agents[restricted.name].get(url('/session'))).body.result.projectionKey);
     });
   });
 

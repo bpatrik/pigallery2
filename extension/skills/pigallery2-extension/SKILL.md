@@ -52,6 +52,8 @@ extensions/<name>/
 - **Access:** every request and action handler gets a `session`. Pass it to `extension.gallery.*` and use the given
   `repository`: they only return or change what that user may see. Never answer a request with data from
   `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
+- **Search event** (`events.gallery.SearchManager.search.after`): adds media to `output.media`. The app doesn't check them again: load them with
+  `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the

@@ -175,6 +175,7 @@ flowchart TD
 ```
 
 Videos go through `VideoConverter.convert` when they are converted; deleting an album runs `AlbumManager.deleteAlbum`.
+Every search runs `SearchManager.search`: your extension can add photos to its result.
 
 ### What lasts
 

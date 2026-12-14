@@ -32,6 +32,7 @@ import {FileEntity} from './enitites/FileEntity';
 import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
 import {SessionContext} from '../SessionContext';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import * as path from 'node:path';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
 
@@ -395,7 +396,8 @@ export class SearchManager {
     return SearchManager.autoCompleteItemsUnique(result);
   }
 
-  async search(session: SessionContext, queryIN: SearchQueryDTO): Promise<SearchResultDTO> {
+  @ExtensionDecorator(e => e.gallery.SearchManager.search)
+  public async search(session: SessionContext, queryIN: SearchQueryDTO): Promise<SearchResultDTO> {
     const query = await this.prepareQuery(queryIN);
     const connection = await SQLConnection.getConnection();
 
