@@ -6,6 +6,8 @@ import {SupportedFormats} from '../../SupportedFormats';
 
 // we need to know the location of the extensions to load the full config (including the extensions)
 const pre = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
+// it doesn't know the extensions yet: saving it (e.g. the hashed password of an enforced user) would drop their settings
+pre.saveSync = () => { /* empty */ };
 try {
   pre.loadSync({preventSaving: true});
 } catch (e) { /* empty */

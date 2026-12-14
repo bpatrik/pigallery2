@@ -949,10 +949,11 @@ export const initConfig = (extension: { setConfigTemplate: (cfg: typeof MyConfig
 The settings show up on the admin page under the extension. `extension.config.getConfig().favouriteNumber` returns the
 current value; if you only read a setting in `init`, a change takes effect after a reload of the extension.
 
-When you change `config.js`, reload the extension (↻): the admin's saved values are kept,
-a new setting gets its default, a removed one is dropped from `config.json`, and a saved value that doesn't fit the new type any more
-gets its default (the server log says which). Don't only restart the app after you changed the type of a setting: then the app
-can't read `config.json` fully (everything after that value gets its default) until it is fixed by hand. Prefer a new setting name over a new type.
+When you change `config.js`, reload the extension (↻) or restart the app: the admin's saved values are kept,
+a new setting gets its default and a removed one is dropped from `config.json`. If one of the saved values doesn't fit any more
+(e.g. another type, a removed enum value, out of a new `min`/`max`), **all settings of the extension get their defaults** (the server log says why).
+So prefer a new setting name over a new type, and don't make the valid values of a setting depend on another one:
+the app sets them one by one, so it may reset valid values too.
 
 ## Other APIs
 

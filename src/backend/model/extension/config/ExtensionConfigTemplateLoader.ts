@@ -60,6 +60,10 @@ export class ExtensionConfigTemplateLoader {
     return this.loadSingleExtensionTemplate(extFolder, true) ?? {folder: extFolder};
   }
 
+  public getTemplate(extFolder: string): ExtensionTemplate | undefined {
+    return this.extensionTemplates.find(et => et.folder === extFolder);
+  }
+
   /**
    * The configs created from now on get this template for the extension, e.g. after a reload (↻).
    */

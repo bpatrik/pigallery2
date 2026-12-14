@@ -6,11 +6,8 @@ import {Config} from '../../../../common/config/private/Config';
 import {PrivateConfigClass} from '../../../../common/config/private/PrivateConfigClass';
 import {ServerExtensionsEntryConfig} from '../../../../common/config/private/subconfigs/ServerExtensionsConfig';
 import {ExtensionInstaller} from '../install/ExtensionInstaller';
-import {Logger} from '../../../Logger';
 import {ExtensionConfigTemplateLoader, ExtensionTemplate} from './ExtensionConfigTemplateLoader';
 import {ExtensionConfigWrapper} from './ExtensionConfigWrapper';
-
-const LOG_TAG = '[ExtensionConfigReloader]';
 
 /** The entry of an extension in the config, as toJSON() returns it. */
 interface EntryValues {
@@ -29,7 +26,8 @@ export class ExtensionConfigReloader {
   /**
    * Rebuilds the extension's entry in the running config and in config.json with its current config.js,
    * also for an extension that was copied into the folder after the app started.
-   * The saved values that still fit are kept, one that doesn't gets its default (logged); `enabled`, `ignoreAppVersion` and `linkedPages` are kept.
+   * Its saved settings are kept if all of them still fit, otherwise it gets its defaults (logged), like at the start of the app;
+   * `enabled`, `ignoreAppVersion` and `linkedPages` are kept.
    * config.json is only written if the entry changed.
    * Changes nothing and throws if config.js throws, or if the entry changed but config.json can't be read fully.
    * @param id - the extension id (its folder name), checked by the caller
@@ -39,34 +37,32 @@ export class ExtensionConfigReloader {
     if (!fs.existsSync(path.join(extPath, 'server.js'))) {
       throw new Error(`Extension ${id} not found: its folder has no server.js`);
     }
-    // read config.json while the old config.js is still in use: with the new one, a value whose type changed would fail the read
-    let saved: (PrivateConfigClass & IConfigClass) | null = null;
-    let readError: unknown = null;
-    try {
-      saved = await ExtensionConfigWrapper.original(false, true);
-    } catch (e) {
-      readError = e;
-    }
-
+    const loader = ExtensionConfigTemplateLoader.Instance;
     ExtensionConfigTemplateLoader.clearRequireCache(extPath);
-    const template = ExtensionConfigTemplateLoader.Instance.loadTemplate(id);
+    const template = loader.loadTemplate(id);
 
     const running = ExtensionConfigReloader.values(Config, id);
-    // the running entry with the new config.js, on a throwaway config: nothing changes before it is clear that it can be saved
+    // the running entry with the new config.js, on a throwaway config
     const preview = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
-    ExtensionConfigReloader.setEntry(preview, id, template, running, false);
-    if (running && JSON.stringify(ExtensionConfigReloader.values(preview, id)) === JSON.stringify(running)) {
-      ExtensionConfigTemplateLoader.Instance.setTemplate(template);
+    ExtensionConfigReloader.setEntry(preview, id, template, running);
+    const changed = !running || JSON.stringify(ExtensionConfigReloader.values(preview, id)) !== JSON.stringify(running);
+
+    const oldTemplate = loader.getTemplate(id);
+    loader.setTemplate(template);
+    if (!changed) {
       return;
     }
-    if (!saved) {
-      // the message says that config.json has to be fixed by hand
-      throw readError instanceof Error ? readError : new Error(String(readError));
+    try {
+      // reads the saved settings with the new config.js
+      const saved = await ExtensionConfigWrapper.original(false, true);
+      await saved.save();
+      ExtensionConfigReloader.setEntry(Config, id, template, ExtensionConfigReloader.values(saved, id));
+    } catch (e) {
+      if (oldTemplate) {
+        loader.setTemplate(oldTemplate);
+      }
+      throw e;
     }
-    ExtensionConfigReloader.setEntry(saved, id, template, ExtensionConfigReloader.values(saved, id), true);
-    await saved.save();
-    ExtensionConfigReloader.setEntry(Config, id, template, running, false);
-    ExtensionConfigTemplateLoader.Instance.setTemplate(template);
   }
 
   private static values(config: PrivateConfigClass, id: string): EntryValues | undefined {
@@ -75,11 +71,9 @@ export class ExtensionConfigReloader {
   }
 
   /**
-   * Replaces the entry of the extension with a new one of the template, then sets the values one by one.
-   * typeconfig only checks a value once the entry is part of the config, so the entry is added first.
-   * @param log - log the values that don't fit (only for one of the configs, so each shows once)
+   * Replaces the entry of the extension with a new one of the template, with the given values.
    */
-  private static setEntry(config: PrivateConfigClass, id: string, template: ExtensionTemplate, values: EntryValues | undefined, log: boolean): void {
+  private static setEntry(config: PrivateConfigClass, id: string, template: ExtensionTemplate, values: EntryValues | undefined): void {
     if (id === '__proto__' || id === 'constructor' || id === 'prototype') {
       throw new Error(`Invalid extension id: ${id}`);
     }
@@ -105,35 +99,8 @@ export class ExtensionConfigReloader {
       entry.ignoreAppVersion = values.ignoreAppVersion;
     }
     entry.linkedPages = values.linkedPages ?? [];
-    if (entry.configs && values.configs) {
-      ExtensionConfigReloader.setValues(entry.configs, values.configs, id, '', log);
+    if (entry.configs && values.configs && ExtensionConfigWrapper.setSettings(entry, values.configs)) {
+      ExtensionConfigReloader.setEntry(config, id, template, {...values, configs: undefined});
     }
-  }
-
-  // sets the settings that the target still has, also inside its sub-configs; a value that doesn't fit keeps the default
-  private static setValues(target: object, values: Record<string, unknown>, id: string, prefix: string, log: boolean): void {
-    const settings = target as Record<string, unknown> & { __state?: Record<string, unknown> };
-    for (const key of Object.keys(settings.__state ?? {})) {
-      if (!(key in values)) {
-        continue;
-      }
-      const current = settings[key];
-      const value = values[key];
-      if (ExtensionConfigReloader.isObject(current) && '__state' in current && ExtensionConfigReloader.isObject(value)) {
-        ExtensionConfigReloader.setValues(current, value, id, prefix + key + '.', log);
-        continue;
-      }
-      try {
-        settings[key] = value;
-      } catch (e) {
-        if (log) {
-          Logger.warn(LOG_TAG, `The saved value of setting "${prefix}${key}" of extension "${id}" doesn't fit its config.js any more, using its default: ${String(e)}`);
-        }
-      }
-    }
-  }
-
-  private static isObject(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
   }
 }
