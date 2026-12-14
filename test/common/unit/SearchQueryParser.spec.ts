@@ -494,6 +494,23 @@ describe('SearchQueryParser', () => {
         ]
       } as ANDSearchQuery);
     });
+    it('words that only start with a boolean keyword', () => {
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      const words = (...values: string[]): ANDSearchQuery => ({
+        type: SearchQueryTypes.AND,
+        list: values.map(value => ({type: SearchQueryTypes.any_text, value} as TextSearch))
+      });
+      expect(parser.parse('cat orange')).to.deep.equals(words('cat', 'orange'));
+      expect(parser.parse('Anna Orsi')).to.deep.equals(words('Anna', 'Orsi'));
+      expect(parser.parse('child with android phone')).to.deep.equals(words('child', 'with', 'android', 'phone'));
+      expect(parser.parse('cat Örs és őrs')).to.deep.equals(words('cat', 'Örs', 'és', 'őrs'));
+      expect(parser.parse('cat and orange')).to.deep.equals(words('cat', 'orange'));
+      expect(parser.parse('cat or orange')).to.deep.equals({...words('cat', 'orange'), type: SearchQueryTypes.OR});
+      reverseCheck('some-of:(cat orange android)');
+      // a bracket or a quotation mark also ends the keyword
+      equalCheck('cat and(dog or orange)', 'cat and (dog or orange)');
+      equalCheck('cat or"big dog"', 'cat or "big dog"');
+    });
     it('And search', () => {
       check({
         type: SearchQueryTypes.AND,
