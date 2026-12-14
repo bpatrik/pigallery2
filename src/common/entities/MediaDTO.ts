@@ -25,7 +25,7 @@ export interface MediaDTO extends FileDTO {
   liveVideoPath?: string;
   liveVideoInfo?: LiveVideoInfo;
   /**
-   * How well the media matches the search, a higher number is better. Only extensions set it (SearchManager.search event).
+   * How well the media matches the search, from 0 to 1 (the best match). Only extensions set it (SearchManager.search event).
    */
   relevance?: number;
 }

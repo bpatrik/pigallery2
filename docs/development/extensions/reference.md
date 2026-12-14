@@ -939,11 +939,11 @@ The `after` hook of `SearchManager.search` can add photos to the result, e.g. on
 extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
   try {
     const [context, query] = input;
-    const scores = await findSimilar(query); // your own: a Map of photo id -> score (0-1), at most 1000
+    const scores = await findSimilar(query); // your own: a Map of photo id -> score (0 to 1), at most 1000
     const found = new Set(output.media.map(m => m.id));
     const repository = extension.gallery.getMediaRepository(extension.gallery.getSession(context));
     const media = await repository.find({id: In([...scores.keys()].filter(id => !found.has(id)))}); // In: from typeorm
-    output.media.forEach(m => m.relevance = 1); // the app's own matches first
+    output.media.forEach(m => m.relevance = 1); // the app's own matches are 100%
     media.forEach(m => m.relevance = scores.get(m.id));
     output.media.push(...media);
   } catch (e) {
@@ -955,12 +955,29 @@ extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
 
 - The app doesn't check the added media again. `extension.gallery.getSession(context)` turns the first input of the event into
   the `session` of the user who searches: load the media with it, never with `systemSession()`.
-- `relevance` ranks the media: a higher number is a better match. A result with a relevance is sorted by it and not grouped
-  (the user can still choose another sorting); media with the same relevance are sorted by date, media without one come last.
-  Without any `relevance` the result is sorted and grouped as usual, so leave it out if you only add a few photos.
+- Set `relevance` to rank the result, see [below](#ranking-a-search-relevance). Leave it out if you only add a few photos.
 - `query` is the parsed search, not the typed text: `dog on the beach` is an `AND` of four `any_text` queries.
 - The user waits for your handler, and an error in it fails the search: catch your own errors.
 - The count and cover of albums, the random link and the *Top pick* job don't run this event: they only see the app's own matches.
+
+#### Ranking a search: `relevance`
+
+Only an extension knows how well a photo matches, the app's own search doesn't. Tell it with `media.relevance`,
+a decimal number from 0 (no match) to 1 (the best match). It needs no DB column or setting: it is only part of this one result.
+
+As soon as one photo of the result has a `relevance`, the user gets:
+
+- **Sorting by relevance**, the best match first; photos with the same relevance are sorted by date.
+- **Groups of 10%**, shown as percentages: 0.83 is in the group *80% - 90%*. No groups if the admin switched off the default grouping of searches.
+- *relevance* in the sorting and grouping menu, so another choice is still possible. Other searches don't offer it.
+
+Good to know:
+
+- Give every photo a value, also the app's own matches in `output.media` (usually 1). A photo without one counts as 0 and comes last.
+- The app cuts values outside of 0 to 1 to the closest end, it doesn't scale them. The user reads the value as a percentage, so spread your scores
+  over the whole range. The raw scores of an AI model are often close together, e.g. between 0.2 and 0.35 for CLIP:
+  `relevance = (score - 0.2) / (0.35 - 0.2)`.
+- Leave out weak matches instead of sending them with a low value.
 
 ## Database: `extension.db`
 

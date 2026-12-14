@@ -56,7 +56,8 @@ extensions/<name>/
   Indexing waits for it: queue long work, don't await it, skip what you already did, and stop the queue in `cleanUp`. Unchanged folders don't come: go through the gallery once for the rest.
 - **Search event** (`events.gallery.SearchManager.search.after`): adds media to `output.media`. The app doesn't check them again: load them with
   `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
-  `media.relevance` (a number, higher is better) ranks the result: it is then sorted by relevance without groups; set it on the app's own matches too, or they come last.
+  `media.relevance` (0 to 1, 1 is the best match) ranks the result: it is then sorted by relevance and grouped in steps of 10%, shown as percentages.
+  Set it on the app's own matches too (usually 1; without one it counts as 0), and scale a model's raw scores to 0-1: the app only cuts them.
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the

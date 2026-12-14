@@ -171,24 +171,28 @@ describe('GalleryNavigatorComponent', () => {
     });
   });
 
-  describe('sorting by relevance', () => {
-    const offered = (): boolean => component.visibleSortingByTypes().some((t) => t.key === SortByResultTypes.Relevance);
+  describe('sorting and grouping by relevance', () => {
+    const byRelevance = {method: SortByResultTypes.Relevance, ascending: false};
+    const offered = (): boolean[] => [component.visibleSortingByTypes(), component.visibleGroupingByTypes()]
+      .map((types) => types.some((t) => t.key === SortByResultTypes.Relevance));
 
     it('should only be offered if the result has a relevance', () => {
-      expect(offered()).toBe(false);
+      expect(offered()).toEqual([false, false]);
       sortingService.hasRelevance.set(true);
-      expect(offered()).toBe(true);
+      expect(offered()).toEqual([true, true]);
     });
 
-    it('should switch the grouping off, unless the grouping does not follow the sorting', () => {
+    it('should start with the best match, whatever the direction was before', () => {
+      sortingService.sorting = () => ({method: SortByTypes.Date, ascending: true});
+      sortingService.grouping = () => ({method: GroupByTypes.Date, ascending: true});
       component.setSortingBy(SortByResultTypes.Relevance);
-      expect(sortingService.setSorting).toHaveBeenCalledWith({method: SortByResultTypes.Relevance, ascending: null});
-      expect(sortingService.setGrouping).toHaveBeenCalledWith({method: GroupByTypes.NoGrouping, ascending: true});
+      expect(sortingService.setSorting).toHaveBeenCalledWith(byRelevance);
+      // the grouping follows the sorting
+      expect(sortingService.setGrouping).toHaveBeenCalledWith(byRelevance);
 
       sortingService.setGrouping.mockClear();
-      component.groupingFollowSorting = false;
-      component.setSortingBy(SortByResultTypes.Relevance);
-      expect(sortingService.setGrouping).not.toHaveBeenCalled();
+      component.setGroupingBy(SortByResultTypes.Relevance);
+      expect(sortingService.setGrouping).toHaveBeenCalledWith(byRelevance);
     });
   });
 

@@ -234,10 +234,11 @@ test.describe('Extension actions', () => {
 
     await page.goto('/search/e2e-ranked');
     await expect.poll(photos).toEqual(['wild-2.jpg', 'wild-3.jpg', 'wild-1.jpg']);
-    // by relevance is the default there
+    await expect(page.locator('app-gallery-grid .group-header')).toHaveText(['90% - 100%', '50% - 60%', '10% - 20%']);
+    // sorting and grouping by relevance is the default there
     await expect(sortingButton).toHaveClass(/\bbtn-outline-secondary\b/);
     await sortingButton.click();
-    await expect(sortings.filter({hasText: 'relevance'})).toHaveClass(/\bactive\b/);
+    await expect(sortings.filter({hasText: 'relevance'})).toHaveClass([/\bactive\b/, /\bactive\b/]);
     // the user can still choose another one
     await sortings.filter({hasText: 'name'}).first().click();
     await sortings.filter({hasText: 'ascending'}).first().click();

@@ -26,9 +26,8 @@ export enum SortByBasicTypes {
 }
 
 /**
- * Only for a content whose media have a relevance (search results that an extension ranked), the best match first.
- * Not part of SortByTypes: it can't be a default in the settings, and the DB can't sort by it.
- * These cant be set asc or desc
+ * Sorting and grouping by a value that only the media of some contents have: the relevance that an extension set on a search result.
+ * Not part of SortByTypes and GroupByTypes: they can't be a default in the settings, and the DB can't sort by them.
  */
 export enum SortByResultTypes {
   Relevance = 110
@@ -80,7 +79,7 @@ export interface SortingMethod {
 }
 
 export interface GroupingMethod {
-  method: SortByDirectionalTypes | GroupByBasicTypes;
+  method: SortByDirectionalTypes | SortByResultTypes | GroupByBasicTypes;
   ascending: boolean;
 }
 
