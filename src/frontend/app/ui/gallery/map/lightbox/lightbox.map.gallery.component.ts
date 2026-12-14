@@ -40,6 +40,7 @@ import {Subscription} from 'rxjs';
 import {MarkerFactory} from '../MarkerFactory';
 import {LongPathBender} from '../LongPathBender';
 import {TrackLayer} from '../TrackLayer';
+import {SmoothWheelZoom} from '../SmoothWheelZoom';
 import {ionImageOutline, ionSpeedometerOutline, ionTimeOutline, ionTrailSignOutline, ionWarningOutline} from '@ng-icons/ionicons';
 import {LeafletControlLayersConfig, LeafletModule} from '@bluehalo/ngx-leaflet';
 
@@ -97,6 +98,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     // MarkerCluster needs it and clusters only up to this zoom https://github.com/Leaflet/Leaflet.markercluster/issues/611
     maxZoom: 18, // the max zoom of the tile layers
     center: latLng(0, 0),
+    scrollWheelZoom: false, // SmoothWheelZoom replaces it
   };
   // set by the constructor, which throws without them
   defLayer!: TileLayer;
@@ -466,6 +468,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.leafletMap = map;
     // no limit: leaflet then uses the max zoom of the layers (its typing does not allow undefined)
     this.leafletMap.setMaxZoom(undefined as unknown as number);
+    new SmoothWheelZoom(this.leafletMap).enable();
     this.leafletMap.zoomControl.setPosition('bottomright');
     this.mapLayerControl.addTo(this.leafletMap);
     this.leafletMap.on('moveend', () => this.showVisibleTracks()); // also after a zoom

@@ -32,6 +32,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ## Under the hood
 
 ## Further changes
+- The mouse wheel zooms the big map smoothly instead of step by step [3.9.10-edge]
 - Zooming the map is much faster with many GPX tracks: the pins of nearby tracks are grouped, and a track is only drawn when it is on the screen and big enough to see. The map also opens faster with many photos [3.9.10-edge]
 - The big map also shows photos taken exactly on the equator or the prime meridian (a latitude or longitude of 0) [#1254](https://github.com/bpatrik/pigallery2/issues/1254) [3.9.10-edge]
 - The map looks nicer: a group of nearby photos shows one of its photos with their number (also when the map opens from a link, where photos hid each other), the map is dark in dark mode also with OpenStreetMap, and the preview of a photo fits on a phone. Flights are drawn as even arcs that go the short way around the Earth (e.g. over the Pacific), and a dot marks where a track ends [3.9.10-edge]

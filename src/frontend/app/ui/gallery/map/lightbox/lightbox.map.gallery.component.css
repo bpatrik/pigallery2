@@ -160,8 +160,8 @@
   object-fit: cover;
 }
 
-/* the size changes on hover */
-::ng-deep img.leaflet-marker-icon.photo-icon {
+/* the size changes on hover. Not while zooming: leaflet moves the photos with its own transition then */
+::ng-deep .leaflet-map-pane:not(.leaflet-zoom-anim):not(.leaflet-cluster-anim) img.leaflet-marker-icon.photo-icon {
   transition: width 0.15s ease-out, height 0.15s ease-out, margin 0.15s ease-out;
 }
 
@@ -188,7 +188,8 @@
   transform: scale(1.15);
 }
 
-::ng-deep .map-cluster-count {
+/* .leaflet-marker-icon: stronger than the line-height of the cluster plugin */
+::ng-deep .leaflet-marker-icon .map-cluster-count {
   position: absolute;
   top: -6px;
   right: -8px;
@@ -225,7 +226,7 @@
 }
 
 /* not to mix it up with the number of photos */
-::ng-deep .track-cluster .map-cluster-count {
+::ng-deep .leaflet-marker-icon.track-cluster .map-cluster-count {
   background-color: var(--bs-body-bg);
   color: var(--bs-body-color);
 }
