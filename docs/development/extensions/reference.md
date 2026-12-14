@@ -983,9 +983,13 @@ await conn.getRepository(NoteEntity).save({text: 'hello'});
 
 ### Data that must last
 
-A DB rebuild (e.g. after an upgrade of the app) drops the tables of `setExtensionTables` too. Keep data that you can't create again in a file
-of your own in `extension.paths.DBFolder`, named after your extension, e.g. `my-extension.json` or an SQLite file `my-extension.db`:
-the app never touches it, and it is usually part of the admin's backup.
+A DB rebuild (e.g. after an upgrade of the app) drops the tables of `setExtensionTables` too. Keep data that must last, or that is slow to create again, in a file
+in your own folder, e.g. `path.join(__dirname, 'data', 'notes.json')` or an SQLite file `data/notes.db` (create the `data` folder if it is missing):
+
+- An update from the repository keeps it: the new files are copied over the old ones. So never put a `data` folder into your zip.
+- Deleting the extension deletes it too, so nothing is left behind. Close the files in `cleanUp`: Windows can't delete an open file.
+- In Docker it is in the `config` volume, with the settings.
+- Someone who updates by hand must copy the new files over the old ones, not replace the folder: say so in your README.
 
 ## Settings: `config.js`
 

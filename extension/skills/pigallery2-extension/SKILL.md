@@ -72,7 +72,8 @@ extensions/<name>/
   watchers, open files and changes through `_app` are the extension's job in `cleanUp(extension)`.
 - **Data lasts only in files:** the DB is a cache of the photo folder. Metadata saved with `repository.save()` is lost on
   the next rescan of the folder; own tables survive rescans but not a DB rebuild after an app upgrade. Data that must last
-  goes into a file of its own in `extension.paths.DBFolder`, named after the extension (or an `.xmp` sidecar). Tell the user this when they save metadata.
+  goes into a file in the extension's own folder, e.g. `path.join(__dirname, 'data', ...)` (or an `.xmp` sidecar): an update keeps it, deleting the extension
+  removes it. Never ship a `data/` folder in the zip, and close its files in `cleanUp`. Tell the user this when they save metadata.
 - **Pictures:** to analyse a photo, read `gallery.getThumbnail(session, path, minSize)` (a path to a `.webp`, generated if missing), not the full photo.
   One after the other, in the background; never change or delete the file.
 - **Weak server:** the server is a Raspberry Pi class device. Avoid loading whole tables, N+1 queries and heavy work per request;
