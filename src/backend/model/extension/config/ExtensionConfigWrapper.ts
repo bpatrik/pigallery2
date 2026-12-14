@@ -1,18 +1,22 @@
-import {ConfigClassOptions, IConfigClass, IConfigClassPrivate} from 'typeconfig/common';
+import {ConfigClassOptions, GenericConfigType, IConfigClass, IConfigClassPrivate} from 'typeconfig/common';
 import {PrivateConfigClass} from '../../../../common/config/private/PrivateConfigClass';
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {ExtensionConfigTemplateLoader} from './ExtensionConfigTemplateLoader';
 import {NotificationManager} from '../../NotifocationManager';
 import {ServerConfig} from '../../../../common/config/private/PrivateConfig';
+import {ServerExtensionsEntryConfig} from '../../../../common/config/private/subconfigs/ServerExtensionsConfig';
 import * as fs from 'node:fs';
 
-
+// no Logger: it imports the Config, which loads this class
 const LOG_TAG = '[ExtensionConfigWrapper]';
 
 /**
  * Wraps to the original config and makes sure all extension-related configs are loaded
  */
 export class ExtensionConfigWrapper {
+
+  // the last logged misfit of each extension: the config is read often, each shows once
+  private static readonly loggedMisfits = new Map<string, string>();
 
   /**
    * The saved config, with the env and CLI settings on top.
@@ -31,7 +35,12 @@ export class ExtensionConfigWrapper {
         // load() logs a file that is not a JSON and goes on with the defaults
         JSON.parse(await fs.promises.readFile(configPath, 'utf8'));
       }
-      await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
+      const misfits = ExtensionConfigWrapper.detachMisfits(pc);
+      try {
+        await pc.load(); // loading the basic configs, but we do not know the extension config hierarchy yet
+      } finally {
+        ExtensionConfigWrapper.attachDefaults(misfits);
+      }
       // TODO make sure that all extensions are present even after loading them from file
     } catch (e) {
       if (throwOnError) {
@@ -50,11 +59,76 @@ export class ExtensionConfigWrapper {
       if (!ExtensionConfigWrapper.fileExists(pc)) {
         pc.loadSync();
       }
-      pc.loadSync();
+      const misfits = ExtensionConfigWrapper.detachMisfits(pc);
+      try {
+        pc.loadSync();
+      } finally {
+        ExtensionConfigWrapper.attachDefaults(misfits);
+      }
     } catch (e) {
       ExtensionConfigWrapper.onLoadError(e, showDetailedError);
     }
     return pc;
+  }
+
+  /**
+   * Sets the saved settings of an extension. If one of them doesn't fit, the entry is half set and useless.
+   * @param entry - part of a config, otherwise typeconfig doesn't check the values
+   * @returns the error if they don't fit
+   */
+  public static setSettings(entry: ServerExtensionsEntryConfig, settings: object): Error | null {
+    try {
+      (entry.configs as unknown as IConfigClassPrivate<unknown>).__loadJSONObject(settings);
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e : new Error(String(e));
+    }
+  }
+
+  /**
+   * One value of the file that doesn't fit stops the load, so everything after it would be lost. The settings of an
+   * extension may not fit its new config.js: they are tried on a throwaway config, and the load skips them if they don't.
+   * They are all or nothing, because a setting can depend on another one.
+   * @returns the entries whose settings the load skips, with their defaults for attachDefaults()
+   */
+  private static detachMisfits(pc: PrivateConfigClass & IConfigClassPrivate<unknown>): { entry: ServerExtensionsEntryConfig, defaults: GenericConfigType }[] {
+    let saved: Record<string, { configs?: unknown } | null> | undefined;
+    try {
+      const file = fs.readFileSync((pc.__options as ConfigClassOptions<ServerConfig>).configPath ?? '', 'utf8');
+      saved = (JSON.parse(file) as { Extensions?: { extensions?: typeof saved } } | null)?.Extensions?.extensions;
+    } catch {
+      return []; // no file, or not a JSON: the load handles it
+    }
+    const misfits: { entry: ServerExtensionsEntryConfig, defaults: GenericConfigType }[] = [];
+    let trial: PrivateConfigClass | null = null;
+    for (const id of pc.Extensions.extensions.keys()) {
+      const entry = pc.Extensions.extensions[id] as ServerExtensionsEntryConfig;
+      const settings = saved?.[id]?.configs;
+      if (!entry.configs || typeof settings !== 'object' || settings === null) {
+        continue;
+      }
+      trial ??= ExtensionConfigWrapper.create();
+      const error = ExtensionConfigWrapper.setSettings(trial.Extensions.extensions[id] as ServerExtensionsEntryConfig, settings);
+      if (!error) {
+        ExtensionConfigWrapper.loggedMisfits.delete(id);
+        continue;
+      }
+      // its bad values would fail the checks of the next extensions too
+      trial.Extensions.extensions.removeProperty(id);
+      if (ExtensionConfigWrapper.loggedMisfits.get(id) !== error.message) {
+        ExtensionConfigWrapper.loggedMisfits.set(id, error.message);
+        console.warn(LOG_TAG, `The saved settings of extension "${id}" don't fit its config.js any more, using its defaults: ${error.message}`);
+      }
+      misfits.push({entry, defaults: entry.configs});
+      entry.configs = undefined as unknown as GenericConfigType;
+    }
+    return misfits;
+  }
+
+  private static attachDefaults(misfits: { entry: ServerExtensionsEntryConfig, defaults: GenericConfigType }[]): void {
+    for (const {entry, defaults} of misfits) {
+      entry.configs = defaults;
+    }
   }
 
   /**

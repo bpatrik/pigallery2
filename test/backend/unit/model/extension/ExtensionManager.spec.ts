@@ -317,7 +317,7 @@ module.exports.cleanUp = async () => {
     const tmpDir = path.join(__dirname, 'tmp_ext_reload_files');
     const extFolder = path.join(tmpDir, 'extensions');
     let origExtFolder: string;
-    let origWarn: typeof Logger.warn;
+    let origWarn: typeof console.warn;
     let origError: typeof Logger.error;
     let warnings: string[];
     let configPath: string;
@@ -408,9 +408,9 @@ module.exports.initConfig = (e) => e.setConfigTemplate(Template);
       fs.rmSync(configPath, {force: true});
       (global as any).__extReloadFilesSeen = {};
       warnings = [];
-      origWarn = Logger.warn;
+      origWarn = console.warn;
       origError = Logger.error;
-      Logger.warn = (...args: unknown[]): void => {
+      console.warn = (...args: unknown[]): void => {
         warnings.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
       };
       Logger.error = (): void => {
@@ -422,7 +422,7 @@ module.exports.initConfig = (e) => e.setConfigTemplate(Template);
     afterEach(async () => {
       // the events live as long as the app: a manager left running would keep its handlers for the next tests
       await em.cleanUp();
-      Logger.warn = origWarn;
+      console.warn = origWarn;
       Logger.error = origError;
       ProjectPath.ExtensionFolder = origExtFolder;
       for (const key of [...Config.Extensions.extensions.keys()]) {
@@ -450,32 +450,51 @@ module.exports.initConfig = (e) => e.setConfigTemplate(Template);
       expect(settings(await ExtensionConfigWrapper.original(false, true), 'copied')['greeting']).to.equal('hello');
     });
 
-    it('should use the changed config.js: keep the values that fit, add the new settings, and reset the others with a log', async () => {
+    it('should use the changed config.js: keep the saved values, add the new settings and drop the removed ones', async () => {
       writeServer('ext');
-      writeConfigJs('ext', {kept: ['string', 'x'], retyped: ['unsignedInt', 1], removed: ['string', 'r'], alsoRetyped: ['string', 'one']});
+      writeConfigJs('ext', {kept: ['string', 'x'], removed: ['string', 'r']});
       await startApp();
       await saveSettings(c => {
-        Object.assign(settings(c, 'ext'), {kept: 'admin', retyped: 5, removed: 'gone', alsoRetyped: 'two'});
+        Object.assign(settings(c, 'ext'), {kept: 'admin', removed: 'gone'});
+      });
+
+      writeConfigJs('ext', {kept: ['string', 'x'], added: ['string', 'new']});
+      await em.reloadExtension('ext');
+
+      const expected = {kept: 'admin', added: 'new'};
+      expect(seen()['ext']).to.deep.equal(expected);
+      expect(JSON.parse(JSON.stringify(settings(await ExtensionConfigWrapper.original(false, true), 'ext')))).to.deep.equal(expected);
+      expect(fs.readFileSync(configPath, 'utf8')).to.not.contain('"removed"');
+      expect(warnings).to.deep.equal([]);
+    });
+
+    it('should reset the settings of the extension with a log if a saved value does not fit the changed config.js', async () => {
+      writeServer('ext');
+      writeConfigJs('ext', {kept: ['string', 'x'], retyped: ['unsignedInt', 1]});
+      await startApp();
+      await saveSettings(c => {
+        Object.assign(settings(c, 'ext'), {kept: 'admin', retyped: 5});
         entry(c, 'ext').ignoreAppVersion = true;
         entry(c, 'ext').linkedPages = ['page'];
         c.Messaging.Email.emailFrom = 'kept@example.com';
       });
 
-      writeConfigJs('ext', {kept: ['string', 'x'], retyped: ['boolean', true], added: ['string', 'new'], alsoRetyped: ['unsignedInt', 7]});
+      writeConfigJs('ext', {kept: ['string', 'x'], retyped: ['boolean', true]});
       await em.reloadExtension('ext');
 
-      const expected = {kept: 'admin', retyped: true, added: 'new', alsoRetyped: 7};
+      const expected = {kept: 'x', retyped: true};
       expect(seen()['ext']).to.deep.equal(expected);
       expect(entry(Config, 'ext').ignoreAppVersion).to.be.true;
       expect(entry(Config, 'ext').linkedPages).to.deep.equal(['page']);
-      expect(warnings.join('\n')).to.contain('"retyped"').and.to.contain('"alsoRetyped"');
-      // config.json can be read with the new config.js, and kept the rest of the app's settings
+      expect(warnings.length).to.equal(1);
+      expect(warnings[0]).to.contain('"ext"');
+      // saved, with the rest of the app's settings
       const saved = await ExtensionConfigWrapper.original(false, true);
       expect(JSON.parse(JSON.stringify(settings(saved, 'ext')))).to.deep.equal(expected);
       expect(entry(saved, 'ext').ignoreAppVersion).to.be.true;
       expect(entry(saved, 'ext').linkedPages).to.deep.equal(['page']);
       expect(saved.Messaging.Email.emailFrom).to.equal('kept@example.com');
-      expect(fs.readFileSync(configPath, 'utf8')).to.not.contain('"removed"');
+      expect(warnings.length).to.equal(1);
     });
 
     it('should keep the settings and the running extension if the changed config.js throws', async () => {
