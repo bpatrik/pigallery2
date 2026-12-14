@@ -548,6 +548,50 @@ export interface IExtensionMessengers {
   }): void;
 }
 
+/**
+ * A job that goes through the photos and videos of the gallery, see {@link IExtensionJobs.addMediaJob}.
+ * `C`: the settings of the job, by the `id` of its `config`.
+ */
+export interface IExtensionMediaJob<C extends Record<string, unknown> = Record<string, unknown>> {
+  /**
+   * The name of the job, for the admin and in the saved schedules: keep it between versions. Unique in the app.
+   */
+  name: string;
+  /**
+   * What the job does, for the admin.
+   */
+  description?: string;
+  /**
+   * Only photos or only videos. Default: both.
+   */
+  media?: 'photo' | 'video';
+  /**
+   * The settings the admin fills in for a schedule of the job; `filter` and `process` get their values.
+   */
+  config?: DynamicConfig[];
+  /**
+   * Gets the next media (up to 1000, `Jobs.mediaProcessingBatchSize`) and returns those that need work, e.g. after one lookup in your own data.
+   * The others count as skipped. An error ends the job as failed. Without it, every media goes to `process`.
+   */
+  filter?: (batch: MediaEntity[], config: C) => MediaEntity[] | Promise<MediaEntity[]>;
+  /**
+   * Works on one media; the next one starts when it is done. An error is logged, and the job goes on with the next media.
+   * Await all your work here: then the progress is right and the admin can stop the job.
+   */
+  process: (media: MediaEntity, config: C) => void | Promise<void>;
+}
+
+export interface IExtensionJobs {
+  /**
+   * Adds a job that goes through all indexed photos and videos (of all users), e.g. to do the missing ones of your own work.
+   * It shows on the *Jobs* page of the settings, with its progress: the admin starts and stops it there, or adds a schedule (e.g. after *Indexing*).
+   * It does not run on its own. The media come from the DB, with their folder and metadata, but without persons; ordered by their `id`.
+   * A name that is already used is logged and skipped, like an invalid job.
+   * On clean up the app stops the job before it calls your `cleanUp`, and waits for the current media (10 seconds at most).
+   */
+  addMediaJob<C extends Record<string, unknown> = Record<string, unknown>>(job: IExtensionMediaJob<C>): void;
+}
+
 export interface IExtensionObject<C = void> {
   /**
    * The id of the extension: its folder name. It is its key in the settings and the first segment of its urls
@@ -612,6 +656,11 @@ export interface IExtensionObject<C = void> {
    * New ways to send photos from the app (like the built-in email), e.g. for the *Top pick* job.
    */
   messengers: IExtensionMessengers;
+
+  /**
+   * Your own jobs, which the admin can start and schedule on the settings page.
+   */
+  jobs: IExtensionJobs;
 
   /**
    * What the extension adds to the app's pages: buttons on the photos, and its own code and files for the browser.

@@ -11,6 +11,7 @@
 // on its tile (client/media-player.mts).
 // And two pages with one element (client/timeline-page.mts): one with a tab (for users), so all e2e tests run with one more tab, and one for admins without.
 // And it ranks a search: 'e2e-ranked' finds the wild photos, sorted by relevance.
+// And it has a job that remembers the names of the wild photos.
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
@@ -199,6 +200,19 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     }
     return output;
   });
+
+  // a job that only works on the wild photos
+  const jobRuns: string[] = [];
+  extension.jobs.addMediaJob({
+    name: 'E2E wild photos / #1',
+    description: 'Remembers the names of the wild photos.',
+    media: 'photo',
+    filter: batch => batch.filter(m => m.name in relevance),
+    process: m => {
+      jobRuns.push(m.name);
+    }
+  });
+  extension.RESTApi.get.jsonResponse(['/job-runs'], UserRoles.Admin, (): string[] => jobRuns);
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);
 

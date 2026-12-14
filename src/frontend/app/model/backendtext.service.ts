@@ -51,7 +51,9 @@ export class BackendtextService {
     }
   }
 
+  /** The translated name of the app's jobs. A job of an extension only has the name that the extension gave it. */
   public getJobName(job: DefaultsJobs | string): string | null {
+    const name = typeof job === 'string' ? job : null;
     if (typeof job === 'string') {
       job = DefaultsJobs[job as keyof typeof DefaultsJobs];
     }
@@ -79,7 +81,7 @@ export class BackendtextService {
       case DefaultsJobs['Top Pick Sending']:
         return $localize`Top Pick Sending`;
       default:
-        return null;
+        return name;
     }
   }
 

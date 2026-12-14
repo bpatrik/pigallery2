@@ -774,7 +774,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">76</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <target>GPX compression</target>
       </trans-unit>
@@ -1350,7 +1350,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">62</context>
         </context-group>
         <target>Indexing</target>
       </trans-unit>
@@ -3858,7 +3858,7 @@
         <source>Gallery reset</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">62</context>
+          <context context-type="linenumber">64</context>
         </context-group>
         <target>Gallery reset</target>
       </trans-unit>
@@ -3866,7 +3866,7 @@
         <source>Album reset</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">64</context>
+          <context context-type="linenumber">66</context>
         </context-group>
         <target>Album reset</target>
       </trans-unit>
@@ -3874,7 +3874,7 @@
         <source>Photo converting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">68</context>
         </context-group>
         <target>Photo converting</target>
       </trans-unit>
@@ -3882,7 +3882,7 @@
         <source>Video converting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="linenumber">70</context>
         </context-group>
         <target>Video converting</target>
       </trans-unit>
@@ -3890,7 +3890,7 @@
         <source>Temp folder cleaning</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">70</context>
+          <context context-type="linenumber">72</context>
         </context-group>
         <target>Temp folder cleaning</target>
       </trans-unit>
@@ -3898,7 +3898,7 @@
         <source>Cover filling</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">72</context>
+          <context context-type="linenumber">74</context>
         </context-group>
         <target>Cover filling</target>
       </trans-unit>
@@ -3906,7 +3906,7 @@
         <source>Cover reset</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">74</context>
+          <context context-type="linenumber">76</context>
         </context-group>
         <target>Cover reset</target>
       </trans-unit>
@@ -3914,7 +3914,7 @@
         <source>Delete Compressed GPX</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="linenumber">80</context>
         </context-group>
         <target>Delete Compressed GPX</target>
       </trans-unit>
@@ -3922,7 +3922,7 @@
         <source>Top Pick Sending</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">80</context>
+          <context context-type="linenumber">82</context>
         </context-group>
         <target>Top Pick Sending</target>
       </trans-unit>
@@ -3930,7 +3930,7 @@
         <source>It is not necessary to run this job explicitly as the app can do this on-the-file while navigation the gallery. This only speeds up the navigation speed in the app.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">90</context>
+          <context context-type="linenumber">92</context>
         </context-group>
         <target>It is not necessary to run this job explicitly as the app can do this on-the-file while navigation the gallery. This only speeds up the navigation speed in the app.</target>
       </trans-unit>
@@ -3938,7 +3938,7 @@
         <source>Scans the whole gallery from disk and indexes it to the DB.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">93</context>
+          <context context-type="linenumber">95</context>
         </context-group>
         <target>Scans the whole gallery from disk and indexes it to the DB.</target>
       </trans-unit>
@@ -3946,7 +3946,7 @@
         <source>Deletes all directories, photos and videos from the DB.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">95</context>
+          <context context-type="linenumber">97</context>
         </context-group>
         <target>Deletes all directories, photos and videos from the DB.</target>
       </trans-unit>
@@ -3954,7 +3954,7 @@
         <source>Removes all albums from the DB</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">97</context>
+          <context context-type="linenumber">99</context>
         </context-group>
         <target>Removes all albums from the DB</target>
       </trans-unit>
@@ -3962,7 +3962,7 @@
         <source>Generates thumbnails and high-res photos from all media files and stores them in the tmp folder. Smaller sizes will be used for thumbnail (in the grid view), bigger sizes for previews (in the lightbox). Videos does not use photo previews (the app loads the video file instead).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">101</context>
         </context-group>
         <target>Generates thumbnails and high-res photos from all media files and stores them in the tmp folder. Smaller sizes will be used for thumbnail (in the grid view), bigger sizes for previews (in the lightbox). Videos does not use photo previews (the app loads the video file instead).</target>
       </trans-unit>
@@ -3970,7 +3970,7 @@
         <source>Transcodes all videos and stores them in the tmp folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">101</context>
+          <context context-type="linenumber">103</context>
         </context-group>
         <target>Transcodes all videos and stores them in the tmp folder.</target>
       </trans-unit>
@@ -3978,7 +3978,7 @@
         <source>Removes unnecessary files from the tmp folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">105</context>
         </context-group>
         <target>Removes unnecessary files from the tmp folder.</target>
       </trans-unit>
@@ -3986,7 +3986,7 @@
         <source>Updates the cover photo of all albums (both directories and saved searches) and faces.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">105</context>
+          <context context-type="linenumber">107</context>
         </context-group>
         <target>Updates the cover photo of all albums (both directories and saved searches) and faces.</target>
       </trans-unit>
@@ -3994,7 +3994,7 @@
         <source>Deletes the cover photo of all albums and faces</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">107</context>
+          <context context-type="linenumber">109</context>
         </context-group>
         <target>Deletes the cover photo of all albums and faces</target>
       </trans-unit>
@@ -4002,7 +4002,7 @@
         <source>Compresses all gpx files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">109</context>
+          <context context-type="linenumber">111</context>
         </context-group>
         <target>Compresses all gpx files</target>
       </trans-unit>
@@ -4010,7 +4010,7 @@
         <source>Deletes all compressed GPX files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">111</context>
+          <context context-type="linenumber">113</context>
         </context-group>
         <target>Deletes all compressed GPX files</target>
       </trans-unit>
@@ -4018,7 +4018,7 @@
         <source>Gets the top photos of the selected search queries and sends them over email. You need to set up the SMTP server connection to send e-mails.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
-          <context context-type="linenumber">113</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>Gets the top photos of the selected search queries and sends them over email. You need to set up the SMTP server connection to send e-mails.</target>
       </trans-unit>
@@ -4221,11 +4221,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">33,34</context>
+          <context context-type="linenumber">34,35</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">123</context>
+          <context context-type="linenumber">131</context>
         </context-group>
         <target>never</target>
       </trans-unit>
@@ -4958,15 +4958,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">43</context>
+          <context context-type="linenumber">44</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">313</context>
+          <context context-type="linenumber">316</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">364</context>
+          <context context-type="linenumber">367</context>
         </context-group>
         <target>Delete</target>
       </trans-unit>
@@ -5018,7 +5018,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">444,445</context>
+          <context context-type="linenumber">447,448</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/toast/toast-container.component.html</context>
@@ -5054,7 +5054,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/button/job-button.settings.component.html</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">48</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/toast/toast-container.component.html</context>
@@ -6186,7 +6186,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/navigator/sorting.service.ts</context>
-          <context context-type="linenumber">141</context>
+          <context context-type="linenumber">148</context>
         </context-group>
         <target>Home</target>
       </trans-unit>
@@ -6922,11 +6922,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">324,325</context>
+          <context context-type="linenumber">327,328</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">376,377</context>
+          <context context-type="linenumber">379,380</context>
         </context-group>
         <target>Add</target>
       </trans-unit>
@@ -7862,7 +7862,7 @@
         <source>Job failed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/scheduled-jobs.service.ts</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">141</context>
         </context-group>
         <target>Job failed</target>
       </trans-unit>
@@ -7870,7 +7870,7 @@
         <source>Job finished</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/scheduled-jobs.service.ts</context>
-          <context context-type="linenumber">141</context>
+          <context context-type="linenumber">147</context>
         </context-group>
         <target>Job finished</target>
       </trans-unit>
@@ -8531,7 +8531,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/button/job-button.settings.component.html</context>
-          <context context-type="linenumber">50</context>
+          <context context-type="linenumber">52</context>
         </context-group>
         <target>Run now</target>
       </trans-unit>
@@ -8719,15 +8719,23 @@
         </context-group>
         <target>failed</target>
       </trans-unit>
+      <trans-unit id="3858841700406469028" datatype="html">
+        <source>This job is missing, e.g. its extension is switched off. The schedule runs again once the job is back.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
+          <context context-type="linenumber">18,19</context>
+        </context-group>
+        <target>This job is missing, e.g. its extension is switched off. The schedule runs again once the job is back.</target>
+      </trans-unit>
       <trans-unit id="8293670171001042991" datatype="html">
         <source>every</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">28,29</context>
+          <context context-type="linenumber">29,30</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">158</context>
+          <context context-type="linenumber">161</context>
         </context-group>
         <target>every</target>
       </trans-unit>
@@ -8735,11 +8743,11 @@
         <source>after</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">36,37</context>
+          <context context-type="linenumber">37,38</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">122</context>
+          <context context-type="linenumber">130</context>
         </context-group>
         <target>after</target>
       </trans-unit>
@@ -8747,7 +8755,7 @@
         <source>Job:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">66,67</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
         <target>Job:</target>
       </trans-unit>
@@ -8755,7 +8763,7 @@
         <source>Periodicity:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">80,81</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
         <target>Periodicity:</target>
       </trans-unit>
@@ -8763,7 +8771,7 @@
         <source>Set the time to run the job. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">95,96</context>
+          <context context-type="linenumber">98,99</context>
         </context-group>
         <target>Set the time to run the job. </target>
       </trans-unit>
@@ -8771,7 +8779,7 @@
         <source>After:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">104,105</context>
+          <context context-type="linenumber">107,108</context>
         </context-group>
         <target>After:</target>
       </trans-unit>
@@ -8779,7 +8787,7 @@
         <source>The job will run after that job finishes. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">122,123</context>
+          <context context-type="linenumber">125,126</context>
         </context-group>
         <target>The job will run after that job finishes. </target>
       </trans-unit>
@@ -8787,11 +8795,11 @@
         <source>At:</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">132,133</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">145,146</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
         <target>At:</target>
       </trans-unit>
@@ -8799,7 +8807,7 @@
         <source>Allow parallel run</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">171,172</context>
+          <context context-type="linenumber">174,175</context>
         </context-group>
         <target>Allow parallel run</target>
       </trans-unit>
@@ -8807,7 +8815,7 @@
         <source>Enables the job to start even if another job is already running. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">191,192</context>
         </context-group>
         <target>Enables the job to start even if another job is already running. </target>
       </trans-unit>
@@ -8815,7 +8823,7 @@
         <source> Search query to list photos and videos. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">284</context>
+          <context context-type="linenumber">287</context>
         </context-group>
         <target> Search query to list photos and videos. </target>
       </trans-unit>
@@ -8823,7 +8831,7 @@
         <source>Sort by</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">292,293</context>
+          <context context-type="linenumber">295,296</context>
         </context-group>
         <target>Sort by</target>
       </trans-unit>
@@ -8831,7 +8839,7 @@
         <source> Sorts the photos and videos by this. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">331</context>
+          <context context-type="linenumber">334</context>
         </context-group>
         <target> Sorts the photos and videos by this. </target>
       </trans-unit>
@@ -8839,7 +8847,7 @@
         <source>Pick</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">339,340</context>
+          <context context-type="linenumber">342,343</context>
         </context-group>
         <target>Pick</target>
       </trans-unit>
@@ -8847,7 +8855,7 @@
         <source> Number of photos and videos to pick. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">351</context>
+          <context context-type="linenumber">354</context>
         </context-group>
         <target> Number of photos and videos to pick. </target>
       </trans-unit>
@@ -8855,7 +8863,7 @@
         <source>';' separated integers. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">386,387</context>
+          <context context-type="linenumber">389,390</context>
         </context-group>
         <target>';' separated integers. </target>
       </trans-unit>
@@ -8863,7 +8871,7 @@
         <source>Add Job</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">410,411</context>
+          <context context-type="linenumber">413,414</context>
         </context-group>
         <target>Add Job</target>
       </trans-unit>
@@ -8871,7 +8879,7 @@
         <source>Add new job</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">420,421</context>
+          <context context-type="linenumber">423,424</context>
         </context-group>
         <target>Add new job</target>
       </trans-unit>
@@ -8879,7 +8887,7 @@
         <source>Select a job to schedule. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">438,439</context>
+          <context context-type="linenumber">441,442</context>
         </context-group>
         <target>Select a job to schedule. </target>
       </trans-unit>
@@ -8887,7 +8895,7 @@
         <source>Add Job </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
-          <context context-type="linenumber">448</context>
+          <context context-type="linenumber">451</context>
         </context-group>
         <target>Add Job </target>
       </trans-unit>
@@ -8895,7 +8903,7 @@
         <source>periodic</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">124</context>
+          <context context-type="linenumber">132</context>
         </context-group>
         <target>periodic</target>
       </trans-unit>
@@ -8903,7 +8911,7 @@
         <source>scheduled</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">125</context>
+          <context context-type="linenumber">133</context>
         </context-group>
         <target>scheduled</target>
       </trans-unit>
@@ -8911,7 +8919,7 @@
         <source>Monday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">128</context>
+          <context context-type="linenumber">136</context>
         </context-group>
         <target>Monday</target>
       </trans-unit>
@@ -8919,7 +8927,7 @@
         <source>Tuesday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">129</context>
+          <context context-type="linenumber">137</context>
         </context-group>
         <target>Tuesday</target>
       </trans-unit>
@@ -8927,7 +8935,7 @@
         <source>Wednesday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">130</context>
+          <context context-type="linenumber">138</context>
         </context-group>
         <target>Wednesday</target>
       </trans-unit>
@@ -8935,7 +8943,7 @@
         <source>Thursday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">131</context>
+          <context context-type="linenumber">139</context>
         </context-group>
         <target>Thursday</target>
       </trans-unit>
@@ -8943,7 +8951,7 @@
         <source>Friday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">132</context>
+          <context context-type="linenumber">140</context>
         </context-group>
         <target>Friday</target>
       </trans-unit>
@@ -8951,7 +8959,7 @@
         <source>Saturday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">133</context>
+          <context context-type="linenumber">141</context>
         </context-group>
         <target>Saturday</target>
       </trans-unit>
@@ -8959,7 +8967,7 @@
         <source>Sunday</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">134</context>
+          <context context-type="linenumber">142</context>
         </context-group>
         <target>Sunday</target>
       </trans-unit>
@@ -8967,7 +8975,7 @@
         <source>day</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.ts</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">143</context>
         </context-group>
         <target>day</target>
       </trans-unit>

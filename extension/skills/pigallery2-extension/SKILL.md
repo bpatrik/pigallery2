@@ -53,7 +53,10 @@ extensions/<name>/
   `repository`: they only return or change what that user may see. Never answer a request with data from
   `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
 - **New photos** (`events.gallery.IndexingManager.directoryIndexed.after`): runs after a folder is saved, with all its media (no `id`, not only the new ones).
-  Indexing waits for it: queue long work, don't await it, skip what you already did, and stop the queue in `cleanUp`. Unchanged folders don't come: go through the gallery once for the rest.
+  Indexing waits for it: queue long work, don't await it, skip what you already did, and stop the queue in `cleanUp`. Unchanged folders don't come: add a job for the rest.
+- **Work on every photo:** `jobs.addMediaJob({name, description, media?, config?, filter?, process})`; the admin starts or schedules it. `filter` gets a batch:
+  look up there what is done already, in one query, by path (an `id` changes when the DB is rebuilt). Await all work in `process`. Keep the `name` between versions (schedules are saved with it).
+  It sees the media of all users. Other jobs wait for it, unless their schedule allows a parallel run.
 - **Search event** (`events.gallery.SearchManager.search.after`): adds media to `output.media`. The app doesn't check them again: load them with
   `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
   `media.relevance` (0 to 1, 1 is the best match) ranks the result: it is then sorted by relevance and grouped in steps of 10%, shown as percentages.

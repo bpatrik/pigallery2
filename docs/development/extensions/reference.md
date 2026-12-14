@@ -20,6 +20,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 | `db` | Your own database tables. | [Database](#database-extensiondb) |
 | `config` | The settings of your extension (from `config.js`). | [Settings](#settings-configjs) |
 | `messengers` | New ways to send photos (e.g. for the *Top pick* job). | [Other APIs](#other-apis) |
+| `jobs` | Your own jobs, which the admin can start and schedule, e.g. to work on every photo. | [Jobs](#jobs-extensionjobs) |
 | `Logger`, `paths` | The app's log and folders. | [Other APIs](#other-apis) |
 | `extensionId`, `extensionName`, `apiVersion` | Who you are, and which app version you run on. | [Lifecycle](#lifecycle), [Supported app versions](#supported-app-versions) |
 | `_app` | DANGEROUS: the app's internals, without any checks. | [Other APIs](#other-apis) |
@@ -144,9 +145,9 @@ export const cleanUp = async (extension: IExtensionObject<MyConfig>): Promise<vo
 
 - The app calls `init` on start and when the extension is installed or switched on. It calls `cleanUp` when the
   extension is reloaded (then `init` again), switched off or deleted, and when the app restarts its services.
-- **What the app cleans up:** everything you register through the extension object (`ui`, `RESTApi`, `events`, `messengers`,
+- **What the app cleans up:** everything you register through the extension object (`ui`, `RESTApi`, `events`, `messengers`, `jobs`,
   the entity classes of `db.setExtensionTables`; the tables and their rows stay). It removes them after your `cleanUp`,
-  so `cleanUp` can still use them.
+  so `cleanUp` can still use them. Only a running job stops before it.
 - **What you clean up:** everything your extension creates itself, e.g. timers, child processes (ffmpeg), fetches, open files
   and changes through `_app`. Otherwise they keep running after a reload, next to those of the new code.
 - If `init` throws, the app logs it, calls `cleanUp` (so be ready for a half-done `init`) and removes what `init` registered.
@@ -927,8 +928,8 @@ extension.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) 
 
 - The next folder waits for your handler, so only queue the work, don't await it. Stop the queue in `cleanUp`.
 - Every photo of the folder is in the list, not only the new ones: remember what you did, and skip it.
-- The app only indexes folders that changed. For the photos that were there before your extension, go through the gallery once
-  (`getMediaRepository(systemSession()).find({}, {skip, take})`).
+- The app only indexes folders that changed. For the photos that were there before your extension, add a [job](#jobs-extensionjobs)
+  that does the missing ones; it also catches up on what your handler missed (e.g. while the app was off).
 - An error in your handler is only logged: the folder is already saved.
 
 ### Adding photos to a search
@@ -1036,6 +1037,46 @@ a new setting gets its default and a removed one is dropped from `config.json`. 
 (e.g. another type, a removed enum value, out of a new `min`/`max`), **all settings of the extension get their defaults** (the server log says why).
 So prefer a new setting name over a new type, and don't make the valid values of a setting depend on another one:
 the app sets them one by one, so it may reset valid values too.
+
+## Jobs: `extension.jobs`
+
+`addMediaJob` adds a job that goes through all photos and videos of the gallery, one after the other. E.g. one that does what is still missing:
+
+```ts
+const pathOf = media => path.posix.join(media.directory.path, media.directory.name, media.name);
+
+extension.jobs.addMediaJob<{model: string}>({
+  name: 'Similarity vectors',
+  description: 'Analyses the photos that have no vector yet.',
+  media: 'photo', // or 'video'; leave it out for both
+  config: [{id: 'model', name: 'Model', description: 'The model to use.', type: 'string', defaultValue: 'small'}],
+  filter: async (batch, config) => {
+    const known = await vectors.findKnown(batch.map(pathOf)); // your own: one lookup for the whole batch
+    return batch.filter(m => !known.has(pathOf(m)));
+  },
+  process: async (media, config) => {
+    const thumbnail = await extension.gallery.getThumbnail(extension.gallery.systemSession(), pathOf(media), 320);
+    await vectors.save(pathOf(media), await analyse(thumbnail, config.model));
+  }
+});
+```
+
+The admin finds it in the settings under *Jobs* → *Add Job*, starts and stops it there, sees its progress, and can give it a schedule, e.g. after *Indexing*.
+It never runs on its own.
+
+- `filter` gets the next photos and videos in batches (1000 by default) and returns those that need work; the others count as skipped.
+  Look up the whole batch at once: that is much faster than one by one in `process`.
+- Keep your data by the path of the media, not by its `id`: the ids change when the app rebuilds its DB. Save the file size and date with it,
+  to notice a changed photo.
+- The media have their folder and metadata, but not their persons. The job sees the media of **all** users: keep that in mind when you show what it found.
+- An error in `process` is logged, and the job goes on with the next media. An error in `filter` ends the job as failed, so check there what
+  the job can't work without (e.g. a missing model).
+- Await all work in `process`. The admin's *stop*, a reload or switching off the extension waits for the current media, then the job ends before your `cleanUp`
+  (which waits 10 seconds at most).
+- Only one job runs at a time. While yours takes hours, the others (e.g. the nightly *Indexing*) only start if **their** schedule has *Allow parallel run* on:
+  tell your users.
+- The schedules are saved with the `name` of the job: don't change it. They stay while your extension is off; the settings page then shows the job as missing.
+  A name that is already used is logged and skipped.
 
 ## Other APIs
 

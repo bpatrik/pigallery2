@@ -32,6 +32,10 @@ export class JobRepository {
     }
     this.availableJobs[job.Name] = job;
   }
+
+  remove(job: IJob): void {
+    delete this.availableJobs[job.Name];
+  }
 }
 
 JobRepository.Instance.register(new IndexingJob());
