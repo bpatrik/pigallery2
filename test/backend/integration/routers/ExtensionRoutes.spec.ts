@@ -12,6 +12,8 @@ import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
 import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
+import {Logger} from '../../../../src/backend/Logger';
+import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
 import {QueryParams} from '../../../../src/common/QueryParams';
 import {IExtensionObject} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionError} from '../../../../src/common/entities/extension/ExtensionError';
@@ -1104,6 +1106,97 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
   });
 
+  describe('indexing event', () => {
+    // the folders that the handler got, with their media and whether the DB has them already
+    const indexed: string[] = [];
+    let fail = false;
+
+    before(() => {
+      ext.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) => {
+        const [dir] = input;
+        const paths = dir.media.map(m => path.join(dir.path, dir.name, m.name));
+        const saved = await ext.gallery.getMediaList(ext.gallery.systemSession(), paths);
+        indexed.push(dir.name + ': ' + saved.map(m => m.name).sort().join(', '));
+        if (fail) {
+          throw new Error('boom while handling the folder');
+        }
+      });
+    });
+
+    beforeEach(() => {
+      indexed.length = 0;
+    });
+
+    it('should tell the extension which folder was saved, with media it can find in the DB', async () => {
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory(SHARED_DIR, true);
+      expect(indexed).to.deep.equal([SHARED_DIR + ': shared.jpg']);
+    });
+
+    it('should go on with the other folders when the extension fails, one after the other', async () => {
+      const origError = Logger.error;
+      const errors: string[] = [];
+      Logger.error = (...args: unknown[]): void => {
+        errors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+      };
+      fail = true;
+      try {
+        const im = ObjectManagers.getInstance().IndexingManager;
+        await Promise.all([im.indexDirectory(SHARED_DIR, true), im.indexDirectory(HIDDEN_DIR, true)]);
+      } finally {
+        fail = false;
+        Logger.error = origError;
+      }
+      // each of them once
+      expect([...indexed].sort()).to.deep.equal([HIDDEN_DIR + ': Portrait.jpg', SHARED_DIR + ': shared.jpg']);
+      expect(errors).to.have.lengthOf(2);
+      expect(errors[0]).to.contain('boom while handling the folder');
+    });
+  });
+
+  describe('search event', () => {
+    // the app gives the searched name to the extension, which adds every photo the user may see, or fails
+    const ADD_ALL = 'add all photos';
+
+    before(() => {
+      ext.events.gallery.SearchManager.search.after(async ({input, output}) => {
+        const [context, query] = input;
+        if ((query as TextSearch).value === ADD_ALL) {
+          const found = new Set(output.media.map(m => m.id));
+          output.media.push(...(await ext.gallery.getMediaRepository(ext.gallery.getSession(context)).find()).filter(m => !found.has(m.id)));
+        }
+        return output;
+      });
+    });
+
+    const search = async (user: TestUser, value: string): Promise<string[]> => {
+      const query: TextSearch = {type: SearchQueryTypes.any_text, value};
+      const res = await agents[user.name].get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)));
+      expect(res.body.error).to.equal(null);
+      return (ContentWrapperUtils.unpack(res.body.result).searchResult!.media ?? []).map(m => m.name).sort();
+    };
+
+    it('should send the media that the extension adds, only those the user may see', async () => {
+      expect(await search(admin, ADD_ALL)).to.include.members(['visible.jpg', ACCENTED, 'secret.jpg', 'Portrait.jpg', 'shared.jpg']);
+      const forRestricted = await search(restricted, ADD_ALL);
+      expect(forRestricted).to.include.members(['visible.jpg', ACCENTED, 'shared.jpg']);
+      expect(forRestricted).to.not.include.members(['secret.jpg']);
+      expect(forRestricted).to.not.include.members(['Portrait.jpg']);
+      expect(await search(sharingGuest, ADD_ALL)).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should leave the other searches as they are', async () => {
+      expect(await search(admin, 'visible.jpg')).to.deep.equal(['visible.jpg']);
+    });
+
+    it('should give the extension a session with the projection of the user', async () => {
+      const context = await ObjectManagers.getInstance().SessionManager.buildContext(
+        (await ObjectManagers.getInstance().UserManager.findOne({name: restricted.name}))!);
+      const session = ext.gallery.getSession(context);
+      expect(session.user.name).to.equal(restricted.name);
+      expect(session.projectionKey).to.equal((await agents[restricted.name].get(url('/session'))).body.result.projectionKey);
+    });
+  });
+
   describe('session', () => {
 
     it('should give the callback the session of the request', async () => {
@@ -1152,6 +1245,51 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     it('should take at most 1000 paths', async () => {
       expect((await post(admin, '/list', {paths: new Array(1000).fill('visible.jpg')})).body.result).to.have.lengthOf(1000);
       expect((await post(admin, '/list', {paths: new Array(1001).fill('visible.jpg')})).status).to.equal(400);
+    });
+  });
+
+  describe('gallery.getThumbnail', () => {
+    let sizes: number[];
+
+    before(() => {
+      sizes = Config.Media.Photo.thumbnailSizes;
+    });
+
+    afterEach(() => {
+      Config.Media.Photo.thumbnailSizes = sizes;
+    });
+
+    it('should generate the thumbnail if it is missing, and return its path', async () => {
+      const system = ext.gallery.systemSession();
+      const file = await ext.gallery.getThumbnail(system, ACCENTED);
+      expect(path.isAbsolute(file)).to.be.true;
+      expect(ProjectPath.resolveInside(ProjectPath.TranscodedFolder, path.relative(ProjectPath.TranscodedFolder, file))).to.equal(file);
+      const mtime = fs.statSync(file).mtimeMs;
+      // the second time it is only looked up
+      expect(await ext.gallery.getThumbnail(system, ACCENTED)).to.equal(file);
+      expect(fs.statSync(file).mtimeMs).to.equal(mtime);
+    });
+
+    it('should use the smallest size that is big enough, also if the sizes are not in order', async () => {
+      Config.Media.Photo.thumbnailSizes = [100, 60, 80];
+      const size = async (minSize?: number): Promise<number> => {
+        const file = await ext.gallery.getThumbnail(ext.gallery.systemSession(), 'visible.jpg', minSize);
+        return parseInt(/_(\d+)q\d+[a-z]*\.webp$/.exec(file)![1], 10);
+      };
+      expect(await size()).to.equal(60);
+      expect(await size(61)).to.equal(80);
+      expect(await size(80)).to.equal(80);
+      expect(await size(5000)).to.equal(100);
+    });
+
+    it('should answer 404 for a media that is missing, hidden from the user or outside the media folder', async () => {
+      const context = await ObjectManagers.getInstance().SessionManager.buildContext(
+        (await ObjectManagers.getInstance().UserManager.findOne({name: restricted.name}))!);
+      const session = ext.gallery.getSession(context);
+      for (const p of ['missing.jpg', 'secret.jpg', HIDDEN_DIR + '/Portrait.jpg', '../visible.jpg']) {
+        const error = await ext.gallery.getThumbnail(session, p).then(() => null, (e: ExtensionError) => e);
+        expect(error?.status, p).to.equal(404);
+      }
     });
   });
 

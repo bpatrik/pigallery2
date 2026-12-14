@@ -20,6 +20,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 | `db` | Your own database tables. | [Database](#database-extensiondb) |
 | `config` | The settings of your extension (from `config.js`). | [Settings](#settings-configjs) |
 | `messengers` | New ways to send photos (e.g. for the *Top pick* job). | [Other APIs](#other-apis) |
+| `jobs` | Your own jobs, which the admin can start and schedule, e.g. to work on every photo. | [Jobs](#jobs-extensionjobs) |
 | `Logger`, `paths` | The app's log and folders. | [Other APIs](#other-apis) |
 | `extensionId`, `extensionName`, `apiVersion` | Who you are, and which app version you run on. | [Lifecycle](#lifecycle), [Supported app versions](#supported-app-versions) |
 | `_app` | DANGEROUS: the app's internals, without any checks. | [Other APIs](#other-apis) |
@@ -144,9 +145,9 @@ export const cleanUp = async (extension: IExtensionObject<MyConfig>): Promise<vo
 
 - The app calls `init` on start and when the extension is installed or switched on. It calls `cleanUp` when the
   extension is reloaded (then `init` again), switched off or deleted, and when the app restarts its services.
-- **What the app cleans up:** everything you register through the extension object (`ui`, `RESTApi`, `events`, `messengers`,
+- **What the app cleans up:** everything you register through the extension object (`ui`, `RESTApi`, `events`, `messengers`, `jobs`,
   the entity classes of `db.setExtensionTables`; the tables and their rows stay). It removes them after your `cleanUp`,
-  so `cleanUp` can still use them.
+  so `cleanUp` can still use them. Only a running job stops before it.
 - **What you clean up:** everything your extension creates itself, e.g. timers, child processes (ffmpeg), fetches, open files
   and changes through `_app`. Otherwise they keep running after a reload, next to those of the new code.
 - If `init` throws, the app logs it, calls `cleanUp` (so be ready for a half-done `init`) and removes what `init` registered.
@@ -846,14 +847,21 @@ All methods take the `session` of the request and only return what that user may
 |---|---|
 | `getMedia(session, path)` | One media by its path relative to the media folder, e.g. `2024/trip/photo.jpg`. |
 | `getMediaList(session, paths)` | Media by path, in the same order (at most 1000). |
+| `getThumbnail(session, path, minSize?)` | The absolute path of a photo's or video's thumbnail (`.webp`), generated if it is missing. See below. |
 | `getDirectory(session, path)` | A folder with its media and sub-folders, as the user sees it (`''` for the root). |
 | `getPersons(session)` | The persons with a face the user may see, with their face count. |
 | `getAlbums(session)` | The albums the user may see. |
+| `getSession(context)` | The `session` for these methods, from the one that an [event](#events-extensionevents) handler gets. |
 | `getMediaRepository(session)` | A repository: `find(where, {skip, take})`, `save(media)`, `delete(media)`. |
 
 The repository only touches media the user may see. `save` writes the `metadata` of existing media (persons follow
 `metadata.faces`), `delete` removes media from the DB only (the next indexing adds them back).
 Every call takes at most 1000 media and fails as a whole if one of them is hidden or missing.
+
+`getThumbnail` is for work on the picture itself, e.g. analysing it: a thumbnail is much faster to read than the photo.
+`minSize` is the shorter side you need in pixels; you get the smallest of the app's thumbnail sizes (320, 540, 1080 and 2160 by default)
+that is big enough, or the biggest one. Generating one is slow on a small server, so do it in the background, one after the other.
+The file belongs to the app: only read it. The app doesn't generate it again when the photo changes under the same name.
 
 Background work that no user started (e.g. a scheduled job, or an event handler that tags every new photo) has no request
 and so no session. `extension.gallery.systemSession()` gives it one that sees every media, folder, person and album:
@@ -891,15 +899,86 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 |---|---|
 | `MetadataLoader.loadPhotoMetadata`, `loadVideoMetadata` | Reading the metadata of a file during indexing. |
 | `DiskManager.scanDirectory`, `excludeDir` | Scanning a folder, deciding whether a folder is skipped. |
+| `IndexingManager.directoryIndexed` | A folder was indexed and is saved, see [below](#working-on-new-photos). |
 | `ImageRenderer.render` | Rendering a thumbnail or photo. |
 | `VideoConverter.convert` | Converting a video. |
 | `CoverManager.getCoverForDirectory`, `getCoverForAlbum` | Picking the cover of a folder or album. |
 | `ProjectedCacheManager.getCacheForDirectory`, `invalidateDirectoryCache` | Reading and clearing the per-user folder caches. |
+| `SearchManager.search` | Running a search for the search page or the zip of its result, see [below](#adding-photos-to-a-search). |
 | `AlbumManager.deleteAlbum` | Deleting an album (input: its id). `before` still finds the album in the DB, `after` only runs if it was deleted, e.g. to clean up what your extension stored for it. |
 
 All of them are under `extension.events.gallery`. Indexing events only run while indexing: reindex (or reset the DB) to see their effect.
 
 Where these steps run when a folder is opened: see [the diagram](index.md#changing-what-the-app-does-events).
+
+### Working on new photos
+
+`IndexingManager.directoryIndexed` tells you about every folder that was read again, after it is in the DB. Use it to work on the photos
+in the background, e.g. to analyse their thumbnails:
+
+```ts
+extension.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) => {
+  const [dir] = input;
+  for (const media of dir.media) {
+    // your own: skips the photos it knows with this size and date, works on the others later, one after the other
+    queue.add(path.posix.join(dir.path, dir.name, media.name), media.metadata.fileSize, media.metadata.creationDate);
+  }
+});
+```
+
+- The next folder waits for your handler, so only queue the work, don't await it. Stop the queue in `cleanUp`.
+- Every photo of the folder is in the list, not only the new ones: remember what you did, and skip it.
+- The app only indexes folders that changed. For the photos that were there before your extension, add a [job](#jobs-extensionjobs)
+  that does the missing ones; it also catches up on what your handler missed (e.g. while the app was off).
+- An error in your handler is only logged: the folder is already saved.
+
+### Adding photos to a search
+
+The `after` hook of `SearchManager.search` can add photos to the result, e.g. ones that look like the searched text:
+
+```ts
+extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
+  try {
+    const [context, query] = input;
+    const scores = await findSimilar(query); // your own: a Map of photo id -> score (0 to 1), at most 1000
+    const found = new Set(output.media.map(m => m.id));
+    const repository = extension.gallery.getMediaRepository(extension.gallery.getSession(context));
+    const media = await repository.find({id: In([...scores.keys()].filter(id => !found.has(id)))}); // In: from typeorm
+    output.media.forEach(m => m.relevance = 1); // the app's own matches are 100%
+    media.forEach(m => m.relevance = scores.get(m.id));
+    output.media.push(...media);
+  } catch (e) {
+    extension.Logger.error('Similar photos failed', e); // the user still gets the normal result
+  }
+  return output;
+});
+```
+
+- The app doesn't check the added media again. `extension.gallery.getSession(context)` turns the first input of the event into
+  the `session` of the user who searches: load the media with it, never with `systemSession()`.
+- Set `relevance` to rank the result, see [below](#ranking-a-search-relevance). Leave it out if you only add a few photos.
+- `query` is the parsed search, not the typed text: `dog on the beach` is an `AND` of four `any_text` queries.
+- The user waits for your handler, and an error in it fails the search: catch your own errors.
+- The count and cover of albums, the random link and the *Top pick* job don't run this event: they only see the app's own matches.
+
+#### Ranking a search: `relevance`
+
+Only an extension knows how well a photo matches, the app's own search doesn't. Tell it with `media.relevance`,
+a decimal number from 0 (no match) to 1 (the best match). It needs no DB column or setting: it is only part of this one result.
+
+As soon as one photo of the result has a `relevance`, the user gets:
+
+- **Sorting by relevance**, the best match first; photos with the same relevance are sorted by date.
+- **Groups of 10%**, shown as percentages: 0.83 is in the group *80% - 90%*. No groups if the admin switched off the default grouping of searches.
+- *relevance* in the sorting and grouping menu, so another choice is still possible. Other searches don't offer it.
+
+Good to know:
+
+- Give every photo a value, also the app's own matches in `output.media` (usually 1). A photo without one counts as 0 and comes last.
+- The app cuts values outside of 0 to 1 to the closest end, it doesn't scale them. The user reads the value as a percentage, so spread your scores
+  over the whole range. The raw scores of an AI model are often close together, e.g. between 0.2 and 0.35 for CLIP:
+  `relevance = (score - 0.2) / (0.35 - 0.2)`.
+- Leave out weak matches instead of sending them with a low value.
 
 ## Database: `extension.db`
 
@@ -922,9 +1001,13 @@ await conn.getRepository(NoteEntity).save({text: 'hello'});
 
 ### Data that must last
 
-A DB rebuild (e.g. after an upgrade of the app) drops the tables of `setExtensionTables` too. Keep data that you can't create again in a file
-of your own in `extension.paths.DBFolder`, named after your extension, e.g. `my-extension.json` or an SQLite file `my-extension.db`:
-the app never touches it, and it is usually part of the admin's backup.
+A DB rebuild (e.g. after an upgrade of the app) drops the tables of `setExtensionTables` too. Keep data that must last, or that is slow to create again, in a file
+in your own folder, e.g. `path.join(__dirname, 'data', 'notes.json')` or an SQLite file `data/notes.db` (create the `data` folder if it is missing):
+
+- An update from the repository keeps it: the new files are copied over the old ones. So never put a `data` folder into your zip.
+- Deleting the extension deletes it too, so nothing is left behind. Close the files in `cleanUp`: Windows can't delete an open file.
+- In Docker it is in the `config` volume, with the settings.
+- Someone who updates by hand must copy the new files over the old ones, not replace the folder: say so in your README.
 
 ## Settings: `config.js`
 
@@ -954,6 +1037,46 @@ a new setting gets its default and a removed one is dropped from `config.json`. 
 (e.g. another type, a removed enum value, out of a new `min`/`max`), **all settings of the extension get their defaults** (the server log says why).
 So prefer a new setting name over a new type, and don't make the valid values of a setting depend on another one:
 the app sets them one by one, so it may reset valid values too.
+
+## Jobs: `extension.jobs`
+
+`addMediaJob` adds a job that goes through all photos and videos of the gallery, one after the other. E.g. one that does what is still missing:
+
+```ts
+const pathOf = media => path.posix.join(media.directory.path, media.directory.name, media.name);
+
+extension.jobs.addMediaJob<{model: string}>({
+  name: 'Similarity vectors',
+  description: 'Analyses the photos that have no vector yet.',
+  media: 'photo', // or 'video'; leave it out for both
+  config: [{id: 'model', name: 'Model', description: 'The model to use.', type: 'string', defaultValue: 'small'}],
+  filter: async (batch, config) => {
+    const known = await vectors.findKnown(batch.map(pathOf)); // your own: one lookup for the whole batch
+    return batch.filter(m => !known.has(pathOf(m)));
+  },
+  process: async (media, config) => {
+    const thumbnail = await extension.gallery.getThumbnail(extension.gallery.systemSession(), pathOf(media), 320);
+    await vectors.save(pathOf(media), await analyse(thumbnail, config.model));
+  }
+});
+```
+
+The admin finds it in the settings under *Jobs* → *Add Job*, starts and stops it there, sees its progress, and can give it a schedule, e.g. after *Indexing*.
+It never runs on its own.
+
+- `filter` gets the next photos and videos in batches (1000 by default) and returns those that need work; the others count as skipped.
+  Look up the whole batch at once: that is much faster than one by one in `process`.
+- Keep your data by the path of the media, not by its `id`: the ids change when the app rebuilds its DB. Save the file size and date with it,
+  to notice a changed photo.
+- The media have their folder and metadata, but not their persons. The job sees the media of **all** users: keep that in mind when you show what it found.
+- An error in `process` is logged, and the job goes on with the next media. An error in `filter` ends the job as failed, so check there what
+  the job can't work without (e.g. a missing model).
+- Await all work in `process`. The admin's *stop*, a reload or switching off the extension waits for the current media, then the job ends before your `cleanUp`
+  (which waits 10 seconds at most).
+- Only one job runs at a time. While yours takes hours, the others (e.g. the nightly *Indexing*) only start if **their** schedule has *Allow parallel run* on:
+  tell your users.
+- The schedules are saved with the `name` of the job: don't change it. They stay while your extension is off; the settings page then shows the job as missing.
+  A name that is already used is logged and skipped.
 
 ## Other APIs
 

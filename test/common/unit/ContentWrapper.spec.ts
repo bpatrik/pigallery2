@@ -94,6 +94,15 @@ describe('ContentWrapper', () => {
     expect(ContentWrapperUtils.unpack(ContentWrapperUtils.pack(Utils.clone(cw)))).to.deep.equals(cleanUpCW(cw));
   });
 
+  it('should keep the relevance of a ranked search result, also 0', () => {
+    const parent: DirectoryPathDTO = {name: 'parent', path: ''};
+    const media = [0.8, 0, undefined].map(relevance => ({...TestHelper.getPhotoEntry(parent), relevance}));
+    const sr = {directories: [], media, metaFile: [], resultOverflow: false, searchQuery: {type: SearchQueryTypes.any_text, value: 'a'}};
+    const packed = ContentWrapperUtils.pack(ContentWrapperUtils.build(null, sr as SearchResultDTO));
+    const unpacked = ContentWrapperUtils.unpack(JSON.parse(JSON.stringify(packed)));
+    expect(unpacked.searchResult!.media.map(m => m.relevance)).to.deep.equal([0.8, 0, undefined]);
+  });
+
   describe('packed format', () => {
     const directory = {id: 5, path: './', name: 'Árvíztűrő'};
     const photo = () => ({

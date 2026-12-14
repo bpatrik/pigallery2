@@ -209,4 +209,6 @@ export abstract class MediaEntity implements MediaDTO {
   liveVideoPath!: string;
 
   liveVideoInfo!: LiveVideoInfo;
+
+  relevance?: number;
 }

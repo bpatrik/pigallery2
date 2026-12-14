@@ -14,6 +14,9 @@ export const extensionEvents: IExtensionEvents = {
       loadPhotoMetadata: new ExtensionEvent(),
       loadVideoMetadata: new ExtensionEvent()
     },
+    SearchManager: {
+      search: new ExtensionEvent()
+    },
     CoverManager: {
       getCoverForDirectory: new ExtensionEvent(),
       getCoverForAlbum: new ExtensionEvent(),
@@ -21,6 +24,9 @@ export const extensionEvents: IExtensionEvents = {
     ProjectedCacheManager: {
       invalidateDirectoryCache: new ExtensionEvent(),
       getCacheForDirectory: new ExtensionEvent()
+    },
+    IndexingManager: {
+      directoryIndexed: new ExtensionEvent()
     },
     DiskManager: {
       excludeDir: new ExtensionEvent(),

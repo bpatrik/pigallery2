@@ -100,6 +100,14 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
     }
     return valid;
   });
+  // keyed by job name
+  readonly jobDescriptions = computed<Record<string, string | null>>(() => {
+    const descriptions: Record<string, string | null> = Object.create(null);
+    for (const job of this.jobsService.availableJobs()) {
+      descriptions[job.Name] = this.jobsService.getJobDescription(job.Name);
+    }
+    return descriptions;
+  });
   // keyed by job name, only jobs with a non-empty config template are listed
   readonly configTemplates = computed<Record<string, DynamicConfig[]>>(() => {
     const templates: Record<string, DynamicConfig[]> = Object.create(null);
@@ -329,10 +337,6 @@ export class WorkflowComponent implements ControlValueAccessor, Validator, OnIni
   public onTouched = (): void => {
     // empty
   };
-
-  getJobDescription(jobName: string): string | null {
-    return this.backendTextService.getJobDescription(jobName);
-  }
 
   public writeValue(obj: JobScheduleConfig[]): void {
     this.schedules.set(obj);

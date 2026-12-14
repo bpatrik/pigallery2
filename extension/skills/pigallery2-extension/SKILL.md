@@ -52,6 +52,15 @@ extensions/<name>/
 - **Access:** every request and action handler gets a `session`. Pass it to `extension.gallery.*` and use the given
   `repository`: they only return or change what that user may see. Never answer a request with data from
   `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
+- **New photos** (`events.gallery.IndexingManager.directoryIndexed.after`): runs after a folder is saved, with all its media (no `id`, not only the new ones).
+  Indexing waits for it: queue long work, don't await it, skip what you already did, and stop the queue in `cleanUp`. Unchanged folders don't come: add a job for the rest.
+- **Work on every photo:** `jobs.addMediaJob({name, description, media?, config?, filter?, process})`; the admin starts or schedules it. `filter` gets a batch:
+  look up there what is done already, in one query, by path (an `id` changes when the DB is rebuilt). Await all work in `process`. Keep the `name` between versions (schedules are saved with it).
+  It sees the media of all users. Other jobs wait for it, unless their schedule allows a parallel run.
+- **Search event** (`events.gallery.SearchManager.search.after`): adds media to `output.media`. The app doesn't check them again: load them with
+  `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
+  `media.relevance` (0 to 1, 1 is the best match) ranks the result: it is then sorted by relevance and grouped in steps of 10%, shown as percentages.
+  Set it on the app's own matches too (usually 1; without one it counts as 0), and scale a model's raw scores to 0-1: the app only cuts them.
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the
@@ -67,7 +76,10 @@ extensions/<name>/
   watchers, open files and changes through `_app` are the extension's job in `cleanUp(extension)`.
 - **Data lasts only in files:** the DB is a cache of the photo folder. Metadata saved with `repository.save()` is lost on
   the next rescan of the folder; own tables survive rescans but not a DB rebuild after an app upgrade. Data that must last
-  goes into a file of its own in `extension.paths.DBFolder`, named after the extension (or an `.xmp` sidecar). Tell the user this when they save metadata.
+  goes into a file in the extension's own folder, e.g. `path.join(__dirname, 'data', ...)` (or an `.xmp` sidecar): an update keeps it, deleting the extension
+  removes it. Never ship a `data/` folder in the zip, and close its files in `cleanUp`. Tell the user this when they save metadata.
+- **Pictures:** to analyse a photo, read `gallery.getThumbnail(session, path, minSize)` (a path to a `.webp`, generated if missing), not the full photo.
+  One after the other, in the background; never change or delete the file.
 - **Weak server:** the server is a Raspberry Pi class device. Avoid loading whole tables, N+1 queries and heavy work per request;
   set `invalidateDirectory: false` on actions that don't change what the gallery shows. Keep SQL portable (SQLite and MySQL).
 - **Browser code:** `template` is static; put user data in with `textContent`, never `innerHTML`. `tag` is a unique

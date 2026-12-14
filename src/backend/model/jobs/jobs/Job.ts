@@ -11,7 +11,6 @@ declare const global: { gc: () => void };
 
 
 export abstract class Job<T extends Record<string, unknown> = Record<string, unknown>> implements IJob<T> {
-  public allowParallelRun = false;
   protected progress: JobProgress | null = null;
   // set by start() and the JobListener setter, before the job runs
   protected config!: T;
@@ -54,8 +53,7 @@ export abstract class Job<T extends Record<string, unknown> = Record<string, unk
 
   public start(
     config: T,
-    soloRun = false,
-    allowParallelRun = false
+    soloRun = false
   ): Promise<void> {
     if (this.InProgress === false && this.Supported === true) {
       Logger.info(
@@ -63,7 +61,6 @@ export abstract class Job<T extends Record<string, unknown> = Record<string, unk
         'Running job ' + (soloRun === true ? 'solo' : '') + ': ' + this.Name
       );
       this.soloRun = soloRun;
-      this.allowParallelRun = allowParallelRun;
       this.config = {} as T;
       if (this.ConfigTemplate) {
         this.ConfigTemplate.forEach(ct => (this.config as Record<string, unknown>)[ct.id] = ct.defaultValue);

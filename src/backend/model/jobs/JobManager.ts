@@ -26,14 +26,6 @@ export class JobManager implements IJobListener, IObjectManager {
     );
   }
 
-  protected get JobNoParallelRunning(): boolean {
-    return (
-      JobRepository.Instance.getAvailableJobs().findIndex(
-        (j): boolean => j.InProgress === true && j.allowParallelRun
-      ) !== -1
-    );
-  }
-
   async init() {
     this.progressManager = new JobProgressManager();
     this.runSchedules();
@@ -56,17 +48,15 @@ export class JobManager implements IJobListener, IObjectManager {
     soloRun: boolean,
     allowParallelRun: boolean
   ): Promise<void> {
-    if (
-      (allowParallelRun === false && this.JobRunning === true) ||
-      this.JobNoParallelRunning === true
-    ) {
+    // the flag is about the job that starts, not about the running ones
+    if (!allowParallelRun && this.JobRunning) {
       throw new Error('Can\'t start this job while another is running');
     }
 
     const t = this.findJob(jobName);
     if (t) {
       t.JobListener = this;
-      await t.start(config, soloRun, allowParallelRun);
+      await t.start(config, soloRun);
     } else {
       Logger.warn(LOG_TAG, 'cannot find job to start:' + jobName);
     }

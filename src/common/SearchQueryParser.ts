@@ -240,13 +240,16 @@ export class SearchQueryParser {
     // tokenize
     const tokenEnd = fistSpace();
 
-    // case-insensitive variant of str.startsWith(search, pos) so that
-    // boolean keywords (e.g. `or` vs `OR`) are matched regardless of casing
-    const startsWithI = (search: string, pos: number): boolean =>
-      str.slice(pos, pos + search.length).toLowerCase() === search.toLowerCase();
+    // The boolean keyword (in any case, e.g. `or` and `OR`) comes after the space at tokenEnd.
+    // Only as a whole word: `orange` is not `or`. A bracket or a quotation mark also ends it.
+    const isBooleanKeyword = (keyword: string): boolean => {
+      const end = tokenEnd + 1 + keyword.length;
+      return str.slice(tokenEnd + 1, end).toLowerCase() === keyword.toLowerCase() &&
+        (end === str.length || [' ', '(', '"'].includes(str.charAt(end)));
+    };
 
     if (tokenEnd !== str.length - 1) {
-      if (startsWithI(' ' + this.keywords.and, tokenEnd)) {
+      if (isBooleanKeyword(this.keywords.and)) {
         const rest = this.parse(
           str.slice(tokenEnd + (' ' + this.keywords.and).length),
           implicitAND
@@ -260,7 +263,7 @@ export class SearchQueryParser {
               : [rest]),
           ],
         } as ANDSearchQuery;
-      } else if (startsWithI(' ' + this.keywords.or, tokenEnd)) {
+      } else if (isBooleanKeyword(this.keywords.or)) {
         const rest = this.parse(
           str.slice(tokenEnd + (' ' + this.keywords.or).length),
           implicitAND

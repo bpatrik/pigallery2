@@ -26,12 +26,17 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Extensions can show their own content on the photos of the grid, e.g. the rating of every photo, or a short preview while the mouse is over a video [#1047](https://github.com/bpatrik/pigallery2/issues/1047) [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
 - Extensions can show a photo or video themselves, in the full-size view and on the photos of the grid: always, or only when your browser can't show it. E.g. an extension can play a video your browser can't (by converting it on the fly), with the usual video controls, keys and slideshow [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
 - Extensions can add their own pages to the app, e.g. a timeline, with a tab in the navbar. The tab is yours: rename or remove it, or add it again, in the navbar settings [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.10-edge]
+- Extensions can add photos to the result of a search, e.g. ones that look like what you typed, and rank it: a ranked result is sorted by the new "relevance" sorting, the best match first, and grouped in steps of 10%. Users only get the photos they may see [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
+- Extensions can add their own jobs, e.g. to analyse all photos once. Start or schedule them in the settings under *Jobs* [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
+- Extensions learn when a folder was indexed, e.g. to work on its new photos in the background [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
+- Extensions can get the thumbnail of a photo or video, e.g. to analyse it without reading the full photo [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it [3.9.8-edge]
 - JPEG XL (`.jxl`) photos are supported, if the libvips of your install can read them (PiGallery2 checks this at startup) [#1135](https://github.com/bpatrik/pigallery2/issues/1135) [3.8.1-edge]
 
 ## Under the hood
 
 ## Further changes
+- Searching for words that start with "and" or "or" works: `cat orange` was read as `cat or ange`, and `Anna Orsi` as `Anna or si` [3.9.11-edge]
 - The filters of the gallery can also filter by the number of faces, and they work better on a phone: swipe between them, and "Select only this" works without a mouse. You also see how many items match. The dates below the bars (number of photos over time) don't run into each other any more [3.9.10-edge]
 - Open pages no longer reload once after the server (re)started, and the smallest thumbnail size stays the default one: the first loaded thumbnail mixed up the order of the configured thumbnail sizes [3.9.10-edge]
 - The mouse wheel zooms the big map smoothly instead of step by step [3.9.10-edge]
@@ -64,6 +69,9 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, the time and size of the JSON, and the time a folder waits for its covers and for indexing [3.9.10-edge]
 
 ## Bug fixes
+- A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.11-edge]
+- A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.11-edge]
+- Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.11-edge]
 - MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]
 - A search result that is too big for the browser's storage no longer empties the whole client side cache and resets settings stored in the browser (e.g. the theme mode) [3.9.10-edge]

@@ -164,7 +164,8 @@ flowchart TD
   SC --> MD[MetadataLoader.loadPhotoMetadata<br>MetadataLoader.loadVideoMetadata]
   MD --> SV[(Saved to the database)]
   SV --> IV[ProjectedCacheManager.invalidateDirectoryCache]
-  IV --> CA
+  IV --> DI[IndexingManager.directoryIndexed]
+  DI --> CA
   Q -->|yes| CA[ProjectedCacheManager.getCacheForDirectory<br>if this user has no cached counts yet]
   CA --> CV[CoverManager.getCoverForDirectory]
   CV --> R([Folder shown])
@@ -175,6 +176,7 @@ flowchart TD
 ```
 
 Videos go through `VideoConverter.convert` when they are converted; deleting an album runs `AlbumManager.deleteAlbum`.
+Every search runs `SearchManager.search`: your extension can add photos to its result.
 
 ### What lasts
 

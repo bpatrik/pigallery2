@@ -21,6 +21,7 @@ import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 import {MDFileEntity} from './enitites/MDFileEntity';
 import {MDFileDTO} from '../../../common/entities/MDFileDTO';
 import {DiskManager} from '../fileaccess/DiskManager';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 
 const LOG_TAG = '[IndexingManager]';
 
@@ -164,9 +165,24 @@ export class IndexingManager {
       await this.saveMetaFiles(connection, currentDirId, scannedDirectory);
       await IndexingManager.processServerSidePG2Conf(scannedDirectory, serverSideConfigs);
       await ObjectManagers.getInstance().onDataChange(scannedDirectory);
+      try {
+        await this.directoryIndexed(scannedDirectory);
+      } catch (e) {
+        // the directory is saved: a failing extension should not stop the indexing
+        Logger.error(LOG_TAG, 'An extension failed after indexing ' + path.join(scannedDirectory.path, scannedDirectory.name) + ':', e);
+      }
     } finally {
       this.isSaving = false;
     }
+  }
+
+  /**
+   * Only tells the extensions that the directory is saved.
+   * It runs before the saving is over (isSaving), so the next directory of the queue waits for it.
+   */
+  @ExtensionDecorator(e => e.gallery.IndexingManager.directoryIndexed)
+  private async directoryIndexed(_directory: ParentDirectoryDTO): Promise<void> {
+    // the extensions do the work
   }
 
   // Todo fix it, once typeorm support connection pools for sqlite
