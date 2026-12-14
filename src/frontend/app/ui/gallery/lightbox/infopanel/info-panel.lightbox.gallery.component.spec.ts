@@ -10,6 +10,7 @@ import {InfoPanelLightboxComponent} from './info-panel.lightbox.gallery.componen
 import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
 import {QueryService} from '../../../../model/query.service';
 import {MapService} from '../../map/map.service';
+import {TileLayer, tileLayer} from 'leaflet';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
 import {ThemeService} from '../../../../model/theme.service';
 import {ContentLoaderService} from '../../contentLoader.service';
@@ -37,6 +38,10 @@ class MockMapService {
   }
 
   readonly ShortAttributions = '';
+
+  createTileLayer(): TileLayer {
+    return tileLayer('');
+  }
 }
 
 // the actions of extensions: none unless a test sets them

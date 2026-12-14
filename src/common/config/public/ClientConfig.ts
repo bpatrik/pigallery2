@@ -644,7 +644,7 @@ export class ClientMapConfig {
       name: $localize`Bend long path trigger`,
       priority: ConfigPriority.underTheHood
     },
-    description: $localize`Map will bend the path if two points are this far apart on latitude axes. This intended to bend flight if only the end and the start points are given.`,
+    description: $localize`Map will bend the path if two points are this far apart (in degrees). This is intended to bend flights if only the start and the end points are given.`,
   })
   bendLongPathsTrigger: number = 0.5;
 }
