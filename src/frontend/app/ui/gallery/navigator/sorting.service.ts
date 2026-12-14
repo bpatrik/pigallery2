@@ -1,9 +1,9 @@
 import {ScrollLabelModes} from '../../../../../common/config/Enums';
-import { Injectable, LOCALE_ID, inject, linkedSignal } from '@angular/core';
+import { Injectable, LOCALE_ID, computed, inject, linkedSignal } from '@angular/core';
 import {formatDate} from '@angular/common';
 import {GalleryCacheService} from '../cache.gallery.service';
 import {Config} from '../../../../../common/config/public/Config';
-import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByTypes, SortingMethod} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByResultTypes, SortByTypes, SortingMethod} from '../../../../../common/entities/SortingMethods';
 import {PG2ConfMap} from '../../../../../common/PG2ConfMap';
 import {PhotoDTO} from '../../../../../common/entities/PhotoDTO';
 import {SeededRandomService} from '../../../model/seededRandom.service';
@@ -21,16 +21,25 @@ export class GallerySortingService {
   private rndService = inject(SeededRandomService);
   private locale = inject(LOCALE_ID);
 
+  // an extension ranked the search result, so it can be sorted by relevance
+  public readonly hasRelevance = computed((): boolean => GallerySortingService.isRanked(this.galleryService.content()));
+
   // the sorting and grouping saved for the content (or its default), until the user changes them
   public readonly sorting = linkedSignal<SortingMethod>(() => {
     const c = this.galleryService.content();
-    return this.galleryCacheService.getSorting(c) ?? this.getDefaultSorting(c);
+    const saved = this.galleryCacheService.getSorting(c);
+    // the same search may have no relevance any more (e.g. the extension is switched off)
+    return saved && (saved.method !== SortByResultTypes.Relevance || this.hasRelevance()) ? saved : this.getDefaultSorting(c);
   });
   public readonly grouping = linkedSignal<GroupingMethod>(() => {
     const c = this.galleryService.content();
     return this.galleryCacheService.getGrouping(c) ?? this.getDefaultGrouping(c);
   });
   private collator = new Intl.Collator(undefined, {numeric: true});
+
+  private static isRanked(cw: ContentWrapper): boolean {
+    return cw?.searchResult?.media?.some(m => typeof m.relevance === 'number') ?? false;
+  }
 
   isDefaultSortingAndGrouping(cw: ContentWrapper): boolean {
     const defS = this.getDefaultSorting(cw);
@@ -49,6 +58,9 @@ export class GallerySortingService {
         }
       }
     }
+    if (GallerySortingService.isRanked(cw)) {
+      return {method: SortByResultTypes.Relevance, ascending: null};
+    }
     if (cw?.searchResult) {
       return Config.Gallery.NavBar.SortingGrouping.defaultSearchSortingMethod;
     }
@@ -57,6 +69,10 @@ export class GallerySortingService {
 
 
   getDefaultGrouping(cw: ContentWrapper): GroupingMethod {
+    if (GallerySortingService.isRanked(cw)) {
+      // groups would tear the best matches apart
+      return {method: GroupByTypes.NoGrouping, ascending: true};
+    }
     if (cw?.searchResult) {
       return Config.Gallery.NavBar.SortingGrouping.defaultSearchGroupingMethod;
     }
@@ -181,6 +197,12 @@ export class GallerySortingService {
           (a: PhotoDTO, b: PhotoDTO) =>
             (a.metadata?.fileSize || 0) - (b.metadata?.fileSize || 0)
         );
+        break;
+      case SortByResultTypes.Relevance:
+        // reversed below: the best match first, media without relevance last; the newest first among equals
+        media.sort((a, b) => (a.relevance ?? -Infinity) === (b.relevance ?? -Infinity) ?
+          a.metadata.creationDate - b.metadata.creationDate :
+          (a.relevance ?? -Infinity) - (b.relevance ?? -Infinity));
         break;
       case SortByTypes.Random:
         this.rndService.setSeed(media.length);
@@ -312,6 +334,11 @@ export class GallerySortingService {
           }
           c.directories.sort((a, b) =>
             this.collator.compare(a.name, b.name)
+          );
+          break;
+        case SortByResultTypes.Relevance: // directories do not have relevance: by name, reversed below
+          c.directories.sort((a, b) =>
+            this.collator.compare(b.name, a.name)
           );
           break;
         case SortByTypes.Random:

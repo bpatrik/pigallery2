@@ -122,6 +122,7 @@ interface PackedFile {
   li?: LiveVideoInfo;
   metadata?: PackedMetadata;
   m?: PackedMetadata;
+  relevance?: number; // only in ranked search results, not packed
 }
 
 interface PackedDirectory {

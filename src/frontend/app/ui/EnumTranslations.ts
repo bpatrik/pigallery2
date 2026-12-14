@@ -3,7 +3,7 @@ import {UserRoles} from '../../../common/entities/UserDTO';
 
 import {SearchQueryTypes} from '../../../common/entities/SearchQueryDTO';
 import {ConfigStyle} from './settings/settings.service';
-import {GroupByTypes, SortByTypes} from '../../../common/entities/SortingMethods';
+import {GroupByTypes, SortByResultTypes, SortByTypes} from '../../../common/entities/SortingMethods';
 import {GridSizes} from '../../../common/entities/GridSizes';
 
 export const EnumTranslations: Record<string, string> = {};
@@ -56,6 +56,7 @@ EnumTranslations[SortByTypes[SortByTypes.Rating]] = $localize`rating`;
 EnumTranslations[SortByTypes[SortByTypes.Random]] = $localize`random`;
 EnumTranslations[SortByTypes[SortByTypes.PersonCount]] = $localize`faces`;
 EnumTranslations[SortByTypes[SortByTypes.FileSize]] = $localize`file size`;
+EnumTranslations[SortByResultTypes[SortByResultTypes.Relevance]] = $localize`relevance`;
 
 EnumTranslations[GroupByTypes[GroupByTypes.NoGrouping]] = $localize`don't group`;
 

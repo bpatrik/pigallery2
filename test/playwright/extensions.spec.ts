@@ -226,6 +226,31 @@ test.describe('Extension actions', () => {
     });
   });
 
+  test('Admin should see the photos that an extension adds to a search, the best match first', async ({page}) => {
+    const sortingButton = page.locator('app-gallery-navbar #button-alignment');
+    const sortings = page.locator('#sorting-dropdown .sorting-grouping-item');
+    const photos = (): Promise<(string | null)[]> =>
+      page.locator('app-gallery-grid .photo-link > img').evaluateAll(list => list.map(i => i.getAttribute('alt')));
+
+    await page.goto('/search/e2e-ranked');
+    await expect.poll(photos).toEqual(['wild-2.jpg', 'wild-3.jpg', 'wild-1.jpg']);
+    // by relevance is the default there
+    await expect(sortingButton).toHaveClass(/\bbtn-outline-secondary\b/);
+    await sortingButton.click();
+    await expect(sortings.filter({hasText: 'relevance'})).toHaveClass(/\bactive\b/);
+    // the user can still choose another one
+    await sortings.filter({hasText: 'name'}).first().click();
+    await sortings.filter({hasText: 'ascending'}).first().click();
+    await expect.poll(photos).toEqual(['wild-1.jpg', 'wild-2.jpg', 'wild-3.jpg']);
+
+    // a search without relevance does not offer it
+    await page.goto('/search/wild');
+    await expect.poll(photos).toHaveLength(3);
+    await sortingButton.click();
+    await expect(sortings.filter({hasText: 'name'}).first()).toBeVisible();
+    await expect(sortings.filter({hasText: 'relevance'})).toHaveCount(0);
+  });
+
   test('Other photos should not get the buttons', async ({page}) => {
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();

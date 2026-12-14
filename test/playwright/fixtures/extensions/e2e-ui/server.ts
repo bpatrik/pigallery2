@@ -10,12 +10,14 @@
 // In the place of a video the browser can't play (the .mkv of 'extension actions/playback'): a player of a small test video in the lightbox, and a label
 // on its tile (client/media-player.mts).
 // And two pages with one element (client/timeline-page.mts): one with a tab (for users), so all e2e tests run with one more tab, and one for admins without.
+// And it ranks a search: 'e2e-ranked' finds the wild photos, sorted by relevance.
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
 // add and remove the keyword 'e2e-marked' in the DB, and reload the content.
 import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import type {IClientSVGIconConfig, IMetadataFilter} from '../../../../../src/common/entities/extension/IClientUIConfig';
 import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
+import type {TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import type {NoteRun, PopupNote} from './client/types.mjs';
 
@@ -184,6 +186,19 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
   const timelinePage = extension.ui.addClientElement('client/timeline-page.mjs');
   extension.ui.addPage({id: 'timeline', element: timelinePage, navLink: {name: {en: 'E2E timeline'}}});
   extension.ui.addPage({id: 'admin-page', element: timelinePage, when: {minRole: UserRoles.Admin}});
+
+  // the search 'e2e-ranked' finds nothing on its own: the extension adds the wild photos, with a relevance
+  const relevance: Record<string, number> = {'wild-1.jpg': 0.1, 'wild-2.jpg': 0.9, 'wild-3.jpg': 0.5};
+  extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
+    const [context, query] = input;
+    if ((query as TextSearch).value === 'e2e-ranked') {
+      const repository = extension.gallery.getMediaRepository(extension.gallery.getSession(context));
+      const media = await repository.find(Object.keys(relevance).map(name => ({name})));
+      media.forEach(m => m.relevance = relevance[m.name]);
+      output.media.push(...media);
+    }
+    return output;
+  });
 
   extension.RESTApi.get.jsonResponse(['/runs'], UserRoles.User, (): NoteRun[] => runs);
 

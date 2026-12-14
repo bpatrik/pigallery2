@@ -5,7 +5,7 @@ import {AuthenticationService} from '../../../model/network/authentication.servi
 import {QueryService} from '../../../model/query.service';
 import {Utils} from '../../../../../common/Utils';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
-import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByResultTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
 import {Config} from '../../../../../common/config/public/Config';
 import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,} from '../../../../../common/entities/SearchQueryDTO';
 import {GallerySortingService} from './sorting.service';
@@ -167,7 +167,7 @@ export class GalleryNavigatorComponent {
   });
 
   constructor() {
-    this.sortingByTypes = Utils.enumToArray(SortByTypes);
+    this.sortingByTypes = [...Utils.enumToArray(SortByResultTypes), ...Utils.enumToArray(SortByTypes)];
     // can't group by random
     this.groupingByTypes = Utils.enumToArray(GroupByTypes);
     this.gridSizes = Utils.enumToArray(GridSizes);
@@ -222,7 +222,10 @@ export class GalleryNavigatorComponent {
 
   // Sorting and grouping by directory only makes sense if media from several directories is shown
   public readonly visibleSortingByTypes = computed(() =>
-    this.sortingByTypes.filter((t) => t.key !== SortByTypes.Directory || this.isSearch())
+    this.sortingByTypes.filter((t) =>
+      (t.key !== SortByTypes.Directory || this.isSearch()) &&
+      // only if an extension ranked the result
+      (t.key !== SortByResultTypes.Relevance || this.sortingService.hasRelevance()))
   );
 
   public readonly visibleGroupingByTypes = computed(() =>
@@ -251,6 +254,11 @@ export class GalleryNavigatorComponent {
       s.ascending = true;
     }
     this.sortingService.setSorting(s);
+    if (sorting === SortByResultTypes.Relevance && this.groupingFollowSorting) {
+      // groups would tear the best matches apart
+      this.sortingService.setGrouping({method: GroupByTypes.NoGrouping, ascending: true});
+      return;
+    }
     // you cannot group by random
     if (!this.isDirectionalSort(sorting) ||
       // if grouping is disabled, do not update it

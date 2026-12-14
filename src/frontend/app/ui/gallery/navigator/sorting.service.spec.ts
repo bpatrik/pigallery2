@@ -5,7 +5,7 @@ import {GallerySortingService} from './sorting.service';
 import {GalleryCacheService} from '../cache.gallery.service';
 import {ContentLoaderService, DirectoryContent} from '../contentLoader.service';
 import {ContentWrapper, ContentWrapperWithError} from '../../../../../common/entities/ContentWrapper';
-import {GroupByTypes, GroupingMethod, SortByTypes, SortingMethod} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, GroupingMethod, SortByResultTypes, SortByTypes, SortingMethod} from '../../../../../common/entities/SortingMethods';
 import {Config} from '../../../../../common/config/public/Config';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {SubDirectoryDTO} from '../../../../../common/entities/DirectoryDTO';
@@ -118,6 +118,43 @@ describe('GallerySortingService', () => {
       content.set({searchResult: {searchQuery: {}}} as unknown as ContentWrapperWithError);
       expect(service.sorting()).toEqual(Config.Gallery.NavBar.SortingGrouping.defaultSearchSortingMethod);
       expect(service.grouping()).toEqual(Config.Gallery.NavBar.SortingGrouping.defaultSearchGroupingMethod);
+    });
+  });
+
+  describe('relevance', () => {
+    const byRelevance = {method: SortByResultTypes.Relevance, ascending: null};
+    const ranked = (name: string, creationDate: number, relevance?: number): MediaDTO => ({...media(name, creationDate), relevance});
+    const result = (...list: MediaDTO[]): ContentWrapperWithError =>
+      ({searchResult: {searchQuery: {}, media: list}} as unknown as ContentWrapperWithError);
+
+    it('should be the default without grouping if a media of the search result has one, also 0', () => {
+      content.set(result(ranked('a.jpg', 1), ranked('b.jpg', 2, 0)));
+      expect(service.hasRelevance()).toBe(true);
+      expect(service.sorting()).toEqual(byRelevance);
+      expect(service.grouping().method).toBe(GroupByTypes.NoGrouping);
+      expect(service.isDefaultSortingAndGrouping(content())).toBe(true);
+    });
+
+    it('should not be used for a result without it, also if it was saved for that search', () => {
+      content.set(result(ranked('a.jpg', 1, 1)));
+      service.setSorting(byRelevance);
+      content.set(result(ranked('a.jpg', 1)));
+      expect(service.hasRelevance()).toBe(false);
+      expect(service.sorting()).toEqual(Config.Gallery.NavBar.SortingGrouping.defaultSearchSortingMethod);
+      expect(service.grouping()).toEqual(Config.Gallery.NavBar.SortingGrouping.defaultSearchGroupingMethod);
+    });
+
+    it('should show the best match first, the newest first among equals and the media without it last', () => {
+      const dir = (name: string): SubDirectoryDTO => ({name, path: './'} as unknown as SubDirectoryDTO);
+      const sorted = service.applySorting({
+        directories: [dir('Zebra'), dir('Árvíz')], metaFile: [],
+        media: [ranked('none.jpg', 9), ranked('weak.jpg', 5, 0.2), ranked('old exact.jpg', 1, 1), ranked('new exact.jpg', 3, 1),
+          ranked('negative.jpg', 8, -0.1)]
+      }, byRelevance, {method: GroupByTypes.NoGrouping, ascending: true})!;
+      expect(sorted.mediaGroups.map(g => g.media.map(m => m.name))).toEqual([
+        ['new exact.jpg', 'old exact.jpg', 'weak.jpg', 'negative.jpg', 'none.jpg']
+      ]);
+      expect(sorted.directories.map(d => d.name)).toEqual(['Árvíz', 'Zebra']);
     });
   });
 

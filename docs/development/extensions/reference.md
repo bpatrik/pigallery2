@@ -911,10 +911,12 @@ The `after` hook of `SearchManager.search` can add photos to the result, e.g. on
 extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
   try {
     const [context, query] = input;
-    const ids = await findSimilar(query); // your own: the ids of the matching photos, at most 1000
+    const scores = await findSimilar(query); // your own: a Map of photo id -> score (0-1), at most 1000
     const found = new Set(output.media.map(m => m.id));
     const repository = extension.gallery.getMediaRepository(extension.gallery.getSession(context));
-    const media = await repository.find({id: In(ids.filter(id => !found.has(id)))}); // In: from typeorm
+    const media = await repository.find({id: In([...scores.keys()].filter(id => !found.has(id)))}); // In: from typeorm
+    output.media.forEach(m => m.relevance = 1); // the app's own matches first
+    media.forEach(m => m.relevance = scores.get(m.id));
     output.media.push(...media);
   } catch (e) {
     extension.Logger.error('Similar photos failed', e); // the user still gets the normal result
@@ -925,6 +927,9 @@ extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
 
 - The app doesn't check the added media again. `extension.gallery.getSession(context)` turns the first input of the event into
   the `session` of the user who searches: load the media with it, never with `systemSession()`.
+- `relevance` ranks the media: a higher number is a better match. A result with a relevance is sorted by it and not grouped
+  (the user can still choose another sorting); media with the same relevance are sorted by date, media without one come last.
+  Without any `relevance` the result is sorted and grouped as usual, so leave it out if you only add a few photos.
 - `query` is the parsed search, not the typed text: `dog on the beach` is an `AND` of four `any_text` queries.
 - The user waits for your handler, and an error in it fails the search: catch your own errors.
 - The count and cover of albums, the random link and the *Top pick* job don't run this event: they only see the app's own matches.

@@ -25,6 +25,15 @@ export enum SortByBasicTypes {
   Random = 100
 }
 
+/**
+ * Only for a content whose media have a relevance (search results that an extension ranked), the best match first.
+ * Not part of SortByTypes: it can't be a default in the settings, and the DB can't sort by it.
+ * These cant be set asc or desc
+ */
+export enum SortByResultTypes {
+  Relevance = 110
+}
+
 // These cant be set asc or desc
 export enum GroupByBasicTypes {
   NoGrouping = 200
@@ -60,12 +69,13 @@ export const DirectoryGroupByTypes = withoutDirectory(GroupByTypes);
 export const GroupSortByTypes = {
   ...SortByDirectionalTypes,
   ...SortByBasicTypes,
+  ...SortByResultTypes,
   ...GroupByBasicTypes
 };
 
 
 export interface SortingMethod {
-  method: SortByDirectionalTypes | SortByBasicTypes;
+  method: SortByDirectionalTypes | SortByBasicTypes | SortByResultTypes;
   ascending: boolean | null; // null: the method has no direction (e.g. random)
 }
 

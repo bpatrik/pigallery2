@@ -76,6 +76,8 @@ export interface IExtensionEvents {
        * or its size: the count and cover of albums, the random link and the *Top pick* job.
        * `after` can add media to `output.media`, e.g. photos that look like the searched text. DANGEROUS: the app doesn't check them
        * again, so load them with `extension.gallery` and {@link IExtensionGallery.getSession}, which only return what the user may see.
+       * Set `relevance` on the media to rank them (a higher number is a better match): the result is then sorted by relevance, without groups,
+       * unless the user chose another sorting. Media with the same relevance are sorted by date, media without one come last.
        * The user waits for it, and an error fails the search: catch your own errors and return the `output` as it was.
        */
       search: IExtensionEvent<[session: SessionContext, query: SearchQueryDTO], SearchResultDTO>;
