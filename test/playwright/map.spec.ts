@@ -47,7 +47,7 @@ test.describe('Map', () => {
     // nearby photos are one marker: one of the photos with their number
     const cluster = bigMap.locator('.leaflet-marker-pane .photo-cluster').first();
     await expect(cluster.locator('img')).toBeVisible();
-    await expect(cluster.locator('.photo-cluster-count')).toHaveText(/^\d+$/);
+    await expect(cluster.locator('.map-cluster-count')).toHaveText(/^\d+$/);
 
     // Escape closes it
     await page.keyboard.press('Escape');

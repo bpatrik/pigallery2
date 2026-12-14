@@ -188,7 +188,7 @@
   transform: scale(1.15);
 }
 
-::ng-deep .photo-cluster .photo-cluster-count {
+::ng-deep .map-cluster-count {
   position: absolute;
   top: -6px;
   right: -8px;
@@ -222,6 +222,12 @@
 ::ng-deep .leaflet-container .photo-popup a.leaflet-popup-close-button {
   color: #fff;
   text-shadow: 0 0 4px #000;
+}
+
+/* not to mix it up with the number of photos */
+::ng-deep .track-cluster .map-cluster-count {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
 }
 
 ::ng-deep .gpx-line-edge {

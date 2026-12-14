@@ -16,11 +16,9 @@ import {
   Control,
   DivIcon,
   divIcon,
-  featureGroup,
   FeatureGroup,
   icon,
   latLng,
-  LatLngBounds,
   latLngBounds,
   Map,
   MapOptions,
@@ -28,6 +26,7 @@ import {
   marker,
   MarkerCluster,
   MarkerClusterGroup,
+  Path,
   Point,
   polyline,
   TileLayer
@@ -40,6 +39,7 @@ import {ThemeService} from '../../../../model/theme.service';
 import {Subscription} from 'rxjs';
 import {MarkerFactory} from '../MarkerFactory';
 import {LongPathBender} from '../LongPathBender';
+import {TrackLayer} from '../TrackLayer';
 import {ionImageOutline, ionSpeedometerOutline, ionTimeOutline, ionTrailSignOutline, ionWarningOutline} from '@ng-icons/ionicons';
 import {LeafletControlLayersConfig, LeafletModule} from '@bluehalo/ngx-leaflet';
 
@@ -153,7 +153,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   // ordered list
   private pathLayersConfigOrdered: {
     name: string,
-    layer: FeatureGroup,
+    tracks: TrackLayer,
     themes?: {
       matchers?: RegExp[],
       theme?: { color: string, dashArray: string },
@@ -173,7 +173,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       untracked(this.selectBaseLayer);
     });
     this.setUpPathLayers();
-    this.mapOptions.layers = [this.mapLayersControlOption.overlays.Photos, ...this.pathLayersConfigOrdered.map(pl => pl.layer)];
+    this.mapOptions.layers = [this.mapLayersControlOption.overlays.Photos, ...this.pathLayersConfigOrdered.map(pl => pl.tracks.layer)];
     for (const l of this.mapService.Layers) {
       const tl = this.mapService.createTileLayer(l, this.mapService.Attributions);
       if (l.url === this.mapService.MapLayer.url) {
@@ -221,7 +221,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       }
       const pl = {
         name: nameI18n,
-        layer: featureGroup([]),
+        tracks: new TrackLayer(),
         themes: conf.matchers.map(ths => {
           return {
             matchers: ths.matchers.map(s => new RegExp(s, 'i')),
@@ -239,11 +239,11 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
     });
     if (this.pathLayersConfigOrdered.length === 0) {
-      this.pathLayersConfigOrdered.push({name: $localize`Other paths`, layer: featureGroup([])});
+      this.pathLayersConfigOrdered.push({name: $localize`Other paths`, tracks: new TrackLayer()});
     }
 
     this.pathLayersConfigOrdered.forEach(pl => {
-      this.mapLayersControlOption.overlays[pl.name] = pl.layer;
+      this.mapLayersControlOption.overlays[pl.name] = pl.tracks.layer;
     });
   }
 
@@ -302,6 +302,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       this.leafletMap.addLayer(this.mapLayersControlOption.overlays.Photos);
     }
     this.thumbnailsOnLoad = [];
+    const markers: Marker[] = [];
     this.photos()
       .forEach((p): void => {
         const gps = p.metadata?.positionData?.GPSData;
@@ -314,7 +315,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
           lng: gps.longitude,
         }, {riseOnHover: true});
         this.photoOfMarker.set(mkr, p);
-        this.mapLayersControlOption.overlays.Photos.addLayer(mkr);
+        markers.push(mkr);
         // the popup fits on a phone too
         const popupSize = Math.min(500, GalleryMapLightboxComponent.getScreenWidth() - 50, GalleryMapLightboxComponent.getScreenHeight() - 150);
         let width = popupSize;
@@ -408,6 +409,8 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
           });
         }
       });
+    // all at once: adding them one by one updates the clusters every time
+    this.mapLayersControlOption.overlays.Photos.addLayers(markers);
     if (this.gpxFiles()) {
       this.loadGPXFiles().catch(console.error);
     }
@@ -434,10 +437,8 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
 
   clearPath(): void {
     this.pathLayersConfigOrdered.forEach(p => {
-      p.layer.clearLayers();
-      this.mapLayerControl.removeLayer(
-        p.layer
-      );
+      p.tracks.clear();
+      this.mapLayerControl.removeLayer(p.tracks.layer);
     });
     this.longPathBender = new LongPathBender(Config.Map.bendLongPathsTrigger);
   }
@@ -467,6 +468,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     this.leafletMap.setMaxZoom(undefined as unknown as number);
     this.leafletMap.zoomControl.setPosition('bottomright');
     this.mapLayerControl.addTo(this.leafletMap);
+    this.leafletMap.on('moveend', () => this.showVisibleTracks()); // also after a zoom
   }
 
   onLeafletZoom(): void {
@@ -579,19 +581,13 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   };
 
   private centerMap(): void {
-    let bounds: LatLngBounds | null = null;
-    for (const k of Object.keys(this.mapLayersControlOption.overlays)) {
-      const b = this.mapLayersControlOption?.overlays?.[k]?.getBounds();
-      if (!b) {
-        continue;
+    const bounds = latLngBounds([]);
+    for (const b of [this.mapLayersControlOption.overlays.Photos, ...this.pathLayersConfigOrdered.map(pl => pl.tracks)].map(l => l.getBounds())) {
+      if (b.isValid()) {
+        bounds.extend(b);
       }
-      if (!bounds) {
-        bounds = b;
-        continue;
-      }
-      bounds.extend(b);
     }
-    if (!bounds?.isValid()) {
+    if (!bounds.isValid()) {
       return;
     }
     // a path that crosses the 180th meridian is drawn at both sides of the map, also outside of it
@@ -607,7 +603,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   private getPhotoClusterIcon(cluster: MarkerCluster): DivIcon {
     const html = document.createElement('div');
     const count = document.createElement('span');
-    count.className = 'photo-cluster-count';
+    count.className = 'map-cluster-count';
     count.textContent = cluster.getChildCount().toString();
     const photo = this.photoOfMarker.get(cluster.getAllChildMarkers()[0]);
     if (photo) {
@@ -636,10 +632,10 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (gpxFiles.length === 0) {
       this.pathLayersConfigOrdered.forEach(p => {
         // remove from controls
-        this.mapLayerControl.removeLayer(p.layer);
+        this.mapLayerControl.removeLayer(p.tracks.layer);
         // remove from map
         if (this.leafletMap) {
-          this.leafletMap.removeLayer(p.layer);
+          this.leafletMap.removeLayer(p.tracks.layer);
         }
       });
       return;
@@ -648,9 +644,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     const loadAFile = async (file: FileDTO) => {
       const parsedGPX = await this.mapService.getMapCoordinates(file);
 
-      let pathLayer: { layer: FeatureGroup, icon: DivIcon, theme?: { color?: string, dashArray?: string } } | undefined;
+      let pathLayer: { tracks: TrackLayer, icon: DivIcon, theme?: { color?: string, dashArray?: string } } | undefined;
       for (const pl of this.pathLayersConfigOrdered) {
-        pathLayer = {layer: pl.layer, icon: MarkerFactory.defIcon};
+        pathLayer = {tracks: pl.tracks, icon: MarkerFactory.defIcon};
         if (!pl.themes || pl.themes.length === 0) {
           break;
         }
@@ -666,14 +662,14 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
         }
       }
       if (!pathLayer) {
-        pathLayer = {layer: this.pathLayersConfigOrdered[0].layer, icon: MarkerFactory.defIcon};
+        pathLayer = {tracks: this.pathLayersConfigOrdered[0].tracks, icon: MarkerFactory.defIcon};
       }
 
       if (parsedGPX.path.length !== 0 && parsedGPX.path[0].length !== 0) {
         // Create the start marker
         const startMarker = marker(parsedGPX.path[0][0]);
-        pathLayer.layer.addLayer(startMarker);
         startMarker.setIcon(pathLayer.icon);
+        pathLayer.tracks.addPin(startMarker);
 
         // Setting popup info with improved formatting and stats
         let statsHtml = '';
@@ -695,6 +691,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
         const popupText = `${file.name}: ${parsedGPX.name}${parsedGPX.author ? '<br/>Author: ' + parsedGPX.author : ''}${parsedGPX.description ? '<br/>Description: ' + parsedGPX.description : ''}${statsHtml}`;
         startMarker.bindPopup(popupText);
 
+        const lines: Path[] = [];
         //add arch for long paths
         parsedGPX.path.flatMap(p => this.longPathBender.bend(p)).forEach(p => {
           // light edge, so the line is visible on any map; also makes it easier to hit
@@ -709,26 +706,23 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
           for (const line of [pathEdge, pathLine]) {
             // Add hover effect
             line.on('mouseover', () => {
-              startMarker.getElement()?.classList.add('gpx-marker-highlighted');
+              pathLayer.tracks.getVisiblePin(startMarker)?.classList.add('gpx-marker-highlighted');
             });
 
             line.on('mouseout', () => {
-              startMarker.getElement()?.classList.remove('gpx-marker-highlighted');
+              pathLayer.tracks.getVisiblePin(startMarker)?.classList.remove('gpx-marker-highlighted');
             });
 
-            // Add click handler to show popup
-            line.on('click', () => {
-              startMarker.openPopup();
-            });
-
-            pathLayer.layer.addLayer(line);
+            // at the click: the pin can be off the screen or in a cluster
+            line.bindPopup(popupText);
+            lines.push(line);
           }
         });
 
         // a dot where the track ends
         const end = parsedGPX.path.flat().at(-1);
         if (end) {
-          pathLayer.layer.addLayer(circleMarker(end, {
+          lines.push(circleMarker(end, {
             radius: 5,
             className: 'gpx-end',
             color: pathLayer.theme?.color,
@@ -736,12 +730,13 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
             interactive: false
           }));
         }
+        pathLayer.tracks.addTrack(lines, this.leafletMap);
       }
 
       parsedGPX.markers.forEach((mc) => {
         const mkr = marker(mc);
         mkr.setIcon(pathLayer.icon);
-        pathLayer.layer.addLayer(mkr);
+        pathLayer.tracks.addPin(mkr);
         mkr.bindPopup($localize`Latitude` + ': ' + mc.lat + ', ' + $localize`longitude` + ': ' + mc.lng);
       });
     };
@@ -749,16 +744,17 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     await Promise.all(gpxFiles.map(f => loadAFile(f)));
 
     // Add layer to the map
-    this.pathLayersConfigOrdered.filter(pl => pl.layer.getLayers().length > 0).forEach((pl) => {
+    this.showVisibleTracks();
+    this.pathLayersConfigOrdered.filter(pl => !pl.tracks.Empty).forEach((pl) => {
       this.mapLayerControl.addOverlay(
-        pl.layer,
+        pl.tracks.layer,
         pl.name
       );
       if (
         this.leafletMap &&
-        !this.leafletMap.hasLayer(pl.layer)
+        !this.leafletMap.hasLayer(pl.tracks.layer)
       ) {
-        this.leafletMap.addLayer(pl.layer);
+        this.leafletMap.addLayer(pl.tracks.layer);
       }
     });
     // center map on paths if no photos to center map on
@@ -767,6 +763,12 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     }
   }
 
+
+  private showVisibleTracks(): void {
+    if (this.leafletMap) {
+      this.pathLayersConfigOrdered.forEach(pl => pl.tracks.showVisibleTracks(this.leafletMap));
+    }
+  }
 
   private formatDistance(meters: number): string {
     if (meters >= 1000) {
