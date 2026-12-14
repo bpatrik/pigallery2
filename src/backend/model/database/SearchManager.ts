@@ -472,9 +472,7 @@ export class SearchManager {
 
         // setting covers
         if (result.directories) {
-          for (const item of result.directories) {
-            await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDir(connection, session, item);
-          }
+          await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDirs(connection, session, result.directories);
         }
         // do not show empty directories in search results
         result.directories = result.directories.filter(d => session.directoryAccess.isListedInSearch(d.cache));

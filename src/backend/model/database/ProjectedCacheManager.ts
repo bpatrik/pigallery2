@@ -27,6 +27,9 @@ const LOG_TAG = '[ProjectedCacheManager]';
 type RawNumber = string | number | null;
 
 export class ProjectedCacheManager implements IObjectManager {
+  // the DBs limit the number of parameters in a query
+  private static readonly SAVE_CHUNK_SIZE = 500;
+
   /**
    * Also runs at startup (ObjectManagers.init), to avoid stale growth.
    * Projection keys with a relative date change daily, so the old ones go away here.
@@ -179,24 +182,10 @@ export class ProjectedCacheManager implements IObjectManager {
     // Compute cover respecting projection
     const coverMedia = await ObjectManagers.getInstance().CoverManager.getCoverForDirectory(session, dir);
 
-    const cacheRepo = connection.getRepository(ProjectedDirectoryCacheEntity);
-
-    // Find existing cache row by (projectionKey, directory)
-    const projectionKey = session?.user?.projectionKey;
-
-    let row = await cacheRepo
-      .createQueryBuilder('pdc')
-      .leftJoin('pdc.directory', 'd')
-      .where('pdc.projectionKey = :pk AND d.id = :dir', {pk: projectionKey, dir: dir.id})
-      .getOne();
-
-    if (!row) {
-      row = new ProjectedDirectoryCacheEntity();
-      row.projectionKey = projectionKey;
-      // Avoid fetching the full directory graph; assign relation by id only
-      row.directory = {id: dir.id} as DirectoryEntity;
-    }
-
+    const row = new ProjectedDirectoryCacheEntity();
+    row.projectionKey = session?.user?.projectionKey;
+    // Avoid fetching the full directory graph; assign relation by id only
+    row.directory = {id: dir.id} as DirectoryEntity;
     row.mediaCount = mediaCount || 0;
     row.recursiveMediaCount = recursiveMediaCount || 0;
     row.oldestMedia = oldestMedia ?? null;
@@ -212,18 +201,48 @@ export class ProjectedCacheManager implements IObjectManager {
     name: string,
     path: string
   }): Promise<ProjectedDirectoryCacheEntity> {
-    const cacheRepo = connection.getRepository(ProjectedDirectoryCacheEntity);
-    const row = await this.getCacheForDirectory(connection, session, dir);
-    const ret = await cacheRepo.save(row);
-    // we would not select these either
-    const partial: Partial<ProjectedDirectoryCacheEntity> = ret;
-    delete partial.projectionKey;
-    delete partial.directory;
-    delete partial.id;
-    if (ret.cover) {
-      delete (ret.cover as Partial<MediaEntity>).id;
+    return (await this.setAndGetCacheForDirectories(connection, session, [dir]))[0];
+  }
+
+  /**
+   * Calculates the cache of the directories and saves them together: a transaction per directory is slow on a slow disk.
+   */
+  public async setAndGetCacheForDirectories(connection: DataSource, session: SessionContext, dirs: {
+    id: number,
+    name: string,
+    path: string
+  }[]): Promise<ProjectedDirectoryCacheEntity[]> {
+    const rows: ProjectedDirectoryCacheEntity[] = [];
+    for (const dir of dirs) {
+      rows.push(await this.getCacheForDirectory(connection, session, dir));
     }
-    return ret;
+
+    const cacheRepo = connection.getRepository(ProjectedDirectoryCacheEntity);
+    for (let i = 0; i < rows.length; i += ProjectedCacheManager.SAVE_CHUNK_SIZE) {
+      // an other request may save the same directories at the same time, so it can't rely on what is already in the DB
+      await cacheRepo.createQueryBuilder()
+        .insert()
+        .values(rows.slice(i, i + ProjectedCacheManager.SAVE_CHUNK_SIZE))
+        .orUpdate(
+          ['mediaCount', 'recursiveMediaCount', 'oldestMedia', 'youngestMedia', 'coverId', 'valid'],
+          ['projectionKey', 'directoryId']
+        )
+        // Repository.upsert() would reload the rows by id, and mix them up if they were updated instead of inserted
+        .updateEntity(false)
+        .execute();
+    }
+
+    for (const row of rows) {
+      // we would not select these either
+      const partial: Partial<ProjectedDirectoryCacheEntity> = row;
+      delete partial.projectionKey;
+      delete partial.directory;
+      delete partial.id;
+      if (row.cover) {
+        delete (row.cover as Partial<MediaEntity>).id;
+      }
+    }
+    return rows;
   }
 
   public async setAndGetCacheForAlbum(connection: DataSource, session: SessionContext, album: {

@@ -1,6 +1,6 @@
 import {DatabaseType} from '../../../common/config/Enums';
 import {Config} from '../../../common/config/private/Config';
-import {Brackets, SelectQueryBuilder, WhereExpressionBuilder} from 'typeorm';
+import {Brackets, SelectQueryBuilder} from 'typeorm';
 import {MediaEntity} from './enitites/MediaEntity';
 import {DiskManager} from '../fileaccess/DiskManager';
 import {ObjectManagers} from '../ObjectManagers';
@@ -107,23 +107,31 @@ export class CoverManager {
     return coverMedia || null;
   }
 
+  /**
+   * Directories without a valid cache (so without a cover) for any of the projections.
+   * A directory has no cache row at all until it is listed for the first time.
+   */
   public async getPartialDirsWithoutCovers(projectionKeys?: string[]): Promise<
     { id: number; name: string; path: string }[]
   > {
+    const keys = projectionKeys && Array.from(new Set(projectionKeys));
+    if (keys?.length === 0) {
+      return [];
+    }
     const connection = await SQLConnection.getConnection();
     const q = connection
       .getRepository(DirectoryEntity)
-      .createQueryBuilder('directory')
-      .leftJoin('directory.cache', 'cache')
-      .where(new Brackets(qb => {
-        qb.where('cache.valid = :valid', {valid: 0})
-          .orWhere('cache.valid IS NULL');
-      }));
-    if (projectionKeys) {
-      q.andWhere('cache.projectionKey IN (:...projectionKeys)', {projectionKeys});
+      .createQueryBuilder('directory');
+    const validCaches = q.subQuery()
+      .select('COUNT(*)')
+      .from(ProjectedDirectoryCacheEntity, 'cache')
+      .where('cache.directory = directory.id AND cache.valid = 1');
+    if (keys) {
+      validCaches.andWhere('cache.projectionKey IN (:...keys)', {keys});
     }
-    return await q.select(['directory.name as name', 'directory.id as id', 'directory.path as path'])
-      .distinct(true)
+    return await q
+      .where(validCaches.getQuery() + ' < :expected', {...validCaches.getParameters(), expected: keys?.length ?? 1})
+      .select(['directory.name as name', 'directory.id as id', 'directory.path as path'])
       .getRawMany();
   }
 
@@ -136,43 +144,38 @@ export class CoverManager {
       path: string;
     }) {
     const connection = await SQLConnection.getConnection();
-    const coverQuery = (): SelectQueryBuilder<MediaEntity> => {
+    const coverQuery = (fromSubDirectories: boolean, filter?: Brackets): Promise<CoverPhotoDTOWithID | null> => {
       const query = connection
         .getRepository(MediaEntity)
         .createQueryBuilder('media')
         .innerJoin('media.directory', 'directory')
-        .select(['media.name', 'media.id', ...CoverManager.DIRECTORY_SELECT])
-        .where(
-          new Brackets((q: WhereExpressionBuilder) => {
-            q.where('media.directory = :dir', {
-              dir: dir.id,
-            });
-            if (Config.Database.type === DatabaseType.mysql) {
-              q.orWhere('directory.path like :path || \'%\'', {
-                path: DiskManager.pathFromParent(dir),
-              });
-            } else {
-              q.orWhere('directory.path GLOB :path', {
-                path: DiskManager.pathFromParent(dir)
-                  // glob escaping. see https://github.com/bpatrik/pigallery2/issues/621
-                  .replaceAll('[', '[[]') + '*',
-              });
-            }
-          })
-        );
-      // Select from the directory if any otherwise from any subdirectories.
-      // (There is no priority between subdirectories)
-      query.orderBy(
-        `CASE WHEN directory.id = ${dir.id} THEN 0 ELSE 1 END`,
-        'ASC'
-      );
+        .select(['media.name', 'media.id', ...CoverManager.DIRECTORY_SELECT]);
+      if (!fromSubDirectories) {
+        query.where('media.directory = :dir', {dir: dir.id});
+      } else if (Config.Database.type === DatabaseType.mysql) {
+        query.where('directory.path like :path || \'%\'', {path: DiskManager.pathFromParent(dir)});
+      } else {
+        query.where('directory.path GLOB :path', {
+          path: DiskManager.pathFromParent(dir)
+            // glob escaping. see https://github.com/bpatrik/pigallery2/issues/621
+            .replaceAll('[', '[[]') + '*',
+        });
+      }
+      if (filter) {
+        query.andWhere(filter);
+      }
       if (session.projectionQuery) {
         query.andWhere(session.projectionQuery);
       }
 
       CoverManager.setCoverSorting(query);
-      return query;
+      return query.limit(1).getOne();
     };
+    // Select from the directory if any otherwise from any subdirectories.
+    // (There is no priority between subdirectories)
+    // Two queries, as the DB scans all the media of the gallery if one query asks for both.
+    const findCover = async (filter?: Brackets): Promise<CoverPhotoDTOWithID | null> =>
+      await coverQuery(false, filter) ?? await coverQuery(true, filter);
 
     let coverMedia: CoverPhotoDTOWithID | null = null;
     if (
@@ -182,16 +185,13 @@ export class CoverManager {
         value: '',
       })
     ) {
-      coverMedia = await coverQuery()
-        .andWhere(
-          await ObjectManagers.getInstance().SearchManager.prepareAndBuildWhereQuery(Config.AlbumCover.SearchQuery)
-        )
-        .limit(1)
-        .getOne();
+      coverMedia = await findCover(
+        await ObjectManagers.getInstance().SearchManager.prepareAndBuildWhereQuery(Config.AlbumCover.SearchQuery)
+      );
     }
 
     if (!coverMedia) {
-      coverMedia = await coverQuery().limit(1).getOne();
+      coverMedia = await findCover();
     }
     return coverMedia;
   }

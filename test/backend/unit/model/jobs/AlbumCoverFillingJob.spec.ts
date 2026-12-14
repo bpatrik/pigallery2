@@ -132,6 +132,42 @@ describe('AlbumCoverFillingJob', (sqlHelper: DBTestHelper) => {
     }
   });
 
+  it('calculates the cover of a directory once for the users that see the same photos', async () => {
+    const om = ObjectManagers.getInstance();
+    const session = (projectionKey: string): SessionContext => {
+      const s = new SessionContext();
+      s.user = {projectionKey} as ContextUser;
+      return s;
+    };
+    const origGetSessions = om.SessionManager.getAvailableUserSessions;
+    const origGetDirs = om.CoverManager.getPartialDirsWithoutCovers;
+    const origGetAllPersons = om.PersonManager.getAll;
+    const origGetAllAlbums = om.AlbumManager.getAll;
+    const origSetAndGetCache = om.ProjectedCacheManager.setAndGetCacheForDirectory;
+    const filledKeys: string[] = [];
+    let coverCall = 0;
+    om.SessionManager.getAvailableUserSessions = async () => [session('same'), session('same'), session('restricted')];
+    om.CoverManager.getPartialDirsWithoutCovers = async () => coverCall++ === 0 ? [{id: 1, name: 'd1', path: '/a/'}] : [];
+    om.PersonManager.getAll = async () => [];
+    om.AlbumManager.getAll = async () => [];
+    om.ProjectedCacheManager.setAndGetCacheForDirectory = async (_conn, s) => {
+      filledKeys.push(s.user.projectionKey);
+      return {} as any;
+    };
+    try {
+      const jobName = DefaultsJobs[DefaultsJobs['Album Cover Filling']];
+      await om.JobManager.run(jobName, {} as any, true, false);
+      await waitForJobToFinish(jobName);
+      expect(filledKeys).to.deep.equal(['same', 'restricted']);
+    } finally {
+      om.SessionManager.getAvailableUserSessions = origGetSessions;
+      om.CoverManager.getPartialDirsWithoutCovers = origGetDirs;
+      om.PersonManager.getAll = origGetAllPersons;
+      om.AlbumManager.getAll = origGetAllAlbums;
+      om.ProjectedCacheManager.setAndGetCacheForDirectory = origSetAndGetCache;
+    }
+  });
+
   it('handles no directories gracefully (still refreshes once, no cache calls)', async () => {
     // Arrange sessions
     const s1 = new SessionContext();

@@ -293,6 +293,50 @@ describe('ProjectedCacheManager', (sqlHelper: DBTestHelper) => {
       expect(row2!.mediaCount).to.equal(1);
       expect(row2!.recursiveMediaCount).to.equal(1);
     });
+
+    it('should prefer the cover from the directory itself over its subdirectories', async () => {
+      await sqlHelper.initDB();
+      const directory = TestHelper.getDirectoryEntry(null, 'Árvíztűrő [1]*');
+      const own = TestHelper.getPhotoEntry1(directory);
+      own.metadata.rating = 1;
+      const better = TestHelper.getPhotoEntry2(TestHelper.getDirectoryEntry(directory, 'sub'));
+      better.metadata.rating = 5;
+      const saved = await DBTestHelper.persistTestDir(directory);
+      connection = await SQLConnection.getConnection();
+      const coverName = async () =>
+        (await pcm.setAndGetCacheForDirectory(connection, DBTestHelper.defaultSession, saved)).cover.name;
+
+      expect(await coverName()).to.equal(own.name);
+
+      // the photos of the subdirectories that match the cover filter are better than the own ones that don't
+      Config.AlbumCover.SearchQuery = {type: SearchQueryTypes.file_name, value: better.name} as TextSearch;
+      expect(await coverName()).to.equal(better.name);
+    });
+
+    it('should save the cache of several directories at once, also in parallel', async () => {
+      const repo = connection.getRepository(ProjectedDirectoryCacheEntity);
+      await repo.createQueryBuilder().delete().execute();
+      const dirs = [dir, subDir, subDir2].map(d => ({id: d.id, name: d.name, path: d.path}));
+      const fill = () => pcm.setAndGetCacheForDirectories(connection, DBTestHelper.defaultSession, dirs);
+
+      const [first, second] = await Promise.all([fill(), fill()]);
+      expect(first.map(c => c.cover.name)).to.deep.equal([p4.name, p2.name, p4.name]);
+      expect(Utils.clone(second)).to.deep.equal(Utils.clone(first));
+      expect(await repo.count()).to.equal(3);
+
+      // updates the existing rows
+      await repo.createQueryBuilder().update().set({valid: false, mediaCount: 100}).execute();
+      const updated = await fill();
+      // the returned values belong to their own directory
+      expect(updated.map(c => [c.mediaCount, c.recursiveMediaCount, c.valid])).to.deep.equal([[0, 5, true], [4, 4, true], [1, 1, true]]);
+      // also when only some of the rows exist
+      await repo.delete({directory: {id: subDir.id}});
+      expect((await fill()).map(c => c.mediaCount)).to.deep.equal([0, 4, 1]);
+      expect((await getCacheRow(subDir))!.mediaCount).to.equal(4);
+      expect((await getCacheRow(subDir))!.valid).to.equal(true);
+      expect(await repo.count()).to.equal(3);
+      expect(await pcm.setAndGetCacheForDirectories(connection, DBTestHelper.defaultSession, [])).to.deep.equal([]);
+    });
   });
 
 
