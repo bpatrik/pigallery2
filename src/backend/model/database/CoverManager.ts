@@ -1,7 +1,7 @@
-import {DatabaseType} from '../../../common/config/Enums';
 import {Config} from '../../../common/config/private/Config';
 import {Brackets, SelectQueryBuilder} from 'typeorm';
 import {MediaEntity} from './enitites/MediaEntity';
+import {sqlBelowDirectory} from './enitites/EntityUtils';
 import {DiskManager} from '../fileaccess/DiskManager';
 import {ObjectManagers} from '../ObjectManagers';
 import {SQLConnection} from './SQLConnection';
@@ -152,14 +152,9 @@ export class CoverManager {
         .select(['media.name', 'media.id', ...CoverManager.DIRECTORY_SELECT]);
       if (!fromSubDirectories) {
         query.where('media.directory = :dir', {dir: dir.id});
-      } else if (Config.Database.type === DatabaseType.mysql) {
-        query.where('directory.path like :path || \'%\'', {path: DiskManager.pathFromParent(dir)});
       } else {
-        query.where('directory.path GLOB :path', {
-          path: DiskManager.pathFromParent(dir)
-            // glob escaping. see https://github.com/bpatrik/pigallery2/issues/621
-            .replaceAll('[', '[[]') + '*',
-        });
+        const below = sqlBelowDirectory(DiskManager.pathFromParent(dir));
+        query.where(below.sql, below.params);
       }
       if (filter) {
         query.andWhere(filter);

@@ -1,4 +1,3 @@
-import {DatabaseType} from '../../../common/config/Enums';
 import {Brackets, DataSource} from 'typeorm';
 import {SQLConnection} from './SQLConnection';
 import {ProjectedDirectoryCacheEntity} from './enitites/ProjectedDirectoryCacheEntity';
@@ -16,6 +15,7 @@ import {SessionManager} from './SessionManager';
 import * as path from 'node:path';
 import {SessionContext} from '../SessionContext';
 import {MediaEntity} from './enitites/MediaEntity';
+import {sqlBelowDirectory} from './enitites/EntityUtils';
 import {AlbumBaseEntity} from './enitites/album/AlbumBaseEntity';
 import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 import {Config} from '../../../common/config/private/Config';
@@ -162,12 +162,9 @@ export class ProjectedCacheManager implements IObjectManager {
           if (dir.name === DiskManager.dirName(root) && dir.path === root) {
             // everything is below the root. Only its direct children have './' as path, deeper ones don't.
             q.orWhere('1 = 1');
-          } else if (Config.Database.type === DatabaseType.mysql) {
-            q.orWhere('directory.path like :path || \'%\'', {path: DiskManager.pathFromParent(dir)});
           } else {
-            q.orWhere('directory.path GLOB :path', {
-              path: DiskManager.pathFromParent(dir).replaceAll('[', '[[]') + '*',
-            });
+            const below = sqlBelowDirectory(DiskManager.pathFromParent(dir));
+            q.orWhere(below.sql, below.params);
           }
         })
       );

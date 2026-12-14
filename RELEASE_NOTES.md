@@ -56,6 +56,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, the time and size of the JSON, and the time a folder waits for its covers and for indexing [3.9.10-edge]
 
 ## Bug fixes
+- MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]
 - A search result that is too big for the browser's storage no longer empties the whole client side cache and resets settings stored in the browser (e.g. the theme mode) [3.9.10-edge]
 - Saving the settings no longer resets other settings to their defaults when `config.json` has an invalid value: nothing is saved, and the error says what to fix in the file by hand [3.9.10-edge]

@@ -313,6 +313,43 @@ describe('ProjectedCacheManager', (sqlHelper: DBTestHelper) => {
       expect(await coverName()).to.equal(better.name);
     });
 
+    it('should not use a photo of a subdirectory as cover that the user may not see', async () => {
+      const session = new SessionContext();
+      session.user = {projectionKey: 'restricted'} as SessionContext['user'];
+      session.projectionQuery = await ObjectManagers.getInstance().SearchManager
+        .prepareAndBuildWhereQuery({type: SearchQueryTypes.file_name, value: p.name} as TextSearch);
+      const cm = ObjectManagers.getInstance().CoverManager;
+      // p4 has the best rating, but only p is allowed
+      expect((await cm.getCoverForDirectory(session, dir))!.name).to.equal(p.name);
+
+      session.projectionQuery = await ObjectManagers.getInstance().SearchManager
+        .prepareAndBuildWhereQuery({type: SearchQueryTypes.file_name, value: 'not existing'} as TextSearch);
+      expect(await cm.getCoverForDirectory(session, dir)).to.equal(null);
+    });
+
+    it('should use the photos of all levels below the directory, but not of similarly named ones', async () => {
+      await sqlHelper.initDB();
+      const root = TestHelper.getDirectoryEntry(null, 'Árvíztűrő');
+      const year = TestHelper.getDirectoryEntry(root, 'year_2024%');
+      const trip = TestHelper.getDirectoryEntry(year, 'trip');
+      const deep = TestHelper.getPhotoEntry1(TestHelper.getDirectoryEntry(trip, 'day 1'));
+      deep.metadata.rating = 1;
+      const similar = TestHelper.getDirectoryEntry(root, 'year-2024 b');
+      const other = TestHelper.getPhotoEntry2(TestHelper.getDirectoryEntry(similar, 'trip'));
+      other.metadata.rating = 5;
+      await DBTestHelper.persistTestDir(root);
+      // grandchildren are only saved with their parents
+      for (const d of [year, trip, similar]) {
+        await ObjectManagers.getInstance().IndexingManager.saveToDB(d as ParentDirectoryDTO);
+      }
+      connection = await SQLConnection.getConnection();
+      const yearDir = await connection.getRepository(DirectoryEntity).findOneByOrFail({name: year.name});
+
+      const cache = await pcm.setAndGetCacheForDirectory(connection, DBTestHelper.defaultSession, yearDir);
+      expect(cache.cover?.name).to.equal(deep.name);
+      expect(cache.recursiveMediaCount).to.equal(1);
+    });
+
     it('should save the cache of several directories at once, also in parallel', async () => {
       const repo = connection.getRepository(ProjectedDirectoryCacheEntity);
       await repo.createQueryBuilder().delete().execute();
