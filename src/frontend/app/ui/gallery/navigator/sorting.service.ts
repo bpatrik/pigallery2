@@ -51,13 +51,13 @@ export class GallerySortingService {
     return saved.method !== SortByResultTypes.Relevance || this.hasRelevance();
   }
 
+  private static isSame(a: SortingMethod | GroupingMethod, b: SortingMethod | GroupingMethod): boolean {
+    return a.method === b.method && a.ascending === b.ascending;
+  }
+
   isDefaultSortingAndGrouping(cw: ContentWrapper): boolean {
-    const defS = this.getDefaultSorting(cw);
-    const defG = this.getDefaultGrouping(cw);
-    const s = this.sorting();
-    const g = this.grouping();
-    return s.method === defS.method && s.ascending === defS.ascending &&
-      g.method === defG.method && g.ascending === defG.ascending;
+    return GallerySortingService.isSame(this.sorting(), this.getDefaultSorting(cw)) &&
+      GallerySortingService.isSame(this.grouping(), this.getDefaultGrouping(cw));
   }
 
   getDefaultSorting(cw: ContentWrapper): SortingMethod {
@@ -92,8 +92,7 @@ export class GallerySortingService {
     this.sorting.set(sorting);
     if (this.galleryService.content()) {
       if (
-        sorting !==
-        this.getDefaultSorting(this.galleryService.content())
+        !GallerySortingService.isSame(sorting, this.getDefaultSorting(this.galleryService.content()))
       ) {
         this.galleryCacheService.setSorting(
           this.galleryService.content(),
@@ -111,8 +110,7 @@ export class GallerySortingService {
     this.grouping.set(grouping);
     if (this.galleryService.content()) {
       if (
-        grouping !==
-        this.getDefaultGrouping(this.galleryService.content())
+        !GallerySortingService.isSame(grouping, this.getDefaultGrouping(this.galleryService.content()))
       ) {
         this.galleryCacheService.setGrouping(
           this.galleryService.content(),

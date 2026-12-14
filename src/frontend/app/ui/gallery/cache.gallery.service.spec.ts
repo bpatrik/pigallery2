@@ -4,7 +4,8 @@ import {GalleryCacheService} from './cache.gallery.service';
 import {VersionService} from '../../model/version.service';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {UserDTO, UserRoles} from '../../../../common/entities/UserDTO';
-import {PackedContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
+import {ContentWrapper, PackedContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
+import {GroupByTypes, SortByTypes} from '../../../../common/entities/SortingMethods';
 import {SearchQueryTypes, TextSearch} from '../../../../common/entities/SearchQueryDTO';
 import {ThemeModes} from '../../../../common/config/Enums';
 
@@ -32,6 +33,27 @@ describe('GalleryCacheService', () => {
 
   beforeEach(() => {
     localStorage.clear();
+  });
+
+  it('should remove the saved sorting and grouping of a content separately', () => {
+    const {service} = setUp();
+    const byName = {method: SortByTypes.Name, ascending: true};
+    const byRating = {method: GroupByTypes.Rating, ascending: false};
+    for (const cw of [
+      {directory: {path: './', name: 'Árvíztűrő tükörfúrógép'}},
+      {searchResult: {searchQuery: {type: SearchQueryTypes.any_text, value: 'lake'} as TextSearch}}
+    ] as ContentWrapper[]) {
+      service.setSorting(cw, byName);
+      service.setGrouping(cw, byRating);
+      service.removeGrouping(cw);
+      expect(service.getGrouping(cw)).toBeNull();
+      expect(service.getSorting(cw)).toEqual(byName);
+
+      service.setGrouping(cw, byRating);
+      service.removeSorting(cw);
+      expect(service.getSorting(cw)).toBeNull();
+      expect(service.getGrouping(cw)).toEqual(byRating);
+    }
   });
 
   it('should keep the cached content for the same user', () => {

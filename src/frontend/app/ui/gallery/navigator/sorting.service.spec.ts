@@ -101,8 +101,17 @@ describe('GallerySortingService', () => {
 
     it('should forget the saved sorting when the default is chosen again', () => {
       service.setSorting({method: SortByTypes.Name, ascending: true});
-      service.setSorting(service.getDefaultSorting(content()));
+      // the menu sends a new object
+      const {method, ascending} = service.getDefaultSorting(content());
+      service.setSorting({method, ascending});
       expect(cache.getSorting(content())).toBeNull();
+    });
+
+    it('should forget the saved grouping when the default is chosen again', () => {
+      service.setGrouping({method: GroupByTypes.NoGrouping, ascending: true});
+      const {method, ascending} = service.getDefaultGrouping(content());
+      service.setGrouping({method, ascending});
+      expect(cache.getGrouping(content())).toBeNull();
     });
 
     it('should save the chosen grouping for the folder', () => {
