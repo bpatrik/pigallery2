@@ -205,7 +205,7 @@ export class ClientSearchConfig {
       },
     description: $localize`Maximum number of photos and videos that are listed in one search result.`
   })
-  maxMediaResult: number = 10000;
+  maxMediaResult: number = 25000;
   @ConfigProperty({
     type: 'unsignedInt', tags:
       {

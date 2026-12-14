@@ -157,7 +157,7 @@ App CLI options:
   --Search-AutoComplete-ItemsPerCategory-person                             Maximum number autocomplete items shown per faces category. (default: 5)
   --Search-AutoComplete-ItemsPerCategory-keyword                            Maximum number autocomplete items shown per keyword category. (default: 5)
   --Search-AutoComplete-cacheTimeout                                        Autocomplete cache timeout.  (default: 3600000)
-  --Search-maxMediaResult                                                   Maximum number of photos and videos that are listed in one search result. (default: 10000)
+  --Search-maxMediaResult                                                   Maximum number of photos and videos that are listed in one search result. (default: 25000)
   --Search-maxDirectoryResult                                               Maximum number of directories that are listed in one search result. (default: 200)
   --Search-listDirectories                                                  Search returns also with directories, not just media. (default: false)
   --Search-listMetafiles                                                    Search also returns with metafiles from directories that contain a media file of the matched search result. (default: true)
@@ -350,7 +350,7 @@ Environmental variables:
   Search-AutoComplete-ItemsPerCategory-person                           Maximum number autocomplete items shown per faces category. (default: 5)
   Search-AutoComplete-ItemsPerCategory-keyword                          Maximum number autocomplete items shown per keyword category. (default: 5)
   Search-AutoComplete-cacheTimeout                                      Autocomplete cache timeout.  (default: 3600000)
-  Search-maxMediaResult                                                 Maximum number of photos and videos that are listed in one search result. (default: 10000)
+  Search-maxMediaResult                                                 Maximum number of photos and videos that are listed in one search result. (default: 25000)
   Search-maxDirectoryResult                                             Maximum number of directories that are listed in one search result. (default: 200)
   Search-listDirectories                                                Search returns also with directories, not just media. (default: false)
   Search-listMetafiles                                                  Search also returns with metafiles from directories that contain a media file of the matched search result. (default: true)
@@ -813,7 +813,7 @@ Environmental variables:
             "cacheTimeout": 3600000
         },
         "//[maxMediaResult]": "Maximum number of photos and videos that are listed in one search result.",
-        "maxMediaResult": 10000,
+        "maxMediaResult": 25000,
         "//[maxDirectoryResult]": "Maximum number of directories that are listed in one search result.",
         "maxDirectoryResult": 200,
         "//[listDirectories]": "Search returns also with directories, not just media.",
