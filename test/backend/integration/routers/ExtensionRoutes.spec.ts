@@ -12,6 +12,7 @@ import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
 import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
+import {Logger} from '../../../../src/backend/Logger';
 import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
 import {QueryParams} from '../../../../src/common/QueryParams';
 import {IExtensionObject} from '../../../../src/backend/model/extension/IExtension';
@@ -1102,6 +1103,53 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       }
       expect((await getFile(agents[admin.name], 'client/assets-other/other.css')).status).to.equal(404);
       expect((await getFile(agents[admin.name], 'server.js')).status).to.equal(404);
+    });
+  });
+
+  describe('indexing event', () => {
+    // the folders that the handler got, with their media and whether the DB has them already
+    const indexed: string[] = [];
+    let fail = false;
+
+    before(() => {
+      ext.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) => {
+        const [dir] = input;
+        const paths = dir.media.map(m => path.join(dir.path, dir.name, m.name));
+        const saved = await ext.gallery.getMediaList(ext.gallery.systemSession(), paths);
+        indexed.push(dir.name + ': ' + saved.map(m => m.name).sort().join(', '));
+        if (fail) {
+          throw new Error('boom while handling the folder');
+        }
+      });
+    });
+
+    beforeEach(() => {
+      indexed.length = 0;
+    });
+
+    it('should tell the extension which folder was saved, with media it can find in the DB', async () => {
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory(SHARED_DIR, true);
+      expect(indexed).to.deep.equal([SHARED_DIR + ': shared.jpg']);
+    });
+
+    it('should go on with the other folders when the extension fails, one after the other', async () => {
+      const origError = Logger.error;
+      const errors: string[] = [];
+      Logger.error = (...args: unknown[]): void => {
+        errors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+      };
+      fail = true;
+      try {
+        const im = ObjectManagers.getInstance().IndexingManager;
+        await Promise.all([im.indexDirectory(SHARED_DIR, true), im.indexDirectory(HIDDEN_DIR, true)]);
+      } finally {
+        fail = false;
+        Logger.error = origError;
+      }
+      // each of them once
+      expect([...indexed].sort()).to.deep.equal([HIDDEN_DIR + ': Portrait.jpg', SHARED_DIR + ': shared.jpg']);
+      expect(errors).to.have.lengthOf(2);
+      expect(errors[0]).to.contain('boom while handling the folder');
     });
   });
 

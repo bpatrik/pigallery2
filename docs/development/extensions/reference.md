@@ -898,6 +898,7 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 |---|---|
 | `MetadataLoader.loadPhotoMetadata`, `loadVideoMetadata` | Reading the metadata of a file during indexing. |
 | `DiskManager.scanDirectory`, `excludeDir` | Scanning a folder, deciding whether a folder is skipped. |
+| `IndexingManager.directoryIndexed` | A folder was indexed and is saved, see [below](#working-on-new-photos). |
 | `ImageRenderer.render` | Rendering a thumbnail or photo. |
 | `VideoConverter.convert` | Converting a video. |
 | `CoverManager.getCoverForDirectory`, `getCoverForAlbum` | Picking the cover of a folder or album. |
@@ -908,6 +909,27 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 All of them are under `extension.events.gallery`. Indexing events only run while indexing: reindex (or reset the DB) to see their effect.
 
 Where these steps run when a folder is opened: see [the diagram](index.md#changing-what-the-app-does-events).
+
+### Working on new photos
+
+`IndexingManager.directoryIndexed` tells you about every folder that was read again, after it is in the DB. Use it to work on the photos
+in the background, e.g. to analyse their thumbnails:
+
+```ts
+extension.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) => {
+  const [dir] = input;
+  for (const media of dir.media) {
+    // your own: skips the photos it knows with this size and date, works on the others later, one after the other
+    queue.add(path.posix.join(dir.path, dir.name, media.name), media.metadata.fileSize, media.metadata.creationDate);
+  }
+});
+```
+
+- The next folder waits for your handler, so only queue the work, don't await it. Stop the queue in `cleanUp`.
+- Every photo of the folder is in the list, not only the new ones: remember what you did, and skip it.
+- The app only indexes folders that changed. For the photos that were there before your extension, go through the gallery once
+  (`getMediaRepository(systemSession()).find({}, {skip, take})`).
+- An error in your handler is only logged: the folder is already saved.
 
 ### Adding photos to a search
 

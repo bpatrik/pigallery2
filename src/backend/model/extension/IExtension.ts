@@ -53,7 +53,7 @@ export interface IExtensionEvent<I extends unknown[], O> {
 
 /**
  * The steps of the app that extensions can hook into, see {@link IExtensionEvent}.
- * Indexing events (`DiskManager`, `MetadataLoader`) only run while a folder is indexed: reindex to see their effect.
+ * Indexing events (`DiskManager`, `MetadataLoader`, `IndexingManager`) only run while a folder is indexed: reindex to see their effect.
  */
 export interface IExtensionEvents {
   gallery: {
@@ -132,6 +132,18 @@ export interface IExtensionEvents {
     MetadataLoader: {
       loadVideoMetadata: IExtensionEvent<[fullPath: string], VideoMetadata>,
       loadPhotoMetadata: IExtensionEvent<[fullPath: string], PhotoMetadata>
+    },
+    /**
+     * Saves the indexed folders to the DB.
+     */
+    IndexingManager: {
+      /**
+       * A folder was indexed and saved to the DB. Nothing to change here: use `after`, e.g. to queue its new photos for your own work.
+       * Input: the folder as it was read from the disk, with its photos, videos and sub-folders (those have no content, they are indexed on their own).
+       * The media have no `id`: find them by path. What is not in the lists any more was deleted. Folders that didn't change are not indexed again.
+       * The next folder waits for your handler: start long work (e.g. rendering thumbnails) without awaiting it. An error is only logged.
+       */
+      directoryIndexed: IExtensionEvent<[directory: ParentDirectoryDTO], void>
     },
     /**
      * Reads a folder from the disk while indexing.

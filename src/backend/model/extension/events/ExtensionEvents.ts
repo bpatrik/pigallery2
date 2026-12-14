@@ -25,6 +25,9 @@ export const extensionEvents: IExtensionEvents = {
       invalidateDirectoryCache: new ExtensionEvent(),
       getCacheForDirectory: new ExtensionEvent()
     },
+    IndexingManager: {
+      directoryIndexed: new ExtensionEvent()
+    },
     DiskManager: {
       excludeDir: new ExtensionEvent(),
       scanDirectory: new ExtensionEvent()

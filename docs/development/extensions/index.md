@@ -164,7 +164,8 @@ flowchart TD
   SC --> MD[MetadataLoader.loadPhotoMetadata<br>MetadataLoader.loadVideoMetadata]
   MD --> SV[(Saved to the database)]
   SV --> IV[ProjectedCacheManager.invalidateDirectoryCache]
-  IV --> CA
+  IV --> DI[IndexingManager.directoryIndexed]
+  DI --> CA
   Q -->|yes| CA[ProjectedCacheManager.getCacheForDirectory<br>if this user has no cached counts yet]
   CA --> CV[CoverManager.getCoverForDirectory]
   CV --> R([Folder shown])

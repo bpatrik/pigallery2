@@ -52,6 +52,8 @@ extensions/<name>/
 - **Access:** every request and action handler gets a `session`. Pass it to `extension.gallery.*` and use the given
   `repository`: they only return or change what that user may see. Never answer a request with data from
   `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
+- **New photos** (`events.gallery.IndexingManager.directoryIndexed.after`): runs after a folder is saved, with all its media (no `id`, not only the new ones).
+  Indexing waits for it: queue long work, don't await it, skip what you already did, and stop the queue in `cleanUp`. Unchanged folders don't come: go through the gallery once for the rest.
 - **Search event** (`events.gallery.SearchManager.search.after`): adds media to `output.media`. The app doesn't check them again: load them with
   `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
   `media.relevance` (a number, higher is better) ranks the result: it is then sorted by relevance without groups; set it on the app's own matches too, or they come last.
