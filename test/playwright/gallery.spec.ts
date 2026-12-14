@@ -100,6 +100,55 @@ test.describe('Gallery sanity', () => {
   });
 });
 
+test.describe('Gallery filters sanity', () => {
+  test('Filters should look right', {tag: '@sanity'}, async ({page, isMobile}) => {
+    const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
+    await page.goto('/gallery/');
+    await content;
+    const filterButton = page.locator('app-gallery-navbar button', {has: page.locator('ng-icon[name="ionFunnelOutline"]')});
+    await expect.soft(filterButton, 'not highlighted while closed').not.toHaveClass(/(^| )btn-secondary/);
+    await filterButton.click();
+    await expect.soft(filterButton, 'highlighted while open').toHaveClass(/(^| )btn-secondary/);
+
+    const panel = page.locator('app-gallery-filter');
+    await expect.soft(panel.locator('.date-filter-wrapper .thumb').first(), 'date slider').toBeVisible();
+    await expect.soft(panel.locator('.date-frequency'), 'number of photos over time is hidden by default').toHaveCount(0);
+    await panel.locator('.date-toggle').click();
+    await expect.soft(panel.locator('.date-frequency-bar').first(), 'number of photos over time').toBeVisible();
+    // the popover of a bar does not block the button that hides them
+    await panel.locator('.date-frequency-plot').first().hover();
+    await expect.soft(page.locator('popover-container'), 'popover of a bar').toBeVisible();
+    await panel.locator('.date-toggle').click();
+    await expect.soft(panel.locator('.date-frequency'), 'hidden again').toHaveCount(0);
+    await expectNoHorizontalScroll(page, 'filters');
+
+    // select only the photos with one face, also without a mouse
+    await page.locator('#gallery-filter-0').selectOption('Number of faces');
+    const options = panel.locator('#gallery-filter-0 ~ .filter-column li');
+    const oneFace = options.filter({hasText: /^\s*1\s/});
+    if (!isMobile) {
+      await oneFace.hover();
+    }
+    await oneFace.locator('ng-icon[name="ionFlagOutline"]').click();
+    await expect.soft(panel.locator('#gallery-filter-0 ~ .filter-column li[aria-checked="true"]'), 'only one is selected').toHaveCount(1);
+    await expect.soft(oneFace).toHaveAttribute('aria-checked', 'true');
+
+    await expect.soft(panel.locator('.filter-result'), 'result').toHaveText(new RegExp('^' + await oneFace.locator('.badge').innerText() + ' of \\d+ items shown$'));
+
+    // the last filter is reachable: on a phone by swiping
+    const last = page.locator('#gallery-filter-3');
+    await last.scrollIntoViewIfNeeded();
+    await expect.soft(last, 'last filter').toBeInViewport({ratio: 0.9});
+
+    await panel.getByRole('button', {name: 'Reset'}).click();
+    await expect.soft(options.and(page.locator('[aria-checked="false"]')), 'everything is selected again').toHaveCount(0);
+
+    await filterButton.click();
+    await expect.soft(panel).toHaveCount(0);
+    await expect.soft(filterButton, 'not highlighted after closing').not.toHaveClass(/(^| )btn-secondary/);
+  });
+});
+
 test.describe('Gallery', () => {
   test.beforeEach(async ({page}) => {
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));

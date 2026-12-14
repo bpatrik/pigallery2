@@ -1554,7 +1554,7 @@ export class ClientPhotoConfig {
    */
   generateThumbnailMap(): Record<number, number> {
     const m: Record<number, number> = {};
-    [this.iconSize, ...this.thumbnailSizes.sort()].forEach((v, i) => {
+    [this.iconSize, ...[...this.thumbnailSizes].sort()].forEach((v, i) => {
       m[v] = Math.pow(2, i + 1);
     });
     return m;
