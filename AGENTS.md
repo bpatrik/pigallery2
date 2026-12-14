@@ -218,6 +218,8 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
   once at start, so they get `uiResetNeeded: {server: true}`.
 - **Config**: typed `typeconfig` classes in `src/common/config`; `tags: {client: true}` / public config is sent to the browser,
   so never put secrets there.
+- **Local filters** (`ui/gallery/filter`): modelled on Lightroom's top filter bar and minimalistic on purpose: no checkboxes, "Select only this" shows
+  on hover (always on a touch screen), the number of photos over time is hidden by default. Keep this look; only refine it.
 
 ### Frontend state (signals)
 

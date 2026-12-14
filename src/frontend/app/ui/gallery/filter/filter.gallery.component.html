@@ -1,63 +1,54 @@
 <div class="card bg-body-tertiary filter-container">
 
   <div class="card-body">
-    <div class="row">
-      <div class="col-md-1-half col-12  d-table">
-      </div>
+    <div class="date-filter">
       @if (showStatistic) {
-        <div class="col-md-9 col-12 date-frequency">
-          @for (freq of filterService.statistic(); track freq; let length = $count) {
+        <div class="date-frequency">
+          @for (freq of filterService.statistic(); track freq) {
             @let outOfRange = freq.endTime < ActiveFilters.dateFilter.minFilter || freq.time > ActiveFilters.dateFilter.maxFilter;
-            <div class="d-inline-block date-frequency-column"
-              [style.width.%]="(1/length)*100"
+            <div class="date-frequency-column"
               container="body"
               triggers="mouseenter:mouseleave"
-              placement="bottom start"
+              placement="bottom"
+              containerClass="pe-none"
               [popover]="(freq.date | date: 'medium') + ' (' + freq.count+')'">
-              <div class=" text-center  " [style.height.%]="100-(freq.count/freq.max)*100">
+              <div class="date-frequency-plot">
                 @if (freq.count < freq.max/2) {
-                  <div class="d-none d-lg-block">{{freq.count}}</div>
+                  <div class="date-frequency-count">{{freq.count}}</div>
                 }
+                <div class="date-frequency-bar text-bg-primary"
+                  [class.text-bg-secondary]="outOfRange"
+                  [style.height.%]="(freq.count/freq.max)*100">
+                  @if (freq.count >= freq.max/2) {
+                    <div class="date-frequency-count">{{freq.count}}</div>
+                  }
+                </div>
               </div>
-              <div class="text-bg-primary text-center  border border-primary"
-                [class.text-bg-secondary]="outOfRange"
-                [class.border-secondary]="outOfRange"
-                [style.height.%]="(freq.count/freq.max)*100">
-                @if (freq.count >= freq.max/2) {
-                  <div class="d-none d-lg-block">{{freq.count}}</div>
-                }
-              </div>
-              <div class="text-center d-none d-xl-block overflow-x-hidden text-nowrap ps-1 pe-1">
+              <div class="date-frequency-label">
                 {{freq.date | date: freq.dateStr}}
+                @if (freq.showYear) {
+                  <span class="date-frequency-year">{{freq.date | date: 'y'}}</span>
+                }
               </div>
             </div>
           }
         </div>
       }
-      <div class="col-md-1-half col-12  d-table"></div>
-
-    </div>
-    <div class="row">
       @if (filterService.statistic().length>1) {
-        <div class="position-absolute w-auto start-50">
-          <div class="text-md-center">
-            <ng-icon [name]="!showStatistic ? 'ionChevronUpOutline' : 'ionChevronDownOutline'"
-              style="top: -2px; cursor: pointer"
-              class="position-relative"
-            (click)="showStatistic = !showStatistic" />
-          </div>
+        <button type="button" class="date-toggle btn btn-sm"
+          [attr.aria-expanded]="showStatistic"
+          (click)="showStatistic = !showStatistic"
+          title="Number of photos over time" i18n-title>
+          <ng-icon [name]="!showStatistic ? 'ionChevronUpOutline' : 'ionChevronDownOutline'" />
+        </button>
+      }
+      @if (ActiveFilters.dateFilter.minFilter !== NUMBER_MIN_VALUE) {
+        <div class="date-from"
+          [title]="ActiveFilters.dateFilter.minFilter | date: 'medium'">
+          {{ActiveFilters.dateFilter.minFilter | date: 'longDate'}}
         </div>
       }
-      <div class="col-md-1-half col-12  d-table">
-        @if (ActiveFilters.dateFilter.minFilter !== NUMBER_MIN_VALUE) {
-          <div
-            [title]="ActiveFilters.dateFilter.minFilter | date: 'medium'"
-            class="d-table-cell align-middle text-center">
-            {{ActiveFilters.dateFilter.minFilter | date: 'longDate'}}
-          </div>
-        }
-      </div>
-      <div class="date-filter-wrapper col-md-9 col-12">
+      <div class="date-filter-wrapper">
         <div>
           <div class="inverse-left"
           [style.width.%]="MinDatePrc"></div>
@@ -78,76 +69,71 @@
           [(ngModel)]="ActiveFilters.dateFilter.minFilter"
           step="60"
           (change)="newMinDate(); filterService.onFilterChange()"/>
-          <input type="range"
-            step="60"
-            [max]="ActiveFilters.dateFilter.maxDate"
-            [min]="ActiveFilters.dateFilter.minDate"
-            [(ngModel)]="ActiveFilters.dateFilter.maxFilter"
-            (change)="newMaxDate(); filterService.onFilterChange()"/>
-
-          </div>
-          <div class="col-md-1-half col-12  d-table">
-            @if (ActiveFilters.dateFilter.maxFilter !== NUMBER_MAX_VALUE) {
-              <div class="d-table-cell align-middle text-center"
-                [title]="ActiveFilters.dateFilter.maxFilter | date: 'medium'"
-                >
-                {{ActiveFilters.dateFilter.maxFilter | date: 'longDate'}}
-              </div>
+        <input type="range"
+          step="60"
+          [max]="ActiveFilters.dateFilter.maxDate"
+          [min]="ActiveFilters.dateFilter.minDate"
+          [(ngModel)]="ActiveFilters.dateFilter.maxFilter"
+          (change)="newMaxDate(); filterService.onFilterChange()"/>
+      </div>
+      @if (ActiveFilters.dateFilter.maxFilter !== NUMBER_MAX_VALUE) {
+        <div class="date-to"
+          [title]="ActiveFilters.dateFilter.maxFilter | date: 'medium'">
+          {{ActiveFilters.dateFilter.maxFilter | date: 'longDate'}}
+        </div>
+      }
+    </div>
+    <!-- side by side, on a phone in one row to swipe -->
+    <div class="filter-columns">
+      @for (filter of ActiveFilters.selectedFilters; track filter; let i = $index) {
+        <div class="filter-box">
+          <select [(ngModel)]="filter.filter"
+            (ngModelChange)="filterService.onFilterChange()"
+            class="form-select" id="gallery-filter-{{i}}">
+            @for (f of filterService.AVAILABLE_FILTERS; track f) {
+              <option
+              [ngValue]="f">{{f.name}}</option>
+            }
+          </select>
+          <div class="filter-column">
+            @if (filter.options.length > 0) {
+              <ul class="list-group list-group-flush">
+                @for (option of filter.options; track option.name; let j = $index) {
+                  <li
+                    [class.unselected]="!option.selected"
+                    role="checkbox" tabindex="0"
+                    [attr.aria-checked]="option.selected"
+                    (click)="toggleOption(option)"
+                    (keydown.enter)="toggleOption(option)"
+                    (keydown.space)="$event.preventDefault(); toggleOption(option)"
+                    class="filter-option list-group-item list-group-item-action d-flex justify-content-between align-items-center">
+                    <div>
+                      <ng-icon name="ionFlagOutline"
+                        class="pin"
+                        (click)="toggleSelectOnly(filter, option, $event)"
+                        title="Select only this"
+                        [class]="onlySelected()[i][j] ? 'filter-only-selected' : 'filter-pin'"
+                      i18n-title />
+                      {{option.name === undefined ? unknownText : option.name}}
+                    </div>
+                    <span class="badge"
+                      [class.bg-primary]="option.selected"
+                      [class.bg-secondary]="!option.selected"
+                    >{{option.count}}</span>
+                  </li>
+                }
+              </ul>
+            }
+            @if (filter.options.length === 0) {
+              <div class="card-body text-center" i18n>Nothing to filter</div>
             }
           </div>
         </div>
-        <div class="row">
-          @for (filter of ActiveFilters.selectedFilters; track filter; let i = $index) {
-            <div class="col-12 col-md-6 col-lg-3 mt-2 mt-lg-1"
-              >
-              <select [(ngModel)]="filter.filter"
-                (ngModelChange)="filterService.onFilterChange()"
-                class="form-select" id="gallery-filter-{{i}}">
-                @for (f of filterService.AVAILABLE_FILTERS; track f) {
-                  <option
-                  [ngValue]="f">{{f.name}}</option>
-                }
-              </select>
-              <div class="filter-column">
-                @if (filter.options.length > 0) {
-                  <ul class="list-group">
-                    @for (option of filter.options; track option.name; let j = $index) {
-                      <li
-                        [class.unselected]="!option.selected"
-                        role="checkbox" tabindex="0"
-                        [attr.aria-checked]="option.selected"
-                        (click)="toggleOption(option)"
-                        (keydown.enter)="toggleOption(option)"
-                        (keydown.space)="$event.preventDefault(); toggleOption(option)"
-                        class="filter-option list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-                        <div>
-                          <ng-icon name="ionFlagOutline"
-                            class="pin"
-                            (click)="toggleSelectOnly(filter, option, $event)"
-                            title="Select only this"
-                            [class]="onlySelected()[i][j] ? 'filter-only-selected' : 'filter-pin'"
-                          i18n-title />
-                          {{option.name === undefined ? unknownText : option.name}}
-                        </div>
-                        <span class="badge"
-                          [class.bg-primary]="option.selected"
-                          [class.bg-secondary]="!option.selected"
-                        >{{option.count}}</span>
-                      </li>
-                    }
-                  </ul>
-                }
-                @if (filter.options.length === 0) {
-                  <div class="card-body text-center" i18n>Nothing to filter</div>
-                }
-              </div>
-            </div>
-          }
-        </div>
-        <div class="row">
-          <div class="col mt-2">
-            <button type="button" class="btn btn-primary float-end" i18n (click)="reset()">Reset</button>
-          </div>
-        </div>
-      </div>
+      }
     </div>
+    <div class="d-flex justify-content-between align-items-center mt-2">
+      <span class="filter-result text-body-secondary" role="status" i18n>{{shownCount()}} of {{allCount()}} items shown</span>
+      <button type="button" class="btn btn-primary" i18n (click)="reset()">Reset</button>
+    </div>
+  </div>
+</div>

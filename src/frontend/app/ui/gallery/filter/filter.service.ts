@@ -76,6 +76,11 @@ export class FilterService {
       isArrayValue: false,
     },
     {
+      name: $localize`Number of faces`,
+      mapFn: (m: PhotoDTO): number => m.metadata.faces?.length ?? 0,
+      renderType: FilterRenderType.enum,
+    },
+    {
       name: $localize`Caption`,
       mapFn: (m: PhotoDTO): string | undefined => m.metadata.caption,
       renderType: FilterRenderType.enum,
@@ -170,19 +175,19 @@ export class FilterService {
       },
       selectedFilters: [
         {
-          filter: this.AVAILABLE_FILTERS[0],
+          filter: this.AVAILABLE_FILTERS[0], // keywords
           options: [],
         },
         {
-          filter: this.AVAILABLE_FILTERS[1],
+          filter: this.AVAILABLE_FILTERS[1], // faces
           options: [],
         },
         {
-          filter: this.AVAILABLE_FILTERS[7],
+          filter: this.AVAILABLE_FILTERS[8], // country
           options: [],
         },
         {
-          filter: this.AVAILABLE_FILTERS[4],
+          filter: this.AVAILABLE_FILTERS[5], // rating
           options: [],
         },
       ],
@@ -195,13 +200,13 @@ export class FilterService {
     filters.selectedFilters.forEach((f) => (f.options = []));
   }
 
-  private getStatistic(prefiltered: DirectoryContent | undefined): { date: Date, time: number, endTime: number, dateStr: string, count: number, max: number }[] {
+  private getStatistic(prefiltered: DirectoryContent | undefined): { date: Date, time: number, endTime: number, dateStr: string, showYear: boolean, count: number, max: number }[] {
     if (!prefiltered ||
       !prefiltered.media ||
       prefiltered.media.length === 0) {
       return [];
     }
-    const ret: { date: Date, time: number, endTime: number, dateStr: string, count: number, max: number }[] = [];
+    const ret: { date: Date, time: number, endTime: number, dateStr: string, showYear: boolean, count: number, max: number }[] = [];
     const minDate = prefiltered.media.reduce(
       (p, curr) => Math.min(p, Utils.getTimeMS(curr.metadata.creationDate, curr.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset)),
       Number.MAX_VALUE - 1
@@ -271,14 +276,16 @@ export class FilterService {
         if (usedDiv >= Y) {
           dStr = 'y';
         } else if (usedDiv === M) {
-          dStr = 'y MMM';
+          dStr = 'MMM';
         } else if (usedDiv === D) {
           dStr = 'EEE';
         } else {
           dStr = 'HH';
         }
         const date = getDate(ret.length);
-        ret.push({date, time: date.getTime(), endTime: getDate(ret.length + 1).getTime(), dateStr: dStr, count: 0, max: 0});
+        // the year of a month: only where it starts, so the labels stay short
+        const showYear = usedDiv === M && (ret.length === 0 || date.getMonth() === 0);
+        ret.push({date, time: date.getTime(), endTime: getDate(ret.length + 1).getTime(), dateStr: dStr, showYear, count: 0, max: 0});
       }
 
       ret[key].count++;
