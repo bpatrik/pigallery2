@@ -53,8 +53,9 @@
       }
       @if (itemCount()> 0) {
         <button type="button" class="btn btn-outline-secondary btn-navigator"
-          [class.btn-secondary]="filterService.filteredContent().filters.areFiltersActive"
-          [class.btn-outline-secondary]="!filterService.filteredContent().filters.areFiltersActive"
+          [class.btn-secondary]="showFilters || filterService.filteredContent().filters.areFiltersActive"
+          [class.btn-outline-secondary]="!showFilters && !filterService.filteredContent().filters.areFiltersActive"
+          [attr.aria-expanded]="showFilters"
           (click)="toggleFilters()">
           <ng-icon name="ionFunnelOutline"
           title="Filters" i18n-title />

@@ -105,7 +105,10 @@ test.describe('Gallery filters sanity', () => {
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
     await page.goto('/gallery/');
     await content;
-    await page.locator('app-gallery-navbar ng-icon[name="ionFunnelOutline"]').click();
+    const filterButton = page.locator('app-gallery-navbar button', {has: page.locator('ng-icon[name="ionFunnelOutline"]')});
+    await expect.soft(filterButton, 'not highlighted while closed').not.toHaveClass(/(^| )btn-secondary/);
+    await filterButton.click();
+    await expect.soft(filterButton, 'highlighted while open').toHaveClass(/(^| )btn-secondary/);
 
     const panel = page.locator('app-gallery-filter');
     await expect.soft(panel.locator('.date-filter-wrapper .thumb').first(), 'date slider').toBeVisible();
@@ -139,6 +142,10 @@ test.describe('Gallery filters sanity', () => {
 
     await panel.getByRole('button', {name: 'Reset'}).click();
     await expect.soft(options.and(page.locator('[aria-checked="false"]')), 'everything is selected again').toHaveCount(0);
+
+    await filterButton.click();
+    await expect.soft(panel).toHaveCount(0);
+    await expect.soft(filterButton, 'not highlighted after closing').not.toHaveClass(/(^| )btn-secondary/);
   });
 });
 
