@@ -32,6 +32,8 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ## Under the hood
 
 ## Further changes
+- The big map also shows photos taken exactly on the equator or the prime meridian (a latitude or longitude of 0) [#1254](https://github.com/bpatrik/pigallery2/issues/1254) [3.9.10-edge]
+- The map looks nicer: nearby photos are grouped at every zoom level (before, they hid each other) and the group shows one of its photos with their number, the map is dark in dark mode also with OpenStreetMap, and the preview of a photo fits on a phone. Flights are drawn as even arcs that go the short way around the Earth (e.g. over the Pacific), and a dot marks where a track ends [3.9.10-edge]
 - The info panel shows the new details of the open photo after the gallery reloaded (e.g. after an upload), and a photo that disappears while it is open moves on to the next one instead of the first one [3.9.7-edge]
 - The buttons of the lightbox's top bar work with the keyboard (Tab) and screen readers, and its full screen shows the whole page, so popups and messages show there too [3.9.7-edge]
 - When you scroll fast or drag the scroll handle, a timeline fades in next to the scrollbar: the years and months of the photos (or the letters, ratings, folders, ... of the order), with dots that grow with the number of photos. On a phone the scroll handle is a thumb-sized tab at the edge of the screen, next to the date [3.9.6-edge]

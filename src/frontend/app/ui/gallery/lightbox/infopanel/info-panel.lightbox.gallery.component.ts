@@ -13,7 +13,7 @@ import {
   SearchQueryTypes
 } from '../../../../../../common/entities/SearchQueryDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {LatLng, latLng, LatLngLiteral, MapOptions, marker, Marker, TileLayer, tileLayer} from 'leaflet';
+import {LatLng, latLng, LatLngLiteral, MapOptions, marker, Marker, TileLayer} from 'leaflet';
 import {ThemeService} from '../../../../model/theme.service';
 import {ContentLoaderService} from '../../contentLoader.service';
 import { DatePipe } from '@angular/common';
@@ -81,15 +81,10 @@ export class InfoPanelLightboxComponent {
   constructor() {
     this.mapEnabled = Config.Map.enabled;
     this.searchEnabled = this.authService.canSearch();
-    if (this.themeService.darkMode()) {
-      this.baseLayer = tileLayer(this.mapService.DarkMapLayer.url, {
-        attribution: this.mapService.ShortAttributions,
-      });
-    } else {
-      this.baseLayer = tileLayer(this.mapService.MapLayer.url, {
-        attribution: this.mapService.ShortAttributions,
-      });
-    }
+    this.baseLayer = this.mapService.createTileLayer(
+      this.themeService.darkMode() ? this.mapService.DarkMapLayer : this.mapService.MapLayer,
+      this.mapService.ShortAttributions
+    );
     this.mapOptions = {layers: [this.baseLayer], zoomControl: false};
   }
 

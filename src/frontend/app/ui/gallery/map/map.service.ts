@@ -5,7 +5,7 @@ import {FileDTO} from '../../../../../common/entities/FileDTO';
 import {Utils} from '../../../../../common/Utils';
 import {Config} from '../../../../../common/config/public/Config';
 import {MapLayers} from '../../../../../common/config/public/ClientConfig';
-import {LatLng, LatLngLiteral} from 'leaflet';
+import {LatLng, LatLngLiteral, TileLayer, tileLayer} from 'leaflet';
 
 interface GpxStats {
   distance: number; // in meters
@@ -105,6 +105,14 @@ export class MapService {
       case MapProviders.OpenStreetMap:
         return MapService.OSMLAYERS;
     }
+  }
+
+  public createTileLayer(layer: MapLayers, attribution: string): TileLayer {
+    return tileLayer(layer.url, {
+      attribution,
+      // OpenStreetMap has no dark tiles: the dark theme darkens them (styles.css)
+      className: Config.Map.mapProvider === MapProviders.OpenStreetMap ? 'map-tiles-auto-dark' : ''
+    });
   }
 
   private calculateGpxStats(path: (LatLngLiteral & { time?: string }) []): GpxStats {

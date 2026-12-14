@@ -42,6 +42,12 @@ test.describe('Map', () => {
     // a GPX file, not a JSON answer: the HTTP status is the check
     expect((await gpx).ok(), 'a GPX file of the folder loads').toBe(true);
     await expect.poll(() => bigMap.locator('path.gpx-line').count(), {message: 'GPX tracks on the big map'}).toBeGreaterThan(0);
+    await expect(bigMap.locator('path.gpx-end').first(), 'a dot where a track ends').toBeAttached();
+
+    // nearby photos are one marker: one of the photos with their number
+    const cluster = bigMap.locator('.leaflet-marker-pane .photo-cluster').first();
+    await expect(cluster.locator('img')).toBeVisible();
+    await expect(cluster.locator('.photo-cluster-count')).toHaveText(/^\d+$/);
 
     // Escape closes it
     await page.keyboard.press('Escape');
