@@ -12,6 +12,7 @@ import {Utils} from '../../../../common/Utils';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../../common/entities/DirectoryDTO';
 import {FaceRegion} from '../../../../common/entities/PhotoDTO';
 import {DirectoryAccessTypes} from '../../DirectoryAccess';
+import {PhotoProcessing} from '../../fileaccess/fileprocessing/PhotoProcessing';
 import {Config} from '../../../../common/config/private/Config';
 import {MediaDTOUtils} from '../../../../common/entities/MediaDTO';
 import {PersonDTO} from '../../../../common/entities/PersonDTO';
@@ -53,6 +54,12 @@ export class ExtensionGallery implements IExtensionGallery {
       throw new ExtensionError(404, 'Media not found: ' + paths[missing]);
     }
     return media as MediaEntity[];
+  }
+
+  public async getThumbnail(session: ExtensionSession, path: string, minSize = 0): Promise<string> {
+    const media = await this.getMedia(session, path);
+    const sizes = [...Config.Media.Photo.thumbnailSizes].sort((a, b) => a - b);
+    return await PhotoProcessing.generateMediaThumbnail(media, sizes.find(s => s >= minSize) ?? sizes[sizes.length - 1]);
   }
 
   public getMediaRepository(session: ExtensionSession): IExtensionMediaRepository {

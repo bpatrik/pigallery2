@@ -296,6 +296,17 @@ export interface IExtensionGallery {
   getMediaList(session: ExtensionSession, paths: string[]): Promise<MediaEntity[]>;
 
   /**
+   * The absolute path of the thumbnail of a photo or video, e.g. to analyse the photo without reading the full one.
+   * The app generates it if it is missing (slow: a few at once at most) and keeps it in its temp folder: only read the file, don't change or move it.
+   * It is a `.webp`, animated for a GIF. A thumbnail that exists is not generated again when the photo changes.
+   * Throws an {@link ExtensionError} 404 if the media does not exist or the user may not see it, another error if it can't be rendered.
+   * @param path the media, relative to the media folder, e.g. `2024/trip/photo.jpg`
+   * @param minSize the shorter side in pixels you need: you get the smallest size of the app's thumbnail sizes
+   * (Media.Photo.thumbnailSizes) that is not below it, or the biggest one. Default: the smallest size.
+   */
+  getThumbnail(session: ExtensionSession, path: string, minSize?: number): Promise<string>;
+
+  /**
    * Finds, saves and deletes media, only those the user of the session may see. See {@link IExtensionMediaRepository}.
    */
   getMediaRepository(session: ExtensionSession): IExtensionMediaRepository;

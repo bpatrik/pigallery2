@@ -846,6 +846,7 @@ All methods take the `session` of the request and only return what that user may
 |---|---|
 | `getMedia(session, path)` | One media by its path relative to the media folder, e.g. `2024/trip/photo.jpg`. |
 | `getMediaList(session, paths)` | Media by path, in the same order (at most 1000). |
+| `getThumbnail(session, path, minSize?)` | The absolute path of a photo's or video's thumbnail (`.webp`), generated if it is missing. See below. |
 | `getDirectory(session, path)` | A folder with its media and sub-folders, as the user sees it (`''` for the root). |
 | `getPersons(session)` | The persons with a face the user may see, with their face count. |
 | `getAlbums(session)` | The albums the user may see. |
@@ -855,6 +856,11 @@ All methods take the `session` of the request and only return what that user may
 The repository only touches media the user may see. `save` writes the `metadata` of existing media (persons follow
 `metadata.faces`), `delete` removes media from the DB only (the next indexing adds them back).
 Every call takes at most 1000 media and fails as a whole if one of them is hidden or missing.
+
+`getThumbnail` is for work on the picture itself, e.g. analysing it: a thumbnail is much faster to read than the photo.
+`minSize` is the shorter side you need in pixels; you get the smallest of the app's thumbnail sizes (320, 540, 1080 and 2160 by default)
+that is big enough, or the biggest one. Generating one is slow on a small server, so do it in the background, one after the other.
+The file belongs to the app: only read it. The app doesn't generate it again when the photo changes under the same name.
 
 Background work that no user started (e.g. a scheduled job, or an event handler that tags every new photo) has no request
 and so no session. `extension.gallery.systemSession()` gives it one that sees every media, folder, person and album:

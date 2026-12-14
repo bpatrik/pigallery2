@@ -1200,6 +1200,51 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
   });
 
+  describe('gallery.getThumbnail', () => {
+    let sizes: number[];
+
+    before(() => {
+      sizes = Config.Media.Photo.thumbnailSizes;
+    });
+
+    afterEach(() => {
+      Config.Media.Photo.thumbnailSizes = sizes;
+    });
+
+    it('should generate the thumbnail if it is missing, and return its path', async () => {
+      const system = ext.gallery.systemSession();
+      const file = await ext.gallery.getThumbnail(system, ACCENTED);
+      expect(path.isAbsolute(file)).to.be.true;
+      expect(ProjectPath.resolveInside(ProjectPath.TranscodedFolder, path.relative(ProjectPath.TranscodedFolder, file))).to.equal(file);
+      const mtime = fs.statSync(file).mtimeMs;
+      // the second time it is only looked up
+      expect(await ext.gallery.getThumbnail(system, ACCENTED)).to.equal(file);
+      expect(fs.statSync(file).mtimeMs).to.equal(mtime);
+    });
+
+    it('should use the smallest size that is big enough, also if the sizes are not in order', async () => {
+      Config.Media.Photo.thumbnailSizes = [100, 60, 80];
+      const size = async (minSize?: number): Promise<number> => {
+        const file = await ext.gallery.getThumbnail(ext.gallery.systemSession(), 'visible.jpg', minSize);
+        return parseInt(/_(\d+)q\d+[a-z]*\.webp$/.exec(file)![1], 10);
+      };
+      expect(await size()).to.equal(60);
+      expect(await size(61)).to.equal(80);
+      expect(await size(80)).to.equal(80);
+      expect(await size(5000)).to.equal(100);
+    });
+
+    it('should answer 404 for a media that is missing, hidden from the user or outside the media folder', async () => {
+      const context = await ObjectManagers.getInstance().SessionManager.buildContext(
+        (await ObjectManagers.getInstance().UserManager.findOne({name: restricted.name}))!);
+      const session = ext.gallery.getSession(context);
+      for (const p of ['missing.jpg', 'secret.jpg', HIDDEN_DIR + '/Portrait.jpg', '../visible.jpg']) {
+        const error = await ext.gallery.getThumbnail(session, p).then(() => null, (e: ExtensionError) => e);
+        expect(error?.status, p).to.equal(404);
+      }
+    });
+  });
+
   describe('gallery.getDirectory', () => {
     const directory = async (user: TestUser, p: string): Promise<{ status: number, media: string[], directories: string[] }> => {
       const res = await post(user, '/directory', {path: p});

@@ -7,6 +7,7 @@ import {Config} from '../../../../common/config/private/Config';
 import {MediaRendererInput, PhotoWorker, SvgRendererInput, ThumbnailSourceType,} from '../PhotoWorker';
 import {ITaskExecuter, TaskExecuter} from '../TaskExecuter';
 import {FaceRegion, PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {MediaDTO, MediaDTOUtils} from '../../../../common/entities/MediaDTO';
 import {SupportedFormats} from '../../../../common/SupportedFormats';
 import {PersonEntry} from '../../database/enitites/person/PersonEntry';
 import {SVGIconConfig} from '../../../../common/config/public/ClientConfig';
@@ -288,6 +289,18 @@ export class PhotoProcessing {
     return false;
   }
 
+
+  /**
+   * The thumbnail of a photo or video of the gallery, generated if it is missing. Returns its absolute path.
+   */
+  public static async generateMediaThumbnail(media: MediaDTO, size: number): Promise<string> {
+    return await PhotoProcessing.generateThumbnail(
+      path.join(ProjectPath.ImageFolder, media.directory.path, media.directory.name, media.name),
+      size,
+      MediaDTOUtils.isPhoto(media) ? ThumbnailSourceType.Photo : ThumbnailSourceType.Video,
+      false
+    );
+  }
 
   public static async generateThumbnail(
     mediaPath: string,
