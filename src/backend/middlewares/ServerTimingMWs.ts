@@ -117,6 +117,14 @@ export class ServerTimingMWs {
   }
 
   /**
+   * Adds a duration that was measured elsewhere
+   */
+  public static addDuration(req: Request, id: string, name: string, ms: number): void {
+    ServerTimingMWs.addInfo(req, id, name);
+    req.timing![id].endTime = ms;
+  }
+
+  /**
    * Writes everything that is measured so far to the header. Calling it again updates the header.
    */
   public static setHeader(req: Request, res: Response): void {

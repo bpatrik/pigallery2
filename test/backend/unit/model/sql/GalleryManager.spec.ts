@@ -2,7 +2,8 @@ import {ReIndexingSensitivity} from '../../../../../src/common/config/Enums';
 import fs from 'node:fs';
 import * as path from 'node:path';
 import {DBTestHelper} from '../../../DBTestHelper';
-import {GalleryManager} from '../../../../../src/backend/model/database/GalleryManager';
+import {GalleryManager, ListingStats} from '../../../../../src/backend/model/database/GalleryManager';
+import {ProjectedDirectoryCacheEntity} from '../../../../../src/backend/model/database/enitites/ProjectedDirectoryCacheEntity';
 import {DirectoryBaseDTO, DirectoryDTOUtils, ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 import {DataSource} from 'typeorm';
 import {SessionUser, SessionContext} from '../../../../../src/backend/model/SessionContext';
@@ -517,13 +518,33 @@ describe('GalleryManager', (sqlHelper: DBTestHelper) => {
 
       // make sure gallery is fully indexed and caches are valid
       await ObjectManagers.getInstance().GalleryManager.listDirectory(DBTestHelper.defaultSession, './');
-      const fn =  ObjectManagers.getInstance().ProjectedCacheManager.setAndGetCacheForDirectory;
-      ObjectManagers.getInstance().ProjectedCacheManager.setAndGetCacheForDirectory = async (...args) => {
-        await fn(...args);
+      const pcm = ObjectManagers.getInstance().ProjectedCacheManager;
+      const fn = pcm.getCacheForDirectory;
+      pcm.getCacheForDirectory = () => {
         throw new Error('Should not be called');
+      };
+      try {
+        await ObjectManagers.getInstance().GalleryManager.listDirectory(DBTestHelper.defaultSession, './');
+      } finally {
+        pcm.getCacheForDirectory = fn;
       }
-      await ObjectManagers.getInstance().GalleryManager.listDirectory(DBTestHelper.defaultSession, './');
-      ObjectManagers.getInstance().ProjectedCacheManager.setAndGetCacheForDirectory = fn;
+    });
+
+    it('should tell how many covers it calculated and how long that took', async () => {
+      const gm = ObjectManagers.getInstance().GalleryManager;
+      const list = async (): Promise<ListingStats> => {
+        const stats: ListingStats = {};
+        await gm.listDirectory(DBTestHelper.defaultSession, './', undefined, undefined, {stats, allowIndexing: false});
+        return stats;
+      };
+      await (await SQLConnection.getConnection()).getRepository(ProjectedDirectoryCacheEntity).createQueryBuilder().delete().execute();
+      const stats = await list();
+      // the directory and its subdirectories
+      expect(stats.covers).to.equal(1 + sqlHelper.testGalleyEntities.dir.directories.length);
+      expect(stats.coversMs).to.be.greaterThan(0);
+      expect(stats.indexingMs).to.equal(undefined);
+
+      expect(await list()).to.deep.equal({});
     });
   });
 
