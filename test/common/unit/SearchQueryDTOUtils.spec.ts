@@ -349,9 +349,19 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
       type: SearchQueryTypes.OR,
       list: [
         {type: SearchQueryTypes.directory, value: '/photos'} as TextSearch,
-        {type: SearchQueryTypes.directory, value: '/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
+        {type: SearchQueryTypes.directory, value: './/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
       ]
     } as ORSearchQuery);
+  });
+
+  it('should mark exact and glob searches as full paths', () => {
+    const {exact_match, globMatch, like} = TextSearchQueryMatchTypes;
+    const convert = (value: string, matchType: TextSearchQueryMatchTypes) =>
+      (SearchQueryUtils.directoryListToQuery([{type: SearchQueryTypes.directory, value, matchType}]) as TextSearch).value;
+    expect(convert('trip', exact_match)).to.equal('./trip');
+    expect(convert('trip/*', globMatch)).to.equal('./trip/*');
+    // like matches anywhere in the path
+    expect(convert('trip', like)).to.equal('trip');
   });
 
   it('should throw on invalid list', () => {

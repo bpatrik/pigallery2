@@ -28,6 +28,7 @@ import {
 } from '../../../common/entities/SearchQueryDTO';
 import {ObjectManagers} from '../ObjectManagers';
 import {Utils} from '../../../common/Utils';
+import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {FileEntity} from './enitites/FileEntity';
 import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
@@ -1045,6 +1046,19 @@ export class SearchManager {
           // '\' is the LIKE escape character in both DBs (see getLikeExpr), so it needs to be escaped
           return likeStr.replace(/\//g, '\\\\');
         };
+        // './' is the root of the gallery: the pattern has to match the full path, like SearchQueryUtils.matchDirectorySearch.
+        // Without it, 'trip' finds the directories with that name at any depth.
+        if (query.type === SearchQueryTypes.directory && dirPathStr.startsWith('./')) {
+          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(SearchQueryUtils.normalizeDirectoryPath(dirPathStr))));
+          textParam['rootPath' + queryId] = path.join('.', path.sep);
+          const pathAndName = Config.Database.type === DatabaseType.mysql ?
+            `CONCAT(${alias}.path, ${alias}.name)` : `${alias}.path || ${alias}.name`;
+          q[whereFN](
+            getLikeExpr(`(CASE WHEN ${alias}.name = '.' THEN '' WHEN ${alias}.path = :rootPath${queryId} THEN ${alias}.name ELSE ${pathAndName} END)`, 'fullPath'),
+            textParam
+          );
+          return q;
+        }
         const fullDirPath = path.posix.normalize(path.posix.join('./', dirPathStr));
         textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(fullDirPath)));
         q[whereFN](
