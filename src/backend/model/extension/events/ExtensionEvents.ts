@@ -1,5 +1,6 @@
 import {IExtensionEvents} from '../IExtension';
 import {ExtensionEvent} from './ExtensionEvent';
+import {addMediaIds} from './ExtensionIndexingInput';
 
 /**
  * The hook points of the core managers (see ExtensionDecorator), one set for the whole life of the app.
@@ -26,7 +27,7 @@ export const extensionEvents: IExtensionEvents = {
       getCacheForDirectory: new ExtensionEvent()
     },
     IndexingManager: {
-      directoryIndexed: new ExtensionEvent()
+      directoryIndexed: new ExtensionEvent(addMediaIds)
     },
     DiskManager: {
       excludeDir: new ExtensionEvent(),

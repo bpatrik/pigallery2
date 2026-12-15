@@ -21,6 +21,7 @@ The same is in the code comments of the [extension kit](#typescript-and-the-exte
 | `config` | The settings of your extension (from `config.js`). | [Settings](#settings-configjs) |
 | `messengers` | New ways to send photos (e.g. for the *Top pick* job). | [Other APIs](#other-apis) |
 | `jobs` | Your own jobs, which the admin can start and schedule, e.g. to work on every photo. | [Jobs](#jobs-extensionjobs) |
+| `search.addKeyword()` | Your own search term, e.g. `similar:(red car)`. | [Search terms](#search-terms-extensionsearch) |
 | `Logger`, `paths` | The app's log and folders. | [Other APIs](#other-apis) |
 | `extensionId`, `extensionName`, `apiVersion` | Who you are, and which app version you run on. | [Lifecycle](#lifecycle), [Supported app versions](#supported-app-versions) |
 | `_app` | DANGEROUS: the app's internals, without any checks. | [Other APIs](#other-apis) |
@@ -853,6 +854,7 @@ All methods take the `session` of the request and only return what that user may
 | `getAlbums(session)` | The albums the user may see. |
 | `getSession(context)` | The `session` for these methods, from the one that an [event](#events-extensionevents) handler gets. |
 | `getMediaRepository(session)` | A repository: `find(where, {skip, take})`, `save(media)`, `delete(media)`. |
+| `getDbId()` | A random id of the app's DB, new whenever the app creates or rebuilds it. Media ids are only valid with the same one, see [Search terms](#search-terms-extensionsearch). |
 
 The repository only touches media the user may see. `save` writes the `metadata` of existing media (persons follow
 `metadata.faces`), `delete` removes media from the DB only (the next indexing adds them back).
@@ -928,6 +930,8 @@ extension.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) 
 
 - The next folder waits for your handler, so only queue the work, don't await it. Stop the queue in `cleanUp`.
 - Every photo of the folder is in the list, not only the new ones: remember what you did, and skip it.
+  What is not in the list any more (photos and sub-folders) was deleted.
+- The media have their `id`, e.g. to keep it next to the path for a fast [search term](#search-terms-extensionsearch).
 - The app only indexes folders that changed. For the photos that were there before your extension, add a [job](#jobs-extensionjobs)
   that does the missing ones; it also catches up on what your handler missed (e.g. while the app was off).
 - An error in your handler is only logged: the folder is already saved.
@@ -960,6 +964,7 @@ extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
 - `query` is the parsed search, not the typed text: `dog on the beach` is an `AND` of four `any_text` queries.
 - The user waits for your handler, and an error in it fails the search: catch your own errors.
 - The count and cover of albums, the random link and the *Top pick* job don't run this event: they only see the app's own matches.
+  A [search term](#search-terms-extensionsearch) of your own works everywhere.
 
 #### Ranking a search: `relevance`
 
@@ -979,6 +984,58 @@ Good to know:
   over the whole range. The raw scores of an AI model are often close together, e.g. between 0.2 and 0.35 for CLIP:
   `relevance = (score - 0.2) / (0.35 - 0.2)`.
 - Leave out weak matches instead of sending them with a low value.
+
+## Search terms: `extension.search`
+
+`addKeyword` adds a search term of your own, e.g. `similar` for photos that look like a text. Users type it like the app's own ones:
+`similar:red`, `similar:(red car)` and `similar:"red car"` are the same. The query builder of the search box lists it too.
+
+Before a query with your term runs, the app calls your converter with its value. It returns a query of the app's own types,
+usually the media your own data found:
+
+```ts
+import {SearchQueryTypes} from 'pigallery2-extension-kit/lib/common/entities/SearchQueryDTO';
+
+extension.search.addKeyword('similar', async (value) => {
+  const hits = await myIndex.nearest(value);       // your own: [{path, id?}], best first, the weak ones left out
+  return {type: SearchQueryTypes.media_paths, paths: hits.map(h => h.path)};
+});
+```
+
+The app runs it as a part of the same SQL query, so it works with everything else: `similar:(red car) and rating:5` gets the 5-star photos
+that look like a red car. It works everywhere a search runs: the search page, the zip of its result, the count and cover of albums,
+the random link, *Top pick*. The app applies what the user may see on top, so the converter doesn't need to know who searches.
+
+| Return | Matches |
+|---|---|
+| `{type: SearchQueryTypes.media_paths, paths}` | The media at the paths (relative to the media folder, `/` separators, e.g. `2024/trip/photo.jpg`). Typed: `paths:["2024/trip/photo.jpg"]`. |
+| `{type: SearchQueryTypes.media_ids, ids}` | The media with the ids. About 4 times faster than paths for long lists. Typed: `ids:[12,34]`. |
+| Any other query | E.g. `{type: SearchQueryTypes.keyword, value: 'cat'}`, or an `AND`/`OR` of them. |
+
+Both lists go to the DB as one value: tens of thousands of media are fine. An empty list matches nothing.
+Add `negate: true` for everything but them.
+
+Ids are faster, but they change when the app rebuilds its DB. To use them, keep them next to the paths in your own data,
+together with `await extension.gallery.getDbId()`:
+
+- Get them from the media of `IndexingManager.directoryIndexed` and of your [jobs](#jobs-extensionjobs): both have their `id`.
+- When `getDbId()` changed, drop the ids you kept and use the paths until your job or the next indexing got them again.
+
+Good to know:
+
+- The converter runs for every query with your term, e.g. once per album on the albums page: cache what is slow (e.g. the last few values).
+- The app keeps the count and cover of albums until the photos change. If your data changes on its own, albums show it after the next
+  indexing that finds a change.
+- An error in the converter fails the query. Without your extension (switched off, failing, deleted), a search with the term fails,
+  but albums and links that have it stay saved and work again once it is back.
+- Admins can use your term to limit what a user may see: in the allow or block list of a user, or as the search of a sharing.
+  The app reuses what your converter returned there for 10 seconds, and the result is part of every query of that user (folders, counts,
+  covers, searches): keep the list short. If it fails there (or your extension is missing), that user sees nothing until it works again.
+  When your data changes, the user sees it within 10 seconds, and their cached folder counts and covers follow it.
+- A saved search (album, sharing, settings) refuses `media_ids`: use paths there.
+- The keyword starts with a letter, then letters, digits, `-` and `_`. A keyword of the app (e.g. `person`) or of another extension
+  is logged and skipped.
+- To rank the result, set `relevance` in the `after` hook of [`SearchManager.search`](#adding-photos-to-a-search): your converter can keep the scores of the values it saw.
 
 ## Database: `extension.db`
 
@@ -1066,8 +1123,8 @@ It never runs on its own.
 
 - `filter` gets the next photos and videos in batches (1000 by default) and returns those that need work; the others count as skipped.
   Look up the whole batch at once: that is much faster than one by one in `process`.
-- Keep your data by the path of the media, not by its `id`: the ids change when the app rebuilds its DB. Save the file size and date with it,
-  to notice a changed photo.
+- Keep your data by the path of the media: the ids change when the app rebuilds its DB. Save the file size and date with it,
+  to notice a changed photo. An `id` next to the path is fine as a cache, see [Search terms](#search-terms-extensionsearch).
 - The media have their folder and metadata, but not their persons. The job sees the media of **all** users: keep that in mind when you show what it found.
 - An error in `process` is logged, and the job goes on with the next media. An error in `filter` ends the job as failed, so check there what
   the job can't work without (e.g. a missing model).

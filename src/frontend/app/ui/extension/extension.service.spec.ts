@@ -30,7 +30,8 @@ describe('ExtensionService', () => {
     modules: [
       {kind: 'element', path: id + '.js', url: '/extension/ext/ui/files/' + id + '.js?v=1'},
       {kind: 'module', path: 'start.js', url: '/extension/ext/ui/files/start.js?v=1'}
-    ]
+    ],
+    searchKeywords: []
   }];
 
   beforeEach(() => {

@@ -365,7 +365,7 @@ export class GalleryManager {
   /**
    * Splits a media path (relative to the media folder) into the columns it is stored in.
    */
-  private static splitMediaPath(mediaPath: string): { fileName: string, directoryName: string, directoryParent: string } {
+  public static splitMediaPath(mediaPath: string): { fileName: string, directoryName: string, directoryParent: string } {
     const dirRelPath = path.dirname(mediaPath);
     return {
       fileName: path.basename(mediaPath),

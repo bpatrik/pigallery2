@@ -18,6 +18,7 @@ import {FileEntity} from './enitites/FileEntity';
 import {PersonEntry} from './enitites/person/PersonEntry';
 import {Utils} from '../../../common/Utils';
 import * as path from 'node:path';
+import * as crypto from 'node:crypto';
 import {MySQLConfig, ServerDataBaseConfig, SQLiteConfig} from '../../../common/config/private/PrivateConfig';
 import {AlbumBaseEntity} from './enitites/album/AlbumBaseEntity';
 import {SavedSearchEntity} from './enitites/album/SavedSearchEntity';
@@ -59,6 +60,7 @@ export class SQLConnection {
     ProjectedAlbumCacheEntity
   ];
   private static connection: DataSource | null = null;
+  private static dbId: string | null = null;
   private static FIXED_SQL_TABLE = [
     'sqlite_sequence'
   ];
@@ -101,9 +103,17 @@ export class SQLConnection {
         options.type
       );
       this.connection = await this.createConnection(options);
-      await SQLConnection.schemeSync(this.connection);
+      this.dbId = await SQLConnection.schemeSync(this.connection);
     }
     return this.connection;
+  }
+
+  /**
+   * A random id of the DB, new whenever the app creates or rebuilds it (see VersionEntity.dbId).
+   */
+  public static async getDbId(): Promise<string> {
+    await this.getConnection();
+    return this.dbId as string; // set with the connection
   }
 
   public static async tryConnection(
@@ -252,15 +262,21 @@ export class SQLConnection {
     }
   }
 
-  private static async schemeSync(connection: DataSource): Promise<void> {
-    let version = null;
+  /**
+   * Rebuilds the DB if its scheme is outdated.
+   * @returns the id of the DB (VersionEntity.dbId)
+   */
+  private static async schemeSync(connection: DataSource): Promise<string> {
+    let version: VersionEntity | null = null;
     try {
-      version = (await connection.getRepository(VersionEntity).find())[0];
+      // only the columns that every old scheme has, so an outdated DB is still recognised as an upgrade
+      version = await connection.getRepository(VersionEntity).createQueryBuilder('version')
+        .select(['version.id', 'version.version']).getOne();
       // eslint-disable-next-line no-empty
     } catch {
     }
     if (version && version.version === DataStructureVersion) {
-      return;
+      return (await connection.getRepository(VersionEntity).findOneByOrFail({id: version.id})).dbId;
     }
     const isUpgrade = !!version;
     if (!version) {
@@ -268,6 +284,7 @@ export class SQLConnection {
     }
     const oldVersion = version.version;
     version.version = DataStructureVersion;
+    version.dbId = crypto.randomUUID();
 
     let users: UserEntity[] = [];
     try {
@@ -309,6 +326,7 @@ export class SQLConnection {
         String(e)
       );
     }
+    return version.dbId;
   }
 
 

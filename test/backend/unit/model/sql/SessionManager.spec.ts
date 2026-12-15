@@ -809,11 +809,11 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       } as DatePatternSearch;
 
       const plainCtx = await sm.buildContext(plainUser);
-      expect(sm.getProjectionKeyForUser(plainUser)).to.equal(plainCtx.user.projectionKey);
-      expect(sm.getProjectionKeyForUser(plainUser)).to.equal(SessionManager.NO_PROJECTION_KEY);
+      expect(await sm.getProjectionKeyForUser(plainUser)).to.equal(plainCtx.user.projectionKey);
+      expect(await sm.getProjectionKeyForUser(plainUser)).to.equal(SessionManager.NO_PROJECTION_KEY);
 
       const relCtx = await sm.buildContext(relativeUser);
-      expect(sm.getProjectionKeyForUser(relativeUser)).to.equal(relCtx.user.projectionKey);
+      expect(await sm.getProjectionKeyForUser(relativeUser)).to.equal(relCtx.user.projectionKey);
     });
   });
 });

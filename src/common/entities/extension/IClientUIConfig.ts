@@ -632,6 +632,8 @@ export interface UIExtensionDTO {
   pages: UIPageDTO[];
   /** The client modules and elements the user may load. */
   modules: UIClientModuleDTO[];
+  /** The keywords of its search terms, e.g. 'similar' for `similar:(red car)`. */
+  searchKeywords: string[];
 }
 
 /**

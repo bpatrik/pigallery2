@@ -10,12 +10,16 @@ import {Logger} from '../../Logger';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {UserEntity} from './enitites/UserEntity';
 import {SQLConnection} from './SQLConnection';
+import {extensionSearchKeywords} from '../extension/events/ExtensionSearchKeywords';
 
 const LOG_TAG = '[SessionManager]';
 
 export class SessionManager {
 
   public static readonly NO_PROJECTION_KEY = crypto.createHash('sha256').update('No Key').digest('hex').slice(0, 32);
+
+  // query object -> the hash of its canonical form, see createProjectionKey
+  private readonly canonicalQueries = new WeakMap<SearchQueryDTO, string>();
 
   // Session stamps by user id or sharing key (see getSessionStamp), so they do not need a DB query per request.
   private stamps = new Map<string, { stamp: string | null, expires?: number }>();
@@ -136,17 +140,20 @@ export class SessionManager {
     if (!q) {
       return SessionManager.NO_PROJECTION_KEY;
     }
-    let canonical = SearchQueryUtils.stringifyForComparison(q);
     // relative dates resolve differently every day, so the cached results do too
-    if (SearchQueryUtils.hasRelativeDate(q)) {
-      canonical += '|' + SessionManager.getDayKey();
+    const dayKey = SearchQueryUtils.hasRelativeDate(q) ? '|' + SessionManager.getDayKey() : '';
+    // the same query object comes again for every request while its extension search terms are cached (a long list is slow to hash)
+    let canonical = this.canonicalQueries.get(q);
+    if (canonical === undefined) {
+      canonical = crypto.createHash('sha256').update(SearchQueryUtils.stringifyForComparison(q)).digest('hex');
+      this.canonicalQueries.set(q, canonical);
     }
     // the projectionKey columns are 32 characters long
-    return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 32);
+    return crypto.createHash('sha256').update(canonical + dayKey).digest('hex').slice(0, 32);
   }
 
-  public getProjectionKeyForUser(user: SessionUser): string {
-    return this.createProjectionKey(this.getQueryForUser(user));
+  public async getProjectionKeyForUser(user: SessionUser): Promise<string> {
+    return this.createProjectionKey(await extensionSearchKeywords.convertProjection(this.getQueryForUser(user)));
   }
 
   public async buildContext(user: SessionUser): Promise<SessionContext> {
@@ -154,7 +161,7 @@ export class SessionManager {
       await ObjectManagers.getInstance().onDayChangeIfNeeded();
     }
     const context = new SessionContext();
-    const finalQuery = this.getQueryForUser(user);
+    const finalQuery = await extensionSearchKeywords.convertProjection(this.getQueryForUser(user));
     context.user = Object.assign(user, {projectionKey: this.createProjectionKey(finalQuery)});
 
     if (finalQuery) {

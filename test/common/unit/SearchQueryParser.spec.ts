@@ -5,6 +5,9 @@ import {
   DatePatternSearch,
   DateSearch,
   DistanceSearch,
+  ExtensionSearch,
+  MediaIdsSearch,
+  MediaPathsSearch,
   OrientationSearch,
   ORSearchQuery,
   PersonCountSearch,
@@ -667,6 +670,72 @@ describe('SearchQueryParser', () => {
         ]
       } as ANDSearchQuery);
       reverseCheck('(keyword:a or keyword:b) and (keyword:c or keyword:d)');
+    });
+
+    it('Media id list', () => {
+      check({type: SearchQueryTypes.media_ids, ids: [1, 22, 333]} as MediaIdsSearch);
+      check({type: SearchQueryTypes.media_ids, ids: [5], negate: true} as MediaIdsSearch);
+      check({type: SearchQueryTypes.media_ids, ids: []} as MediaIdsSearch);
+      reverseCheck('ids:[1,22,333]');
+      reverseCheck('ids!:[5] and keyword:sky');
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      expect(() => parser.parse('ids:[1,"a"]')).to.throw();
+      expect(() => parser.parse('ids:[1.5]')).to.throw();
+      expect(() => parser.parse('ids:1')).to.throw();
+    });
+
+    it('Media path list, also with characters that the parser reads on its own', () => {
+      check({type: SearchQueryTypes.media_paths, paths: ['2024/Trip/IMG_1.jpg', 'a.jpg']} as MediaPathsSearch);
+      check({type: SearchQueryTypes.media_paths, paths: ['x/y.jpg'], negate: true} as MediaPathsSearch);
+      const odd = [
+        'Árvíztűrő tükörfúrógép/kép (1).jpg', // accents, space, brackets
+        'say "cheese"/a:b.jpg', // quotation marks, colon
+        'two  spaces/(unclosed.jpg', // double space, an unclosed bracket
+        'tab\there/back\\slash.jpg',
+        'emoji/😀 or and.jpg', // the boolean keywords in a path
+      ];
+      check({type: SearchQueryTypes.media_paths, paths: odd} as MediaPathsSearch);
+      check({
+        type: SearchQueryTypes.AND,
+        list: [
+          {type: SearchQueryTypes.media_paths, paths: odd} as MediaPathsSearch,
+          {type: SearchQueryTypes.keyword, value: 'sky'} as TextSearch,
+        ]
+      } as ANDSearchQuery);
+      reverseCheck('paths:["2024/a.jpg","b.jpg"] or keyword:sky');
+    });
+
+    it('Search terms of extensions', () => {
+      const parser = new SearchQueryParser(defaultQueryKeywords, ['similar', 'color']);
+      const similar = (value: string): ExtensionSearch => ({type: SearchQueryTypes.extension, keyword: 'similar', value});
+      expect(parser.parse('similar:red')).to.deep.equals(similar('red'));
+      expect(parser.parse('similar:(red car)')).to.deep.equals(similar('red car'));
+      expect(parser.parse('similar:"red car"')).to.deep.equals(similar('red car'));
+      expect(parser.parse('similar:(Árvíztűrő tükörfúrógép)')).to.deep.equals(similar('Árvíztűrő tükörfúrógép'));
+      expect(parser.stringify(similar('red'))).to.equal('similar:red');
+      expect(parser.stringify(similar('red car'))).to.equal('similar:(red car)');
+      expect(parser.stringify(similar('car (red)'))).to.equal('similar:"car (red)"');
+      for (const q of [similar('red'), similar('red car'), similar('car (red)')]) {
+        expect(parser.parse(parser.stringify(q))).to.deep.equals(q);
+      }
+      expect(parser.parse('similar:(red car) and rating:5 or color:blue')).to.deep.equals({
+        type: SearchQueryTypes.AND,
+        list: [
+          similar('red car'),
+          {
+            type: SearchQueryTypes.OR,
+            list: [
+              {type: SearchQueryTypes.rating, min: 5, max: 5} as RatingSearch,
+              {type: SearchQueryTypes.extension, keyword: 'color', value: 'blue'} as ExtensionSearch
+            ]
+          } as ORSearchQuery
+        ]
+      } as ANDSearchQuery);
+      // without the extension it is plain text, like today
+      expect(new SearchQueryParser(defaultQueryKeywords).parse('similar:red')).to.deep.equals({
+        type: SearchQueryTypes.any_text,
+        value: 'similar:red'
+      } as TextSearch);
     });
   });
 

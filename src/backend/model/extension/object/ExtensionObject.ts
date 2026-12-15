@@ -8,6 +8,7 @@ import * as express from 'express';
 import {ExtensionMessengerHandler} from './ExtensionMessengerHandler';
 import {ExtensionConfig} from './ExtensionConfig';
 import {ExtensionJobs} from './ExtensionJobs';
+import {ExtensionSearch} from './ExtensionSearch';
 import {UIExtension} from './ui/UIExtension';
 import {ExtensionEventsTracker} from './ExtensionEventsTracker';
 import {ExtensionGallery} from './ExtensionGallery';
@@ -25,6 +26,7 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
   public readonly RESTApi;
   public readonly messengers;
   public readonly jobs;
+  public readonly search;
   public readonly ui;
   public readonly apiVersion: string;
   public readonly gallery = new ExtensionGallery();
@@ -57,6 +59,7 @@ export class ExtensionObject<C> implements IExtensionObject<C> {
     this.RESTApi = new ExpressRouterWrapper(this.router, extensionId, logger);
     this.messengers = new ExtensionMessengerHandler(logger, this.resources);
     this.jobs = new ExtensionJobs(logger, this.resources);
+    this.search = new ExtensionSearch(logger, this.resources);
     this.ui = new UIExtension(this);
     this.apiVersion = Config.Environment.appVersion ?? '';
   }

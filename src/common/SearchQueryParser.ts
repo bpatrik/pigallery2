@@ -3,6 +3,9 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  ExtensionSearch,
+  MediaIdsSearch,
+  MediaPathsSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -46,6 +49,8 @@ export interface QueryKeywords {
   keyword: string;
   person: string;
   position: string;
+  media_ids: string;
+  media_paths: string;
 }
 
 export const defaultQueryKeywords: QueryKeywords = {
@@ -83,10 +88,28 @@ export const defaultQueryKeywords: QueryKeywords = {
   person: 'person',
   position: 'position',
   someOf: 'some-of',
+  media_ids: 'ids',
+  media_paths: 'paths',
 };
 
 export class SearchQueryParser {
-  constructor(private keywords: QueryKeywords = defaultQueryKeywords) {
+  /**
+   * @param keywords the keywords of the app's own search types
+   * @param extensionKeywords the search terms of the extensions (e.g. 'similar' for `similar:(red car)`)
+   */
+  constructor(private keywords: QueryKeywords = defaultQueryKeywords,
+              private extensionKeywords: string[] = []) {
+  }
+
+  /**
+   * A list as a JSON array that the parser can read back: inside the strings, the characters that the parser
+   * handles on its own (quotation marks, brackets, white space, colons) are written as \u escapes.
+   */
+  public static stringifyList(list: (string | number)[]): string {
+    return '[' + list.map(v => typeof v === 'number' ? String(v) :
+      '"' + Array.from(v, c => c.charCodeAt(0) < 0x20 || /["\\()\s:]/.test(c)
+        ? '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')
+        : c).join('') + '"').join(',') + ']';
   }
 
   public static stringifyText(
@@ -513,6 +536,37 @@ export class SearchQueryParser {
       }
     }
 
+    // lists of media: ids:[1,2] or paths:["2024/a.jpg"]
+    for (const listType of [SearchQueryTypes.media_ids, SearchQueryTypes.media_paths]) {
+      const kw = this.keywords[SearchQueryTypes[listType] as keyof QueryKeywords];
+      if (!kwStartsWith(str, kw)) {
+        continue;
+      }
+      const negate = str.startsWith(kw + '!:');
+      const list: unknown = JSON.parse(str.slice(kw.length + (negate ? 2 : 1)));
+      const isId = (v: unknown): boolean => Number.isSafeInteger(v) && (v as number) >= 0;
+      const isPath = (v: unknown): boolean => typeof v === 'string';
+      if (!Array.isArray(list) || !list.every(listType === SearchQueryTypes.media_ids ? isId : isPath)) {
+        throw new Error('Not a list of ' + (listType === SearchQueryTypes.media_ids ? 'ids' : 'paths') + ': ' + str);
+      }
+      return (listType === SearchQueryTypes.media_ids
+        ? {type: listType, ids: list as number[], ...(negate && {negate})} as MediaIdsSearch
+        : {type: listType, paths: list as string[], ...(negate && {negate})} as MediaPathsSearch);
+    }
+
+    // search terms of extensions: one form, `kw:value`; `kw:(a b)` and `kw:"a b"` are the same
+    for (const kw of this.extensionKeywords) {
+      if (!str.startsWith(kw + ':')) {
+        continue;
+      }
+      let value = str.slice(kw.length + 1);
+      if (value.length > 1 &&
+        ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith('(') && value.endsWith(')')))) {
+        value = value.slice(1, -1);
+      }
+      return {type: SearchQueryTypes.extension, keyword: kw, value} as ExtensionSearch;
+    }
+
     // parse text search
     const tmp = TextSearchQueryTypes.map((type) => ({
       key: this.keywords[SearchQueryTypes[type] as keyof QueryKeywords] + ':',
@@ -785,6 +839,22 @@ export class SearchQueryParser {
             (query as TextSearch).matchType
           )
         );
+
+      case SearchQueryTypes.media_ids:
+        return this.keywords.media_ids + colon + SearchQueryParser.stringifyList((query as MediaIdsSearch).ids);
+
+      case SearchQueryTypes.media_paths:
+        return this.keywords.media_paths + colon + SearchQueryParser.stringifyList((query as MediaPathsSearch).paths);
+
+      case SearchQueryTypes.extension: {
+        const value = (query as ExtensionSearch).value;
+        if (!value) {
+          return '';
+        }
+        // brackets only for several words; quotation marks if the value has a bracket itself
+        const wrapped = /[()]/.test(value) ? '"' + value + '"' : /\s/.test(value) ? '(' + value + ')' : value;
+        return (query as ExtensionSearch).keyword + ':' + wrapped;
+      }
 
       default:
         throw new Error('Unknown type: ' + query.type);

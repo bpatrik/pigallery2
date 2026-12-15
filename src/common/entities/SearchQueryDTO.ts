@@ -19,6 +19,13 @@ export enum SearchQueryTypes {
 
   date_pattern = 60,
 
+  // lists of media, e.g. what an extension found for its search term
+  media_ids = 70,
+  media_paths = 71,
+
+  // the search term of an extension, e.g. `similar:(red car)`
+  extension = 90,
+
   // TEXT search types
   any_text = 100,
   caption,
@@ -60,6 +67,35 @@ export const MetadataSearchQueryTypes = [
   .concat(RangeSearchQueryTypes)
   .concat(TextSearchQueryTypes);
 
+
+/**
+ * Media by their id. Ids are only valid in one DB: they change when the app rebuilds it.
+ * Not for saved searches (albums, sharings, settings); an extension keeps them with `extension.gallery.dbId`.
+ */
+export interface MediaIdsSearch extends NegatableSearchQuery {
+  type: SearchQueryTypes.media_ids;
+  ids: number[];
+}
+
+/**
+ * Media by their path: relative to the media folder, with '/' separators, e.g. '2024/Trip/IMG_1.jpg'.
+ */
+export interface MediaPathsSearch extends NegatableSearchQuery {
+  type: SearchQueryTypes.media_paths;
+  paths: string[];
+}
+
+/**
+ * The search term of an extension, e.g. `similar:(red car)` (see `extension.search.addKeyword`).
+ * The extension turns it into a query of the app's own types before the search runs.
+ */
+export interface ExtensionSearch extends NegatableSearchQuery {
+  type: SearchQueryTypes.extension;
+  keyword: string;
+  value: string;
+  /** Only set by the app (block lists): the search box has no negation for extension terms. */
+  negate?: boolean;
+}
 
 export enum TextSearchQueryMatchTypes {
   exact_match = 1,

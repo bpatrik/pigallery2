@@ -4,6 +4,9 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DirectorySearch,
+  ExtensionSearch,
+  MediaIdsSearch,
+  MediaPathsSearch,
   ORSearchQuery,
   SearchQueryDTO,
   SearchQueryTypes,
@@ -215,6 +218,22 @@ describe('SearchQueryDTOUtils.validateSearchQuery', () => {
       ],
     };
     assertValid(q);
+  });
+
+  const similar: ExtensionSearch = {type: SearchQueryTypes.extension, keyword: 'similar', value: 'red car'};
+
+  it('should accept the search terms of extensions, also while the extension is missing', () => {
+    assertValid({type: SearchQueryTypes.AND, list: [similar, {type: SearchQueryTypes.keyword, value: 'x'} as TextSearch]} as ANDSearchQuery);
+  });
+
+  it('should accept media paths but never media ids', () => {
+    assertValid({type: SearchQueryTypes.media_paths, paths: ['a/b (1).jpg', 'c "d".jpg']} as MediaPathsSearch);
+    expect(() => SearchQueryUtils.validateSearchQuery({type: SearchQueryTypes.media_ids, ids: [1]} as MediaIdsSearch, 'Saved search'))
+      .to.throw(/Saved search.*ids/);
+    expect(() => SearchQueryUtils.validateSearchQuery({
+      type: SearchQueryTypes.OR,
+      list: [{type: SearchQueryTypes.media_ids, ids: [1]} as MediaIdsSearch]
+    } as ORSearchQuery)).to.throw();
   });
 });
 

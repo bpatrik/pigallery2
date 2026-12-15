@@ -14,6 +14,8 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  MediaIdsSearch,
+  MediaPathsSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -36,6 +38,9 @@ import {SessionContext} from '../SessionContext';
 import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import * as path from 'node:path';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
+import {extensionSearchKeywords} from '../extension/events/ExtensionSearchKeywords';
+import {GalleryManager} from './GalleryManager';
+import {ProjectPath} from '../../ProjectPath';
 
 export class SearchManager {
   private DIRECTORY_SELECT = [
@@ -45,6 +50,8 @@ export class SearchManager {
   ];
   // makes all search query params unique, so typeorm won't mix them
   private queryIdBase = 0;
+  // the SQL names that a list of media paths is joined with, read from the DB in prepareQuery
+  private mediaPathTables: { media: string, directory: string, directoryId: string } | null = null;
 
   // The value of a param of like()
   private static likeValue(value: string): string {
@@ -542,7 +549,16 @@ export class SearchManager {
   }
 
   public async prepareQuery(queryIN: SearchQueryDTO): Promise<SearchQueryDTO> {
-    let query: SearchQueryDTO = this.expandDirectoryGlobs(Utils.clone(queryIN));
+    let query: SearchQueryDTO = await extensionSearchKeywords.convertAll(Utils.clone(queryIN));
+    if (!this.mediaPathTables && SearchQueryUtils.hasType(query, SearchQueryTypes.media_paths)) {
+      const connection = await SQLConnection.getConnection();
+      this.mediaPathTables = {
+        media: connection.getMetadata(MediaEntity).tableName,
+        directory: connection.getMetadata(DirectoryEntity).tableName,
+        directoryId: connection.getMetadata(MediaEntity).findColumnWithPropertyPath('directory')!.databaseName,
+      };
+    }
+    query = this.expandDirectoryGlobs(query);
     query = this.assignQueryIDs(query); // assign local ids before flattening SOME_OF queries
     query = this.flattenSameOfQueries(query);
     query = await this.getGPSData(query);
@@ -947,6 +963,13 @@ export class SearchManager {
 
       case SearchQueryTypes.SOME_OF:
         throw new Error('Some of not supported');
+
+      case SearchQueryTypes.media_ids:
+      case SearchQueryTypes.media_paths:
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        return this.buildMediaListQuery(query as MediaIdsSearch | MediaPathsSearch, queryId);
     }
 
 
@@ -1191,6 +1214,52 @@ export class SearchManager {
       }
       return q;
     });
+  }
+
+  /**
+   * Media by id or by path. The list goes to the DB as one JSON value (json_each, JSON_TABLE), so its length is not limited by
+   * the number of SQL params (SQLite: 32766): tens of thousands of media are fine.
+   */
+  private buildMediaListQuery(query: MediaIdsSearch | MediaPathsSearch, queryId: string): Brackets {
+    const param = 'mediaList' + queryId;
+    const mysql = Config.Database.type === DatabaseType.mysql;
+    let list: unknown[];
+    let ids: string;
+    if (query.type === SearchQueryTypes.media_ids) {
+      list = query.ids;
+      if (!Array.isArray(list) || !list.every(id => Number.isSafeInteger(id))) {
+        throw new Error(`Invalid search query: media_ids query should contain a list of ids. Query got: ${JSON.stringify(query).slice(0, 200)}`);
+      }
+      ids = mysql
+        ? `SELECT jt.id FROM JSON_TABLE(:${param}, '$[*]' COLUMNS(id BIGINT PATH '$')) AS jt`
+        : `SELECT value FROM json_each(:${param})`;
+    } else {
+      if (!Array.isArray(query.paths) || !query.paths.every(p => typeof p === 'string')) {
+        throw new Error(`Invalid search query: media_paths query should contain a list of paths. Query got: ${JSON.stringify(query).slice(0, 200)}`);
+      }
+      // the columns the path is stored in: [directory.path, directory.name, media.name]
+      list = query.paths.map(p => ProjectPath.normalizeRequestPath(p.replace(/^[/\\]+/, '')))
+        .filter((p): p is string => p !== null)
+        .map(p => {
+          const s = GalleryManager.splitMediaPath(p);
+          return [s.directoryParent, s.directoryName, s.fileName];
+        });
+      const t = this.mediaPathTables;
+      if (!t) {
+        throw new Error('media_paths query without prepareQuery');
+      }
+      // utf8mb4_bin: the collation of the columns (columnCharsetCS), so the indexes are used
+      ids = mysql
+        ? `SELECT m.id FROM JSON_TABLE(:${param}, '$[*]' COLUMNS(` +
+        `dp VARCHAR(1024) PATH '$[0]', dn VARCHAR(1024) PATH '$[1]', n VARCHAR(1024) PATH '$[2]')) AS jt ` +
+        `INNER JOIN \`${t.directory}\` d ON d.path = jt.dp COLLATE utf8mb4_bin AND d.name = jt.dn COLLATE utf8mb4_bin ` +
+        `INNER JOIN \`${t.media}\` m ON m.\`${t.directoryId}\` = d.id AND m.name = jt.n COLLATE utf8mb4_bin`
+        : `SELECT m.id FROM json_each(:${param}) AS jt ` +
+        `INNER JOIN "${t.directory}" d ON d.path = json_extract(jt.value, '$[0]') AND d.name = json_extract(jt.value, '$[1]') ` +
+        `INNER JOIN "${t.media}" m ON m."${t.directoryId}" = d.id AND m.name = json_extract(jt.value, '$[2]')`;
+    }
+    return new Brackets((q): unknown =>
+      q.where(`media.id ${query.negate ? 'NOT IN' : 'IN'} (${ids})`, {[param]: JSON.stringify(list)}));
   }
 
   public hasDirectoryQuery(query: SearchQueryDTO): boolean {

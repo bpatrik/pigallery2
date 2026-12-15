@@ -185,9 +185,10 @@ export class ExtensionManager implements IObjectManager {
     return [...this.loaded.values()].map(({object}) => object)
       .map(obj => ({
         extensionId: obj.extensionId, actions: obj.ui.getActionDTOs(role), sections: obj.ui.getSectionDTOs(role),
-        pages: obj.ui.getPageDTOs(role), modules: obj.ui.getModuleDTOs(role)
+        pages: obj.ui.getPageDTOs(role), modules: obj.ui.getModuleDTOs(role),
+        searchKeywords: role !== undefined ? obj.search.getKeywords() : []
       }))
-      .filter(dto => dto.actions.length > 0 || dto.sections.length > 0 || dto.modules.length > 0);
+      .filter(dto => dto.actions.length > 0 || dto.sections.length > 0 || dto.modules.length > 0 || dto.searchKeywords.length > 0);
   }
 
   /**

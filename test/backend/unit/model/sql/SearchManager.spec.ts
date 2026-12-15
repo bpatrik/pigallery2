@@ -11,6 +11,9 @@ import {
   DatePatternSearch,
   DateSearch,
   DistanceSearch,
+  ExtensionSearch,
+  MediaIdsSearch,
+  MediaPathsSearch,
   OrientationSearch,
   ORSearchQuery,
   PersonCountSearch,
@@ -38,11 +41,15 @@ import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {UserEntity} from '../../../../../src/backend/model/database/enitites/UserEntity';
 import {SharingEntity} from '../../../../../src/backend/model/database/enitites/SharingEntity';
 import {SearchQueryTooLargeException} from '../../../../../src/backend/exceptions/SearchQueryTooLargeException';
+import {extensionSearchKeywords} from '../../../../../src/backend/model/extension/events/ExtensionSearchKeywords';
+import * as path from 'node:path';
+import chaiAsPromised from 'chai-as-promised';
 
 const deepEqualInAnyOrder = require('deep-equal-in-any-order');
 const chai = require('chai');
 
 chai.use(deepEqualInAnyOrder);
+chai.use(chaiAsPromised);
 const {expect} = chai;
 
 // to help WebStorm to handle the test cases
@@ -2543,6 +2550,94 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     it('should find a backslash at the end of the text', async () => {
       // not escaped, it would escape the wildcard that a "like" search adds after it
       expect(await names('photos\\')).to.deep.equal(['backslash']);
+    });
+  });
+
+  describe('media lists and extension search terms', () => {
+    const pathOf = (m: { name: string, directory: { path: string, name: string } }): string =>
+      path.posix.join(m.directory.path.replace(/\\/g, '/'), m.directory.name, m.name);
+    const names = async (q: SearchQueryDTO): Promise<string[]> =>
+      (await new SearchManager().search(DBTestHelper.defaultSession, q)).media.map(m => m.name).sort();
+    const ids = (q: number[], negate = false): MediaIdsSearch => ({type: SearchQueryTypes.media_ids, ids: q, ...(negate && {negate})});
+    const paths = (q: string[], negate = false): MediaPathsSearch => ({type: SearchQueryTypes.media_paths, paths: q, ...(negate && {negate})});
+    const similar = (value: string): ExtensionSearch => ({type: SearchQueryTypes.extension, keyword: 'similar', value});
+    const converted: string[] = [];
+    const convert = (value: string): SearchQueryDTO => {
+      converted.push(value);
+      return paths(value === 'droid' ? [pathOf(p4), pathOf(pFaceLess)] : []);
+    };
+
+    before(() => extensionSearchKeywords.add('similar', convert));
+    after(() => extensionSearchKeywords.remove('similar', convert));
+    beforeEach(() => converted.splice(0));
+
+    it('should find media by id', async () => {
+      expect(await names(ids([p.id, p4.id]))).to.deep.equal([p.name, p4.name].sort());
+      expect(await names(ids([]))).to.deep.equal([]);
+      expect(await names(ids([p.id], true))).to.not.include(p.name);
+    });
+
+    it('should find media by path, also in a sub-folder and with accents', async () => {
+      expect(await names(paths([pathOf(p), pathOf(p4), pathOf(pFaceLess)]))).to.deep.equal([p.name, p4.name, pFaceLess.name].sort());
+      // a missing media, a folder without the file, a path outside the media folder: no match, no error
+      expect(await names(paths(['nope.jpg', 'The Phantom Menace', '../' + pathOf(p), pathOf(p) + '/x']))).to.deep.equal([]);
+      expect(await names(paths(['/' + pathOf(p)]))).to.deep.equal([p.name]);
+      expect(await names(paths([pathOf(p)], true))).to.not.include(p.name);
+    });
+
+    it('should combine a list with the other search types', async () => {
+      const keyword = {type: SearchQueryTypes.keyword, value: 'wookiees', matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch;
+      const withKeyword = await names(keyword);
+      expect(withKeyword).to.not.be.empty;
+      const all = [p, p2, v, p4, pFaceLess];
+      expect(await names({type: SearchQueryTypes.AND, list: [paths(all.map(pathOf)), keyword]} as ANDSearchQuery))
+        .to.deep.equal(withKeyword);
+      expect(await names({type: SearchQueryTypes.OR, list: [ids([p4.id]), keyword]} as ORSearchQuery))
+        .to.deep.equal([...new Set([...withKeyword, p4.name])].sort());
+    });
+
+    it('should take lists longer than the SQL param limit of SQLite', async () => {
+      const many = Array.from({length: 40000}, (_, i) => i + 1000000);
+      expect(await names(ids([...many, p.id]))).to.deep.equal([p.name]);
+      expect(await names(paths([...many.map(i => 'dir' + i + '/IMG_' + i + '.jpg'), pathOf(p4)]))).to.deep.equal([p4.name]);
+    });
+
+    it('should search with the query that an extension returns for its search term', async () => {
+      expect(await names(similar('droid'))).to.deep.equal([p4.name, pFaceLess.name].sort());
+      expect(await names(similar('nothing'))).to.deep.equal([]);
+      expect(converted).to.deep.equal(['droid', 'nothing']);
+      // negated by a block list
+      const notDroid = await names({...similar('droid'), negate: true} as ExtensionSearch);
+      expect(notDroid).to.include(p.name).and.to.not.include.members([p4.name, pFaceLess.name]);
+      // an intersection, also in counts (albums) and with a negation around it
+      expect(await new SearchManager().getCount(DBTestHelper.defaultSession, {
+        type: SearchQueryTypes.AND,
+        list: [similar('droid'), {type: SearchQueryTypes.directory, value: 'Return of the Jedi'} as TextSearch]
+      } as ANDSearchQuery)).to.equal(1);
+    });
+
+    it('should fail for a search term that no extension handles', async () => {
+      await expect(names({type: SearchQueryTypes.extension, keyword: 'unknown', value: 'x'} as ExtensionSearch))
+        .to.be.rejectedWith(/unknown/);
+    });
+
+    it('should fail if the extension fails, and keep its own object unchanged', async () => {
+      const result = paths([pathOf(p)]);
+      const failing = (): SearchQueryDTO => {
+        throw new Error('model missing');
+      };
+      const cached = (): SearchQueryDTO => result;
+      extensionSearchKeywords.add('failing', failing);
+      extensionSearchKeywords.add('cached', cached);
+      try {
+        await expect(names({type: SearchQueryTypes.extension, keyword: 'failing', value: 'x'} as ExtensionSearch))
+          .to.be.rejectedWith(/failing.*model missing/);
+        expect(await names({type: SearchQueryTypes.extension, keyword: 'cached', value: 'x'} as ExtensionSearch)).to.deep.equal([p.name]);
+        expect(result).to.deep.equal(paths([pathOf(p)]));
+      } finally {
+        extensionSearchKeywords.remove('failing', failing);
+        extensionSearchKeywords.remove('cached', cached);
+      }
     });
   });
 });

@@ -10,7 +10,17 @@ import {TestHelper} from '../../../TestHelper';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
-import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {
+  ANDSearchQuery,
+  DirectorySearch,
+  ExtensionSearch,
+  MediaIdsSearch,
+  MediaPathsSearch,
+  SearchQueryDTO,
+  SearchQueryTypes,
+  TextSearch,
+  TextSearchQueryMatchTypes
+} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
 import {Logger} from '../../../../src/backend/Logger';
 import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
@@ -20,6 +30,7 @@ import {ExtensionError} from '../../../../src/common/entities/extension/Extensio
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
+import {ExtensionSearchKeywords} from '../../../../src/backend/model/extension/events/ExtensionSearchKeywords';
 import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
 import {UIActionDTO, UIExtensionDTO, UIPageDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
@@ -1116,7 +1127,8 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         const [dir] = input;
         const paths = dir.media.map(m => path.join(dir.path, dir.name, m.name));
         const saved = await ext.gallery.getMediaList(ext.gallery.systemSession(), paths);
-        indexed.push(dir.name + ': ' + saved.map(m => m.name).sort().join(', '));
+        const idsMatch = dir.media.every((m, i) => typeof m.id === 'number' && m.id === saved[i].id);
+        indexed.push(dir.name + ': ' + saved.map(m => m.name).sort().join(', ') + (idsMatch ? '' : ' (wrong ids)'));
         if (fail) {
           throw new Error('boom while handling the folder');
         }
@@ -1194,6 +1206,113 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       const session = ext.gallery.getSession(context);
       expect(session.user.name).to.equal(restricted.name);
       expect(session.projectionKey).to.equal((await agents[restricted.name].get(url('/session'))).body.result.projectionKey);
+    });
+  });
+
+  describe('search keywords', () => {
+    // the extension finds the photos by path, whoever searches: the app applies what the user may see
+    const found = ['visible.jpg', 'secret.jpg', SHARED_DIR + '/shared.jpg', HIDDEN_DIR + '/Portrait.jpg'];
+    // what the extension finds for 'mine': changes like the data of an extension
+    let mine: string[] = [];
+    let failing = false;
+
+    before(() => {
+      ext.search.addKeyword('similar', (value) => {
+        if (failing) {
+          throw new Error('model missing');
+        }
+        return {type: SearchQueryTypes.media_paths, paths: value === 'all' ? found : value === 'mine' ? mine : []} as MediaPathsSearch;
+      });
+    });
+
+    const search = async (user: TestUser, query: SearchQueryDTO): Promise<{ error: unknown, media: string[] }> => {
+      const res = await agents[user.name].get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)));
+      return {error: res.body.error, media: (ContentWrapperUtils.unpack(res.body.result)?.searchResult?.media ?? []).map(m => m.name).sort()};
+    };
+    const similar = (value: string): ExtensionSearch => ({type: SearchQueryTypes.extension, keyword: 'similar', value});
+    const login = async (user: TestUser): Promise<void> => {
+      const agent = request.agent(server.Server);
+      (await agent.post(Config.Server.apiPath + '/user/login')
+        .send({loginCredential: {username: user.name, password: user.password, rememberMe: false}})).should.have.status(200);
+      agents[user.name] = agent;
+    };
+
+    it('should send the keyword to the browser, after the login', async () => {
+      const keywords = async (agent: ReturnType<typeof request.agent>): Promise<string[]> =>
+        ((await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[] ?? [])
+          .flatMap(c => c.searchKeywords);
+      expect(await keywords(agents[admin.name])).to.include('similar');
+      expect(await keywords(agents[restricted.name])).to.include('similar');
+      expect(await keywords(request.agent(server.Server))).to.deep.equal([]);
+    });
+
+    it('should search with what the extension returns, only what the user may see', async () => {
+      expect(await search(admin, similar('all'))).to.deep.equal({error: null, media: ['Portrait.jpg', 'secret.jpg', 'shared.jpg', 'visible.jpg']});
+      expect((await search(restricted, similar('all'))).media).to.deep.equal(['shared.jpg', 'visible.jpg']);
+      expect((await search(sharingGuest, similar('all'))).media).to.deep.equal(['shared.jpg']);
+      expect((await search(admin, {
+        type: SearchQueryTypes.AND,
+        list: [similar('all'), {type: SearchQueryTypes.directory, value: HIDDEN_DIR} as TextSearch]
+      } as ANDSearchQuery)).media).to.deep.equal(['Portrait.jpg']);
+      expect((await search(admin, similar('none'))).media).to.deep.equal([]);
+    });
+
+    it('should refuse a keyword of the app or of another extension', () => {
+      extErrors.length = 0;
+      ext.search.addKeyword('person', () => ({type: SearchQueryTypes.media_ids, ids: []} as MediaIdsSearch));
+      ext.search.addKeyword('similar', () => ({type: SearchQueryTypes.media_ids, ids: []} as MediaIdsSearch));
+      ext.search.addKeyword('two words', () => ({type: SearchQueryTypes.media_ids, ids: []} as MediaIdsSearch));
+      expect(extErrors).to.have.lengthOf(3);
+      expect(extErrors.join('\n')).to.contain('keyword of the app').and.to.contain('another extension').and.to.contain('start with a letter');
+    });
+
+    it('should limit what a user sees with an extension search term, following its data, and fail closed', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      const sm = ObjectManagers.getInstance().SessionManager;
+      const user = (await um.findOne({name: restricted.name}))!;
+      const original = {overrideAllowBlockList: user.overrideAllowBlockList, allowQuery: user.allowQuery, blockQuery: user.blockQuery};
+      const keyNow = async (): Promise<string> => (await sm.buildContext((await um.findOne({name: restricted.name}))!)).user.projectionKey;
+      const restrictedSees = async (): Promise<string[]> => (await search(restricted, {type: SearchQueryTypes.any_text, value: '.jpg'} as TextSearch)).media;
+      const realNow = Date.now;
+      let later = 0;
+      Date.now = (): number => realNow() + later;
+      try {
+        mine = ['visible.jpg'];
+        await um.updateSettings(user.id, {overrideAllowBlockList: true, allowQuery: similar('mine'), blockQuery: null});
+        // a changed user ends the session: log in again
+        await login(restricted);
+        expect(await restrictedSees()).to.deep.equal(['visible.jpg']);
+        const keyVisible = await keyNow();
+
+        // the extension's data changed: after a while, another projection key, so the per-user caches don't mix
+        mine = ['visible.jpg', 'secret.jpg'];
+        expect(await restrictedSees()).to.deep.equal(['visible.jpg']);
+        later += ExtensionSearchKeywords.PROJECTION_TTL + 1;
+        expect(await restrictedSees()).to.deep.equal(['secret.jpg', 'visible.jpg']);
+        expect(await keyNow()).to.not.equal(keyVisible);
+
+        // a failing extension hides everything, also in a block list
+        failing = true;
+        later += ExtensionSearchKeywords.PROJECTION_TTL + 1;
+        expect(await restrictedSees()).to.deep.equal([]);
+        await um.updateSettings(user.id, {overrideAllowBlockList: true, allowQuery: null, blockQuery: similar('mine')});
+        await login(restricted);
+        expect(await restrictedSees()).to.deep.equal([]);
+        failing = false;
+        later += ExtensionSearchKeywords.PROJECTION_TTL + 1;
+        expect(await restrictedSees()).to.not.include.members(['visible.jpg', 'secret.jpg']).and.to.not.be.empty;
+      } finally {
+        Date.now = realNow;
+        failing = false;
+        await um.updateSettings(user.id, original);
+        await login(restricted);
+      }
+    });
+
+    it('should give the id of the DB', async () => {
+      const dbId = await ext.gallery.getDbId();
+      expect(dbId).to.match(/^[0-9a-f-]{36}$/);
+      expect(await ext.gallery.getDbId()).to.equal(dbId);
     });
   });
 

@@ -141,7 +141,7 @@ export interface IExtensionEvents {
       /**
        * A folder was indexed and saved to the DB. Nothing to change here: use `after`, e.g. to queue its new photos for your own work.
        * Input: the folder as it was read from the disk, with its photos, videos and sub-folders (those have no content, they are indexed on their own).
-       * The media have no `id`: find them by path. What is not in the lists any more was deleted. Folders that didn't change are not indexed again.
+       * The media have their `id` (valid with {@link IExtensionGallery.getDbId}). What is not in the lists any more was deleted. Folders that didn't change are not indexed again.
        * The next folder waits for your handler: start long work (e.g. rendering thumbnails) without awaiting it. An error is only logged.
        */
       directoryIndexed: IExtensionEvent<[directory: ParentDirectoryDTO], void>
@@ -343,6 +343,13 @@ export interface IExtensionGallery {
    * Throws an {@link ExtensionError} 403 below the `Album.readAccessMinRole` setting.
    */
   getAlbums(session: ExtensionSession): Promise<AlbumBaseDTO[]>;
+
+  /**
+   * A random id of the app's DB, new whenever the app creates or rebuilds it (e.g. after an upgrade that changes its scheme).
+   * The media ids are only valid with the same id: if you keep ids (e.g. for a `media_ids` search, see {@link IExtensionSearch}),
+   * keep this id with them, and drop them when it changes.
+   */
+  getDbId(): Promise<string>;
 }
 
 type Digit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
@@ -592,6 +599,39 @@ export interface IExtensionJobs {
   addMediaJob<C extends Record<string, unknown> = Record<string, unknown>>(job: IExtensionMediaJob<C>): void;
 }
 
+/**
+ * Turns the value of a search term (`red car` of `similar:(red car)`) into a query of the app's own types, see {@link IExtensionSearch.addKeyword}.
+ */
+export type IExtensionSearchConverter = (value: string) => SearchQueryDTO | Promise<SearchQueryDTO>;
+
+export interface IExtensionSearch {
+  /**
+   * Adds a search term, e.g. `similar` for `similar:(red car)`. The search box and the query builder of the browser know it:
+   * `similar:red`, `similar:(red car)` and `similar:"red car"` are the same (brackets or quotation marks for more words).
+   *
+   * Before every query that has it runs (the search page, its zip, the count and cover of albums, the random link, *Top pick*),
+   * the app calls `convert` with the value and runs what it returns instead, as a part of the same SQL query: `similar:(red car) and rating:5`
+   * gets the 5-star photos that look like a red car. The app applies what the user may see on top, so `convert` doesn't need the user.
+   * Return any query of the app's own types, e.g. what your own DB found:
+   * - `{type: SearchQueryTypes.media_paths, paths: ['2024/Trip/IMG_1.jpg', …]}`: by path (relative to the media folder, '/' separators);
+   * - `{type: SearchQueryTypes.media_ids, ids: [12, 34, …]}`: by id, about 4 times faster than paths for long lists.
+   *   Ids change when the app rebuilds its DB: keep them with {@link IExtensionGallery.getDbId}, and get them from the `id` of the media of
+   *   `events.gallery.IndexingManager.directoryIndexed` and of your jobs.
+   * Both are sent to the DB as one value, so tens of thousands of media are fine. An empty list matches nothing.
+   *
+   * `convert` runs for every such query, e.g. once per album on the albums page: cache what is slow (e.g. the last few values).
+   * The app keeps the count and cover of albums until the photos change: if your data changes on its own, albums show it after the next indexing
+   * that finds a change. An error in `convert` fails the query.
+   * Without the extension (switched off, failing, deleted) a search with the keyword fails; albums and links that have it stay saved.
+   * It can also limit what a user may see (user allow and block lists, the search of a sharing). There the app reuses what `convert` returned
+   * for 10 seconds (a change of your data reaches the user that much later), and the result is part of every query of that user
+   * (folders, counts, covers, searches): keep it short. If it fails there (or the extension is missing), that user sees nothing until it works again.
+   * A keyword of the app (e.g. `person`) or of another extension is logged and skipped. Two extensions with the same keyword: the first one wins.
+   * @param keyword starts with a letter, then letters, digits, '-' and '_'
+   */
+  addKeyword(keyword: string, convert: IExtensionSearchConverter): void;
+}
+
 export interface IExtensionObject<C = void> {
   /**
    * The id of the extension: its folder name. It is its key in the settings and the first segment of its urls
@@ -661,6 +701,11 @@ export interface IExtensionObject<C = void> {
    * Your own jobs, which the admin can start and schedule on the settings page.
    */
   jobs: IExtensionJobs;
+
+  /**
+   * Your own search terms, e.g. `similar:(red car)`.
+   */
+  search: IExtensionSearch;
 
   /**
    * What the extension adds to the app's pages: buttons on the photos, and its own code and files for the browser.

@@ -4,6 +4,13 @@ export class ExtensionEvent<I extends unknown[], O> implements IExtensionEvent<I
   protected beforeHandlers: IExtensionBeforeEventHandler<I, O>[] = [];
   protected afterHandlers: IExtensionAfterEventHandler<I, O>[] = [];
 
+  /**
+   * @param prepareInput adds to the input what only the handlers need (e.g. a DB lookup), before the first handler.
+   * It only runs if an extension listens, so the app doesn't pay for it otherwise.
+   */
+  constructor(private readonly prepareInput?: (input: I) => Promise<void>) {
+  }
+
   public before(handler: IExtensionBeforeEventHandler<I, O>): void {
     if (typeof handler !== 'function') {
       throw new Error('ExtensionEvent::before: Handler is not a function');
@@ -18,6 +25,11 @@ export class ExtensionEvent<I extends unknown[], O> implements IExtensionEvent<I
     this.afterHandlers.push(handler);
   }
 
+  /** Whether an extension listens: the app can skip work that only the handlers need. */
+  public hasHandlers(): boolean {
+    return this.beforeHandlers.length > 0 || this.afterHandlers.length > 0;
+  }
+
   public offAfter(handler: IExtensionAfterEventHandler<I, O>): void {
     this.afterHandlers = this.afterHandlers.filter((h) => h !== handler);
   }
@@ -28,6 +40,9 @@ export class ExtensionEvent<I extends unknown[], O> implements IExtensionEvent<I
 
 
   public async triggerBefore(input: I, event: { stopPropagation: boolean }): Promise<I | O> {
+    if (this.prepareInput && this.hasHandlers()) {
+      await this.prepareInput(input);
+    }
     let pipe: I | O = input;
     if (this.beforeHandlers && this.beforeHandlers.length > 0) {
       const s = this.beforeHandlers.slice(0);

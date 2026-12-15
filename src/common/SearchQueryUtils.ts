@@ -1,5 +1,6 @@
 import {
   DirectorySearch,
+  ExtensionSearch,
   ListSearchQueryTypes,
   NegatableSearchQuery,
   OrientationSearch,
@@ -12,7 +13,7 @@ import {
   TextSearchQueryMatchTypes,
   TextSearchQueryTypes
 } from './entities/SearchQueryDTO';
-import {SearchQueryParser} from './SearchQueryParser';
+import {defaultQueryKeywords, SearchQueryParser} from './SearchQueryParser';
 import {Utils} from './Utils';
 import {foldChar} from './TextFold';
 
@@ -48,6 +49,9 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.caption:
       case SearchQueryTypes.file_name:
       case SearchQueryTypes.directory:
+      case SearchQueryTypes.media_ids:
+      case SearchQueryTypes.media_paths:
+      case SearchQueryTypes.extension:
         (query as NegatableSearchQuery).negate = !(query as NegatableSearchQuery).negate;
         return query;
       case SearchQueryTypes.SOME_OF:
@@ -154,26 +158,47 @@ export const SearchQueryUtils = {
    * True if the query (or any nested part of it) contains a relative date (`date_pattern`),
    * whose result depends on the current day.
    */
-  hasRelativeDate: (query: SearchQueryDTO | null | undefined): boolean => {
+  hasRelativeDate: (query: SearchQueryDTO | null | undefined): boolean =>
+    SearchQueryUtils.hasType(query, SearchQueryTypes.date_pattern),
+  /**
+   * The keywords of the extension search terms in the query (e.g. 'similar' for `similar:(red car)`).
+   */
+  getExtensionKeywords: (query: SearchQueryDTO | null | undefined): string[] => {
+    if (!query || typeof query !== 'object') {
+      return [];
+    }
+    if (query.type === SearchQueryTypes.extension) {
+      return [(query as ExtensionSearch).keyword];
+    }
+    const list = (query as SearchListQuery).list;
+    return Array.isArray(list) ? [...new Set(list.flatMap(q => SearchQueryUtils.getExtensionKeywords(q)))] : [];
+  },
+  /**
+   * True if the query (or any nested part of it) is of the type.
+   */
+  hasType: (query: SearchQueryDTO | null | undefined, type: SearchQueryTypes): boolean => {
     if (!query || typeof query !== 'object') {
       return false;
     }
-    if (query.type === SearchQueryTypes.date_pattern) {
+    if (query.type === type) {
       return true;
     }
-    if (ListSearchQueryTypes.includes(query.type)) {
-      const list = (query as SearchListQuery).list;
-      return Array.isArray(list) && list.some(q => SearchQueryUtils.hasRelativeDate(q));
-    }
-    return false;
+    const list = (query as SearchListQuery).list;
+    return Array.isArray(list) && list.some(q => SearchQueryUtils.hasType(q, type));
   },
+  /**
+   * Checks a query that the app saves (albums, sharings, users, settings): it has to survive being written as text and read back.
+   * Media ids are never valid here: they change when the app rebuilds its DB.
+   */
   validateSearchQuery: (query: SearchQueryDTO, what = 'SearchQuery'): void => {
     if (!query) {
       return;
     }
+    if (SearchQueryUtils.hasType(query, SearchQueryTypes.media_ids)) {
+      throw new Error(`${what} is not valid. A saved search can't use media ids (${defaultQueryKeywords.media_ids}:[…]): they change when the DB is rebuilt. Use paths (${defaultQueryKeywords.media_paths}:[…]).`);
+    }
 
-
-    const sp = new SearchQueryParser();
+    const sp = new SearchQueryParser(defaultQueryKeywords, SearchQueryUtils.getExtensionKeywords(query));
     try {
       const parsed = sp.parse(sp.stringify(query));
       const normParsed = SearchQueryUtils.stripDefault(parsed);

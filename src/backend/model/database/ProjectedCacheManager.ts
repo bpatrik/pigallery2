@@ -21,6 +21,7 @@ import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 import {Config} from '../../../common/config/private/Config';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
 import {NotificationManager} from '../NotifocationManager';
+import {extensionSearchKeywords} from '../extension/events/ExtensionSearchKeywords';
 
 const LOG_TAG = '[ProjectedCacheManager]';
 // raw aggregates come back as numbers or strings, depending on the driver
@@ -60,7 +61,7 @@ export class ProjectedCacheManager implements IObjectManager {
     if (Config.Users.authenticationRequired === false) {
       try {
         const user = ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser();
-        activeKeys.add(sm.getProjectionKeyForUser(user));
+        activeKeys.add(await sm.getProjectionKeyForUser(user));
       } catch (e) {
         Logger.warn(LOG_TAG, 'Skipping invalid unauthenticated projection: ' + (e as Error)?.message);
       }
@@ -70,7 +71,7 @@ export class ProjectedCacheManager implements IObjectManager {
     const users = await connection.getRepository(UserEntity).find();
     for (const user of users) {
       try {
-        activeKeys.add(sm.getProjectionKeyForUser(user));
+        activeKeys.add(await sm.getProjectionKeyForUser(user));
       } catch (e) {
         Logger.warn(LOG_TAG, 'Skipping invalid user projection for user id=' + user.id + ': ' + (e as Error)?.message);
       }
@@ -83,7 +84,7 @@ export class ProjectedCacheManager implements IObjectManager {
       .getMany();
     for (const s of shares) {
       try {
-        activeKeys.add(sm.createProjectionKey(sm.buildAllowListForSharing(s)));
+        activeKeys.add(sm.createProjectionKey(await extensionSearchKeywords.convertProjection(sm.buildAllowListForSharing(s))));
       } catch (e) {
         // an invalid sharing can't be opened, so it has no projection
         Logger.warn(LOG_TAG, 'Skipping invalid sharing ' + s.sharingKey + ': ' + (e as Error)?.message);

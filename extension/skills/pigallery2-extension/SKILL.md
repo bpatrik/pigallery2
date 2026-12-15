@@ -52,7 +52,7 @@ extensions/<name>/
 - **Access:** every request and action handler gets a `session`. Pass it to `extension.gallery.*` and use the given
   `repository`: they only return or change what that user may see. Never answer a request with data from
   `gallery.systemSession()`, `db.getSQLConnection()`, `db._getAllTables()` or `_app` (all marked DANGEROUS).
-- **New photos** (`events.gallery.IndexingManager.directoryIndexed.after`): runs after a folder is saved, with all its media (no `id`, not only the new ones).
+- **New photos** (`events.gallery.IndexingManager.directoryIndexed.after`): runs after a folder is saved, with all its media (with their `id`, not only the new ones).
   Indexing waits for it: queue long work, don't await it, skip what you already did, and stop the queue in `cleanUp`. Unchanged folders don't come: add a job for the rest.
 - **Work on every photo:** `jobs.addMediaJob({name, description, media?, config?, filter?, process})`; the admin starts or schedules it. `filter` gets a batch:
   look up there what is done already, in one query, by path (an `id` changes when the DB is rebuilt). Await all work in `process`. Keep the `name` between versions (schedules are saved with it).
@@ -61,6 +61,11 @@ extensions/<name>/
   `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
   `media.relevance` (0 to 1, 1 is the best match) ranks the result: it is then sorted by relevance and grouped in steps of 10%, shown as percentages.
   Set it on the app's own matches too (usually 1; without one it counts as 0), and scale a model's raw scores to 0-1: the app only cuts them.
+- **Own search term** (`search.addKeyword('similar', async value => query)`): prefer it over the search event to find media. The converter returns
+  a query of the app's types, usually `{type: SearchQueryTypes.media_paths, paths}` (or `media_ids`, ~4x faster); it then works with AND/OR,
+  in albums and with the user's projection. It runs per query (once per album on the albums page; reused for 10 s for a user whose allow/block list
+  has the term, failing closed there): cache slow work. Ids change with a DB rebuild:
+  keep them only next to the path, with `await gallery.getDbId()`, and drop them when it changes.
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the

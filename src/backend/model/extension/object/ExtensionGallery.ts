@@ -37,6 +37,10 @@ export class ExtensionGallery implements IExtensionGallery {
     return ExtensionSessions.wrap(context);
   }
 
+  public getDbId(): Promise<string> {
+    return SQLConnection.getDbId();
+  }
+
   public async getMedia(session: ExtensionSession, path: string): Promise<MediaEntity> {
     return (await this.getMediaList(session, [path]))[0];
   }
