@@ -96,7 +96,13 @@ export class GallerySearchFieldBaseComponent
     if (beforeCursor.trim().length === 0) {
       return {current: '', prev: ''};
     }
-    const tokens = beforeCursor.split(' ');
+    // the open bracket or quotation mark of an extension keyword keeps its words together: `similar:(red c`
+    const term = this.autoCompleteService.openExtensionTerm(beforeCursor);
+    const before = term === null ? beforeCursor : beforeCursor.slice(0, beforeCursor.length - term.length).trimEnd();
+    const tokens = before.split(' ');
+    if (term !== null) {
+      return {current: term, prev: before ? tokens[tokens.length - 1].replace(/^\(+/, '') : ''};
+    }
     return {
       current: tokens[tokens.length - 1].replace(/^\(+/, ''),
       prev: tokens.length > 2 ? tokens[tokens.length - 2].replace(/^\(+/, '') : '',
@@ -305,7 +311,10 @@ export class GallerySearchFieldBaseComponent
       const request = ++this.autoCompleteRequest;
       let result: AutoCompleteResult;
       try {
-        result = this.autoCompleteService.autoComplete(searchText);
+        result = await this.autoCompleteService.autoComplete({...searchText, text: this.rawSearchText()});
+        if (request !== this.autoCompleteRequest) {
+          return;
+        }
         this.autoCompleteItems.set(result.items);
         this.showSuggestions(result.items, searchText.current);
       } catch (error) {

@@ -1,7 +1,8 @@
 import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
 import {MediaDimension, MediaDTO} from '../MediaDTO';
-import {SearchQueryDTO} from '../SearchQueryDTO';
+import {SearchQueryDTO, SearchQueryTypes} from '../SearchQueryDTO';
+import {IExtensionEvent} from './IExtensionEvent';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -702,6 +703,74 @@ export interface ExtensionClientContext {
     warning(text: string): void;
     error(text: string): void;
   };
+  /**
+   * Hooks into the app's own steps in the browser, like `extension.events` on the server: `before` can change the input
+   * or answer instead of the app (`event.stopPropagation = true`), `after` can change the output.
+   * The handlers stay until the page reloads (a module is never unloaded).
+   */
+  events: ExtensionClientEvents;
+}
+
+/**
+ * The steps of the app in the browser that extensions can hook into, see {@link ExtensionClientContext.events}.
+ */
+export interface ExtensionClientEvents {
+  search: {
+    /**
+     * The suggestions of the search box while the user types. E.g. suggest the values of your search keyword
+     * (`extension.search.addKeyword` on the server; the app already suggests the keyword itself):
+     * ```ts
+     * context.events.search.autoComplete.after(async ({input: [box], output}) => {
+     *   if (!box.current.startsWith('similar:')) {
+     *     return output;
+     *   }
+     *   const typed = box.current.slice('similar:'.length).replace(/^["(]/, '');
+     *   return {...output, more: output.more.then(async items => items.concat(
+     *     (await context.api.getJson<string[]>('/suggest', {q: typed})).map(w => ({value: w, queryHint: 'similar:(' + w + ')'}))))};
+     * });
+     * ```
+     */
+    autoComplete: IExtensionEvent<[ExtensionAutoCompleteInput], ExtensionAutoCompleteResult>;
+  };
+}
+
+/**
+ * What the search box asks suggestions for.
+ */
+export interface ExtensionAutoCompleteInput {
+  /**
+   * The word that ends at the cursor, e.g. `sim` or `similar:red`. A search keyword of an extension keeps its words together
+   * while its bracket or quotation mark is open: `similar:(red c`.
+   */
+  current: string;
+  /** The word before it, e.g. `and`; '' if there is none. */
+  prev: string;
+  /** The whole text of the search box. */
+  text: string;
+  /** The text of the search box parsed; null if it can't be parsed (e.g. while typing). */
+  query: SearchQueryDTO | null;
+}
+
+/**
+ * A suggestion of the search box.
+ */
+export interface ExtensionAutoCompleteItem {
+  /** What the list shows, e.g. `red car`. */
+  value: string;
+  /** What replaces the current word when it is picked, e.g. `similar:(red car)`. */
+  queryHint: string;
+  /** True if picking it should not search yet (e.g. a keyword that still needs a value). */
+  notSearchable?: boolean;
+  /** The app's own suggestions have the search type they are of. */
+  type?: SearchQueryTypes | null;
+}
+
+/**
+ * The suggestions of the search box: `items` show at once, `more` replaces them once it resolves (e.g. with the answer of the server).
+ */
+export interface ExtensionAutoCompleteResult {
+  items: ExtensionAutoCompleteItem[];
+  more: Promise<ExtensionAutoCompleteItem[]>;
 }
 
 /**

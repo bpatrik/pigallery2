@@ -16,6 +16,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete', () => {
   const setUp = (results: AutoCompleteResult[]) => {
     const autoCompleteService = {
       autoComplete: vi.fn().mockImplementation(() => results.shift()),
+      openExtensionTerm: (): null => null,
       getPrefixLessSearchText: (text: string): string => text,
     };
     TestBed.configureTestingModule({
@@ -29,9 +30,11 @@ describe('GallerySearchFieldBaseComponent - autocomplete', () => {
     return {component, autoCompleteService};
   };
 
-  const type = (component: GallerySearchFieldBaseComponent, text: string): void => {
+  // the suggestions come one task later: autoComplete is async (the extensions' handlers run around it)
+  const type = async (component: GallerySearchFieldBaseComponent, text: string): Promise<void> => {
     component.rawSearchText.set(text);
     component.onSearchChange();
+    await new Promise((resolve) => setTimeout(resolve));
   };
 
   const values = (component: GallerySearchFieldBaseComponent): string[] =>
@@ -41,7 +44,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete', () => {
     const server = deferred();
     const {component} = setUp([{items: [item('árvíztűrő')], more: server.promise}]);
 
-    type(component, 'árv');
+    await type(component, 'árv');
     expect(component.autoCompleteRenders().length).toBe(1);
 
     server.resolve([item('árvíztűrő'), item('árvácska')]);
@@ -56,8 +59,8 @@ describe('GallerySearchFieldBaseComponent - autocomplete', () => {
       {items: [], more: newer.promise},
     ]);
 
-    type(component, 'Ál');
-    type(component, 'Álmos');
+    await type(component, 'Ál');
+    await type(component, 'Álmos');
     expect(autoCompleteService.autoComplete).toHaveBeenCalledTimes(2);
 
     newer.resolve([item('Álmos Ödön')]);
@@ -80,6 +83,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete in the middle of the te
         items: [text.current === '' ? {value: 'and', queryHint: 'and', notSearchable: true} : {value: 'Berkeley', queryHint: 'Berkeley'}],
         more: null
       })),
+      openExtensionTerm: (): null => null,
       getPrefixLessSearchText: (text: string): string => text,
     };
     TestBed.configureTestingModule({
@@ -109,7 +113,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete in the middle of the te
 
     await typeAt(fixture, input, 'something  else', 10);
 
-    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith({current: '', prev: ''});
+    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith(expect.objectContaining({current: '', prev: ''}));
     expect(component.autoCompleteRenders().map((r) => r.text)).toEqual(['and']);
   });
 
@@ -118,7 +122,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete in the middle of the te
 
     await typeAt(fixture, input, '(Ber  something', 4);
 
-    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith({current: 'Ber', prev: ''});
+    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith(expect.objectContaining({current: 'Ber', prev: ''}));
   });
 
   it('should suggest for the word before the cursor, also with accents', async () => {
@@ -126,7 +130,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete in the middle of the te
 
     await typeAt(fixture, input, 'Árvíz and ((Tükör or b)', 17);
 
-    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith({current: 'Tükör', prev: 'and'});
+    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith(expect.objectContaining({current: 'Tükör', prev: 'and'}));
   });
 
   it('should keep the prefix of a keyword search at the end of the text', async () => {
@@ -134,7 +138,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete in the middle of the te
 
     await typeAt(fixture, input, 'a and keyword:"Ber', 18);
 
-    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith({current: 'keyword:"Ber', prev: 'and'});
+    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith(expect.objectContaining({current: 'keyword:"Ber', prev: 'and'}));
   });
 
   it('should not suggest inside a word', async () => {
@@ -157,7 +161,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete in the middle of the te
     input.dispatchEvent(new Event('click'));
     await fixture.whenStable();
 
-    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith({current: 'and', prev: ''});
+    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith(expect.objectContaining({current: 'and', prev: ''}));
     expect(component.autoCompleteRenders().length).toBe(1);
   });
 
@@ -266,6 +270,7 @@ describe('GallerySearchFieldBaseComponent - suggestion list', () => {
   const setUp = async (results: AutoCompleteResult[]) => {
     const autoCompleteService = {
       autoComplete: vi.fn().mockImplementation(() => results.shift() ?? {items: [], more: null}),
+      openExtensionTerm: (): null => null,
       getPrefixLessSearchText: (text: string): string => text,
     };
     TestBed.configureTestingModule({
@@ -382,5 +387,39 @@ describe('GallerySearchFieldBaseComponent - suggestion list', () => {
     expect(component.autoCompleteRenders().length).toBe(0);
     expect(component.highlightedAutoCompleteItem()).toBe(-1);
     expect(input.value).toBe('Berk');
+  });
+});
+
+describe('GallerySearchFieldBaseComponent - search keywords of extensions', () => {
+
+  it('should ask for the whole open term of an extension keyword and replace all of it', async () => {
+    const autoCompleteService = {
+      autoComplete: vi.fn().mockImplementation((): AutoCompleteResult => ({
+        items: [{value: 'red car', queryHint: 'similar:(red car)'}],
+        more: null
+      })),
+      // like the real one with the keyword 'similar'
+      openExtensionTerm: (text: string): string | null => /similar:\([^)]*$/.exec(text)?.[0] ?? null,
+      getPrefixLessSearchText: (text: string): string => text,
+    };
+    TestBed.configureTestingModule({providers: [provideRouter([])]});
+    TestBed.overrideComponent(GallerySearchFieldBaseComponent, {
+      set: {providers: [{provide: AutoCompleteService, useValue: autoCompleteService}]}
+    });
+    const fixture = TestBed.createComponent(GallerySearchFieldBaseComponent);
+    await fixture.whenStable();
+    const input = (fixture.nativeElement as HTMLElement).querySelector('input.search-text') as HTMLInputElement;
+    input.dispatchEvent(new Event('focus'));
+    input.value = 'dog and similar:(red c';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(autoCompleteService.autoComplete).toHaveBeenLastCalledWith(
+      {current: 'similar:(red c', prev: 'and', text: 'dog and similar:(red c'});
+    const component = fixture.componentInstance;
+    component.applyAutoComplete(component.autoCompleteRenders()[0]);
+    await fixture.whenStable();
+    expect(component.rawSearchText()).toBe('dog and similar:(red car)');
   });
 });

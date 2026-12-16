@@ -6,10 +6,10 @@
           [id]="'listSearchType'+id()"
           [name]="'listSearchType'+id()"
           class="form-select type-select"
-          [(ngModel)]="queryEntry.type" [ngModelOptions]="{standalone: true}"
-          (ngModelChange)="onChangeType()">
-          @for (opt of SearchQueryTypesEnum; track opt) {
-            <option [ngValue]="opt.key">{{opt.key | stringifySearchType}}
+          [ngModel]="SelectedTypeKey" [ngModelOptions]="{standalone: true}"
+          (ngModelChange)="setTypeKey($event)">
+          @for (opt of typeOptions(); track opt.key) {
+            <option [ngValue]="opt.key">{{opt.keyword ?? (opt.type | stringifySearchType)}}
             </option>
           }
         </select>
@@ -54,13 +54,14 @@
           [id]="'searchType'+id()"
           [name]="'searchType'+id()"
           class="form-select"
-          [(ngModel)]="queryEntry.type" [ngModelOptions]="{standalone: true}"
-          (ngModelChange)="onChangeType()">
-          @for (opt of SearchQueryTypesEnum; track opt) {
-            <option [ngValue]="opt.key">{{opt.key | stringifySearchType}}
+          [ngModel]="SelectedTypeKey" [ngModelOptions]="{standalone: true}"
+          (ngModelChange)="setTypeKey($event)">
+          @for (opt of typeOptions(); track opt.key) {
+            <option [ngValue]="opt.key">{{opt.keyword ?? (opt.type | stringifySearchType)}}
             </option>
           }
         </select>
+        @if (MatchingTypes.length > 0) {
         <select
           [id]="'negate'+id()"
           [name]="'negate'+id()"
@@ -73,9 +74,10 @@
             <option [ngValue]="mt.value" [title]="mt.description">{{mt.value}}</option>
           }
         </select>
+        }
       </div>
       <div class="query-value">
-        @if (IsTextQuery) {
+        @if (IsTextQuery || IsExtensionQuery) {
           <div class="input-group">
             <input
               [id]="'searchField'+id()"

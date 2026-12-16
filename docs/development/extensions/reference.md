@@ -338,6 +338,7 @@ The shared context (`ExtensionClientContext`), the same for every module and ele
 | `api.mediaUrl(path, media, ...segments)`, `api.mediaPath(path, media, ...segments)` | The url (for an `<img src>` or `<video src>`) or the path (for `getJson` and `postJson`) of one of your media routes. `path` is the part of the route before `*mediaPath` with its params filled in, `media` a media of the app (e.g. one of `items`) or its path, and `segments` the params after `*mediaPath`, one string each. Every segment is encoded. For the route `/hls/*mediaPath/:file`: `api.mediaUrl('/hls', items[0], 'index.m3u8')`; for `/info/:size/*mediaPath`: `api.getJson(api.mediaPath('/info/300', items[0]))`. |
 | `navigate(path)` | Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with `/`, without the app's base url. Any other url is rejected. |
 | `toast.success/info/warning/error(text)` | Shows a message in the corner of the app, like the app's own ones. |
+| `events.search.autoComplete` | `before`/`after` hooks around the suggestions of the search box, like `extension.events` on the server. See [Search terms](#search-terms-extensionsearch). |
 
 `api` is a convenience, not a sandbox: your module runs in the app with the rights of the user. Check every request on the server,
 with the route's `minRole` and `extension.gallery` for media.
@@ -988,7 +989,8 @@ Good to know:
 ## Search terms: `extension.search`
 
 `addKeyword` adds a search term of your own, e.g. `similar` for photos that look like a text. Users type it like the app's own ones:
-`similar:red`, `similar:(red car)` and `similar:"red car"` are the same. The query builder of the search box lists it too.
+`similar:red`, `similar:(red car)` and `similar:"red car"` are the same. The search box suggests the keyword while it is typed,
+and the query builder of the search box has a row type for it (one text field).
 
 Before a query with your term runs, the app calls your converter with its value. It returns a query of the app's own types,
 usually the media your own data found:
@@ -1036,6 +1038,43 @@ Good to know:
 - The keyword starts with a letter, then letters, digits, `-` and `_`. A keyword of the app (e.g. `person`) or of another extension
   is logged and skipped.
 - To rank the result, set `relevance` in the `after` hook of [`SearchManager.search`](#adding-photos-to-a-search): your converter can keep the scores of the values it saw.
+
+### Suggesting values: `context.events.search.autoComplete`
+
+The app suggests your keyword itself, but not its values: it doesn't ask its own search for them. A [client module](#client-code-extensionuiaddclientmodule-and-addclientelement)
+can add them, e.g. from a route of yours:
+
+```ts
+const KEYWORD = 'similar:';
+
+export default class SimilarSearch implements ExtensionModule {
+  onInit(context: ExtensionClientContext): void {
+    context.events.search.autoComplete.after(async ({input: [box], output}) => {
+      if (!box.current.startsWith(KEYWORD)) {
+        return output;
+      }
+      const typed = box.current.slice(KEYWORD.length).replace(/^["(]/, '');
+      return {
+        ...output,
+        more: output.more.then(async items => items.concat(
+          (await context.api.getJson<string[]>('/suggest', {q: typed}))
+            .map(value => ({value, queryHint: KEYWORD + (value.includes(' ') ? '(' + value + ')' : value)}))))
+      };
+    });
+  }
+}
+```
+
+- `input[0]` is `{current, prev, text, query}`: the word at the cursor, the word before it, the whole text, and the text parsed
+  (`null` while it can't be parsed). While the bracket or quotation mark of your keyword is open, its words stay together:
+  `current` is `similar:(red c`, not `c`.
+- The output has `items`, shown at once, and `more`, a promise of the whole list that replaces them (the app's own server suggestions arrive there).
+  Add yours to `more` so the list doesn't wait for you, and keep the app's ones.
+- A suggestion is `{value, queryHint}`: the list shows `value`, picking it puts `queryHint` in the place of `current`.
+  `notSearchable: true` only fills it in, without searching.
+- `before` can answer instead of the app: set `event.stopPropagation = true` and return `{items, more}`.
+- A row of your keyword in the query builder gets its suggestions from the same handlers, with `current` set to `similar:(` and the row's text.
+- The app suggests nothing for your keyword while no module of yours runs (e.g. for sharing links, which get no client modules).
 
 ## Database: `extension.db`
 

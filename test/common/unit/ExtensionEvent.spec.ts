@@ -1,5 +1,5 @@
 import {expect} from 'chai';
-import {ExtensionEvent} from '../../../../../../src/backend/model/extension/events/ExtensionEvent';
+import {ExtensionEvent} from '../../../src/common/ExtensionEvent';
 
 describe('ExtensionEvent', () => {
 
@@ -35,4 +35,5 @@ describe('ExtensionEvent', () => {
       expect(seen).to.deep.equal([7]);
     });
   });
+
 });

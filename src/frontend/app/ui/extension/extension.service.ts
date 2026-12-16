@@ -17,6 +17,7 @@ import {NetworkService} from '../../model/network/network.service';
 import {Config} from '../../../../common/config/public/Config';
 import {UserRoles} from '../../../../common/entities/UserDTO';
 import {ExtensionContextService} from './extension-context.service';
+import {extensionSearchKeywords} from './extension-search-keywords';
 
 /**
  * An action with the extension it belongs to.
@@ -165,6 +166,7 @@ export class ExtensionService {
     // a later request (e.g. login right after logout) wins
     if (id === this.requestId) {
       this.configs.set(configs ?? []);
+      extensionSearchKeywords.set((configs ?? []).flatMap(c => c.searchKeywords ?? []));
       this.loadFailed.set(failed);
       this.configsRole.set(role);
     }

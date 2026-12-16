@@ -252,6 +252,42 @@ test.describe('Extension actions', () => {
     await expect(sortings.filter({hasText: 'relevance'})).toHaveCount(0);
   });
 
+  test('Admin should search with the keyword of an extension, with its suggestions, also in the query builder', async ({page}) => {
+    const photos = async (): Promise<(string | null)[]> =>
+      (await page.locator('app-gallery-grid .photo-link > img').evaluateAll(list => list.map(i => i.getAttribute('alt')))).sort();
+    const searchBar = page.locator('app-gallery-search .search-text');
+    const options = page.locator('app-gallery-search .autocomplete-list').getByRole('option');
+    await page.goto('/gallery/');
+    // the client module adds the suggestions of the keyword's values
+    await expect(startedFor(page)).toHaveCount(1);
+
+    // the app suggests the keyword itself
+    await searchBar.pressSequentially('e2e-sim');
+    await expect(options.filter({hasText: 'e2e-similar:'})).toBeVisible();
+
+    // the words of an open bracket belong together: the extension suggests 'wild animals' for 'wild a'
+    await searchBar.fill('');
+    await searchBar.pressSequentially('e2e-similar:(wild a');
+    const wildAnimals = options.filter({hasText: 'wild animals'});
+    await expect(wildAnimals).toBeVisible();
+    const search = page.waitForResponse(res => new URL(res.url()).pathname.startsWith('/pgapi/search/'));
+    await wildAnimals.click();
+    await expect(searchBar).toHaveValue('e2e-similar:(wild animals)');
+    await expectApiOk(await search, 'the search');
+    await expect.poll(photos).toEqual(['wild-1.jpg', 'wild-2.jpg']);
+
+    // part of the same query as the app's own search terms
+    await searchBar.fill('e2e-similar:wild and wild-3');
+    await searchBar.press('Enter');
+    await expect.poll(photos).toEqual(['wild-3.jpg']);
+
+    // the query builder has a row type for the keyword
+    await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
+    const typeSelects = page.locator('app-gallery-search-query-builder app-gallery-search-query-entry select[id^="searchType"]');
+    await expect.poll(() => typeSelects.evaluateAll(list => list.map(s => (s as HTMLSelectElement).selectedOptions[0]?.textContent?.trim())))
+      .toContain('e2e-similar');
+  });
+
   test('Other photos should not get the buttons', async ({page}) => {
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();

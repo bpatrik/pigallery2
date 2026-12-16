@@ -1,8 +1,9 @@
-import {Component, DestroyRef, forwardRef, inject, input, output, signal} from '@angular/core';
+import {Component, DestroyRef, computed, forwardRef, inject, input, output, signal} from '@angular/core';
 import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  ExtensionSearch,
   ListSearchQueryTypes,
   NegatableSearchQuery,
   OrientationSearch,
@@ -33,6 +34,14 @@ import {AutoCompleteService, RenderableAutoCompleteItem} from '../autocomplete.s
 import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
 import {GallerySearchAutoCompleteListComponent} from '../autocomplete-list/autocomplete-list.search.gallery.component';
 import {Config} from '../../../../../../common/config/public/Config';
+import {SearchQueryParserService} from '../search-query-parser.service';
+
+// a type of the select: the app's own ones, then one per search keyword of the extensions (`extension:similar`)
+interface QueryTypeOption {
+  key: string;
+  type: SearchQueryTypes;
+  keyword?: string;
+}
 
 // a query builder has many rows, each with its own suggestion list
 let nextSuggestionListId = 0;
@@ -64,7 +73,15 @@ let nextSuggestionListId = 0;
 export class GallerySearchQueryEntryComponent
   implements ControlValueAccessor, Validator {
   public readonly queryEntry = signal<SearchQueryDTO | undefined>(undefined);
-  public SearchQueryTypesEnum: { value: string; key: SearchQueryTypes }[];
+  private static readonly HIDDEN_TYPES = [SearchQueryTypes.UNKNOWN_RELATION, SearchQueryTypes.media_ids,
+    SearchQueryTypes.media_paths, SearchQueryTypes.extension];
+  private readonly coreTypeOptions: QueryTypeOption[] = Utils.enumToArray(SearchQueryTypes)
+    .filter((e): boolean => !GallerySearchQueryEntryComponent.HIDDEN_TYPES.includes(e.key))
+    .map((e) => ({key: String(e.key), type: e.key}));
+  private readonly parserService = inject(SearchQueryParserService);
+  readonly typeOptions = computed((): QueryTypeOption[] => this.coreTypeOptions.concat(
+    this.parserService.extensionKeywords().map((keyword) =>
+      ({key: 'extension:' + keyword, type: SearchQueryTypes.extension, keyword}))));
   public SearchQueryTypes = SearchQueryTypes;
   public DatePatternFrequency = DatePatternFrequency;
   public TextSearchQueryMatchTypes = TextSearchQueryMatchTypes;
@@ -86,11 +103,6 @@ export class GallerySearchQueryEntryComponent
   private suggestionRequest = 0;
 
   constructor() {
-    this.SearchQueryTypesEnum = Utils.enumToArray(SearchQueryTypes);
-    // Range queries need to be added as AND with min and max sub entry
-    this.SearchQueryTypesEnum = this.SearchQueryTypesEnum.filter(
-      (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION
-    );
     inject(DestroyRef).onDestroy(() => clearTimeout(this.suggestionTimer));
   }
 
@@ -169,14 +181,21 @@ export class GallerySearchQueryEntryComponent
   }
 
   private async suggest(): Promise<void> {
-    const text = this.IsTextQuery ? (this.AsTextQuery.value ?? '').trim() : '';
+    const text = this.IsTextQuery || this.IsExtensionQuery ? (this.AsTextQuery.value ?? '').trim() : '';
     if (!Config.Search.AutoComplete.enabled || !this.textInFocus || text === '') {
       this.closeSuggestions();
       return;
     }
     const request = ++this.suggestionRequest;
     const type = this.queryEntry()?.type;
-    const result = this.autoCompleteService.autoCompleteValues(text, type === SearchQueryTypes.any_text ? null : type ?? null);
+    // an extension suggests the values of its keyword itself, in the search box's event
+    const term = this.IsExtensionQuery ? this.AsExtensionQuery.keyword + ':(' + text : '';
+    const result = this.IsExtensionQuery
+      ? await this.autoCompleteService.autoComplete({current: term, prev: '', text: term})
+      : this.autoCompleteService.autoCompleteValues(text, type === SearchQueryTypes.any_text ? null : type ?? null);
+    if (request !== this.suggestionRequest) {
+      return;
+    }
     this.showSuggestions(result.items, text);
     if (!result.more) {
       return;
@@ -206,6 +225,34 @@ export class GallerySearchQueryEntryComponent
   get IsTextQuery(): boolean {
     const entry = this.queryEntry();
     return !!entry && TextSearchQueryTypes.includes(entry.type);
+  }
+
+  get IsExtensionQuery(): boolean {
+    return this.queryEntry()?.type === SearchQueryTypes.extension;
+  }
+
+  get AsExtensionQuery(): ExtensionSearch {
+    return this.queryEntry() as ExtensionSearch;
+  }
+
+  get SelectedTypeKey(): string {
+    const entry = this.queryEntry();
+    return entry?.type === SearchQueryTypes.extension ? 'extension:' + (entry as ExtensionSearch).keyword : String(entry?.type);
+  }
+
+  setTypeKey(key: string): void {
+    const option = this.typeOptions().find((o) => o.key === key);
+    const entry = this.queryEntry();
+    if (!option || !entry) {
+      return;
+    }
+    entry.type = option.type;
+    if (option.keyword) {
+      (entry as ExtensionSearch).keyword = option.keyword;
+    } else {
+      delete (entry as Partial<ExtensionSearch>).keyword;
+    }
+    this.onChangeType();
   }
 
   get IsListQuery(): boolean {
@@ -255,7 +302,8 @@ export class GallerySearchQueryEntryComponent
   private readonly notNegatableMatchingTypes = this.negatableMatchingTypes.slice(0, 1);
 
   get MatchingTypes(): { value: string; description: string | undefined }[] {
-    if (this.IsListQuery) {
+    // a search term of an extension has one form, `similar:(red car)`
+    if (this.IsListQuery || this.IsExtensionQuery) {
       return [];
     }
     if (this.IsTextQuery) {
@@ -320,11 +368,13 @@ export class GallerySearchQueryEntryComponent
     } else {
       deleteField('list');
     }
-    if (!this.IsTextQuery) {
+    if (!this.IsTextQuery && !this.IsExtensionQuery) {
       deleteField('value');
+    }
+    if (!this.IsTextQuery) {
       deleteField('matchType');
     }
-    if (this.IsListQuery || entry.type === SearchQueryTypes.orientation) {
+    if (this.IsListQuery || this.IsExtensionQuery || entry.type === SearchQueryTypes.orientation) {
       deleteField('negate');
     }
     if (entry.type === SearchQueryTypes.distance) {

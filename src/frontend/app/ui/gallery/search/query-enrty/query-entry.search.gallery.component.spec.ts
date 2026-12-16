@@ -7,8 +7,10 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {GallerySearchQueryEntryComponent} from './query-entry.search.gallery.component';
 import {appIcons} from '../../../../icons';
 import {AutoCompleteResult, AutoCompleteService, RenderableAutoCompleteItem} from '../autocomplete.service';
+import {extensionSearchKeywords} from '../../../extension/extension-search-keywords';
 import {
   ANDSearchQuery,
+  ExtensionSearch,
   OrientationSearch,
   RatingSearch,
   SearchQueryDTO,
@@ -268,5 +270,70 @@ describe('GallerySearchQueryEntryComponent - suggestions', () => {
     await settle();
 
     expect(shown()).toEqual([]);
+  });
+});
+
+// a search keyword of an extension is a row type of its own
+describe('GallerySearchQueryEntryComponent - search keywords of extensions', () => {
+
+  const setUp = async (entry: SearchQueryDTO) => {
+    const autoComplete = vi.fn(async (): Promise<AutoCompleteResult> =>
+      ({items: [], more: Promise.resolve([{value: 'red car', queryHint: 'similar:(red car)'}])}));
+    await TestBed.configureTestingModule({
+      imports: [GallerySearchQueryEntryComponent],
+      providers: [provideIcons(appIcons),
+        {provide: AutoCompleteService, useValue: {autoComplete}}]
+    }).compileComponents();
+    extensionSearchKeywords.set(['similar']);
+    const fixture = TestBed.createComponent(GallerySearchQueryEntryComponent);
+    const changes = vi.fn();
+    fixture.componentInstance.registerOnChange(changes);
+    fixture.componentInstance.writeValue(entry);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    return {fixture, component: fixture.componentInstance, element: fixture.nativeElement as HTMLElement, autoComplete, changes};
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    extensionSearchKeywords.set([]);
+  });
+
+  it('should offer the keyword as a type, without the media lists, and with one value field and no matching type', async () => {
+    const {fixture, component, element} = await setUp({type: SearchQueryTypes.any_text, value: 'red car'} as TextSearch);
+    const options = Array.from((element.querySelector('#searchTypeNA') as HTMLSelectElement).options, o => o.textContent?.trim());
+    expect(options).toContain('similar');
+    expect(component.typeOptions().map(o => o.type)).not.toContain(SearchQueryTypes.media_ids);
+    expect(component.typeOptions().map(o => o.type)).not.toContain(SearchQueryTypes.media_paths);
+
+    component.setTypeKey('extension:similar');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    // the value stays, the text-only fields go
+    expect(component.queryEntry()).toEqual({type: SearchQueryTypes.extension, keyword: 'similar', value: 'red car'} as ExtensionSearch);
+    expect(element.querySelector('#negateNA')).toBeNull();
+    expect((element.querySelector('#searchFieldNA') as HTMLInputElement).value).toBe('red car');
+    expect(component.SelectedTypeKey).toBe('extension:similar');
+
+    component.setTypeKey(String(SearchQueryTypes.keyword));
+    expect(component.queryEntry()).toEqual({type: SearchQueryTypes.keyword, value: 'red car'} as TextSearch);
+  });
+
+  it('should ask the extensions for the values of the keyword', async () => {
+    const {fixture, component, element, autoComplete} = await setUp(
+      {type: SearchQueryTypes.extension, keyword: 'similar', value: ''} as ExtensionSearch);
+    const input = element.querySelector('#searchFieldNA') as HTMLInputElement;
+    input.dispatchEvent(new Event('focus'));
+    vi.useFakeTimers();
+    input.value = 'red c';
+    input.dispatchEvent(new Event('input'));
+    await vi.advanceTimersByTimeAsync(250);
+    fixture.detectChanges();
+
+    expect(autoComplete).toHaveBeenCalledWith({current: 'similar:(red c', prev: '', text: 'similar:(red c'});
+    expect(component.suggestions().map(s => s.text)).toEqual(['red car']);
+    component.takeSuggestion(component.suggestions()[0]);
+    expect(component.queryEntry()).toEqual({type: SearchQueryTypes.extension, keyword: 'similar', value: 'red car'} as ExtensionSearch);
   });
 });

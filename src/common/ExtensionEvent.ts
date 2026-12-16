@@ -1,4 +1,9 @@
-import {IExtensionAfterEventHandler, IExtensionBeforeEventHandler, IExtensionEvent} from '../IExtension';
+import {IExtensionAfterEventHandler, IExtensionBeforeEventHandler, IExtensionEvent} from './entities/extension/IExtensionEvent';
+
+/**
+ * One step of the app that extensions can hook into, on the server and in the browser: `before` handlers can change the input
+ * or answer instead of the app, `after` handlers can change the output.
+ */
 
 export class ExtensionEvent<I extends unknown[], O> implements IExtensionEvent<I, O> {
   protected beforeHandlers: IExtensionBeforeEventHandler<I, O>[] = [];

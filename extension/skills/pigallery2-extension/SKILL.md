@@ -66,6 +66,8 @@ extensions/<name>/
   in albums and with the user's projection. It runs per query (once per album on the albums page; reused for 10 s for a user whose allow/block list
   has the term, failing closed there): cache slow work. Ids change with a DB rebuild:
   keep them only next to the path, with `await gallery.getDbId()`, and drop them when it changes.
+  The search box suggests the keyword and the query builder lists it; for its values, a client module hooks
+  `context.events.search.autoComplete.after` and adds them to `output.more` (`input[0].current` is `similar:(red c` while the bracket is open).
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the

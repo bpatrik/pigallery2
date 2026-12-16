@@ -18,7 +18,7 @@
 import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import type {IClientSVGIconConfig, IMetadataFilter} from '../../../../../src/common/entities/extension/IClientUIConfig';
 import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
-import type {TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
+import {MediaPathsSearch, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import type {NoteRun, PopupNote} from './client/types.mjs';
 
@@ -200,6 +200,14 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     }
     return output;
   });
+
+  // the search keyword 'e2e-similar': its value names a set of photos, found by path like a similarity search would
+  const similar: Record<string, string[]> = {'wild animals': ['wild-1.jpg', 'wild-2.jpg'], 'wild': ['wild-1.jpg', 'wild-2.jpg', 'wild-3.jpg']};
+  extension.search.addKeyword('e2e-similar', (value) =>
+    ({type: SearchQueryTypes.media_paths, paths: similar[value] ?? []} as MediaPathsSearch));
+  // the suggestions of the client module (client/start.mts)
+  extension.RESTApi.get.jsonResponse(['/similar-suggestions'], UserRoles.User, ({query}): string[] =>
+    Object.keys(similar).filter(k => k.startsWith(String(query['q'] ?? ''))));
 
   // a job that only works on the wild photos
   const jobRuns: string[] = [];

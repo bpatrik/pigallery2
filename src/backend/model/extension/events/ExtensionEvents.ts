@@ -1,5 +1,5 @@
 import {IExtensionEvents} from '../IExtension';
-import {ExtensionEvent} from './ExtensionEvent';
+import {ExtensionEvent} from '../../../../common/ExtensionEvent';
 import {addMediaIds} from './ExtensionIndexingInput';
 
 /**

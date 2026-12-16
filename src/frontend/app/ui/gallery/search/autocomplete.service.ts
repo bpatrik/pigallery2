@@ -6,6 +6,8 @@ import {SearchQueryParserService} from './search-query-parser.service';
 import {SearchQueryTypes, TextSearchQueryTypes,} from '../../../../../common/entities/SearchQueryDTO';
 import {QueryParams} from '../../../../../common/QueryParams';
 import {defaultQueryKeywords, SearchQueryParser} from '../../../../../common/SearchQueryParser';
+import {ExtensionAutoCompleteItem, ExtensionAutoCompleteResult} from '../../../../../common/entities/extension/IClientUIConfig';
+import {ExtensionDecorator} from '../../extension/extension-client-events';
 
 @Injectable({providedIn: 'root'})
 export class AutoCompleteService {
@@ -36,7 +38,10 @@ export class AutoCompleteService {
           k !== defaultQueryKeywords.days_ago &&
           k !== defaultQueryKeywords.months_ago &&
           k !== defaultQueryKeywords.years_ago &&
-          k !== defaultQueryKeywords.lastNDays
+          k !== defaultQueryKeywords.lastNDays &&
+          // lists of media (`ids:[…]`, `paths:[…]`) are for extensions and links, nobody types them
+          k !== defaultQueryKeywords.media_ids &&
+          k !== defaultQueryKeywords.media_paths
       )
       .map((k) => k + ':');
 
@@ -112,20 +117,47 @@ export class AutoCompleteService {
       = SearchQueryTypes.resolution;
   }
 
-  public autoComplete(text: {
+  /**
+   * The suggestions of the search box.
+   * @param text the word at the cursor, the word before it and the whole text
+   */
+  @ExtensionDecorator(e => e.search.autoComplete)
+  public async autoComplete(text: {
     current: string;
     prev: string;
-  }): AutoCompleteResult {
+    text: string;
+  }): Promise<ExtensionAutoCompleteResult> {
     const items: RenderableAutoCompleteItem[] =
       this.sortResults(text.current, this.getQueryKeywords(text));
 
     const prefixType = this.getTypeFromPrefix(text.current);
     const searchText = this.getPrefixLessSearchText(text.current);
     if (searchText === '' || searchText === '.' || prefixType.noAc) {
-      return {items, more: null};
+      return {items, more: Promise.resolve(items)};
     }
 
-    return this.typedAutoComplete(searchText, text.current, prefixType.type, items);
+    const result = this.typedAutoComplete(searchText, text.current, prefixType.type, items);
+    return {items: result.items, more: result.more ?? Promise.resolve(result.items)};
+  }
+
+  /**
+   * The search term of an extension keyword at the end of the text whose bracket or quotation mark is still open
+   * (`similar:(red c`), null if there is none: its words belong together while it is typed.
+   */
+  public openExtensionTerm(beforeCursor: string): string | null {
+    for (const kw of this.searchQueryParserService.extensionKeywords()) {
+      for (const [open, close] of [['(', ')'], ['"', '"']]) {
+        const start = beforeCursor.lastIndexOf(kw + ':' + open);
+        // only as a whole word: `notsimilar:(` is not `similar:(`
+        if (start === -1 || (start > 0 && !/[\s(]/.test(beforeCursor.charAt(start - 1)))) {
+          continue;
+        }
+        if (!beforeCursor.slice(start + kw.length + 2).includes(close)) {
+          return beforeCursor.slice(start);
+        }
+      }
+    }
+    return null;
   }
 
   /**
@@ -203,6 +235,10 @@ export class AutoCompleteService {
     }
     if (this.noACKeywordsMap[tokens[0]]) {
       return {type: this.noACKeywordsMap[tokens[0]], noAc: true};
+    }
+    // the values of an extension's keyword come from its own handlers, not from the server's search
+    if (this.searchQueryParserService.extensionKeywords().includes(tokens[0])) {
+      return {type: SearchQueryTypes.extension, noAc: true};
     }
     return {type: this.textSearchKeywordsMap[tokens[0]] || null};
   }
@@ -328,6 +364,7 @@ export class AutoCompleteService {
     };
 
     this.keywords
+      .concat(this.searchQueryParserService.extensionKeywords().map(k => k + ':'))
       .filter((key) => key.startsWith(text.current.toLowerCase()))
       .map(v => generateMatch(v)).forEach(addItem);
 
@@ -398,7 +435,4 @@ export interface AutoCompleteResult {
   more: Promise<RenderableAutoCompleteItem[]> | null;
 }
 
-export interface RenderableAutoCompleteItem extends IAutoCompleteItem {
-  queryHint: string;
-  notSearchable?: boolean; // prevent triggering search if it is not a full search term
-}
+export type RenderableAutoCompleteItem = ExtensionAutoCompleteItem;
