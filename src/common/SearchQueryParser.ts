@@ -572,6 +572,22 @@ export class SearchQueryParser {
     return ret;
   }
 
+  /**
+   * True for the search term of an extension with more words, e.g. `similar:(red car)` or `similar:"red car"`. The app reads it as one text
+   * with an unknown keyword, so it can be written as it is, without `any-text:(…)` around it.
+   */
+  private isExtensionTerm(value: string): boolean {
+    if (!/^\p{L}[\p{L}\p{N}_-]*:(\([^()"]*\)|"[^"]*")$/u.test(value)) {
+      return false;
+    }
+    try {
+      const parsed = this.parse(value) as TextSearch;
+      return parsed.type === SearchQueryTypes.any_text && parsed.value === value;
+    } catch {
+      return false; // a keyword of the app with a wrong value
+    }
+  }
+
   private stringifyOneEntry(query: SearchQueryDTO | null | undefined): string {
     if (!query || !query.type) {
       return '';
@@ -749,6 +765,10 @@ export class SearchQueryParser {
         return strBuilder;
       }
       case SearchQueryTypes.any_text:
+        if (!isGlob && !negateSign && (query as TextSearch).matchType !== TextSearchQueryMatchTypes.exact_match &&
+          this.isExtensionTerm((query as TextSearch).value)) {
+          return (query as TextSearch).value;
+        }
         if (!(query as TextSearch).negate &&
           (typeof (query as TextSearch).matchType === 'undefined' ||
             (query as TextSearch).matchType === TextSearchQueryMatchTypes.like) &&

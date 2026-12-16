@@ -82,6 +82,20 @@ export interface IExtensionEvents {
        * The user waits for it, and an error fails the search: catch your own errors and return the `output` as it was.
        */
       search: IExtensionEvent<[session: SessionContext, query: SearchQueryDTO], SearchResultDTO>;
+      /**
+       * Every query before it turns into SQL, wherever one runs: the search page, its zip, the count and cover of albums, the random link,
+       * *Top pick* and the search of a sharing. Use `after` to replace your own search term in `output`, e.g. `similar:(red car)`.
+       * The app reads a keyword it doesn't know as one `any_text` search with the value `similar:(red car)`, anywhere in the query tree.
+       * Replace it with any other query, usually `{type: SearchQueryTypes.media_paths, paths: ['2024/Trip/IMG_1.jpg', …], negate}`:
+       * tens of thousands of paths are fine, an empty list matches nothing. Keep the `negate` of the replaced search.
+       * The app applies what the user may see on top. You get a copy of the query, so you can change it.
+       *
+       * It runs very often (for the guest of a sharing on every request, e.g. every thumbnail): return at once if your term is not in the query,
+       * and cache what you look up. An error fails the search, or the request of the guest.
+       * The app keeps the counts and covers of albums, and of the folders a guest sees, until photos change: they can be behind your data.
+       * Don't use your term in the allow and block lists of users, or negated in a sharing: without your extension it would not hide what it should.
+       */
+      prepareQuery: IExtensionEvent<[query: SearchQueryDTO], SearchQueryDTO>;
     },
     /**
      * Picking the cover photo of a folder or an album, for the user of the session. Return `null` for no cover.

@@ -61,6 +61,9 @@ extensions/<name>/
   `gallery.getMediaRepository(gallery.getSession(input[0]))`. The user waits for it and an error fails the search, so catch errors and return `output`.
   `media.relevance` (0 to 1, 1 is the best match) ranks the result: it is then sorted by relevance and grouped in steps of 10%, shown as percentages.
   Set it on the app's own matches too (usually 1; without one it counts as 0), and scale a model's raw scores to 0-1: the app only cuts them.
+- **Own search term** (`events.gallery.SearchManager.prepareQuery.after`): `similar:(red car)` arrives as one `any_text` search with that whole value, anywhere in the
+  query tree (walk `list`). Replace it with `{type: SearchQueryTypes.media_paths, paths, negate}` (keep `negate`). It runs for every query, and on every request of a
+  sharing's guest: return at once if the term is missing, and cache the lookup. Works in albums and sharings; not for the allow and block lists of users.
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the
