@@ -1,5 +1,5 @@
 import {IExtensionEvents} from '../IExtension';
-import {ExtensionEvent} from './ExtensionEvent';
+import {ExtensionEvent} from '../../../../common/ExtensionEvent';
 
 /**
  * The hook points of the core managers (see ExtensionDecorator), one set for the whole life of the app.

@@ -337,6 +337,7 @@ The shared context (`ExtensionClientContext`), the same for every module and ele
 | `api.mediaUrl(path, media, ...segments)`, `api.mediaPath(path, media, ...segments)` | The url (for an `<img src>` or `<video src>`) or the path (for `getJson` and `postJson`) of one of your media routes. `path` is the part of the route before `*mediaPath` with its params filled in, `media` a media of the app (e.g. one of `items`) or its path, and `segments` the params after `*mediaPath`, one string each. Every segment is encoded. For the route `/hls/*mediaPath/:file`: `api.mediaUrl('/hls', items[0], 'index.m3u8')`; for `/info/:size/*mediaPath`: `api.getJson(api.mediaPath('/info/300', items[0]))`. |
 | `navigate(path)` | Opens a page of the app, e.g. `navigate('/search/' + encodeURIComponent(query))`: a path that starts with `/`, without the app's base url. Any other url is rejected. |
 | `toast.success/info/warning/error(text)` | Shows a message in the corner of the app, like the app's own ones. |
+| `events.search.autoComplete` | `before`/`after` hooks around the suggestions of the search box, like `extension.events` on the server. See [Suggesting your search term](#suggesting-your-search-term). |
 
 `api` is a convenience, not a sandbox: your module runs in the app with the rights of the user. Check every request on the server,
 with the route's `minRole` and `extension.gallery` for media.
@@ -995,6 +996,31 @@ extension.events.gallery.SearchManager.prepareQuery.after(({output}) => replaceT
 - The app keeps the count and cover of albums until photos change, so they can be behind your data. The same goes for the folders that the guest of
   a sharing sees: the count and the name of the cover can be old, the photos themselves are not.
 - Don't use the term in the allow and block lists of users: without your extension a block list would hide nothing.
+
+#### Suggesting your search term
+
+The app doesn't know your keyword, so it doesn't suggest it, and a typo is only a text search without results. Suggest it in the search box,
+from a [client module](#client-code-extensionuiaddclientmodule-and-addclientelement):
+
+```ts
+// client/start.mts, added with extension.ui.addClientModule('client/start.mjs')
+export default class Start implements ExtensionModule {
+  onInit(context: ExtensionClientContext): void {
+    context.events.search.autoComplete.after(async ({input: [text], output}) =>
+      text.current && 'similar:('.startsWith(text.current)
+        ? [...output, {value: 'similar:(', queryHint: 'similar:(', notSearchable: true}]
+        : output);
+  }
+}
+```
+
+- It works like the [events](#events-extensionevents) of the server, with a `before` and an `after` hook. The handlers stay until the page reloads.
+- `text.current` is the word at the cursor (empty after a space), `text.prev` the one before it.
+- `output` has the search keywords of the app that fit. The matches of the server (persons, folders, ...) come later, and the app adds them to the list.
+- `value` is what the list shows, `queryHint` what replaces the typed word. Picking an item searches at once; with `notSearchable` it only fills in
+  the text, so the user can type on.
+- It runs on every key press and the suggestions wait for it: answer fast. An error drops the suggestions and is logged in the browser console.
+- Only the search box has it, not the query builder.
 
 #### Ranking a search: `relevance`
 

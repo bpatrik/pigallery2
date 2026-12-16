@@ -8,6 +8,7 @@ import {ExtensionActionUtils} from '../../../../common/ExtensionActionUtils';
 import {AuthenticationService} from '../../model/network/authentication.service';
 import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
+import {extensionClientEvents} from './extension-client-events';
 
 /**
  * Builds the context that the client modules and elements of extensions get: the user, the language and helpers for the
@@ -99,7 +100,8 @@ export class ExtensionContextService {
         info: (text) => this.notificationService.info(text),
         warning: (text) => this.notificationService.warning(text),
         error: (text) => this.notificationService.error(text)
-      }
+      },
+      events: extensionClientEvents
     };
   }
 

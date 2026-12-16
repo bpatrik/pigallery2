@@ -42,7 +42,7 @@ describe('GallerySearchFieldBaseComponent - autocomplete', () => {
     const {component} = setUp([{items: [item('árvíztűrő')], more: server.promise}]);
 
     type(component, 'árv');
-    expect(component.autoCompleteRenders().length).toBe(1);
+    await vi.waitFor(() => expect(component.autoCompleteRenders().length).toBe(1));
 
     server.resolve([item('árvíztűrő'), item('árvácska')]);
     await vi.waitFor(() => expect(component.autoCompleteRenders().length).toBe(2));

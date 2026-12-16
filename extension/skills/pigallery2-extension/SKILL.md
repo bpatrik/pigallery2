@@ -64,6 +64,8 @@ extensions/<name>/
 - **Own search term** (`events.gallery.SearchManager.prepareQuery.after`): `similar:(red car)` arrives as one `any_text` search with that whole value, anywhere in the
   query tree (walk `list`). Replace it with `{type: SearchQueryTypes.media_paths, paths, negate}` (keep `negate`). It runs for every query, and on every request of a
   sharing's guest: return at once if the term is missing, and cache the lookup. Works in albums and sharings; not for the allow and block lists of users.
+  Suggest the keyword in the search box too, from the `onInit` of a client module: `context.events.search.autoComplete.after(async ({input: [text], output}) => …)`,
+  add `{value: 'similar:(', queryHint: 'similar:(', notSearchable: true}` to `output` if it starts with `text.current` (which is empty after a space). It runs on every key press.
 - **Roles:** every route needs a `minRole` (`UserRoles` from `pigallery2-extension-kit/lib/common/entities/UserDTO`:
   LimitedGuest 1 = sharing link, Guest 2, User 3, Admin 4). `null` makes a JSON route public: only with a reason.
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the

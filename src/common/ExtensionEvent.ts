@@ -1,4 +1,4 @@
-import {IExtensionAfterEventHandler, IExtensionBeforeEventHandler, IExtensionEvent} from '../IExtension';
+import {IExtensionAfterEventHandler, IExtensionBeforeEventHandler, IExtensionEvent} from './entities/extension/IExtensionEvent';
 
 export class ExtensionEvent<I extends unknown[], O> implements IExtensionEvent<I, O> {
   protected beforeHandlers: IExtensionBeforeEventHandler<I, O>[] = [];

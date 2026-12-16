@@ -2,6 +2,8 @@ import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
 import {MediaDimension, MediaDTO} from '../MediaDTO';
 import {SearchQueryDTO} from '../SearchQueryDTO';
+import {IAutoCompleteItem} from '../AutoCompleteItem';
+import {IExtensionEvent} from './IExtensionEvent';
 
 
 export type IClientMediaFields = 'title' | 'caption' | 'cameraData' | 'positionData' |
@@ -700,6 +702,53 @@ export interface ExtensionClientContext {
     warning(text: string): void;
     error(text: string): void;
   };
+  /**
+   * Hooks into the app's own steps in the browser, like `extension.events` on the server: `before` can change the input
+   * or answer instead of the app (`event.stopPropagation = true`), `after` can change the output.
+   * Add the handlers once, in the `onInit` of a client module: they stay until the page reloads.
+   */
+  events: ExtensionClientEvents;
+}
+
+/**
+ * The steps of the app in the browser that extensions can hook into, see {@link ExtensionClientContext.events}.
+ */
+export interface ExtensionClientEvents {
+  search: {
+    /**
+     * The suggestions that the search box shows at once while the user types: the app's search keywords that fit the typed word.
+     * Add your own, e.g. the keyword of your search term (see `SearchManager.prepareQuery` of the server events):
+     * ```ts
+     * context.events.search.autoComplete.after(async ({input: [text], output}) =>
+     *   text.current && 'similar:('.startsWith(text.current)
+     *     ? [...output, {value: 'similar:(', queryHint: 'similar:(', notSearchable: true}]
+     *     : output);
+     * ```
+     * The app adds the matches of the server (persons, folders, ...) later and sorts all of them: those that start with the typed word come first.
+     * It runs on every key press and the suggestions wait for it, so answer fast. An error drops the suggestions.
+     */
+    autoComplete: IExtensionEvent<[text: ExtensionAutoCompleteInput], ExtensionAutoCompleteItem[]>;
+  };
+}
+
+/**
+ * What the search box asks suggestions for.
+ */
+export interface ExtensionAutoCompleteInput {
+  /** The word that ends at the cursor, without the brackets before it, e.g. `sim`; '' after a space. */
+  current: string;
+  /** The word before it, e.g. `and`; '' if there is none. */
+  prev: string;
+}
+
+/**
+ * A suggestion of the search box.
+ */
+export interface ExtensionAutoCompleteItem extends IAutoCompleteItem {
+  /** What replaces the typed word when the suggestion is picked; `value` is what the list shows. */
+  queryHint: string;
+  /** Picking it only fills in the text and doesn't search yet, e.g. for a keyword that still needs a value. */
+  notSearchable?: boolean;
 }
 
 /**

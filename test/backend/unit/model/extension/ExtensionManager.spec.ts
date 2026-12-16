@@ -8,7 +8,7 @@ import {ServerExtensionsEntryConfig} from '../../../../../src/common/config/priv
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {ExtensionConfigWrapper} from '../../../../../src/backend/model/extension/config/ExtensionConfigWrapper';
 import {ExtensionManager} from '../../../../../src/backend/model/extension/ExtensionManager';
-import {ExtensionEvent} from '../../../../../src/backend/model/extension/events/ExtensionEvent';
+import {ExtensionEvent} from '../../../../../src/common/ExtensionEvent';
 import {extensionEvents} from '../../../../../src/backend/model/extension/events/ExtensionEvents';
 import {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import {TestHelper} from '../../../../TestHelper';
