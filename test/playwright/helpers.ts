@@ -91,7 +91,8 @@ export const expectLightboxPhoto = async (page: Page, name: string, timeout?: nu
       return 'loading: ' + img.getAttribute('src');
     }
     const shownWidth = Math.round(img.getBoundingClientRect().width);
-    if (img.naturalWidth < shownWidth) {
+    // the app accepts a preview with 90% of the needed pixels (MediaIcon.MIN_SIZE_COVERAGE); 1 px for the rounding
+    if (img.naturalWidth + 1 < shownWidth * 0.9) {
       return 'upscaled (' + img.naturalWidth + 'px shown as ' + shownWidth + 'px): ' + img.getAttribute('src');
     }
     return img.alt;
