@@ -1,5 +1,5 @@
 import {IExtensionEvent, IExtensionEvents} from '../IExtension';
-import {ExtensionEvent} from '../events/ExtensionEvent';
+import {ExtensionEvent} from '../../../../common/ExtensionEvent';
 import {ExtensionResourceTracker} from './ExtensionResourceTracker';
 
 /**

@@ -1,6 +1,7 @@
 export {IServerExtension, IExtensionObject} from './lib/backend/model/extension/IExtension';
 export type {UIAction, UIFormActionRun, UIElementActionRun, MediaActionArgs, ClientElementRef, UISection, UIPage} from './lib/backend/model/extension/IExtension';
 export type {UIFormData, UIFormDTO, UIFormField, UIWhen, IMetadataFilter, ExtensionClientContext, LocalizedText,
+  ExtensionClientEvents, ExtensionAutoCompleteInput, ExtensionAutoCompleteItem,
   ExtensionModule, ExtensionElement, ExtensionElementEnvironment, UIActionElementEnvironment,
   UISectionPlacements, UIGallerySectionPlacements, UIMediaSectionPlacements,
   UIGallerySectionPlacement, UIGallerySectionPosition, UIGalleryView, UIGallerySectionData, UIGallerySectionElement, UIGallerySectionEnvironment,

@@ -267,6 +267,23 @@ test.describe('Extension actions', () => {
     await expect(page.getByText('any-text')).toHaveCount(0);
   });
 
+  test('Admin should get the search term of an extension suggested', async ({page}) => {
+    await page.goto('/gallery/');
+    const box = page.locator('app-gallery-search-field-base input').first();
+    await box.pressSequentially('e2e-sim');
+    const suggestion = page.getByRole('option', {name: 'e2e-similar:('});
+    await expect(suggestion).toBeVisible();
+    await suggestion.click();
+    // only filled in: the term is not complete yet
+    await expect(box).toHaveValue('e2e-similar:(');
+    await expect(page).toHaveURL(/\/gallery/);
+    // the field has the focus again
+    await page.keyboard.type('wild animal)');
+    await expect(box).toHaveValue('e2e-similar:(wild animal)');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('app-gallery-grid .photo-link > img')).toHaveCount(2);
+  });
+
   test('Other photos should not get the buttons', async ({page}) => {
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();

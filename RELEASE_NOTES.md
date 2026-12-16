@@ -27,7 +27,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Extensions can show a photo or video themselves, in the full-size view and on the photos of the grid: always, or only when your browser can't show it. E.g. an extension can play a video your browser can't (by converting it on the fly), with the usual video controls, keys and slideshow [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.9-edge]
 - Extensions can add their own pages to the app, e.g. a timeline, with a tab in the navbar. The tab is yours: rename or remove it, or add it again, in the navbar settings [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.10-edge]
 - Extensions can add photos to the result of a search, e.g. ones that look like what you typed, and rank it: a ranked result is sorted by the new "relevance" sorting, the best match first, and grouped in steps of 10%. Users only get the photos they may see [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
-- Extensions can add their own search terms, e.g. `similar:(red car)`. They can be combined with other searches, saved as an album and shared [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
+- Extensions can add their own search terms, e.g. `similar:(red car)`. They can be suggested while you type, combined with other searches, saved as an album and shared [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.12-edge]
 - Extensions can add their own jobs, e.g. to analyse all photos once. Start or schedule them in the settings under *Jobs* [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
 - Extensions learn when a folder was indexed, e.g. to work on its new photos in the background [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
 - Extensions can get the thumbnail of a photo or video, e.g. to analyse it without reading the full photo [#1318](https://github.com/bpatrik/pigallery2/issues/1318) [3.9.11-edge]
@@ -70,7 +70,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, the time and size of the JSON, and the time a folder waits for its covers and for indexing [3.9.10-edge]
 
 ## Bug fixes
-- Security: sharing a top-level folder (e.g. `trip`) no longer also gives access to the photos of other folders with the same name (e.g. `other/trip`) through the search or a direct link. Existing sharing links are fixed too. The directory allow and block lists had the same problem: they now only apply to the folder you set [3.9.11-edge]
+- Security: sharing a top-level folder (e.g. `trip`) no longer also gives access to the photos of other folders with the same name (e.g. `other/trip`) through the search or a direct link. Existing sharing links are fixed too. The directory allow and block lists had the same problem: they now only apply to the folder you set [3.9.12-edge]
 - A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.11-edge]
 - A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.11-edge]
 - Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.11-edge]
