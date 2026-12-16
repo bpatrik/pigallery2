@@ -87,9 +87,9 @@ export class GallerySearchQueryEntryComponent
 
   constructor() {
     this.SearchQueryTypesEnum = Utils.enumToArray(SearchQueryTypes);
-    // Range queries need to be added as AND with min and max sub entry
+    // Range queries need to be added as AND with min and max sub entry; media paths are only for extensions on the server
     this.SearchQueryTypesEnum = this.SearchQueryTypesEnum.filter(
-      (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION
+      (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION && e.key !== SearchQueryTypes.media_paths
     );
     inject(DestroyRef).onDestroy(() => clearTimeout(this.suggestionTimer));
   }

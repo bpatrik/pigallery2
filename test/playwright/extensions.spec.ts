@@ -252,6 +252,21 @@ test.describe('Extension actions', () => {
     await expect(sortings.filter({hasText: 'relevance'})).toHaveCount(0);
   });
 
+  test('Admin should search with the search term of an extension, and see it as typed', async ({page}) => {
+    const term = 'e2e-similar:(wild animal)';
+    await page.goto('/gallery/');
+    const box = page.locator('app-gallery-search-field-base input').first();
+    await box.fill(term);
+    await box.press('Enter');
+    await expect(page).toHaveURL(/\/search\//);
+    await expect(page.locator('app-gallery-grid .photo-link > img')).toHaveCount(2);
+    // the text comes from the url after a reload
+    await page.reload();
+    await expect(page.locator('app-gallery-grid .photo-link > img')).toHaveCount(2);
+    await expect(box).toHaveValue(term);
+    await expect(page.getByText('any-text')).toHaveCount(0);
+  });
+
   test('Other photos should not get the buttons', async ({page}) => {
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();

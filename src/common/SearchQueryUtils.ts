@@ -141,6 +141,7 @@ export const SearchQueryUtils = {
    */
   isKnownQuery: (query: SearchQueryDTO): boolean => {
     if (!query || typeof query !== 'object' || query.type === SearchQueryTypes.UNKNOWN_RELATION ||
+      query.type === SearchQueryTypes.media_paths || // only inside the server
       !Object.values(SearchQueryTypes).includes(query.type)) {
       return false;
     }

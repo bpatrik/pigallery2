@@ -10,7 +10,15 @@ import {TestHelper} from '../../../TestHelper';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
-import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {
+  DirectorySearch,
+  MediaPathsSearch,
+  SearchListQuery,
+  SearchQueryDTO,
+  SearchQueryTypes,
+  TextSearch,
+  TextSearchQueryMatchTypes
+} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
 import {Logger} from '../../../../src/backend/Logger';
 import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
@@ -1194,6 +1202,104 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       const session = ext.gallery.getSession(context);
       expect(session.user.name).to.equal(restricted.name);
       expect(session.projectionKey).to.equal((await agents[restricted.name].get(url('/session'))).body.result.projectionKey);
+    });
+  });
+
+  describe('query event: an own search term', () => {
+    const TERM = 'similar:(red car)';
+    const term: TextSearch = {type: SearchQueryTypes.any_text, value: TERM};
+    const and = (...list: SearchQueryDTO[]): SearchListQuery => ({type: SearchQueryTypes.AND, list});
+    let found: string[] = [];
+    let fail = false;
+    let off = false;
+    let guest: ReturnType<typeof request.agent>;
+
+    const replaceTerm = (query: SearchQueryDTO): SearchQueryDTO => {
+      if ((query as SearchListQuery).list) {
+        (query as SearchListQuery).list = (query as SearchListQuery).list.map(replaceTerm);
+        return query;
+      }
+      const {type, value, negate} = query as TextSearch;
+      if (off || type !== SearchQueryTypes.any_text || value !== TERM) {
+        return query;
+      }
+      if (fail) {
+        throw new Error('no index');
+      }
+      return {type: SearchQueryTypes.media_paths, paths: found, negate} as MediaPathsSearch;
+    };
+
+    const searchWith = (agent: ReturnType<typeof request.agent>, query: SearchQueryDTO) =>
+      agent.get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)));
+    const names = async (agent: ReturnType<typeof request.agent>, query: SearchQueryDTO): Promise<string[]> => {
+      const res = await searchWith(agent, query);
+      expect(res.body.error).to.equal(null);
+      return (ContentWrapperUtils.unpack(res.body.result).searchResult!.media ?? []).map(m => m.name).sort();
+    };
+    const everything: TextSearch = {type: SearchQueryTypes.file_name, value: '.jpg'};
+
+    before(async () => {
+      ext.events.gallery.SearchManager.prepareQuery.after(async ({output}) => replaceTerm(output));
+      const sharing = await agents[admin.name].post(Config.Server.apiPath + '/share/')
+        .send({createSharing: {valid: 60 * 60 * 1000, password: sharingGuest.password, searchQuery: term}});
+      expect(sharing.body.error, 'creating the sharing').to.equal(null);
+      guest = request.agent(server.Server);
+      const login = await guest.post(Config.Server.apiPath + '/share/login?' + QueryParams.gallery.sharingKey_query + '=' +
+        sharing.body.result.sharingKey).send({password: sharingGuest.password});
+      expect(login.body.error, 'guest login').to.equal(null);
+      agents['term guest'] = guest; // closed with the others
+    });
+
+    after(() => {
+      off = true; // the handler stays until the extension is unloaded
+    });
+
+    beforeEach(() => {
+      found = ['visible.jpg', 'secret.jpg', SHARED_DIR + '/shared.jpg'];
+      fail = false;
+      off = false;
+    });
+
+    it('should find the media of the extension, only those the user may see', async () => {
+      expect(await names(agents[admin.name], term)).to.deep.equal(['secret.jpg', 'shared.jpg', 'visible.jpg']);
+      expect(await names(agents[restricted.name], term)).to.deep.equal(['shared.jpg', 'visible.jpg']);
+      expect(await names(agents[admin.name], and(term, {type: SearchQueryTypes.file_name, value: 'visible'} as TextSearch))).to.deep.equal(['visible.jpg']);
+    });
+
+    it('should count the album of the term and keep its query', async () => {
+      const om = ObjectManagers.getInstance();
+      await om.AlbumManager.addSavedSearch('Red cars', term);
+      try {
+        const res = await agents[admin.name].get(Config.Server.apiPath + '/albums');
+        const album = res.body.result.find((a: { name: string }) => a.name === 'Red cars');
+        expect(album.cache.itemCount).to.equal(3);
+        expect(album.searchQuery).to.deep.equal(term);
+      } finally {
+        const connection = await SQLConnection.getConnection();
+        await connection.getRepository(SavedSearchEntity).delete({name: 'Red cars'});
+      }
+    });
+
+    it('should limit the guest of a sharing to what the extension finds now', async () => {
+      expect(await names(guest, term)).to.deep.equal(['secret.jpg', 'shared.jpg', 'visible.jpg']);
+      const content = (media: string) => guest.get(Config.Server.apiPath + '/gallery/content/' + mediaUrl(media));
+      expect((await content('visible.jpg')).status).to.equal(200);
+      expect((await content(HIDDEN_DIR + '/Portrait.jpg')).status).to.not.equal(200);
+      expect(await names(guest, everything)).to.deep.equal(['secret.jpg', 'shared.jpg', 'visible.jpg']);
+
+      found = ['visible.jpg'];
+      expect(await names(guest, everything)).to.deep.equal(['visible.jpg']);
+      expect((await content('secret.jpg')).status).to.not.equal(200);
+    });
+
+    it('should show nothing to the guest when the extension fails or is off', async () => {
+      fail = true;
+      expect((await searchWith(guest, everything)).body.error).to.not.equal(null);
+      expect((await searchWith(agents[admin.name], term)).body.error).to.not.equal(null);
+      expect(await names(agents[admin.name], everything), 'other searches').to.include('visible.jpg');
+      fail = false;
+      off = true;
+      expect(await names(guest, everything)).to.deep.equal([]);
     });
   });
 

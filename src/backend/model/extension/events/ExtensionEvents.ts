@@ -15,7 +15,8 @@ export const extensionEvents: IExtensionEvents = {
       loadVideoMetadata: new ExtensionEvent()
     },
     SearchManager: {
-      search: new ExtensionEvent()
+      search: new ExtensionEvent(),
+      prepareQuery: new ExtensionEvent()
     },
     CoverManager: {
       getCoverForDirectory: new ExtensionEvent(),

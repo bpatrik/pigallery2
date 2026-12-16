@@ -14,6 +14,7 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  MediaPathsSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -36,6 +37,7 @@ import {SessionContext} from '../SessionContext';
 import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import * as path from 'node:path';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
+import {GalleryManager} from './GalleryManager';
 
 export class SearchManager {
   private DIRECTORY_SELECT = [
@@ -542,11 +544,20 @@ export class SearchManager {
   }
 
   public async prepareQuery(queryIN: SearchQueryDTO): Promise<SearchQueryDTO> {
-    let query: SearchQueryDTO = this.expandDirectoryGlobs(Utils.clone(queryIN));
+    let query: SearchQueryDTO = await this.replaceExtensionTerms(Utils.clone(queryIN));
+    query = this.expandDirectoryGlobs(query);
     query = this.assignQueryIDs(query); // assign local ids before flattening SOME_OF queries
     query = this.flattenSameOfQueries(query);
     query = await this.getGPSData(query);
     query = this.convertMatchTypeToGlob(query);
+    return query;
+  }
+
+  /**
+   * Does nothing on its own: extensions replace their own search terms here. It gets a copy that they can change.
+   */
+  @ExtensionDecorator(e => e.gallery.SearchManager.prepareQuery)
+  private async replaceExtensionTerms(query: SearchQueryDTO): Promise<SearchQueryDTO> {
     return query;
   }
 
@@ -947,6 +958,12 @@ export class SearchManager {
 
       case SearchQueryTypes.SOME_OF:
         throw new Error('Some of not supported');
+
+      case SearchQueryTypes.media_paths:
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        return this.buildMediaPathsQuery(query as MediaPathsSearch, queryId, aliases);
     }
 
 
@@ -1191,6 +1208,28 @@ export class SearchManager {
       }
       return q;
     });
+  }
+
+  /**
+   * The list goes to the DB as one JSON value, so its length is not limited by the number of SQL params.
+   */
+  private buildMediaPathsQuery(query: MediaPathsSearch, queryId: string, aliases: Record<string, string>): Brackets {
+    if (!Array.isArray(query.paths) || !query.paths.every(p => typeof p === 'string')) {
+      throw new Error('Invalid search query: media_paths needs a list of paths');
+    }
+    const param = 'mediaPaths' + queryId;
+    const directory = aliases['directory'] ?? 'directory';
+    const rows = query.paths.map(p => {
+      const {directoryParent, directoryName, fileName} = GalleryManager.splitMediaPath(p);
+      return [directoryParent, directoryName, fileName];
+    });
+    // utf8mb4_bin: the collation of the columns (columnCharsetCS)
+    const list = Config.Database.type === DatabaseType.mysql
+      ? `SELECT jt.dp COLLATE utf8mb4_bin, jt.dn COLLATE utf8mb4_bin, jt.n COLLATE utf8mb4_bin FROM JSON_TABLE(:${param}, '$[*]' COLUMNS(` +
+      `dp VARCHAR(1024) PATH '$[0]', dn VARCHAR(1024) PATH '$[1]', n VARCHAR(1024) PATH '$[2]')) AS jt`
+      : `SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(:${param})`;
+    return new Brackets((q): unknown =>
+      q.where(`(${directory}.path, ${directory}.name, media.name) ${query.negate ? 'NOT IN' : 'IN'} (${list})`, {[param]: JSON.stringify(rows)}));
   }
 
   public hasDirectoryQuery(query: SearchQueryDTO): boolean {

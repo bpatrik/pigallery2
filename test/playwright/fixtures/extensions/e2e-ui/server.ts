@@ -11,6 +11,7 @@
 // on its tile (client/media-player.mts).
 // And two pages with one element (client/timeline-page.mts): one with a tab (for users), so all e2e tests run with one more tab, and one for admins without.
 // And it ranks a search: 'e2e-ranked' finds the wild photos, sorted by relevance.
+// And it has a search term: 'e2e-similar:(wild animal)' finds two of the wild photos.
 // And it has a job that remembers the names of the wild photos.
 // Its buttons only show on the photos tagged 'e2e-extension-actions' ('extension actions' folder), so the other tests don't see them.
 // The note handlers change nothing in the DB: they only remember their runs for the route. 'Mark' and 'Unmark' (lightbox and info panel)
@@ -18,7 +19,8 @@
 import type {IExtensionObject} from '../../../../../src/backend/model/extension/IExtension';
 import type {IClientSVGIconConfig, IMetadataFilter} from '../../../../../src/common/entities/extension/IClientUIConfig';
 import {ExtensionError} from '../../../../../src/common/entities/extension/ExtensionError';
-import type {TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
+import {SearchQueryTypes} from '../../../../../src/common/entities/SearchQueryDTO';
+import type {MediaPathsSearch, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {UserRoles} from '../../../../../src/common/entities/UserDTO';
 import type {NoteRun, PopupNote} from './client/types.mjs';
 
@@ -200,6 +202,12 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
     }
     return output;
   });
+
+  // only as the whole query, a real extension also looks into the lists of and / or
+  extension.events.gallery.SearchManager.prepareQuery.after(async ({output}) =>
+    (output as TextSearch).value === 'e2e-similar:(wild animal)'
+      ? {type: SearchQueryTypes.media_paths, paths: ['wild-1.jpg', 'wild-3.jpg']} as MediaPathsSearch
+      : output);
 
   // a job that only works on the wild photos
   const jobRuns: string[] = [];

@@ -904,6 +904,7 @@ extension.events.gallery.MetadataLoader.loadPhotoMetadata.after(async ({input, o
 | `VideoConverter.convert` | Converting a video. |
 | `CoverManager.getCoverForDirectory`, `getCoverForAlbum` | Picking the cover of a folder or album. |
 | `ProjectedCacheManager.getCacheForDirectory`, `invalidateDirectoryCache` | Reading and clearing the per-user folder caches. |
+| `SearchManager.prepareQuery` | Every query before it runs, e.g. to add your own search term, see [below](#adding-your-own-search-term). |
 | `SearchManager.search` | Running a search for the search page or the zip of its result, see [below](#adding-photos-to-a-search). |
 | `AlbumManager.deleteAlbum` | Deleting an album (input: its id). `before` still finds the album in the DB, `after` only runs if it was deleted, e.g. to clean up what your extension stored for it. |
 
@@ -960,6 +961,40 @@ extension.events.gallery.SearchManager.search.after(async ({input, output}) => {
 - `query` is the parsed search, not the typed text: `dog on the beach` is an `AND` of four `any_text` queries.
 - The user waits for your handler, and an error in it fails the search: catch your own errors.
 - The count and cover of albums, the random link and the *Top pick* job don't run this event: they only see the app's own matches.
+
+### Adding your own search term
+
+With `SearchManager.prepareQuery` your extension can have a search term of its own, e.g. `similar:(red car)`. The app reads a keyword
+it doesn't know as one `any_text` search with the whole term as its value. Replace it with the photos you found:
+
+```ts
+const replaceTerm = async (query: SearchQueryDTO): Promise<SearchQueryDTO> => {
+  if ('list' in query) { // AND, OR, some-of
+    const q = query as SearchListQuery;
+    q.list = await Promise.all(q.list.map(replaceTerm));
+    return q;
+  }
+  const {type, value, negate} = query as TextSearch;
+  const term = type === SearchQueryTypes.any_text && /^similar:[("]?(.*?)[)"]?$/.exec(value);
+  if (!term) {
+    return query; // not yours
+  }
+  const paths = await findSimilar(term[1]); // your own, cached: e.g. ['2024/Trip/IMG_1.jpg']
+  return {type: SearchQueryTypes.media_paths, paths, negate} as MediaPathsSearch;
+};
+extension.events.gallery.SearchManager.prepareQuery.after(({output}) => replaceTerm(output));
+```
+
+- It is part of the app's own query: `similar:(red car) and rating:5` works, and so do albums, sharings, the zip download, the random link and *Top pick*.
+  The app applies what the user may see on top.
+- Paths are relative to the media folder. Tens of thousands are fine; an empty list matches nothing. Keep `negate`.
+- **Be fast.** It runs for every query, and for the guest of a shared `similar:…` search on every request, e.g. every thumbnail. Return at once
+  if your term is not in the query, and cache what you look up.
+- The guest of a sharing sees what your extension finds now, not what it found when the link was made. If your extension fails, they get an error; if it is off, they see nothing.
+  Don't share a negated term (`any-text!:(similar:(red car))`): with your extension off, the app searches for photos without that text, and the guest sees those.
+- The app keeps the count and cover of albums until photos change, so they can be behind your data. The same goes for the folders that the guest of
+  a sharing sees: the count and the name of the cover can be old, the photos themselves are not.
+- Don't use the term in the allow and block lists of users: without your extension a block list would hide nothing.
 
 #### Ranking a search: `relevance`
 

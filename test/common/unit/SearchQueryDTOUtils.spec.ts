@@ -576,6 +576,7 @@ describe('SearchQueryDTOUtils.isKnownQuery', () => {
 
   it('should reject a query with an unknown type, also nested', () => {
     expect(SearchQueryUtils.isKnownQuery({type: 999} as unknown as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.media_paths, paths: []} as SearchQueryDTO), 'only inside the server').to.equal(false);
     expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.UNKNOWN_RELATION} as SearchQueryDTO)).to.equal(false);
     expect(SearchQueryUtils.isKnownQuery({} as SearchQueryDTO)).to.equal(false);
     expect(SearchQueryUtils.isKnownQuery({

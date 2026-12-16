@@ -87,6 +87,18 @@ describe('SearchQueryParser', () => {
       reverseCheck('any-text:(some text)');
       reverseCheck('any-text:"some text"');
 
+      // search terms of extensions: not wrapped in any-text
+      reverseCheck('similar:car');
+      reverseCheck('similar:(red car)');
+      reverseCheck('similar:"red car"');
+      reverseCheck('similar:(piros autó) and rating=5');
+      reverseCheck('some-of:(similar:(red car) cat)');
+      // what would read back as something else stays wrapped
+      for (const value of ['person:(red car)', 'similar:(red  car)', 'similar:(red) car)', 'red car', '(red car)']) {
+        expect(new SearchQueryParser(defaultQueryKeywords).stringify({type: SearchQueryTypes.any_text, value} as TextSearch))
+          .to.equal('any-text:(' + value + ')');
+      }
+
       // directories
       reverseCheck('directory:(some text)');
       reverseCheck('directory:"some text"');
