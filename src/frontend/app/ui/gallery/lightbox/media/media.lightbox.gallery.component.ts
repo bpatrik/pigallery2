@@ -4,6 +4,7 @@ import {MediaDTOUtils} from '../../../../../../common/entities/MediaDTO';
 import {DomSanitizer, SafeStyle} from '@angular/platform-browser';
 import {Config} from '../../../../../../common/config/public/Config';
 import {LightboxService} from '../lightbox.service';
+import {DeviceHelper} from '../../../../model/device.helper';
 import {ExtensionMediaContentService} from '../../../extension/media-content/extension-media-content.service';
 import {MediaContentComponent} from '../../../extension/media-content/media-content.component';
 
@@ -362,7 +363,8 @@ export class GalleryLightboxMediaComponent {
     }
 
     const selectedSize = gridMedia.getMediaSize(window.innerWidth, window.innerHeight);
-    const minDisplaySize = Math.min(window.innerWidth, window.innerHeight);
+    // in device pixels, like the preview sizes
+    const minDisplaySize = Math.min(window.innerWidth, window.innerHeight) * DeviceHelper.pixelRatio();
 
     // If the selected preview size is less than 50% of the minimum display dimension,
     // consider it inadequate for lightbox display (e.g., 240px on a 1080p screen)
