@@ -156,6 +156,7 @@ App CLI options:
   --Search-AutoComplete-ItemsPerCategory-position                           Maximum number autocomplete items shown per position category. (default: 3)
   --Search-AutoComplete-ItemsPerCategory-person                             Maximum number autocomplete items shown per faces category. (default: 5)
   --Search-AutoComplete-ItemsPerCategory-keyword                            Maximum number autocomplete items shown per keyword category. (default: 5)
+  --Search-AutoComplete-ItemsPerCategory-title                              Maximum number autocomplete items shown per title category. (default: 3)
   --Search-AutoComplete-cacheTimeout                                        Autocomplete cache timeout.  (default: 3600000)
   --Search-maxMediaResult                                                   Maximum number of photos and videos that are listed in one search result. (default: 25000)
   --Search-maxDirectoryResult                                               Maximum number of directories that are listed in one search result. (default: 200)
@@ -349,6 +350,7 @@ Environmental variables:
   Search-AutoComplete-ItemsPerCategory-position                         Maximum number autocomplete items shown per position category. (default: 3)
   Search-AutoComplete-ItemsPerCategory-person                           Maximum number autocomplete items shown per faces category. (default: 5)
   Search-AutoComplete-ItemsPerCategory-keyword                          Maximum number autocomplete items shown per keyword category. (default: 5)
+  Search-AutoComplete-ItemsPerCategory-title                            Maximum number autocomplete items shown per title category. (default: 3)
   Search-AutoComplete-cacheTimeout                                      Autocomplete cache timeout.  (default: 3600000)
   Search-maxMediaResult                                                 Maximum number of photos and videos that are listed in one search result. (default: 25000)
   Search-maxDirectoryResult                                             Maximum number of directories that are listed in one search result. (default: 200)
@@ -807,7 +809,9 @@ Environmental variables:
                 "//[person]": "Maximum number autocomplete items shown per faces category.",
                 "person": 5,
                 "//[keyword]": "Maximum number autocomplete items shown per keyword category.",
-                "keyword": 5
+                "keyword": 5,
+                "//[title]": "Maximum number autocomplete items shown per title category.",
+                "title": 3
             },
             "//[cacheTimeout]": "Autocomplete cache timeout. ",
             "cacheTimeout": 3600000

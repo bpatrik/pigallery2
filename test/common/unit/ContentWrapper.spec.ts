@@ -138,7 +138,7 @@ describe('ContentWrapper', () => {
     const packedMedia = [
       {
         n: 'a.jpg', t: 4, m: {
-          d: [40, 30], t: 2, o: 120, s: 9, r: 5, a: 'caption', title: 'title', k: [0, 1], f: [[1, 2, 3, 4, 0]],
+          d: [40, 30], t: 2, o: 120, s: 9, r: 5, a: 'caption', h: 'title', k: [0, 1], f: [[1, 2, 3, 4, 0]],
           c: {i: 100, m: 0, o: 1, l: 0, s: 2, e: 0.5, a: 35}, p: {c: 2, cy: 3, s: 4, g: [47, 0]}
         }
       },

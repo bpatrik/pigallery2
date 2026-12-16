@@ -37,6 +37,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ## Under the hood
 
 ## Further changes
+- The title of a photo (e.g. set in digiKam or Lightroom) is searchable: a plain search finds it, and `title:` searches titles only [#1162](https://github.com/bpatrik/pigallery2/pull/1162) [3.9.12-edge]
 - Installing the first extension works in Docker too: the app creates the extensions folder if it is missing, instead of failing with an `ENOENT` error [3.9.12-edge]
 - Searching for words that start with "and" or "or" works: `cat orange` was read as `cat or ange`, and `Anna Orsi` as `Anna or si` [3.9.11-edge]
 - The filters of the gallery can also filter by the number of faces, and they work better on a phone: swipe between them, and "Select only this" works without a mouse. You also see how many items match. The dates below the bars (number of photos over time) don't run into each other any more [3.9.10-edge]
@@ -71,6 +72,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, the time and size of the JSON, and the time a folder waits for its covers and for indexing [3.9.10-edge]
 
 ## Bug fixes
+- A negated text or place search (e.g. `any-text!:Paris` or `position!:Paris`) no longer leaves out every photo that has no caption or no location. This also changes block queries of users: blocking a caption, a place or any text hid those photos too, and now only hides the ones that match, so check what your restricted users see. A plain text block or allow query now also matches titles. The DB is rebuilt on the first start after the update (users are kept) [#1162](https://github.com/bpatrik/pigallery2/pull/1162) [3.9.12-edge]
 - Security: sharing a top-level folder (e.g. `trip`) no longer also gives access to the photos of other folders with the same name (e.g. `other/trip`) through the search or a direct link. Existing sharing links are fixed too. The directory allow and block lists had the same problem: they now only apply to the folder you set [3.9.12-edge]
 - A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.11-edge]
 - A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.11-edge]

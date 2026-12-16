@@ -46,6 +46,7 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.position:
       case SearchQueryTypes.keyword:
       case SearchQueryTypes.caption:
+      case SearchQueryTypes.title:
       case SearchQueryTypes.file_name:
       case SearchQueryTypes.directory:
         (query as NegatableSearchQuery).negate = !(query as NegatableSearchQuery).negate;

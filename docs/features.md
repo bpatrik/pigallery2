@@ -53,6 +53,7 @@ orientation:landscape
 
 keyword:"house"
 caption:"caption"
+title:"title"
 directory:"dir name/another dir"
 file_name:"img.jpg"
 person:"John"

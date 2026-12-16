@@ -10,6 +10,7 @@ import {
   SomeOfSearchQuery,
   TextSearch,
   TextSearchQueryMatchTypes,
+  TextSearchQueryTypes,
 } from '../../../src/common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../src/common/SearchQueryUtils';
 
@@ -587,6 +588,13 @@ describe('SearchQueryDTOUtils.isKnownQuery', () => {
 });
 
 describe('SearchQueryDTOUtils.negate', () => {
+  it('should negate every text search (e.g. in a block list)', () => {
+    for (const type of TextSearchQueryTypes) {
+      const q = {type, value: 'x'} as TextSearch;
+      expect(SearchQueryUtils.negate(q), SearchQueryTypes[type]).to.deep.equal({...q, negate: true});
+    }
+  });
+
   it('should negate a date pattern (e.g. in a block list)', () => {
     const q: DatePatternSearch = {type: SearchQueryTypes.date_pattern, daysLength: 0, frequency: DatePatternFrequency.every_year};
     expect(SearchQueryUtils.negate(q)).to.deep.equal({...q, negate: true});

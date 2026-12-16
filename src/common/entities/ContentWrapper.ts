@@ -95,6 +95,8 @@ interface PackedMetadata {
   r?: RatingTypes;
   caption?: string;
   a?: string;
+  title?: string;
+  h?: string;
   faces?: PackedFace[];
   f?: number[][]; // [...box, name]
   keywords?: string[];
@@ -463,7 +465,7 @@ export class ContentWrapperUtils {
   private static packMetadata(cw: PackedContentWrapper, metadata: PackedMetadata, isVideo: boolean): PackedMetadata {
     const reverseMap = cw.reverseMap!; // pack() sets it for the time of packing
     const {
-      size, fileSize, creationDate, creationDateOffset, rating, caption, faces, keywords, cameraData, positionData,
+      size, fileSize, creationDate, creationDateOffset, rating, caption, title, faces, keywords, cameraData, positionData,
       bitRate, duration, ...rest
     } = metadata;
     const packed: PackedMetadata = Utils.removeNullOrEmptyObj(rest);
@@ -477,6 +479,7 @@ export class ContentWrapperUtils {
       packed.o = offset;
     }
     packField(metadata, packed, 'rating', 'r');
+    packField(metadata, packed, 'title', 'h');
     if (keywords?.length) {
       packed.k = keywords.map(k => toIndex(cw.map.keywords, reverseMap.keywords, k));
     }
@@ -630,6 +633,11 @@ export class ContentWrapperUtils {
       if (typeof metadata.a !== 'undefined') {
         metadata.caption = metadata.a;
         delete metadata.a;
+      }
+
+      if (typeof metadata.h !== 'undefined') {
+        metadata.title = metadata.h;
+        delete metadata.h;
       }
 
       metadata.fileSize = metadata.s;
