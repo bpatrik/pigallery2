@@ -13,6 +13,7 @@ import {FileEntity} from '../../database/enitites/FileEntity';
 import {DirectoryBaseDTO, DirectoryDTOUtils} from '../../../../common/entities/DirectoryDTO';
 import {DirectoryScanSettings, DiskManager} from '../../fileaccess/DiskManager';
 import {DynamicConfig} from '../../../../common/entities/DynamicConfig';
+import {JobProgressStates} from '../../../../common/entities/job/JobProgressDTO';
 
 const LOG_TAG = '[FileJob]';
 
@@ -71,6 +72,13 @@ export abstract class FileJob<S extends { indexedOnly?: boolean } = { indexedOnl
 
   protected abstract processFile(filePath: string): Promise<void>;
 
+  /**
+   * How many files the job works on at once
+   */
+  protected get concurrency(): number {
+    return 1;
+  }
+
   protected async step(): Promise<boolean> {
     if (
       this.fileQueue.length === 0 &&
@@ -105,10 +113,30 @@ export abstract class FileJob<S extends { indexedOnly?: boolean } = { indexedOnl
       }
     }
 
-    const filePath = this.fileQueue.shift();
-    if (filePath === undefined) {
-      return true; // nothing loaded yet, the next step loads more or finishes
-    }
+    await this.processFileQueue();
+    return true;
+  }
+
+  /**
+   * Processes the loaded files, `concurrency` at once: the next file starts as soon as one is done.
+   * When the job is stopped, it starts no new file and returns once the started ones are done.
+   */
+  private async processFileQueue(): Promise<void> {
+    const worker = async (): Promise<void> => {
+      while (this.Progress.State === JobProgressStates.running) {
+        const filePath = this.fileQueue.shift();
+        if (filePath === undefined) {
+          return;
+        }
+        await this.processQueuedFile(filePath);
+        // giving back the control to the main event loop, like Job does between the steps
+        await new Promise(setImmediate);
+      }
+    };
+    await Promise.all(Array.from({length: Math.min(this.concurrency, this.fileQueue.length)}, worker));
+  }
+
+  private async processQueuedFile(filePath: string): Promise<void> {
     try {
       if ((await this.shouldProcess(filePath)) === true) {
         this.Progress.Processed++;
@@ -128,8 +156,6 @@ export abstract class FileJob<S extends { indexedOnly?: boolean } = { indexedOnl
         'Error during processing file:' + filePath + ', ' + String(e)
       );
     }
-
-    return true;
   }
 
   private async loadADirectoryFromDisk(directory: string): Promise<void> {

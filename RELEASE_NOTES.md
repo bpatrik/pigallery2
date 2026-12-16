@@ -38,6 +38,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 
 ## Further changes
 - The title of a photo (e.g. set in digiKam or Lightroom) is searchable: a plain search finds it, and `title:` searches titles only [#1162](https://github.com/bpatrik/pigallery2/pull/1162) [3.9.12-edge]
+- The Photo Converting job converts several photos at once, up to the number of CPUs - 1 or the "Concurrent photo generation limit" setting, so it finishes faster [#1425](https://github.com/bpatrik/pigallery2/issues/1425) [3.9.12-edge]
 - Installing the first extension works in Docker too: the app creates the extensions folder if it is missing, instead of failing with an `ENOENT` error [3.9.12-edge]
 - Searching for words that start with "and" or "or" works: `cat orange` was read as `cat or ange`, and `Anna Orsi` as `Anna or si` [3.9.11-edge]
 - The filters of the gallery can also filter by the number of faces, and they work better on a phone: swipe between them, and "Select only this" works without a mouse. You also see how many items match. The dates below the bars (number of photos over time) don't run into each other any more [3.9.10-edge]
