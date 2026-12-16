@@ -130,6 +130,13 @@ Search for `(person:John or person:Kate) and last-7-days:every-year`, then Menu 
 ### Extension support
 Build your own extensions. Mostly server-side changes are supported with minimal UI modifications. You can add your own button to the photos and do whatever on the server side.  See: [Extension Development](development/extensions/index.md)
 ![Extension](assets/extension.png)
+
+### Featured extensions
+You can install these on the settings page, under *Extensions*.
+
+- **[Smart search](https://github.com/bpatrik/pigallery2-smart-search-extension)**: finds photos by what they show, without any tags. Just type `dog on the beach` into the search box.
+  An AI model looks at your photos on your own server, no photo leaves it. It needs PiGallery2 3.9.12 or newer, and the Debian docker image.
+
 ---
 
 ## Detailed Feature List
