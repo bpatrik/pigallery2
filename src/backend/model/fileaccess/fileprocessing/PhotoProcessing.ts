@@ -31,10 +31,12 @@ export class PhotoProcessing {
 
     Config.Media.Photo.concurrentThumbnailGenerations = Math.max(
       1,
-      os.cpus().length - 1
+      os.availableParallelism() - 1
     );
 
-    Config.Media.Photo.concurrentThumbnailGenerations = Math.min(Config.Media.Photo.concurrentThumbnailGenerations, Config.Media.Photo.concurrentThumbnailGenerationsLimit);
+    if (Config.Media.Photo.concurrentThumbnailGenerationsLimit > 0) {
+      Config.Media.Photo.concurrentThumbnailGenerations = Math.min(Config.Media.Photo.concurrentThumbnailGenerations, Config.Media.Photo.concurrentThumbnailGenerationsLimit);
+    }
 
     this.taskQueInstance = new TaskExecuter(
       Config.Media.Photo.concurrentThumbnailGenerations,

@@ -40,6 +40,13 @@ export class PhotoConvertingJob extends FileJob<{
     return true;
   }
 
+  /**
+   * As many as the photo converter pool runs at once (PhotoProcessing.init() sets it from the CPUs and the limit setting)
+   */
+  protected override get concurrency(): number {
+    return Config.Media.Photo.concurrentThumbnailGenerations;
+  }
+
   override start(
     config: { sizes?: number[]; indexedOnly?: boolean },
     soloRun = false
@@ -58,13 +65,6 @@ export class PhotoConvertingJob extends FileJob<{
         );
       }
     }
-
-    const limit = Config.Media.Photo.concurrentThumbnailGenerationsLimit;
-    this.setParallelProcessingLimit(
-      limit > 0
-        ? limit
-        : Config.Media.Photo.concurrentThumbnailGenerations
-    );
 
     return super.start(config, soloRun);
   }
