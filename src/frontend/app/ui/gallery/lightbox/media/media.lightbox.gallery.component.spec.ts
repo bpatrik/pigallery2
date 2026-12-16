@@ -57,6 +57,8 @@ describe('GalleryLightboxMediaComponent - Live Photo', () => {
   let component: GalleryLightboxMediaComponent;
   let fixture: ComponentFixture<GalleryLightboxMediaComponent>;
 
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [GalleryLightboxMediaComponent],
@@ -193,6 +195,21 @@ describe('GalleryLightboxMediaComponent - Live Photo', () => {
     expect(component.photoSrc()).toBe('original');
     fixture.componentRef.setInput('zoom', 1);
     expect(component.photoSrc()).toBe('original');
+  });
+
+  it('should load the original photo if the preview is too small for the device pixels of the screen', () => {
+    const load = (pixelRatio: number): string | null => {
+      vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(pixelRatio);
+      const gridMedia = makeGridMedia({name: pixelRatio + '.jpg'});
+      gridMedia.getMediaSize = () => Math.min(window.innerWidth, window.innerHeight) * 0.6;
+      gridMedia.getBestSizedMediaPath = () => 'best';
+      gridMedia.getOriginalMediaPath = () => 'original';
+      fixture.componentRef.setInput('gridMedia', gridMedia);
+      fixture.componentRef.setInput('loadMedia', true);
+      return component.photoSrc();
+    };
+    expect(load(1)).toBe('best');
+    expect(load(2)).toBe('original');
   });
 
   it('should compute the image transform from the zoom and the drag', () => {

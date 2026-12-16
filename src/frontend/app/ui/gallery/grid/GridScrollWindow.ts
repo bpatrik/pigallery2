@@ -1,4 +1,5 @@
 import {signal} from '@angular/core';
+import {DeviceHelper} from '../../../model/device.helper';
 
 /**
  * Browsers can't lay out a page higher than about 17.9M px (Firefox) or 33.5M px (Chrome, Safari),
@@ -36,7 +37,7 @@ export class GridScrollWindow {
 
   /** The highest grid the page can hold. */
   private static maxHeight(): number {
-    return Math.floor(Math.min(GridScrollWindow.MAX_HEIGHT, GridScrollWindow.MAX_DEVICE_HEIGHT / (window.devicePixelRatio || 1)));
+    return Math.floor(Math.min(GridScrollWindow.MAX_HEIGHT, GridScrollWindow.MAX_DEVICE_HEIGHT / DeviceHelper.pixelRatio()));
   }
 
   /** The height of the grid in the page. */
@@ -78,7 +79,7 @@ export class GridScrollWindow {
     // A fast scroll (a fling, a smooth scroll) can move more than a screen in a frame, the scrollbar thumb moves the page
     // by about height / screenHeight per px of the device: a big jump is at least half of that
     // (only a degenerate low limit makes these close)
-    const thumbStep = this.height(total) / screenHeight / (window.devicePixelRatio || 1);
+    const thumbStep = this.height(total) / screenHeight / DeviceHelper.pixelRatio();
     return Math.abs(scrolled) >= Math.max(screenHeight, thumbStep / 2);
   }
 
