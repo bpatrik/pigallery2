@@ -2,6 +2,7 @@ import {expect} from 'chai';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {ExtensionInstaller} from '../../../../../../src/backend/model/extension/install/ExtensionInstaller';
+import {ProjectPath} from '../../../../../../src/backend/ProjectPath';
 import {TestHelper} from '../../../../../TestHelper';
 
 // to help WebStorm to handle the test cases
@@ -63,6 +64,32 @@ describe('ExtensionInstaller', () => {
 
       expect(ExtensionInstaller.hasDependencies(extPath, {dependencies: {'from-git': 'github:user/repo'}})).to.be.true;
       expect(ExtensionInstaller.hasDependencies(extPath, {dependencies: {'from-path': 'file:../lib'}})).to.be.false;
+    });
+  });
+
+  describe('download', () => {
+    const root = path.join(__dirname, 'tmp_ext_download');
+    const originalFolder = ProjectPath.ExtensionFolder;
+    const originalFetch = globalThis.fetch;
+
+    afterEach(() => {
+      ProjectPath.ExtensionFolder = originalFolder;
+      globalThis.fetch = originalFetch;
+      fs.rmSync(root, {recursive: true, force: true});
+    });
+
+    it('should create the extension folder if it is missing (e.g. the first extension in docker)', async () => {
+      ProjectPath.ExtensionFolder = path.join(root, 'config', 'extensions');
+      globalThis.fetch = async () => new Response('zip content');
+      const installer = new ExtensionInstaller();
+      installer.repository.getExtensionList = async () => [{
+        id: 'test-extension', name: 'Test extension', url: '', zipUrl: 'http://localhost/test.zip'
+      }];
+
+      const {id, zipPath} = await installer.download('test-extension');
+
+      expect(id).to.equal('test-extension');
+      expect(fs.readFileSync(zipPath, 'utf8')).to.equal('zip content');
     });
   });
 });

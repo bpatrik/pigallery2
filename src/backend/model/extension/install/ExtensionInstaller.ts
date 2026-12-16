@@ -104,6 +104,8 @@ export class ExtensionInstaller {
     const zipPath = path.join(ProjectPath.ExtensionFolder, `${id}.zip`);
     Logger.silly(LOG_TAG, `Downloading extension from ${extension.zipUrl} to ${zipPath}`);
     try {
+      // a fresh install (e.g. docker) has no extension folder yet
+      fs.mkdirSync(ProjectPath.ExtensionFolder, {recursive: true});
       await this.downloadFile(extension.zipUrl, zipPath);
     } catch (e) {
       fs.rmSync(zipPath, {force: true});
