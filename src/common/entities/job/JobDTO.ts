@@ -23,6 +23,7 @@ export enum DefaultMessengers {
 
 export interface JobDTO {
   Name: string;
+  Description?: string; // only of the jobs of extensions: the frontend has the (translated) texts of the app's own jobs
   ConfigTemplate: DynamicConfig[];
 }
 
@@ -34,7 +35,7 @@ export interface JobStartDTO {
 }
 
 export const JobDTOUtils = {
-  getHashName: (jobName: string, config: any = {}) => {
+  getHashName: (jobName: string, config: Record<string, unknown> = {}) => {
     const sorted = Object.keys(config).sort().reduce((ret, key) => `${ret},${key}:${JSON.stringify(config[key])}`, '');
     return jobName + '-' + JSON.stringify(sorted);
   },

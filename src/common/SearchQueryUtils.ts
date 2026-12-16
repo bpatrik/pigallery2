@@ -1,5 +1,6 @@
 import {
   DirectorySearch,
+  ListSearchQueryTypes,
   NegatableSearchQuery,
   OrientationSearch,
   RangeSearchQueryTypes,
@@ -13,6 +14,7 @@ import {
 } from './entities/SearchQueryDTO';
 import {SearchQueryParser} from './SearchQueryParser';
 import {Utils} from './Utils';
+import {foldChar} from './TextFold';
 
 export const SearchQueryUtils = {
   negate: (query: SearchQueryDTO): SearchQueryDTO => {
@@ -38,11 +40,13 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.resolution:
       case SearchQueryTypes.person_count:
       case SearchQueryTypes.distance:
+      case SearchQueryTypes.date_pattern:
       case SearchQueryTypes.any_text:
       case SearchQueryTypes.person:
       case SearchQueryTypes.position:
       case SearchQueryTypes.keyword:
       case SearchQueryTypes.caption:
+      case SearchQueryTypes.title:
       case SearchQueryTypes.file_name:
       case SearchQueryTypes.directory:
         (query as NegatableSearchQuery).negate = !(query as NegatableSearchQuery).negate;
@@ -54,16 +58,16 @@ export const SearchQueryUtils = {
     }
   },
   sortQuery(queryIN: SearchQueryDTO): SearchQueryDTO {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const canonicalize = (value: any): any => {
+    const canonicalize = (value: unknown): unknown => {
       if (Array.isArray(value)) {
-        return value.map((v) => canonicalize(v));
+        return value.map((v: unknown) => canonicalize(v));
       }
       if (value && typeof value === 'object') {
+        const obj = value as Record<string, unknown>;
         const out: Record<string, unknown> = {};
-        const keys = Object.keys(value).sort();
+        const keys = Object.keys(obj).sort();
         for (const k of keys) {
-          const v = canonicalize(value[k]);
+          const v = canonicalize(obj[k]);
           if (v !== undefined) {
             out[k] = v;
           }
@@ -87,17 +91,15 @@ export const SearchQueryUtils = {
       withKeys.sort((a, b) => a.key.localeCompare(b.key));
       if (queryIN.type === SearchQueryTypes.SOME_OF) {
         const so = queryIN as SomeOfSearchQuery;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const res: any = {type: queryIN.type};
+        const res: Record<string, unknown> = {type: queryIN.type};
         if (so.min !== undefined) {
-          res.min = so.min;
+          res['min'] = so.min;
         }
-        res.list = withKeys.map((kv) => kv.value);
+        res['list'] = withKeys.map((kv) => kv.value);
         return canonicalize(res) as SearchQueryDTO;
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const res: any = {type: queryIN.type};
-        res.list = withKeys.map((kv) => kv.value);
+        const res: Record<string, unknown> = {type: queryIN.type};
+        res['list'] = withKeys.map((kv) => kv.value);
         return canonicalize(res) as SearchQueryDTO;
       }
     }
@@ -106,21 +108,20 @@ export const SearchQueryUtils = {
   stringifyForComparison(queryIN: SearchQueryDTO): string {
     return JSON.stringify(SearchQueryUtils.sortQuery(queryIN));
   },
-  isQueryEmpty(query: SearchQueryDTO): boolean {
+  isQueryEmpty(query: SearchQueryDTO | null | undefined): boolean {
     return !query ||
       query.type === undefined ||
       (query.type === SearchQueryTypes.any_text && !(query as TextSearch).value);
   },
   // Recursively strip negate:false and matchType:like so that optional/default flags do not break validation
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  stripDefault: (val: any): any => {
+  stripDefault: <T>(val: T): T => {
     if (Array.isArray(val)) {
-      return val.map((v) => SearchQueryUtils.stripDefault(v));
+      return val.map((v: unknown) => SearchQueryUtils.stripDefault(v)) as T;
     }
     if (val && typeof val === 'object') {
       const out: Record<string, unknown> = {};
-      for (const k of Object.keys(val)) {
-        const v = SearchQueryUtils.stripDefault(val[k]);
+      for (const [k, value] of Object.entries(val as Record<string, unknown>)) {
+        const v = SearchQueryUtils.stripDefault(value);
         if (k === 'negate' && v === false) {
           // drop negate:false
           continue;
@@ -132,9 +133,41 @@ export const SearchQueryUtils = {
         // keep everything else, including negate:true and undefined-handled by equalsFilter
         out[k] = v;
       }
-      return out;
+      return out as T;
     }
     return val;
+  },
+  /**
+   * False if a part of the query has a type that this version does not know, e.g. a hand-edited or outdated search link.
+   */
+  isKnownQuery: (query: SearchQueryDTO): boolean => {
+    if (!query || typeof query !== 'object' || query.type === SearchQueryTypes.UNKNOWN_RELATION ||
+      query.type === SearchQueryTypes.media_paths || // only inside the server
+      !Object.values(SearchQueryTypes).includes(query.type)) {
+      return false;
+    }
+    if (ListSearchQueryTypes.includes(query.type)) {
+      const list = (query as SearchListQuery).list;
+      return Array.isArray(list) && list.every(SearchQueryUtils.isKnownQuery);
+    }
+    return true;
+  },
+  /**
+   * True if the query (or any nested part of it) contains a relative date (`date_pattern`),
+   * whose result depends on the current day.
+   */
+  hasRelativeDate: (query: SearchQueryDTO | null | undefined): boolean => {
+    if (!query || typeof query !== 'object') {
+      return false;
+    }
+    if (query.type === SearchQueryTypes.date_pattern) {
+      return true;
+    }
+    if (ListSearchQueryTypes.includes(query.type)) {
+      const list = (query as SearchListQuery).list;
+      return Array.isArray(list) && list.some(q => SearchQueryUtils.hasRelativeDate(q));
+    }
+    return false;
   },
   validateSearchQuery: (query: SearchQueryDTO, what = 'SearchQuery'): void => {
     if (!query) {
@@ -145,8 +178,8 @@ export const SearchQueryUtils = {
     const sp = new SearchQueryParser();
     try {
       const parsed = sp.parse(sp.stringify(query));
-      const normParsed = SearchQueryUtils.stripDefault(parsed) as SearchQueryDTO;
-      const normQuery = SearchQueryUtils.stripDefault(query) as SearchQueryDTO;
+      const normParsed = SearchQueryUtils.stripDefault(parsed);
+      const normQuery = SearchQueryUtils.stripDefault(query);
       if (!Utils.equalsFilter(normParsed, normQuery) || !Utils.equalsFilter(normQuery, normParsed)) {
         throw new Error(
           `${what} is set to '${sp.stringify(query)}' and it is not valid. It fails on this validation test: Expected: ${JSON.stringify(parsed)} to equal: ${JSON.stringify(query)}`
@@ -156,14 +189,14 @@ export const SearchQueryUtils = {
       if (e && (e as Error).message && (e as Error).message.startsWith(what)) {
         throw e;
       }
-      throw new Error(`${what} is not valid. ${(e as Error)?.message ?? e}`);
+      throw new Error(`${what} is not valid. ${(e as Error)?.message ?? e}`, {cause: e});
     }
   },
   /**
    * Validates a directory allow / block list.
    * Every entry has to be a directory TextSearch (type: SearchQueryTypes.directory).
    */
-  validateDirectoryList: (list: DirectorySearch[], what = 'Directory list'): void => {
+  validateDirectoryList: (list: DirectorySearch[] | null | undefined, what = 'Directory list'): void => {
     if (list === null || typeof list === 'undefined') {
       return;
     }
@@ -202,6 +235,15 @@ export const SearchQueryUtils = {
     return parts.join('/');
   },
   /**
+   * The directory path as the directory searches compare it: normalized, lower case and with runs of spaces collapsed
+   * (the SQL search collapses them too, see SearchManager; a double space in a name is usually a typo #1309).
+   * @param foldAccents also removes the accents, where the SQL search ignores them (see sqlIgnoresAccents of the backend)
+   */
+  comparableDirectoryPath: (dirPath: string, foldAccents = false): string => {
+    const p = SearchQueryUtils.normalizeDirectoryPath(dirPath).toLowerCase().replace(/ {2,}/g, ' ');
+    return foldAccents ? p.replace(/\P{ASCII}/gu, foldChar) : p;
+  },
+  /**
    * Matches a relative directory path against a directory search, without any DB access.
    * It follows the semantic of the SQL directory search (see SearchManager):
    *  - exact_match: the path equals to the value
@@ -209,11 +251,11 @@ export const SearchQueryUtils = {
    *  - globMatch: the whole path matches the glob (* matches any characters, including '/', ? matches one character)
    *    A trailing '/*' means the directory itself and everything below it (e.g.: 'a/*' matches 'a', 'a/b', 'a/b/c').
    *    Use '/?*' to match only below a directory.
-   * Matching is case-insensitive.
+   * Matching is case-insensitive, and ignores the accents with foldAccents.
    */
-  matchDirectorySearch: (dirPath: string, search: DirectorySearch): boolean => {
-    const p = SearchQueryUtils.normalizeDirectoryPath(dirPath).toLowerCase();
-    const value = SearchQueryUtils.normalizeDirectoryPath(search.value).toLowerCase();
+  matchDirectorySearch: (dirPath: string, search: DirectorySearch, foldAccents = false): boolean => {
+    const p = SearchQueryUtils.comparableDirectoryPath(dirPath, foldAccents);
+    const value = SearchQueryUtils.comparableDirectoryPath(search.value, foldAccents);
     let match: boolean;
     switch (search.matchType ?? TextSearchQueryMatchTypes.like) {
       case TextSearchQueryMatchTypes.exact_match:
@@ -243,11 +285,11 @@ export const SearchQueryUtils = {
    * E.g.: exact 'a/b' -> ['a', 'b'], glob 'a/b/*' -> ['a', 'b'], glob 'a/b*' -> ['a'].
    * Returns null if the matches can be anywhere (like and negated searches).
    */
-  getDirectorySearchAnchor: (search: DirectorySearch): string[] => {
+  getDirectorySearchAnchor: (search: DirectorySearch, foldAccents = false): string[] | null => {
     if (search.negate) {
       return null;
     }
-    const segments = SearchQueryUtils.normalizeDirectoryPath(search.value).toLowerCase().split('/')
+    const segments = SearchQueryUtils.comparableDirectoryPath(search.value, foldAccents).split('/')
       .filter(s => s !== '');
     switch (search.matchType ?? TextSearchQueryMatchTypes.like) {
       case TextSearchQueryMatchTypes.exact_match:
@@ -286,11 +328,11 @@ export const SearchQueryUtils = {
    * For globs it can be true for a directory that also matches the entry itself (e.g.: 'a' for 'a/*'),
    * so check if the directory is allowed first.
    */
-  isDirectoryAnchoredParent: (dirPath: string, list: DirectorySearch[]): boolean => {
-    const p = SearchQueryUtils.normalizeDirectoryPath(dirPath).toLowerCase().split('/')
+  isDirectoryAnchoredParent: (dirPath: string, list: DirectorySearch[], foldAccents = false): boolean => {
+    const p = SearchQueryUtils.comparableDirectoryPath(dirPath, foldAccents).split('/')
       .filter(s => s !== '');
     return (list || []).some(d => {
-      const anchor = SearchQueryUtils.getDirectorySearchAnchor(d);
+      const anchor = SearchQueryUtils.getDirectorySearchAnchor(d, foldAccents);
       if (anchor === null || p.length > anchor.length) {
         return false;
       }
@@ -306,22 +348,24 @@ export const SearchQueryUtils = {
   /**
    * Returns true if the directory matches any entry of the list.
    */
-  matchDirectoryList: (dirPath: string, list: DirectorySearch[]): boolean => {
-    return (list || []).some(d => SearchQueryUtils.matchDirectorySearch(dirPath, d));
+  matchDirectoryList: (dirPath: string, list: DirectorySearch[], foldAccents = false): boolean => {
+    return (list || []).some(d => SearchQueryUtils.matchDirectorySearch(dirPath, d, foldAccents));
   },
   /**
    * Converts a directory allow / block list to a single search query.
    * A directory matches the list if it matches any of its entries.
    * Returns null for an empty list.
    */
-  directoryListToQuery: (list: DirectorySearch[]): SearchQueryDTO => {
+  directoryListToQuery: (list: DirectorySearch[]): SearchQueryDTO | null => {
     SearchQueryUtils.validateDirectoryList(list);
     if (!list || list.length === 0) {
       return null;
     }
     // plain copies, so config objects do not end up in the query
     const queries = list.map(d => {
-      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: d.value};
+      // these are full paths (see matchDirectorySearch): './' tells it to the SQL search, or 'trip' would also match 'other/trip'
+      const isFullPath = d.matchType === TextSearchQueryMatchTypes.exact_match || d.matchType === TextSearchQueryMatchTypes.globMatch;
+      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: (isFullPath ? './' : '') + d.value};
       if (typeof d.matchType !== 'undefined' && d.matchType !== null) {
         q.matchType = d.matchType;
       }
@@ -362,19 +406,18 @@ export const SearchQueryUtils = {
       return '';
     }
     query=SearchQueryUtils.stripDefault(query);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const shorten = (obj: any): any => {
+    const shorten = (obj: unknown): unknown => {
       if (Array.isArray(obj)) {
         return obj.map(shorten);
       }
       if (obj && typeof obj === 'object') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const res: any = {};
-        for (const key of Object.keys(obj)) {
-          if (key === 'negate' && obj[key] === false) {
+        const o = obj as Record<string, unknown>;
+        const res: Record<string, unknown> = {};
+        for (const key of Object.keys(o)) {
+          if (key === 'negate' && o[key] === false) {
             continue;
           }
-          res[SearchQueryUtils.URLMap[key] || key] = shorten(obj[key]);
+          res[SearchQueryUtils.URLMap[key] || key] = shorten(o[key]);
         }
         return res;
       }
@@ -384,10 +427,20 @@ export const SearchQueryUtils = {
     return JSON.stringify(shorten(query));
   },
   /**
+   * The urlified exact match text search (e.g. for a keyword, a person or a place link)
+   */
+  urlifyExactMatch: (type: SearchQueryTypes, value: string): string => {
+    return SearchQueryUtils.urlify({
+      type,
+      matchType: TextSearchQueryMatchTypes.exact_match,
+      value,
+    } as TextSearch);
+  },
+  /**
    * Pareses the shortened urls and returns with the original SearchQueryDTO
    * @param urlQuery
    */
-  parseURLifiedQuery: (urlQuery: string): SearchQueryDTO => {
+  parseURLifiedQuery: (urlQuery: string): SearchQueryDTO | null => {
     if (!urlQuery || urlQuery === '') {
       return null;
     }
@@ -396,30 +449,40 @@ export const SearchQueryUtils = {
     Object.keys(SearchQueryUtils.URLMap).forEach(key => {
       map[SearchQueryUtils.URLMap[key]] = key;
     });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const unshorten = (obj: any): any => {
+    const unshorten = (obj: unknown): unknown => {
       if (Array.isArray(obj)) {
         return obj.map(unshorten);
       }
       if (obj && typeof obj === 'object') {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const res: any = {};
-        for (const key of Object.keys(obj)) {
+        const o = obj as Record<string, unknown>;
+        const type = o['t'] as SearchQueryTypes | undefined;
+        const res: Record<string, unknown> = {};
+        for (const key of Object.keys(o)) {
           let unshortenedKey = map[key] || key;
-          if (unshortenedKey === 'text' && obj.t !== undefined && !TextSearchQueryTypes.includes(obj.t)) {
+          if (unshortenedKey === 'text' && type !== undefined && !TextSearchQueryTypes.includes(type)) {
             // If it's not a text search, 'v' should map to 'value'
-            if (RangeSearchQueryTypes.includes(obj.t)) {
+            if (RangeSearchQueryTypes.includes(type)) {
               unshortenedKey = 'value';
             }
           }
-          res[unshortenedKey] = unshorten(obj[key]);
+          res[unshortenedKey] = unshorten(o[key]);
         }
         return res;
       }
       return obj;
     };
 
-    return unshorten(JSON.parse(urlQuery));
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(urlQuery);
+    } catch {
+      // not JSON, handled below
+    }
+    // Not a query object, e.g. a hand-typed /search/cat url: search for it as text
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return {type: SearchQueryTypes.any_text, value: urlQuery} as TextSearch;
+    }
+    return unshorten(parsed) as SearchQueryDTO;
 
 
   }

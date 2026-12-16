@@ -13,40 +13,43 @@ export interface PublicSharingDTO extends SharingDTOKey {
 
 export interface BaseSharingDTO extends SharingDTOKey {
   id: number;
-  defaultSearchView?: SearchQueryDTO;
-  defaultDirectoryView?: string;
-  searchQuery: SearchQueryDTO;
-  directoryQuery?: DirectorySearch; // the directories that are available through the sharing
+  defaultSearchView?: SearchQueryDTO | null;
+  defaultDirectoryView?: string | null;
+  searchQuery: SearchQueryDTO | null;
+  directoryQuery?: DirectorySearch | null; // the directories that are available through the sharing
   sharingKey: string;
   expires: number;
   timeStamp: number;
+  preventDownload?: boolean; // hides the download options in the sharing session (not bulletproof)
   creator?: UserDTO; // does not travel to client side
 }
 
 
 export interface ResponseSharingDTO extends BaseSharingDTO, PublicSharingDTO {
   id: number;
-  defaultSearchView?: SearchQueryDTO;
-  defaultDirectoryView?: string;
-  searchQuery: SearchQueryDTO;
-  directoryQuery?: DirectorySearch; // the directories that are available through the sharing
+  defaultSearchView?: SearchQueryDTO | null;
+  defaultDirectoryView?: string | null;
+  searchQuery: SearchQueryDTO | null;
+  directoryQuery?: DirectorySearch | null; // the directories that are available through the sharing
   sharingKey: string;
   expires: number;
   timeStamp: number;
+  preventDownload?: boolean;
   creator?: UserDTO; // does not travel to client side
   passwordProtected: boolean;
 }
 
 export interface UpdateSharingDTO extends BaseSharingDTO {
   id: number;
-  defaultSearchView?: SearchQueryDTO;
-  defaultDirectoryView?: string;
-  searchQuery: SearchQueryDTO;
-  directoryQuery?: DirectorySearch; // the directories that are available through the sharing
+  defaultSearchView?: SearchQueryDTO | null;
+  defaultDirectoryView?: string | null;
+  searchQuery: SearchQueryDTO | null;
+  directoryQuery?: DirectorySearch | null; // the directories that are available through the sharing
   sharingKey: string;
-  password?: string;
+  password?: string | null;
   expires: number;
   timeStamp: number;
+  preventDownload?: boolean;
   creator?: UserDTO; // does not travel to client side
 }
 
@@ -58,4 +61,5 @@ export interface CreateSharingDTO {
   defaultDirectoryView?: string;
   searchQuery: SearchQueryDTO;
   directoryQuery?: DirectorySearch; // the directories that are available through the sharing
+  preventDownload?: boolean;
 }

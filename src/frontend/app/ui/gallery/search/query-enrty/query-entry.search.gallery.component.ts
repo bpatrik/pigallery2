@@ -1,9 +1,10 @@
-import {Component, EventEmitter, forwardRef, Input, Output} from '@angular/core';
+import {Component, DestroyRef, forwardRef, inject, input, output, signal} from '@angular/core';
 import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
   ListSearchQueryTypes,
+  NegatableSearchQuery,
   OrientationSearch,
   RangeSearch,
   RangeSearchQueryTypes,
@@ -21,19 +22,25 @@ import {
   FormsModule,
   NG_VALIDATORS,
   NG_VALUE_ACCESSOR,
-  UntypedFormControl,
-  ValidationErrors,
+  type ValidationErrors,
   Validator
 } from '@angular/forms';
-import {DatePipe, NgClass, NgFor, NgIf, NgSwitch, NgSwitchCase} from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {NgIconComponent} from '@ng-icons/core';
 import {StringifySearchType} from '../../../../pipes/StringifySearchType';
 import {TextSearchMatchingTypes} from './TextSearchMatchingTypes';
+import {AutoCompleteService, RenderableAutoCompleteItem} from '../autocomplete.service';
+import {AutoCompleteRenderItem} from '../AutoCompleteRenderItem';
+import {GallerySearchAutoCompleteListComponent} from '../autocomplete-list/autocomplete-list.search.gallery.component';
+import {Config} from '../../../../../../common/config/public/Config';
+
+// a query builder has many rows, each with its own suggestion list
+let nextSuggestionListId = 0;
 
 @Component({
   selector: 'app-gallery-search-query-entry',
   templateUrl: './query-entry.search.gallery.component.html',
-  styleUrls: ['./query-entry.search.gallery.component.css'],
+  styleUrl: './query-entry.search.gallery.component.css',
   providers: [
     {
       provide: NG_VALUE_ACCESSOR,
@@ -47,95 +54,224 @@ import {TextSearchMatchingTypes} from './TextSearchMatchingTypes';
     },
   ],
   imports: [
-    NgIf,
     FormsModule,
-    NgFor,
-    NgClass,
     NgIconComponent,
-    NgSwitch,
-    NgSwitchCase,
     DatePipe,
     StringifySearchType,
-  ]
+    GallerySearchAutoCompleteListComponent
+]
 })
 export class GallerySearchQueryEntryComponent
   implements ControlValueAccessor, Validator {
-  public queryEntry: SearchQueryDTO;
+  public readonly queryEntry = signal<SearchQueryDTO | undefined>(undefined);
   public SearchQueryTypesEnum: { value: string; key: SearchQueryTypes }[];
   public SearchQueryTypes = SearchQueryTypes;
   public DatePatternFrequency = DatePatternFrequency;
   public TextSearchQueryMatchTypes = TextSearchQueryMatchTypes;
-  @Output() delete = new EventEmitter<void>();
-  @Input() id = 'NA';
+  readonly delete = output<void>();
+  readonly id = input('NA');
 
-  public locationInputText: string = '';
+  public readonly locationInputText = signal<string>('');
+
+  // the suggestions of a text row: the values of the row's type
+  private static readonly SUGGESTION_DELAY = 200; // ms; every request is a database query on the server
+  private readonly autoCompleteService = inject(AutoCompleteService);
+  readonly suggestions = signal<AutoCompleteRenderItem[]>([]);
+  readonly highlightedSuggestion = signal(-1);
+  readonly suggestionListId = 'query-entry-suggestions-' + nextSuggestionListId++;
+  private mouseOverSuggestions = false;
+  private textInFocus = false;
+  private suggestionTimer: ReturnType<typeof setTimeout> | undefined;
+  // only the latest request may show its server results
+  private suggestionRequest = 0;
 
   constructor() {
     this.SearchQueryTypesEnum = Utils.enumToArray(SearchQueryTypes);
-    // Range queries need to be added as AND with min and max sub entry
+    // Range queries need to be added as AND with min and max sub entry; media paths are only for extensions on the server
     this.SearchQueryTypesEnum = this.SearchQueryTypesEnum.filter(
-      (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION
+      (e): boolean => e.key !== SearchQueryTypes.UNKNOWN_RELATION && e.key !== SearchQueryTypes.media_paths
     );
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.suggestionTimer));
+  }
+
+  onTextFocus(): void {
+    this.textInFocus = true;
+  }
+
+  onTextBlur(): void {
+    this.textInFocus = false;
+    // a click on a suggestion takes the focus from the field before the click
+    if (!this.mouseOverSuggestions) {
+      this.closeSuggestions();
+    }
+  }
+
+  // waits for a pause in the typing before it asks the server
+  onTextInput(): void {
+    clearTimeout(this.suggestionTimer);
+    this.suggestionTimer = setTimeout(() => this.suggest().catch(console.error),
+      GallerySearchQueryEntryComponent.SUGGESTION_DELAY);
+  }
+
+  setMouseOverSuggestions(value: boolean): void {
+    this.mouseOverSuggestions = value;
+  }
+
+  pickSuggestionDown($event: Event): void {
+    if (this.suggestions().length === 0) {
+      return;
+    }
+    // the arrow would move the cursor to the end of the field
+    $event.preventDefault();
+    this.highlightedSuggestion.update((i) => Math.min(i + 1, this.suggestions().length - 1));
+  }
+
+  pickSuggestionUp($event: Event): void {
+    if (this.suggestions().length === 0) {
+      return;
+    }
+    $event.preventDefault();
+    this.highlightedSuggestion.update((i) => Math.max(i - 1, 0));
+  }
+
+  // Enter takes the picked suggestion; without one it submits the form as before (e.g. searches in the search dialog)
+  onTextEnter($event: Event): void {
+    const item = this.suggestions()[this.highlightedSuggestion()];
+    if (!item) {
+      return;
+    }
+    $event.preventDefault();
+    this.takeSuggestion(item);
+  }
+
+  // Escape closes the suggestions, not the dialog around the query builder
+  onTextEscape($event: Event): void {
+    if (this.suggestions().length === 0) {
+      return;
+    }
+    $event.preventDefault();
+    $event.stopPropagation();
+    this.closeSuggestions();
+  }
+
+  takeSuggestion(item: AutoCompleteRenderItem): void {
+    this.AsTextQuery.value = item.text;
+    this.onChange();
+    this.closeSuggestions();
+  }
+
+  private closeSuggestions(): void {
+    clearTimeout(this.suggestionTimer);
+    this.suggestionRequest++;
+    this.mouseOverSuggestions = false;
+    this.highlightedSuggestion.set(-1);
+    this.suggestions.set([]);
+  }
+
+  private async suggest(): Promise<void> {
+    const text = this.IsTextQuery ? (this.AsTextQuery.value ?? '').trim() : '';
+    if (!Config.Search.AutoComplete.enabled || !this.textInFocus || text === '') {
+      this.closeSuggestions();
+      return;
+    }
+    const request = ++this.suggestionRequest;
+    const type = this.queryEntry()?.type;
+    const result = this.autoCompleteService.autoCompleteValues(text, type === SearchQueryTypes.any_text ? null : type ?? null);
+    this.showSuggestions(result.items, text);
+    if (!result.more) {
+      return;
+    }
+    const items = await result.more;
+    if (request === this.suggestionRequest) {
+      this.showSuggestions(items, text);
+    }
+  }
+
+  private showSuggestions(items: RenderableAutoCompleteItem[], text: string): void {
+    // the row takes only the value, so a value of several types (e.g. a keyword and a place) is listed once
+    const values = new Set<string>();
+    const unique = items.filter((item) => {
+      if (values.has(item.value)) {
+        return false;
+      }
+      values.add(item.value);
+      return true;
+    });
+    const picked = this.suggestions()[this.highlightedSuggestion()]?.text;
+    this.suggestions.set(unique.map((item) => new AutoCompleteRenderItem(item.value, text, item.type, item.value)));
+    // the server results keep the suggestion picked meanwhile
+    this.highlightedSuggestion.set(unique.findIndex((item) => item.value === picked));
   }
 
   get IsTextQuery(): boolean {
-    return (
-      this.queryEntry && TextSearchQueryTypes.includes(this.queryEntry.type)
-    );
+    const entry = this.queryEntry();
+    return !!entry && TextSearchQueryTypes.includes(entry.type);
   }
 
   get IsListQuery(): boolean {
-    return (
-      this.queryEntry && ListSearchQueryTypes.includes(this.queryEntry.type)
-    );
+    const entry = this.queryEntry();
+    return !!entry && ListSearchQueryTypes.includes(entry.type);
   }
 
   get IsRangeQuery(): boolean {
-    return (
-      this.queryEntry && (RangeSearchQueryTypes.includes(this.queryEntry.type))
-    );
+    const entry = this.queryEntry();
+    return !!entry && RangeSearchQueryTypes.includes(entry.type);
   }
 
   get AsListQuery(): SearchListQuery {
-    return this.queryEntry as SearchListQuery;
+    return this.queryEntry() as SearchListQuery;
   }
 
   public get AsRangeQuery(): RangeSearch {
-    return this.queryEntry as RangeSearch;
+    return this.queryEntry() as RangeSearch;
   }
 
   get AsOrientationQuery(): OrientationSearch {
-    return this.queryEntry as OrientationSearch;
+    return this.queryEntry() as OrientationSearch;
   }
 
   get AsDatePatternQuery(): DatePatternSearch {
-    return this.queryEntry as DatePatternSearch;
+    return this.queryEntry() as DatePatternSearch;
   }
 
   get AsDistanceQuery(): DistanceSearch {
-    return this.queryEntry as DistanceSearch;
+    return this.queryEntry() as DistanceSearch;
   }
 
   get AsSomeOfQuery(): SomeOfSearchQuery {
-    return this.queryEntry as SomeOfSearchQuery;
+    return this.queryEntry() as SomeOfSearchQuery;
   }
 
   get AsTextQuery(): TextSearch {
-    return this.queryEntry as TextSearch;
+    return this.queryEntry() as TextSearch;
   }
 
-  get MatchingTypes(): string[] {
+  // the matching types with their descriptions (shown as the option's tooltip)
+  private readonly textMatchingTypes = TextSearchMatchingTypes.values
+    .map(value => ({value, description: TextSearchMatchingTypes.getDescription(value, true)}));
+  private readonly negatableMatchingTypes = ['=', '!='] //normal negatable query
+    .map(value => ({value, description: TextSearchMatchingTypes.getDescription(value, false)}));
+  // orientation has no negation: its opposite is the other orientation
+  private readonly notNegatableMatchingTypes = this.negatableMatchingTypes.slice(0, 1);
+
+  get MatchingTypes(): { value: string; description: string | undefined }[] {
     if (this.IsListQuery) {
       return [];
     }
     if (this.IsTextQuery) {
-      return TextSearchMatchingTypes.values;
+      return this.textMatchingTypes;
     }
-    return ['=', '!=']; //normal negatable query
+    if (this.queryEntry()?.type === SearchQueryTypes.orientation) {
+      return this.notNegatableMatchingTypes;
+    }
+    return this.negatableMatchingTypes;
   }
 
-  get SelectedMatchType(): string {
-    return TextSearchMatchingTypes.get(this.AsTextQuery);
+  get SelectedMatchType(): string | undefined {
+    if (this.IsTextQuery) {
+      return TextSearchMatchingTypes.get(this.AsTextQuery);
+    }
+    return (this.queryEntry() as NegatableSearchQuery | undefined)?.negate ? '!=' : '=';
   }
 
   set SelectedMatchType(value: string) {
@@ -143,18 +279,15 @@ export class GallerySearchQueryEntryComponent
       return;
     }
     if (!this.IsTextQuery) {
-      this.AsTextQuery.negate = value.charAt(0) === '!';
+      (this.queryEntry() as NegatableSearchQuery).negate = value.charAt(0) === '!';
       return;
     }
     TextSearchMatchingTypes.set(this.AsTextQuery, value);
   }
 
-  getMatchingTypesDescription(type: string) {
-    return TextSearchMatchingTypes.getDescription(type, this.IsTextQuery);
-  }
-
-  validate(control: UntypedFormControl): ValidationErrors {
-    return {required: true};
+  // the field has no constraints, so it is always valid
+  validate(): ValidationErrors | null {
+    return null;
   }
 
   addQuery(): void {
@@ -168,29 +301,43 @@ export class GallerySearchQueryEntryComponent
   }
 
   onChangeType(): void {
+    // the suggestions were for the old type
+    this.closeSuggestions();
+    const entry = this.queryEntry();
+    if (!entry) {
+      return;
+    }
+    // a new type keeps only the fields of that type
+    const deleteField = (key: string): void => {
+      delete (entry as unknown as Record<string, unknown>)[key];
+    };
     if (this.IsListQuery) {
-      delete this.AsTextQuery.value;
+      deleteField('value');
       this.AsListQuery.list = this.AsListQuery.list || [
         {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
         {type: SearchQueryTypes.any_text, value: ''} as TextSearch,
       ];
     } else {
-      delete this.AsListQuery.list;
+      deleteField('list');
     }
     if (!this.IsTextQuery) {
-      delete this.AsTextQuery.value;
+      deleteField('value');
+      deleteField('matchType');
     }
-    if (this.queryEntry.type === SearchQueryTypes.distance) {
+    if (this.IsListQuery || entry.type === SearchQueryTypes.orientation) {
+      deleteField('negate');
+    }
+    if (entry.type === SearchQueryTypes.distance) {
       this.AsDistanceQuery.distance = 1;
       // Initialize location input text
       if (this.AsDistanceQuery.from?.GPSData) {
-        this.locationInputText = `${this.AsDistanceQuery.from.GPSData.latitude}, ${this.AsDistanceQuery.from.GPSData.longitude}`;
+        this.locationInputText.set(`${this.AsDistanceQuery.from.GPSData.latitude}, ${this.AsDistanceQuery.from.GPSData.longitude}`);
       } else {
-        this.locationInputText = this.AsDistanceQuery.from?.value || '';
+        this.locationInputText.set(this.AsDistanceQuery.from?.value || '');
       }
     } else {
-      delete this.AsDistanceQuery.from;
-      delete this.AsDistanceQuery.distance;
+      deleteField('from');
+      deleteField('distance');
     }
 
     if (this.IsRangeQuery) {
@@ -203,20 +350,20 @@ export class GallerySearchQueryEntryComponent
 
     }
 
-    if (this.queryEntry.type === SearchQueryTypes.orientation) {
+    if (entry.type === SearchQueryTypes.orientation) {
       this.AsOrientationQuery.landscape = true;
     } else {
-      delete this.AsOrientationQuery.landscape;
+      deleteField('landscape');
     }
 
 
-    if (this.queryEntry.type === SearchQueryTypes.date_pattern) {
+    if (entry.type === SearchQueryTypes.date_pattern) {
       this.AsDatePatternQuery.daysLength = 0;
       this.AsDatePatternQuery.frequency = DatePatternFrequency.every_year;
     } else {
-      delete this.AsDatePatternQuery.daysLength;
-      delete this.AsDatePatternQuery.frequency;
-      delete this.AsDatePatternQuery.agoNumber;
+      deleteField('daysLength');
+      deleteField('frequency');
+      deleteField('agoNumber');
     }
     this.onChange();
   }
@@ -268,7 +415,7 @@ export class GallerySearchQueryEntryComponent
       this.AsDistanceQuery.from = {value: value};
     }
 
-    this.locationInputText = value;
+    this.locationInputText.set(value);
     this.onChange();
   }
 
@@ -286,15 +433,15 @@ export class GallerySearchQueryEntryComponent
   }
 
   public writeValue(obj: SearchQueryDTO): void {
-    this.queryEntry = obj;
+    this.queryEntry.set(obj);
 
     // Initialize location input text if this is a distance search
     if (obj?.type === SearchQueryTypes.distance) {
       const distanceSearch = obj as DistanceSearch;
       if (distanceSearch.from?.GPSData) {
-        this.locationInputText = `${distanceSearch.from.GPSData.latitude}, ${distanceSearch.from.GPSData.longitude}`;
+        this.locationInputText.set(`${distanceSearch.from.GPSData.latitude}, ${distanceSearch.from.GPSData.longitude}`);
       } else {
-        this.locationInputText = distanceSearch.from?.value || '';
+        this.locationInputText.set(distanceSearch.from?.value || '');
       }
     }
   }
@@ -308,7 +455,7 @@ export class GallerySearchQueryEntryComponent
   }
 
   public onChange(): void {
-    this.propagateChange(this.queryEntry);
+    this.propagateChange(this.queryEntry());
   }
 
 

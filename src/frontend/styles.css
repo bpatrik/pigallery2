@@ -1,5 +1,45 @@
-:root{
-  --item-background: #bbbbbb
+/* The look of the gallery. A theme (Gallery.Themes) overrides these instead of the component CSS. */
+:root {
+  /* grid photos and directory tiles */
+  --item-background: #bbbbbb;
+  --item-border: 1px solid #333; /* directory tiles */
+  --item-hover-border-color: #000;
+  --item-radius: var(--bs-border-radius);
+  --item-hover-scale: 98%; /* the whole tile */
+  --item-hover-image-scale: 100%; /* the photo inside the tile */
+
+  /* text and buttons over a photo (grid, directory tiles) */
+  --overlay-color: #fff;
+  --overlay-background: rgba(0, 0, 0, 0.6);
+  --overlay-hover-background: rgba(0, 0, 0, 0.8);
+  --overlay-text-shadow: none;
+  --overlay-font-size: medium;
+  --overlay-button-background: rgba(0, 0, 0, 0.5);
+  --overlay-button-hover-background: rgba(0, 0, 0, 0.8);
+
+  /* lightbox texts over the photo */
+  --lightbox-title-background: rgba(0, 0, 0, 0.2);
+  --lightbox-title-opacity: 0.7;
+  --lightbox-title-text-shadow: none;
+
+  /* dropdowns and popovers (search, query builder) */
+  --popover-border: 1px solid #ccc;
+  --popover-shadow: 0 6px 12px rgba(0, 0, 0, .175);
+  --separator-color: #6c757d;
+
+  /* motion */
+  --transition-duration: .3s;
+  --transition-easing: ease-out;
+  --fade-in-duration: 2s; /* a grid photo that loaded */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --item-hover-scale: 100%;
+    --item-hover-image-scale: 100%;
+    --transition-duration: 0s;
+    --fade-in-duration: 0s;
+  }
 }
 
 a {
@@ -10,10 +50,6 @@ a {
   margin-right: 0;
 }
 
-
-#toast-container > div {
-  opacity: 1;
-}
 
 bs-dropdown-container {
   z-index: 1;
@@ -96,3 +132,112 @@ This is mostly btn-dark + border fix
 
 
 body {overflow-y: scroll;}
+
+/* sharing that prevents downloading: no "Save image" on a long press on iOS (see GalleryComponent.onMediaSaveAttempt) */
+app-gallery.prevent-download img,
+app-gallery.prevent-download video {
+  -webkit-touch-callout: none;
+}
+
+/* map markers (MarkerFactory): global, as the info panel's map uses them without the big map component */
+.marker-svg-wrapper {
+  width: 30px;
+  height: 30px;
+}
+
+.marker-svg-small .marker-svg-wrapper {
+  transform: scale(0.5);
+}
+
+.marker-svg-pin {
+  width: 30px;
+  height: 30px;
+  left: 50%;
+  top: 50%;
+  margin: -15px 0 0 -15px;
+  border-radius: 50% 50% 50% 0;
+  position: absolute;
+  border: 3px solid;
+  transform: rotate(-45deg);
+  background-color: rgb(248, 249, 250);
+}
+
+.marker-svg-shadow {
+  content: "";
+  background: rgba(128, 128, 128, 0.4);
+  width: 20px;
+  height: 10px;
+  border-radius: 100%;
+  position: absolute;
+  top: 31px;
+  left: 5px
+}
+
+.custom-div-icon:hover, .gpx-marker-highlighted {
+  transition: all 0.2s ease-in-out;
+  z-index: 9999 !important;
+}
+
+.custom-div-icon:hover .marker-svg-wrapper, .gpx-marker-highlighted .marker-svg-wrapper {
+  transition: all 0.2s ease-in-out;
+  transform: scale(1.2);
+}
+
+/* the maps follow the theme of the app */
+[data-bs-theme=dark] .map-tiles-auto-dark {
+  filter: invert(1) hue-rotate(180deg) saturate(0.6) brightness(0.95) contrast(0.85);
+}
+
+[data-bs-theme=dark] .leaflet-container {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip,
+.leaflet-container .leaflet-control-layers {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper {
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.leaflet-container .leaflet-bar,
+.leaflet-container .leaflet-control-layers {
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.leaflet-container .leaflet-bar a {
+  background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+.leaflet-container .leaflet-bar a:hover {
+  background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme=dark] .leaflet-control-layers-toggle {
+  filter: invert(1);
+}
+
+[data-bs-theme=dark] .leaflet-container .leaflet-control-attribution {
+  background: rgba(var(--bs-body-bg-rgb), 0.8);
+  color: var(--bs-body-color);
+}
+
+.custom-div-icon svg {
+  position: absolute;
+  width: 16px !important;
+  max-height: 20px;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  margin: auto;
+  text-align: center;
+}

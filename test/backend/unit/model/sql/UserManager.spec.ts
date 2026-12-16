@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-expressions,@typescript-eslint/no-unused-expressions */
 import * as chai from 'chai';
 import {expect} from 'chai';
 import {UserDTO, UserRoles} from '../../../../../src/common/entities/UserDTO';
@@ -10,6 +9,7 @@ import chaiAsPromised from 'chai-as-promised';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {UserEntity} from '../../../../../src/backend/model/database/enitites/UserEntity';
 import {VersionEntity} from '../../../../../src/backend/model/database/enitites/VersionEntity';
+import {TestHelper} from '../../../../TestHelper';
 
 chai.use(chaiAsPromised);
 
@@ -21,6 +21,7 @@ const tmpDescribe = describe;
 describe = DBTestHelper.describe(); // fake it so the IDE plays nicely (recognize the test)
 
 describe('UserManager', (sqlHelper: DBTestHelper) => {
+  before(TestHelper.resetConfig);
   describe = tmpDescribe;
   describe('buildContext',async () => {
 
@@ -45,7 +46,7 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
 
         const u = await um.findOne({name: 'test',password: 'testp'});
         expect(u).to.not.be.null;
-        expect(u.name).to.eql('test');
+        expect(u!.name).to.eql('test');
       });
       it('should return when passwords is not set', async () => {
         // Create a basic user with no queries
@@ -53,7 +54,7 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
 
         const u = await um.findOne({name: 'test'});
         expect(u).to.not.be.null;
-        expect(u.name).to.eql('test');
+        expect(u!.name).to.eql('test');
       });
 
       it('should return null when passwords is  empty string', async () => {
@@ -65,15 +66,57 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
 
     });
 
+    // a lookup with a missing value must not match the first row (e.g.: the admin)
+    describe('missing lookup values', async () => {
+      beforeEach(async () => {
+        await ObjectManagers.getInstance().UserManager.createUser({
+          name: 'Árvíztűrő',
+          password: 'pass',
+          role: UserRoles.Admin
+        } as UserDTO);
+      });
+
+      it('should reject findOne without a value', async () => {
+        const um = new UserManager();
+        await expect(um.findOne({name: undefined})).to.be.rejectedWith(Error);
+        await expect(um.findOne({id: undefined})).to.be.rejectedWith(Error);
+        await expect(um.findOne({oidcSubject: undefined})).to.be.rejectedWith(Error);
+        await expect(um.findOne({name: undefined, password: 'testp'})).to.be.rejectedWith(Error);
+        await expect(um.findOne({})).to.be.rejectedWith(Error);
+      });
+
+      it('should reject find with an undefined value', async () => {
+        const um = new UserManager();
+        await expect(um.find({name: undefined})).to.be.rejectedWith(Error);
+        expect((await um.find({})).length).to.eql(2);
+      });
+
+      it('should reject changing a user without an id', async () => {
+        const um = new UserManager();
+        await expect(um.deleteUser(undefined!)).to.be.rejectedWith(Error);
+        await expect(um.deleteUser(NaN)).to.be.rejectedWith(Error);
+        await expect(um.changeRole(undefined!, UserRoles.Guest)).to.be.rejectedWith(Error);
+        await expect(um.setOidcSubject(undefined!, 'https://idp|123')).to.be.rejectedWith(Error);
+        await expect(um.updateSettings(undefined!, {newPassword: 'x'})).to.be.rejectedWith(Error);
+
+        const users = (await um.find({})).sort((a, b) => a.id - b.id);
+        expect(users.map(u => ({name: u.name, role: u.role, oidcSubject: u.oidcSubject}))).to.deep.equal([
+          {name: 'test', role: UserRoles.User, oidcSubject: null},
+          {name: 'Árvíztűrő', role: UserRoles.Admin, oidcSubject: null}
+        ]);
+        expect(await um.findOne({name: 'test', password: 'testp'})).to.not.be.null;
+      });
+    });
+
     describe('oidc', async () => {
       it('should set and unset the OIDC subject', async () => {
         const um = new UserManager();
         const u = await um.findOne({name: 'test'});
 
-        await um.setOidcSubject(u.id, 'https://idp|123');
-        expect((await um.findOne({oidcSubject: 'https://idp|123'})).id).to.eql(u.id);
+        await um.setOidcSubject(u!.id, 'https://idp|123');
+        expect((await um.findOne({oidcSubject: 'https://idp|123'}))!.id).to.eql(u!.id);
 
-        await um.setOidcSubject(u.id, null);
+        await um.setOidcSubject(u!.id, null);
         expect(await um.findOne({oidcSubject: 'https://idp|123'})).to.be.null;
       });
 
@@ -86,8 +129,8 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
         await (SQLConnection as any).schemeSync(connection);
 
         const u = await new UserManager().findOne({name: 'test', password: 'testp'});
-        expect(u.role).to.eql(UserRoles.User);
-        expect(u.oidcSubject).to.be.null;
+        expect(u!.role).to.eql(UserRoles.User);
+        expect(u!.oidcSubject).to.be.null;
       });
     });
   });

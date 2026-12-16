@@ -1,17 +1,13 @@
-<app-gallery-search-field-base [(ngModel)]="rawSearchText"
+<app-gallery-search-field-base [(ngModel)]="rawSearchText" [ngModelOptions]="{standalone: true}"
                                (ngModelChange)="validateRawSearchText()"
-                               (search)="search.emit()"
-                               [placeholder]="placeholder"
+                               (searchSubmit)="searchSubmit.emit()"
+                               [placeholder]="placeholder()"
+                               [enterKeyHint]="enterKeyHint()"
                                class="rounded-2"
-                               name="form-search-field">
-
-</app-gallery-search-field-base>
+                               name="form-search-field" />
 <hr>
-<app-gallery-search-query-entry
-  [(ngModel)]="searchQueryDTO"
+<app-gallery-search-query-entry [(ngModel)]="searchQueryDTO" [ngModelOptions]="{standalone: true}"
   (change)="onChange()"
   (ngModelChange)="onChange()"
   name="search-root"
-  (delete)="resetQuery()">
-
-</app-gallery-search-query-entry>
+  (delete)="resetQuery()" />

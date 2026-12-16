@@ -1,11 +1,12 @@
 import {Config} from '../common/config/private/Config';
-import * as express from 'express';
-import * as cookieParser from 'cookie-parser';
-import * as _http from 'http';
-import {Server as HttpServer} from 'http';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import session from 'cookie-session';
+import * as _http from 'node:http';
+import {Server as HttpServer} from 'node:http';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
-import * as locale from 'locale';
+import locale from 'locale';
 import {ObjectManagers} from './model/ObjectManagers';
 import {Logger} from './Logger';
 import {LoggerRouter} from './routes/LoggerRouter';
@@ -15,13 +16,9 @@ import {CookieNames} from '../common/CookieNames';
 import {Router} from './routes/Router';
 import {PhotoProcessing} from './model/fileaccess/fileprocessing/PhotoProcessing';
 import {Event} from '../common/event/Event';
-import {QueryParams} from '../common/QueryParams';
 import {ConfigClassBuilder} from 'typeconfig/node';
-import {ConfigClassOptions} from 'typeconfig/src/decorators/class/IConfigClass';
+import {ConfigClassOptions} from 'typeconfig/common';
 import {ServerConfig} from '../common/config/private/PrivateConfig';
-
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const session = require('cookie-session');
 
 declare const process: NodeJS.Process;
 
@@ -29,10 +26,11 @@ const LOG_TAG = '[server]';
 
 export class Server {
   public onStarted = new Event<void>();
-  public app: express.Express;
-  private server: HttpServer;
+  // set by init(), which the constructor calls
+  public app!: express.Express;
+  private server!: HttpServer;
 
-  public static instance: Server = null;
+  public static instance: Server | null = null;
 
   public static getInstance(): Server {
     if (!this.instance) {
@@ -42,7 +40,7 @@ export class Server {
   }
 
   constructor(listen = true) {
-    if (!(process.env.NODE_ENV === 'production')) {
+    if (!(process.env['NODE_ENV'] === 'production')) {
       Logger.info(
         LOG_TAG,
         'Running in DEBUG mode, set env variable NODE_ENV=production to disable '
@@ -71,7 +69,7 @@ export class Server {
         ).configPath +
         ':'
     );
-    Logger.verbose(LOG_TAG, () => JSON.stringify(Config.toJSON({attachDescription: false}), (k, v) => {
+    Logger.verbose(LOG_TAG, () => JSON.stringify(Config.toJSON({attachDescription: false}), (k, v: unknown) => {
       const MAX_LENGTH = 80;
       if (typeof v === 'string' && v.length > MAX_LENGTH) {
         v = v.slice(0, MAX_LENGTH - 3) + '...';
@@ -88,6 +86,8 @@ export class Server {
       session({
         name: CookieNames.session,
         keys: Config.Server.sessionSecret,
+        // CSRF protection: other sites can't send the session with their POST requests
+        sameSite: 'lax',
       })
     );
 
@@ -97,14 +97,6 @@ export class Server {
     // for parsing application/json
     this.app.use(express.json());
     this.app.use(cookieParser());
-
-    // enable token generation but do not check it
-    this.app.post(
-      [Config.Server.apiPath + '/user/login', Config.Server.apiPath + '/share/login'],
-    );
-    this.app.get(
-      [Config.Server.apiPath + '/user/me', Config.Server.apiPath + '/share/:' + QueryParams.gallery.sharingKey_params],
-    );
 
     PhotoProcessing.init();
     Localizations.init();
@@ -121,9 +113,16 @@ export class Server {
     // from optional reverse proxies trusted headers
     // See https://expressjs.com/en/guide/behind-proxies.html
     this.app.set('trust proxy', Server.getAppTrustProxyConfig());
+    if (Config.Server.trustProxy === 'true') {
+      Logger.warn(LOG_TAG, 'Server.trustProxy is "true": every client can fake its IP with an X-Forwarded-For header, also in the failed login logs that fail2ban reads. ' +
+        'Behind a reverse proxy on a private network use "uniquelocal" instead.');
+    }
 
     // Create HTTP server.
     this.server = _http.createServer(this.app);
+    // longer than the clients that reuse idle connections (reverse proxies keep theirs for 60 s by default, e.g. nginx):
+    // closing one while a client reuses it fails its request (ECONNRESET, or a 502 of the proxy)
+    this.server.keepAliveTimeout = 65 * 1000;
 
     // Listen on provided PORT, on all network interfaces.
     if (listen) {
@@ -153,13 +152,7 @@ export class Server {
    *
    * Event listener for HTTP server "error" event.
    */
-  private onError = (error: {
-    errno?: number,
-    code?: string,
-    path?: string,
-    syscall?: string,
-    stack?: string
-  }) => {
+  private onError = (error: NodeJS.ErrnoException) => {
     if (error.syscall !== 'listen') {
       Logger.error(LOG_TAG, 'Server error', error);
       throw error;
@@ -188,7 +181,7 @@ export class Server {
   private onListening = () => {
     const addr = this.server.address();
     const bind =
-      typeof addr === 'string' ? 'pipe ' + addr : 'port ' + addr.port;
+      typeof addr === 'string' ? 'pipe ' + addr : 'port ' + addr?.port;
     Logger.info(LOG_TAG, 'Listening on ' + bind);
     this.onStarted.trigger();
   };

@@ -1,30 +1,30 @@
 import {Express, NextFunction, Request, Response} from 'express';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
 import * as ejs from 'ejs';
 import {Config} from '../../common/config/private/Config';
 import {ProjectPath} from '../ProjectPath';
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
 import {CookieNames} from '../../common/CookieNames';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
-import {UserDTO} from '../../common/entities/UserDTO';
 import {ServerTimeEntry} from '../middlewares/ServerTimingMWs';
 import {QueryParams} from '../../common/QueryParams';
 import {PhotoProcessing} from '../model/fileaccess/fileprocessing/PhotoProcessing';
 import {ObjectManagers} from '../model/ObjectManagers';
+import {RequestParams} from '../middlewares/RequestParams';
+import {UserRoles} from '../../common/entities/UserDTO';
+import {BuildInfo} from '../model/BuildInfo';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      locale?: string;
       localePath?: string;
-      tpl?: Record<string, any>;
-      timing?: { [key: string]: ServerTimeEntry };
+      tpl?: Record<string, unknown>;
+      timing?: Record<string, ServerTimeEntry>;
     }
 
     interface Response {
-      tpl?: Record<string, any>;
+      tpl?: Record<string, unknown>;
     }
   }
 }
@@ -33,11 +33,12 @@ export class PublicRouter {
   public static route(app: Express): void {
     const setLocale = (req: Request, res: Response, next: NextFunction) => {
       let selectedLocale = req.locale;
-      if (req.cookies && req.cookies[CookieNames.lang]) {
+      const langCookie = (req.cookies as Record<string, string | undefined> | undefined)?.[CookieNames.lang];
+      if (langCookie) {
         if (
-          Config.Server.languages.indexOf(req.cookies[CookieNames.lang]) !== -1
+          (Config.Server.languages ?? []).indexOf(langCookie) !== -1
         ) {
-          selectedLocale = req.cookies[CookieNames.lang];
+          selectedLocale = langCookie;
         }
       }
       res.cookie(CookieNames.lang, selectedLocale);
@@ -48,8 +49,8 @@ export class PublicRouter {
     // index.html should not be cached as it contains template that can change
     const renderIndex = (req: Request, res: Response, next: NextFunction) => {
       ejs.renderFile(
-        path.join(ProjectPath.FrontendFolder, req.localePath, 'index.html'),
-        res.tpl,
+        path.join(ProjectPath.FrontendFolder, req.localePath ?? req.locale, 'index.html'),
+        res.tpl ?? {},
         (err, str) => {
           if (err) {
             return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, err.message));
@@ -59,28 +60,37 @@ export class PublicRouter {
       );
     };
 
-    const redirectToBase = (locale: string) => {
-      return (req: Request, res: Response) => {
-        if (Config.Server.languages.indexOf(locale) !== -1) {
-          res.cookie(CookieNames.lang, locale);
-        }
-        res.redirect(Config.Server.getAppUrl() + '?ln=' + locale);
-      };
+    // /<locale>/<page> links (e.g. from the language menu) set the language, then open the same page
+    const redirectToLocalePage = (req: Request, res: Response, next: NextFunction) => {
+      const locale = RequestParams.get(req, 'locale');
+      if (!locale || (Config.Server.languages ?? []).indexOf(locale) === -1) {
+        return next();
+      }
+      res.cookie(CookieNames.lang, locale);
+      // req.path is still url encoded, so the page is passed on as it is
+      const page = req.path.substring(locale.length + 1);
+      // keep the query, but drop the ln of an earlier language switch
+      const queryStart = req.originalUrl.indexOf('?');
+      const query = queryStart === -1 ? [] : req.originalUrl.substring(queryStart + 1)
+        .split('&').filter((p) => p !== '' && !p.startsWith('ln='));
+      query.push('ln=' + locale);
+      res.redirect(Config.Server.getAppUrl(page) + '?' + query.join('&'));
     };
 
     const addTPl = (req: Request, res: Response, next: NextFunction) => {
 
       res.tpl = {};
 
-      res.tpl.user = null;
+      res.tpl['user'] = null;
       if (req.session.context?.user) {
-        res.tpl.user = {
+        res.tpl['user'] = {
           id: req.session.context.user.id,
           name: req.session.context.user.name,
           role: req.session.context.user.role,
           usedSharingKey: req.session.context.user.usedSharingKey,
+          preventDownload: req.session.context.user.preventDownload,
           projectionKey: req.session.context.user.projectionKey,
-        } as UserDTO;
+        };
 
       }
       const confCopy = Config.getClientConfig();
@@ -92,13 +102,18 @@ export class PublicRouter {
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#039;');
-      res.tpl.Config = confCopy;
-      res.tpl.baseHref = Config.Server.getAppUrl();
-      res.tpl.customHTMLHead = Config.Server.customHTMLHead;
+      res.tpl['Config'] = confCopy;
+      res.tpl['baseHref'] = Config.Server.getAppUrl();
+      res.tpl['customHTMLHead'] = Config.Server.customHTMLHead;
       const selectedTheme = Config.Gallery.Themes.availableThemes.find(th => th.name === Config.Gallery.Themes.selectedTheme)?.theme || '';
-      res.tpl.usedTheme = selectedTheme;
+      res.tpl['usedTheme'] = selectedTheme;
 
-      res.tpl.UIExtensionConfigs = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs(req.session.context);
+      // only admins learn the version; anyone else could look up the known bugs of it
+      res.tpl['buildInfo'] = (req.session.context?.user?.role ?? 0) >= UserRoles.Admin ? BuildInfo.get() : null;
+
+      // JSON for a <script> tag: a '<' in a value (e.g. '</script>' in a user name) can't end the tag
+      res.tpl['scriptJson'] = (value: unknown): string => (JSON.stringify(value) ?? 'null').replace(/</g, '\\u003c');
 
       return next();
     };
@@ -108,6 +123,9 @@ export class PublicRouter {
     app.get('/heartbeat', (req: Request, res: Response) => {
       res.sendStatus(200);
     });
+
+    // home screen icons: 180 is the apple-touch-icon, 192 and 512 are what Android asks for
+    const appIconSizes = [192, 512];
 
     app.get('/manifest.json', (req: Request, res: Response) => {
       res.send({
@@ -125,23 +143,28 @@ export class PublicRouter {
             type: 'image/svg+xml',
             purpose: 'maskable'
           },
-          {
-            src: 'icon_white.png',
-            sizes: '48x48 72x72 96x96 128x128 256x256',
-          },
+          // png for the browsers that take no svg icon
+          ...appIconSizes.map(size => ({
+            src: 'icon_' + size + '.png',
+            sizes: size + 'x' + size,
+            type: 'image/png',
+            purpose: 'any'
+          })),
         ],
         display: 'standalone',
         categories: [
           'photo'
         ],
-        start_url:
-          Config.Server.getPublicUrl(),
+        // host relative: the app is installed from the host it was opened on (publicUrl can be another one)
+        id: Config.Server.getAppUrl(),
+        start_url: Config.Server.getAppUrl(),
+        scope: Config.Server.getAppUrl(),
         background_color: '#000000',
         theme_color: '#000000',
       });
     });
 
-    const getIcon = (theme: 'auto' | string | null = null, paddingPercent = 0): string => {
+    const getIcon = (theme: string | null = null, paddingPercent = 0, size: number | null = null): string => {
       const vBs = (Config.Server.svgIcon.viewBox || '').split(' ').slice(0, 4).map(s => parseFloat(s));
       vBs[0] = vBs[0] || 0;
       vBs[1] = vBs[1] || 0;
@@ -181,6 +204,7 @@ export class PublicRouter {
       };
       return '<svg ' +
         ' xmlns="http://www.w3.org/2000/svg"' +
+        (size ? ' width="' + size + '" height="' + size + '"' : '') +
         ' viewBox="' + vBs.join(' ') + '">' +
         (theme === 'auto' ? ('<style>' +
             '    path, circle {' +
@@ -216,15 +240,16 @@ export class PublicRouter {
         Config.Server.svgIcon.items + '</svg>';
     };
 
+    // Icons change with Config.Server.svgIcon under the same URL, so the browser revalidates them with the ETag.
     app.get('/icon.svg', (req: Request, res: Response) => {
-      res.set('Cache-control', 'public, max-age=31536000');
+      res.set('Cache-Control', 'no-cache');
       res.header('Content-Type', 'image/svg+xml');
       res.send(getIcon());
     });
 
 
     app.get('/icon_padding_auto.svg', (req: Request, res: Response) => {
-      res.set('Cache-control', 'public, max-age=31536000');
+      res.set('Cache-Control', 'no-cache');
       res.header('Content-Type', 'image/svg+xml');
       // Use 40% padding: https://w3c.github.io/manifest/#icon-masks
       res.send(getIcon('auto', 0.7));
@@ -232,13 +257,13 @@ export class PublicRouter {
 
 
     app.get('/icon_auto.svg', (req: Request, res: Response) => {
-      res.set('Cache-control', 'public, max-age=31536000');
+      res.set('Cache-Control', 'no-cache');
       res.header('Content-Type', 'image/svg+xml');
       res.send(getIcon('auto'));
     });
 
     app.get('/icon_white.svg', (req: Request, res: Response) => {
-      res.set('Cache-control', 'public, max-age=31536000');
+      res.set('Cache-Control', 'no-cache');
       res.header('Content-Type', 'image/svg+xml');
       res.send(getIcon('white'));
     });
@@ -248,8 +273,9 @@ export class PublicRouter {
       try {
         const p = path.join(ProjectPath.TempFolder, '/icon.png');
         const outP = await PhotoProcessing.renderSVG(Config.Server.svgIcon, p);
+        res.set('Cache-Control', 'no-cache');
         res.sendFile(outP, {
-          maxAge: 31536000,
+          cacheControl: false,
           dotfiles: 'allow',
         });
       } catch (e) {
@@ -261,14 +287,32 @@ export class PublicRouter {
       try {
         const p = path.join(ProjectPath.TempFolder, '/icon_inv.png');
         const outP = await PhotoProcessing.renderSVG(Config.Server.svgIcon, p, 'white');
+        res.set('Cache-Control', 'no-cache');
         res.sendFile(outP, {
-          maxAge: 31536000,
+          cacheControl: false,
           dotfiles: 'allow',
         });
       } catch (e) {
         return next(e);
       }
     });
+
+    // The icon on its white background: a see-through png would get a black one on the iOS home screen.
+    for (const size of [180, ...appIconSizes]) {
+      app.get('/icon_' + size + '.png', async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          const p = path.join(ProjectPath.TempFolder, '/icon_' + size + '.png');
+          const outP = await PhotoProcessing.renderSVGString(getIcon(null, 0, size), size, p);
+          res.set('Cache-Control', 'no-cache');
+          res.sendFile(outP, {
+            cacheControl: false,
+            dotfiles: 'allow',
+          });
+        } catch (e) {
+          return next(e);
+        }
+      });
+    }
 
     app.get(
       [
@@ -283,55 +327,70 @@ export class PublicRouter {
       [
         '/',
         '/login',
-        '/gallery*',
+        '/gallery{*rest}',
         '/share/:' + QueryParams.gallery.sharingKey_params,
         '/shareLogin',
         '/admin',
+        '/about',
         '/duplicates',
         '/faces',
         '/albums',
-        '/search*',
+        '/search{*rest}',
+        '/ext/*page', // the pages of extensions
       ],
       AuthenticationMWs.tryAuthenticate,
       addTPl, // add template after authentication was successful
       setLocale,
       renderIndex
     );
-    Config.Server.languages.forEach((l) => {
-      app.get(
-        [
-          '/' + l + '/',
-          '/' + l + '/login',
-          '/' + l + '/gallery*',
-          '/' + l + '/share*',
-          '/' + l + '/admin',
-          '/' + l + '/search*',
-          '/' + l + '/error',
-        ],
-        redirectToBase(l)
-      );
-    });
+    app.get(['/:locale', '/:locale/*page'], redirectToLocalePage);
 
-    const renderFile = (subDir = '') => {
-      return (req: Request, res: Response) => {
-        const file = path.join(
-          ProjectPath.FrontendFolder,
-          req.localePath,
-          subDir,
-          req.params.file
-        );
-        if (!fs.existsSync(file)) {
-          return res.sendStatus(404);
+    // a missing file: a plain 404, unless notFoundNext is set (the page catch-all below decides)
+    const renderFile = (subDir = '', notFoundNext = false) => {
+      return (req: Request, res: Response, next: NextFunction) => {
+        // esbuild puts a content hash in the name of the build output (e.g. hu.main-PCUX7IQM.js, styles-GXRELOEQ.css).
+        // Other files (robots.txt, copied assets, the unhashed dev build) are revalidated with the ETag.
+        const file = RequestParams.getRequired(req, 'file');
+        const hashed = /-[A-Z0-9]{8}.[a-z0-9]+$/.test(file);
+        if (!hashed) {
+          res.set('Cache-Control', 'no-cache');
         }
         res.sendFile(file, {
-          maxAge: 31536000,
+          // sendFile refuses paths that would leave the root
+          root: path.join(ProjectPath.FrontendFolder, req.localePath ?? req.locale, subDir),
           dotfiles: 'allow',
+          ...(hashed ? {
+            maxAge: '365d', // number would be in ms
+            immutable: true,
+          } : {cacheControl: false}),
+        }, (err) => {
+          if (err && !res.headersSent) {
+            res.removeHeader('Cache-Control');
+            if (notFoundNext) {
+              return next();
+            }
+            res.sendStatus(404);
+          }
         });
       };
     };
 
+    // Nothing above matched: the API answers its own JSON 404 (ErrorRouter), a file gets a plain 404,
+    // any other path is a page of the app that does not exist: the app shows "Page not found" with HTTP 404.
+    const notFound = (req: Request, res: Response, next: NextFunction) => {
+      const apiPath = Config.Server.apiPath;
+      if (req.path === apiPath || req.path.startsWith(apiPath + '/')) {
+        return next('route');
+      }
+      if (path.extname(req.path) !== '') {
+        return res.sendStatus(404);
+      }
+      res.status(404);
+      next();
+    };
+
     app.get(
-      '/assets/:file(*)',
+      '/assets/*file',
       setLocale,
       AuthenticationMWs.normalizePathParam('file'),
       renderFile('assets')
@@ -340,7 +399,15 @@ export class PublicRouter {
       '/:file',
       setLocale,
       AuthenticationMWs.normalizePathParam('file'),
-      renderFile()
+      renderFile('', true)
+    );
+    app.get(
+      '/{*rest}',
+      notFound,
+      AuthenticationMWs.tryAuthenticate,
+      addTPl,
+      setLocale,
+      renderIndex
     );
   }
 }

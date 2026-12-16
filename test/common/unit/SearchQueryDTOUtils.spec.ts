@@ -10,6 +10,7 @@ import {
   SomeOfSearchQuery,
   TextSearch,
   TextSearchQueryMatchTypes,
+  TextSearchQueryTypes,
 } from '../../../src/common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../src/common/SearchQueryUtils';
 
@@ -330,7 +331,7 @@ describe('SearchQueryDTOUtils.validateDirectoryList', () => {
 
 describe('SearchQueryDTOUtils.directoryListToQuery', () => {
   it('should return null for empty list', () => {
-    expect(SearchQueryUtils.directoryListToQuery(null)).to.be.null;
+    expect(SearchQueryUtils.directoryListToQuery(null!)).to.be.null;
     expect(SearchQueryUtils.directoryListToQuery([])).to.be.null;
   });
 
@@ -349,9 +350,19 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
       type: SearchQueryTypes.OR,
       list: [
         {type: SearchQueryTypes.directory, value: '/photos'} as TextSearch,
-        {type: SearchQueryTypes.directory, value: '/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
+        {type: SearchQueryTypes.directory, value: './/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
       ]
     } as ORSearchQuery);
+  });
+
+  it('should mark exact and glob searches as full paths', () => {
+    const {exact_match, globMatch, like} = TextSearchQueryMatchTypes;
+    const convert = (value: string, matchType: TextSearchQueryMatchTypes) =>
+      (SearchQueryUtils.directoryListToQuery([{type: SearchQueryTypes.directory, value, matchType}]) as TextSearch).value;
+    expect(convert('trip', exact_match)).to.equal('./trip');
+    expect(convert('trip/*', globMatch)).to.equal('./trip/*');
+    // like matches anywhere in the path
+    expect(convert('trip', like)).to.equal('trip');
   });
 
   it('should throw on invalid list', () => {
@@ -417,6 +428,35 @@ describe('SearchQueryDTOUtils.matchDirectorySearch', () => {
 
   it('should be case-insensitive', () => {
     expect(match('Photos/Public', 'photos/public', TextSearchQueryMatchTypes.exact_match)).to.be.true;
+  });
+
+  // like the SQL search on MySQL, and on SQLite with accentInsensitiveSearch
+  it('should ignore accents if asked', () => {
+    const exact = TextSearchQueryMatchTypes.exact_match;
+    const glob = TextSearchQueryMatchTypes.globMatch;
+    const dq = (value: string, matchType?: TextSearchQueryMatchTypes): DirectorySearch =>
+      ({type: SearchQueryTypes.directory, value, matchType});
+    expect(match('photos/Fête', 'fete')).to.be.false;
+    expect(SearchQueryUtils.matchDirectorySearch('photos/Fête', dq('fete'), true)).to.be.true;
+    expect(SearchQueryUtils.matchDirectorySearch('photos/fete', dq('PHOTOS/FÊTE', exact), true)).to.be.true;
+    expect(SearchQueryUtils.matchDirectorySearch('Jánosi út/sub', dq('janosi ut/*', glob), true)).to.be.true;
+    expect(SearchQueryUtils.matchDirectorySearch('photos/fate', dq('fête'), true)).to.be.false;
+    expect(SearchQueryUtils.matchDirectoryList('photos/Fête', [dq('fete')], true)).to.be.true;
+    expect(SearchQueryUtils.getDirectorySearchAnchor(dq('Fête/Été/*', glob), true)).to.deep.equal(['fete', 'ete']);
+    expect(SearchQueryUtils.isDirectoryAnchoredParent('fete', [dq('Fête/sub', exact)])).to.be.false;
+    expect(SearchQueryUtils.isDirectoryAnchoredParent('fete', [dq('Fête/sub', exact)], true)).to.be.true;
+  });
+
+  // like the SQL search: the parser collapses double spaces, they are usually a typo (#1309)
+  it('should collapse runs of spaces', () => {
+    expect(match('photos/summer  trip   2024', 'photos/summer trip 2024', TextSearchQueryMatchTypes.exact_match)).to.be.true;
+    expect(match('photos/summer trip 2024', 'photos/summer  trip 2024', TextSearchQueryMatchTypes.exact_match)).to.be.true;
+    expect(match('photos/summer  trip/sub', 'summer trip')).to.be.true;
+    expect(match('photos/summer  trip/sub', 'photos/summer trip/*', TextSearchQueryMatchTypes.globMatch)).to.be.true;
+    expect(match('photos/summertrip', 'photos/summer trip', TextSearchQueryMatchTypes.exact_match)).to.be.false;
+    expect(SearchQueryUtils.isDirectoryAnchoredParent('photos/summer  trip',
+      [{type: SearchQueryTypes.directory, value: 'photos/summer trip/sub', matchType: TextSearchQueryMatchTypes.exact_match}]))
+      .to.be.true;
   });
 
   it('should negate', () => {
@@ -488,3 +528,122 @@ describe('SearchQueryDTOUtils.isDirectoryAnchoredParent', () => {
     expect(SearchQueryUtils.isDirectoryAnchoredParent('a', [dq('a', TextSearchQueryMatchTypes.like)])).to.be.false;
   });
 });
+
+describe('SearchQueryDTOUtils.parseURLifiedQuery', () => {
+
+  it('should return null for an empty query', () => {
+    expect(SearchQueryUtils.parseURLifiedQuery('')).to.be.null;
+    expect(SearchQueryUtils.parseURLifiedQuery(undefined!)).to.be.null;
+  });
+
+  it('should parse an urlified query', () => {
+    expect(SearchQueryUtils.parseURLifiedQuery('{"t":105,"v":"alice"}'))
+      .to.deep.equal({type: SearchQueryTypes.person, value: 'alice'});
+  });
+
+  it('should search for a plain text url as any text', () => {
+    for (const text of ['squirrel', 'árvíztűrő tükörfúrógép', '{"t":105', '2015', 'true', 'null', '[1,2]', '"quoted"']) {
+      expect(SearchQueryUtils.parseURLifiedQuery(text), text)
+        .to.deep.equal({type: SearchQueryTypes.any_text, value: text} as TextSearch);
+    }
+  });
+});
+
+describe('SearchQueryDTOUtils.urlifyExactMatch', () => {
+  it('should build the exact match search of a keyword, a person and a place', () => {
+    expect(SearchQueryUtils.urlifyExactMatch(SearchQueryTypes.keyword, 'Balaton nyár')).to.equal('{"t":104,"mt":1,"v":"Balaton nyár"}');
+    expect(SearchQueryUtils.urlifyExactMatch(SearchQueryTypes.person, 'Árvíztűrő Tükörfúrógép')).to.equal('{"t":105,"mt":1,"v":"Árvíztűrő Tükörfúrógép"}');
+    expect(SearchQueryUtils.urlifyExactMatch(SearchQueryTypes.position, 'Székesfehérvár')).to.equal('{"t":106,"mt":1,"v":"Székesfehérvár"}');
+  });
+
+  it('should be parsed back to the same query', () => {
+    const query = {type: SearchQueryTypes.keyword, matchType: TextSearchQueryMatchTypes.exact_match, value: 'Pécs "belváros" (2)'} as TextSearch;
+    expect(SearchQueryUtils.parseURLifiedQuery(SearchQueryUtils.urlifyExactMatch(query.type, query.value))).to.deep.equal(query);
+  });
+});
+
+// #1309: a hand-edited or outdated search link
+describe('SearchQueryDTOUtils.isKnownQuery', () => {
+  it('should accept the queries of the search bar, also nested ones', () => {
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.keyword, value: 'Balaton'} as TextSearch)).to.equal(true);
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.date, min: 0} as SearchQueryDTO)).to.equal(true);
+    expect(SearchQueryUtils.isKnownQuery({
+      type: SearchQueryTypes.AND, list: [
+        {type: SearchQueryTypes.person, value: 'Árvíztűrő Tükörfúrógép'} as TextSearch,
+        {type: SearchQueryTypes.OR, list: [{type: SearchQueryTypes.rating, min: 3} as SearchQueryDTO]} as SearchQueryDTO
+      ]
+    } as SearchQueryDTO)).to.equal(true);
+  });
+
+  it('should reject a query with an unknown type, also nested', () => {
+    expect(SearchQueryUtils.isKnownQuery({type: 999} as unknown as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.media_paths, paths: []} as SearchQueryDTO), 'only inside the server').to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.UNKNOWN_RELATION} as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({} as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({
+      type: SearchQueryTypes.AND, list: [{type: SearchQueryTypes.keyword, value: 'x'} as TextSearch, {type: 999} as unknown as SearchQueryDTO]
+    } as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.OR} as SearchQueryDTO)).to.equal(false);
+  });
+});
+
+describe('SearchQueryDTOUtils.negate', () => {
+  it('should negate every text search (e.g. in a block list)', () => {
+    for (const type of TextSearchQueryTypes) {
+      const q = {type, value: 'x'} as TextSearch;
+      expect(SearchQueryUtils.negate(q), SearchQueryTypes[type]).to.deep.equal({...q, negate: true});
+    }
+  });
+
+  it('should negate a date pattern (e.g. in a block list)', () => {
+    const q: DatePatternSearch = {type: SearchQueryTypes.date_pattern, daysLength: 0, frequency: DatePatternFrequency.every_year};
+    expect(SearchQueryUtils.negate(q)).to.deep.equal({...q, negate: true});
+  });
+});
+
+describe('SearchQueryDTOUtils.hasRelativeDate', () => {
+  it('should return true for direct date_pattern queries', () => {
+    expect(SearchQueryUtils.hasRelativeDate({
+      type: SearchQueryTypes.date_pattern,
+      daysLength: 2,
+      frequency: DatePatternFrequency.every_year
+    } as DatePatternSearch)).to.equal(true);
+    expect(SearchQueryUtils.hasRelativeDate({
+      type: SearchQueryTypes.date_pattern,
+      daysLength: 1,
+      frequency: DatePatternFrequency.days_ago,
+      agoNumber: 0,
+      negate: true
+    } as DatePatternSearch)).to.equal(true);
+  });
+
+  it('should return true when a date_pattern is nested inside list queries', () => {
+    const rel: DatePatternSearch = {
+      type: SearchQueryTypes.date_pattern,
+      daysLength: 2,
+      frequency: DatePatternFrequency.every_year
+    };
+    const kw: TextSearch = {type: SearchQueryTypes.keyword, value: 'holiday'};
+    expect(SearchQueryUtils.hasRelativeDate({type: SearchQueryTypes.AND, list: [kw, rel]} as ANDSearchQuery)).to.equal(true);
+    expect(SearchQueryUtils.hasRelativeDate({
+      type: SearchQueryTypes.OR,
+      list: [{type: SearchQueryTypes.SOME_OF, min: 1, list: [kw, rel]} as SomeOfSearchQuery]
+    } as ORSearchQuery)).to.equal(true);
+  });
+
+  it('should return false for queries without a date_pattern and for empty inputs', () => {
+    expect(SearchQueryUtils.hasRelativeDate(null)).to.equal(false);
+    expect(SearchQueryUtils.hasRelativeDate(undefined)).to.equal(false);
+    expect(SearchQueryUtils.hasRelativeDate({type: SearchQueryTypes.date, min: 1000, max: 2000} as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.hasRelativeDate({type: SearchQueryTypes.keyword, value: 'summer'} as TextSearch)).to.equal(false);
+    expect(SearchQueryUtils.hasRelativeDate({
+      type: SearchQueryTypes.AND,
+      list: [
+        {type: SearchQueryTypes.directory, value: 'trips'} as DirectorySearch,
+        {type: SearchQueryTypes.OR, list: [{type: SearchQueryTypes.person, value: 'Alice'} as TextSearch]} as ORSearchQuery
+      ]
+    } as ANDSearchQuery)).to.equal(false);
+    expect(SearchQueryUtils.hasRelativeDate({type: SearchQueryTypes.AND, list: []} as ANDSearchQuery)).to.equal(false);
+  });
+});
+

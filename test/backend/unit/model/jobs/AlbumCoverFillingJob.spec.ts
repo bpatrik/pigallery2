@@ -1,7 +1,6 @@
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 import {DBTestHelper} from '../../../DBTestHelper';
-import {Connection} from 'typeorm';
-import {SessionContext} from '../../../../../src/backend/model/SessionContext';
+import {DataSource} from 'typeorm';
+import {ContextUser, SessionContext} from '../../../../../src/backend/model/SessionContext';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 
@@ -9,10 +8,9 @@ import {DefaultsJobs} from '../../../../../src/common/entities/job/JobDTO';
 import {JobRepository} from '../../../../../src/backend/model/jobs/JobRepository';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {UserEntity} from '../../../../../src/backend/model/database/enitites/UserEntity';
-import {UserDTO} from '../../../../../src/common/entities/UserDTO';
+import {TestHelper} from '../../../../TestHelper';
 
 const deepEqualInAnyOrder = require('deep-equal-in-any-order');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const chai = require('chai');
 
 chai.use(deepEqualInAnyOrder);
@@ -22,17 +20,16 @@ const {expect} = chai;
 declare let describe: any;
 declare const before: any;
 declare const after: any;
-declare const beforeEach: any;
-declare const afterEach: any;
 declare const it: any;
 const tmpDescribe = describe;
 describe = DBTestHelper.describe();
 
 
 describe('AlbumCoverFillingJob', (sqlHelper: DBTestHelper) => {
+  before(TestHelper.resetConfig);
   describe = tmpDescribe;
 
-  let connection: Connection;
+  let connection: DataSource;
 
   const waitForJobToFinish = async (jobName: string, timeout = 5000): Promise<void> => {
     const start = Date.now();
@@ -62,8 +59,8 @@ describe('AlbumCoverFillingJob', (sqlHelper: DBTestHelper) => {
     // Arrange: fake sessions
     const s1 = new SessionContext();
     const s2 = new SessionContext();
-    s1.user = {projectionKey: 'pk1'} as UserDTO;
-    s2.user = {projectionKey: 'pk2'} as UserDTO;
+    s1.user = {projectionKey: 'pk1'} as ContextUser;
+    s2.user = {projectionKey: 'pk2'} as ContextUser;
     const sessions = [s1, s2];
 
     // Stub SessionManager.getAvailableUserSessions
@@ -119,11 +116,11 @@ describe('AlbumCoverFillingJob', (sqlHelper: DBTestHelper) => {
       expect(cacheCalls).to.equal(sessions.length * dirs.length, 'Cache should be built for each session-directory pair');
 
       // Check a couple of argument shapes to ensure proper call order
-      for (let i = 0; i < cacheArgs.length; i++) {
+      for (const args of cacheArgs) {
         // args: (conn, session, directory)
-        expect(cacheArgs[i][0]).to.equal(connection);
-        expect(sessions).to.include(cacheArgs[i][1]);
-        expect(dirs.map(d => d.id)).to.include(cacheArgs[i][2].id);
+        expect(args[0]).to.equal(connection);
+        expect(sessions).to.include(args[1]);
+        expect(dirs.map(d => d.id)).to.include(args[2].id);
       }
     } finally {
       // Restore stubs
@@ -135,10 +132,46 @@ describe('AlbumCoverFillingJob', (sqlHelper: DBTestHelper) => {
     }
   });
 
+  it('calculates the cover of a directory once for the users that see the same photos', async () => {
+    const om = ObjectManagers.getInstance();
+    const session = (projectionKey: string): SessionContext => {
+      const s = new SessionContext();
+      s.user = {projectionKey} as ContextUser;
+      return s;
+    };
+    const origGetSessions = om.SessionManager.getAvailableUserSessions;
+    const origGetDirs = om.CoverManager.getPartialDirsWithoutCovers;
+    const origGetAllPersons = om.PersonManager.getAll;
+    const origGetAllAlbums = om.AlbumManager.getAll;
+    const origSetAndGetCache = om.ProjectedCacheManager.setAndGetCacheForDirectory;
+    const filledKeys: string[] = [];
+    let coverCall = 0;
+    om.SessionManager.getAvailableUserSessions = async () => [session('same'), session('same'), session('restricted')];
+    om.CoverManager.getPartialDirsWithoutCovers = async () => coverCall++ === 0 ? [{id: 1, name: 'd1', path: '/a/'}] : [];
+    om.PersonManager.getAll = async () => [];
+    om.AlbumManager.getAll = async () => [];
+    om.ProjectedCacheManager.setAndGetCacheForDirectory = async (_conn, s) => {
+      filledKeys.push(s.user.projectionKey);
+      return {} as any;
+    };
+    try {
+      const jobName = DefaultsJobs[DefaultsJobs['Album Cover Filling']];
+      await om.JobManager.run(jobName, {} as any, true, false);
+      await waitForJobToFinish(jobName);
+      expect(filledKeys).to.deep.equal(['same', 'restricted']);
+    } finally {
+      om.SessionManager.getAvailableUserSessions = origGetSessions;
+      om.CoverManager.getPartialDirsWithoutCovers = origGetDirs;
+      om.PersonManager.getAll = origGetAllPersons;
+      om.AlbumManager.getAll = origGetAllAlbums;
+      om.ProjectedCacheManager.setAndGetCacheForDirectory = origSetAndGetCache;
+    }
+  });
+
   it('handles no directories gracefully (still refreshes once, no cache calls)', async () => {
     // Arrange sessions
     const s1 = new SessionContext();
-    s1.user = {projectionKey: 'pk1'} as UserDTO;
+    s1.user = {projectionKey: 'pk1'} as ContextUser;
     const sessions = [s1];
     const origGetSessions = ObjectManagers.getInstance().SessionManager.getAvailableUserSessions;
     (ObjectManagers.getInstance().SessionManager as any).getAvailableUserSessions = (() => Promise.resolve(sessions)) as any;

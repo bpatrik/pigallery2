@@ -12,8 +12,8 @@ import {TopPickSendJob} from './jobs/TopPickSendJob';
 import {AlbumCoverRestJob} from './jobs/AlbumCoverResetJob';
 
 export class JobRepository {
-  private static instance: JobRepository = null;
-  availableJobs: { [key: string]: IJob } = {};
+  private static instance: JobRepository | null = null;
+  availableJobs: Record<string, IJob> = {};
 
   public static get Instance(): JobRepository {
     if (JobRepository.instance == null) {
@@ -33,8 +33,8 @@ export class JobRepository {
     this.availableJobs[job.Name] = job;
   }
 
-  exists(name: string) {
-    return !!this.availableJobs[name];
+  remove(job: IJob): void {
+    delete this.availableJobs[job.Name];
   }
 }
 

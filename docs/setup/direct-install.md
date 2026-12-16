@@ -14,7 +14,7 @@
 
 ### 1. Install Node.js
 ```bash
-curl -sL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+curl -sL https://deb.nodesource.com/setup_26.x | sudo -E bash -
 sudo apt-get install -y nodejs
 ```
 
@@ -43,6 +43,9 @@ npm run build
 npm start
 ```
 Default credentials: `admin` / `admin`.
+
+**Warning:** PiGallery2 does not limit the request rate itself (e.g. password guessing on the login page).
+Before making it reachable from the internet, put a reverse proxy with rate limiting in front of it, like the [nginx.conf](https://github.com/bpatrik/pigallery2/blob/master/docker/docker-compose/default/nginx.conf) of the Docker setup.
 
 ## Configuration
 - Run the app once to generate `config.json`.

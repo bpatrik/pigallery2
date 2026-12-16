@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-expressions,@typescript-eslint/no-unused-expressions */
 import {Brackets} from 'typeorm';
 import {expect} from 'chai';
 import {AuthenticationMWs} from '../../../../../src/backend/middlewares/user/AuthenticationMWs';
@@ -6,7 +5,7 @@ import {ErrorCodes, ErrorDTO} from '../../../../../src/common/entities/Error';
 import {UserDTO, UserRoles} from '../../../../../src/common/entities/UserDTO';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {Config} from '../../../../../src/common/config/private/Config';
-import * as path from 'path';
+import * as path from 'node:path';
 import {UserManager} from '../../../../../src/backend/model/database/UserManager';
 import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../../src/common/entities/SearchQueryDTO';
 import {SessionContext} from '../../../../../src/backend/model/SessionContext';
@@ -15,6 +14,9 @@ import {DBTestHelper} from '../../../DBTestHelper';
 import {QueryParams} from '../../../../../src/common/QueryParams';
 import {UserMWs} from '../../../../../src/backend/middlewares/user/UserMWs';
 import {OIDCAuthService} from '../../../../../src/backend/middlewares/user/OIDCAuthService';
+import {TestHelper} from '../../../../TestHelper';
+import {Logger} from '../../../../../src/backend/Logger';
+import {NotificationManager} from '../../../../../src/backend/model/NotifocationManager';
 
 
 declare let describe: any;
@@ -26,6 +28,7 @@ const tmpDescribe = describe;
 describe = DBTestHelper.describe();
 
 describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
+  before(TestHelper.resetConfig);
   describe = tmpDescribe;
 
 
@@ -65,7 +68,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
           done(err);
         }
       };
-      AuthenticationMWs.authenticate(req, null, next);
+      AuthenticationMWs.authenticate(req, null!, next);
 
     });
 
@@ -197,24 +200,18 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         session, sessionOptions: {}, params: {},
         query: sharingKey ? {[QueryParams.gallery.sharingKey_query]: sharingKey} : {}
       };
-      let status: number = null;
-      const res: any = {
-        status: (s: number) => {
-          status = s;
-          return res;
-        }
-      };
       let err: any = 'not-called';
-      await AuthenticationMWs.authenticate(req, res, (e?: any) => {
+      await AuthenticationMWs.authenticate(req, {} as any, (e?: any) => {
         err = e;
       });
-      return {req, status, err};
+      return {req, err};
     };
 
     const expectEnded = async (session: any, sharingKey?: string) => {
       const r = await authenticate(session, sharingKey);
-      expect(r.status).to.equal(401);
       expect(r.err).to.be.instanceOf(ErrorDTO);
+      // both go out as 401 (see RenderingMWs.renderError)
+      expect([ErrorCodes.NOT_AUTHENTICATED, ErrorCodes.NOT_AUTHENTICATED_SHARING]).to.include(r.err.code);
       expect(r.req.session.context).to.be.undefined;
     };
 
@@ -234,14 +231,14 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         body: {loginCredential: {username: name, password: 'pass', rememberMe}}
       };
       let err: any = 'not-called';
-      await AuthenticationMWs.login(req, null, (e?: any) => {
+      await AuthenticationMWs.login(req, null!, (e?: any) => {
         err = e;
       });
       expect(err).to.be.undefined;
       return toCookie(req.session);
     };
 
-    const createSharing = async (creator: UserDTO, password: string = null, expires = Date.now() + 100000) => {
+    const createSharing = async (creator: UserDTO, password: string | null = null, expires = Date.now() + 100000) => {
       const sharingKey = 'key_' + Math.random().toString(36).substring(2);
       await ObjectManagers.getInstance().SharingManager.createSharing({
         sharingKey,
@@ -254,7 +251,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       return sharingKey;
     };
 
-    const shareLogin = async (sharingKey: string, password: string = null) => {
+    const shareLogin = async (sharingKey: string, password: string | null = null) => {
       const req: any = {
         session: {}, sessionOptions: {}, params: {}, body: {password},
         query: {[QueryParams.gallery.sharingKey_query]: sharingKey}
@@ -318,7 +315,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const req: any = {session, sessionOptions: {}, params: {id: '' + session.context.user.id}, body};
       for (const m of [mw, AuthenticationMWs.refreshSession]) {
         let err: any = 'not-called';
-        await m(req, null, (e?: any) => {
+        await m(req, null!, (e?: any) => {
           err = e;
         });
         expect(err).to.be.undefined;
@@ -327,10 +324,10 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
     };
 
     it('keeps the own session after changing the own role', async () => {
-      await createUser('frank', UserRoles.Admin);
-      const session = await changeOwnUser(await login('frank', true), UserMWs.changeRole, {newRole: UserRoles.Developer});
+      await createUser('frank', UserRoles.Developer);
+      const session = await changeOwnUser(await login('frank', true), UserMWs.changeRole, {newRole: UserRoles.Admin});
       const s = await expectAlive(session);
-      expect(s.context.user.role).to.equal(UserRoles.Developer);
+      expect(s.context.user.role).to.equal(UserRoles.Admin);
       expect(s.context.user.password).to.be.undefined;
       expect(s.rememberMe).to.be.true;
     });
@@ -348,8 +345,8 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const target = await createUser('target');
       const session = await login('admin2');
       const req: any = {session, sessionOptions: {}, params: {id: '' + target.id}, body: {newRole: UserRoles.Admin}};
-      await UserMWs.changeRole(req, null, (): void => undefined);
-      await AuthenticationMWs.refreshSession(req, null, (): void => undefined);
+      await UserMWs.changeRole(req, null!, (): void => undefined);
+      await AuthenticationMWs.refreshSession(req, null!, (): void => undefined);
       expect(req.session.stamp).to.equal(session.stamp);
       expect(req.session.context.user.name).to.equal('admin2');
     });
@@ -357,11 +354,11 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
     it('starts a remembered session on OIDC login', async () => {
       const olga = await createUser('olga');
       const origGetUser = OIDCAuthService.getUserFromAuthenticationResponse;
-      OIDCAuthService.getUserFromAuthenticationResponse = async () => ObjectManagers.getInstance().UserManager.findOne({id: olga.id});
+      OIDCAuthService.getUserFromAuthenticationResponse = async () => ObjectManagers.getInstance().UserManager.findOne({id: olga.id}) as Promise<UserDTO>;
       const req: any = {session: {}, sessionOptions: {}, query: {}, params: {}};
       let err: any = 'not-called';
       try {
-        await AuthenticationMWs.oidcLogin(req, null, (e?: any) => {
+        await AuthenticationMWs.oidcLogin(req, null!, (e?: any) => {
           err = e;
         });
       } finally {
@@ -400,6 +397,19 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       await expectEnded({context: {user: {id: ivy.id, name: 'ivy', role: UserRoles.Admin}}, expires: Date.now() + 10000});
     });
 
+    it('rejects an unknown sharing key with CREDENTIAL_NOT_FOUND', async () => {
+      const req: any = {
+        session: {}, sessionOptions: {}, params: {}, body: {},
+        query: {[QueryParams.gallery.sharingKey_query]: 'no_such_key'}
+      };
+      let err: ErrorDTO | undefined;
+      await AuthenticationMWs.shareLogin(req, {} as any, (e?: any) => {
+        err = e;
+      });
+      expect(err?.code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      expect(req.session.context).to.be.undefined;
+    });
+
     it('ends the guest session of a deleted sharing', async () => {
       const owner = await createUser('owner', UserRoles.Admin);
       const sharingKey = await createSharing(owner);
@@ -412,7 +422,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
 
     it('ends the guest session of an expired sharing', async () => {
       const owner = await createUser('owner', UserRoles.Admin);
-      const sharingKey = await createSharing(owner, null, Date.now() + 300);
+      const sharingKey = await createSharing(owner, null!, Date.now() + 300);
       const session = await shareLogin(sharingKey);
       await expectAlive(toCookie(session));
       await new Promise(resolve => setTimeout(resolve, 400));
@@ -434,11 +444,11 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       await expectAlive(toCookie(session));
       const sharing = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
       await ObjectManagers.getInstance().SharingManager.updateSharing({
-        id: sharing.id,
+        id: sharing!.id,
         creator: owner,
         password: 'other',
-        searchQuery: sharing.searchQuery,
-        expires: sharing.expires
+        searchQuery: sharing!.searchQuery,
+        expires: sharing!.expires
       } as any, true);
       await expectEnded(toCookie(session), sharingKey);
     });
@@ -449,14 +459,52 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const session = await shareLogin(sharingKey);
       const sharing = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
       await ObjectManagers.getInstance().SharingManager.updateSharing({
-        id: sharing.id,
+        id: sharing!.id,
         creator: owner,
         password: null,
         searchQuery: {type: SearchQueryTypes.directory, value: 'other', matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch,
-        expires: sharing.expires
+        expires: sharing!.expires
       } as any, true);
       const s = await expectAlive(toCookie(session), sharingKey);
       expect(s.stamp).to.not.equal(session.stamp);
+    });
+  });
+
+  describe('remember me', async () => {
+    const login = async (name: string, rememberMe: boolean) => {
+      await ObjectManagers.getInstance().UserManager.createUser({name, password: 'pass', role: UserRoles.User} as UserDTO);
+      const req: any = {
+        session: {}, sessionOptions: {}, query: {}, params: {},
+        body: {loginCredential: {username: name, password: 'pass', rememberMe}}
+      };
+      let err: any = 'not-called';
+      await AuthenticationMWs.login(req, null!, (e?: any) => {
+        err = e;
+      });
+      expect(err).to.be.undefined;
+      return req;
+    };
+
+    beforeEach(() => {
+      Config.Users.authenticationRequired = true;
+    });
+
+    it('makes the cookie outlive the browser session for the session timeout', async () => {
+      const req = await login('remembered', true);
+      expect(req.session.rememberMe).to.be.true;
+      expect(req.sessionOptions.expires).to.be.instanceOf(Date);
+      expect(req.sessionOptions.expires.getTime()).to.equal(req.session.expires);
+      expect(req.session.expires).to.be.within(Date.now() + Config.Server.sessionTimeout - 10000, Date.now() + Config.Server.sessionTimeout);
+    });
+
+    it('keeps a browser session cookie without it', async () => {
+      const req = await login('forgotten', false);
+      expect(req.session.rememberMe).to.be.false;
+      // neither expires nor maxAge: the browser drops the cookie when it closes
+      expect(req.sessionOptions.expires).to.be.undefined;
+      expect(req.sessionOptions.maxAge).to.be.undefined;
+      // the server side timeout applies still
+      expect(req.session.expires).to.be.greaterThan(Date.now());
     });
   });
 
@@ -467,7 +515,6 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         session: {},
         sessionOptions: {},
       };
-      const res: any = {};
       const next: any = (err: ErrorDTO) => {
         try {
           expect(err).to.be.undefined;
@@ -476,7 +523,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
           done(err);
         }
       };
-      AuthenticationMWs.inverseAuthenticate(req, null, next);
+      AuthenticationMWs.inverseAuthenticate(req, null!, next);
 
     });
 
@@ -495,7 +542,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         expect(err.code).to.be.eql(ErrorCodes.ALREADY_AUTHENTICATED);
         done();
       };
-      AuthenticationMWs.inverseAuthenticate(req, null, next);
+      AuthenticationMWs.inverseAuthenticate(req, null!, next);
 
     });
   });
@@ -520,7 +567,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
           done(err);
         }
       };
-      AuthenticationMWs.authorise(UserRoles.LimitedGuest)(req, null, next);
+      AuthenticationMWs.authorise(UserRoles.LimitedGuest)(req, null!, next);
 
     });
 
@@ -563,7 +610,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
           expect(err.code).to.be.eql(ErrorCodes.INPUT_ERROR);
           done();
         };
-        AuthenticationMWs.login(req, null, next);
+        AuthenticationMWs.login(req, null!, next);
 
       });
 
@@ -582,7 +629,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
             done(err);
           }
         };
-        AuthenticationMWs.login(req, null, next);
+        AuthenticationMWs.login(req, null!, next);
 
 
       });
@@ -603,7 +650,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
             done(err);
           }
         };
-        AuthenticationMWs.login(req, null, next);
+        AuthenticationMWs.login(req, null!, next);
 
 
       });
@@ -632,12 +679,12 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         }
       };
       ObjectManagers.getInstance().UserManager = {
-        findOne: (filter: never) => {
+        findOne: () => {
           return Promise.resolve(testUser);
         }
       } as any;
 
-      AuthenticationMWs.login(req, null, next);
+      AuthenticationMWs.login(req, null!, next);
     });
 
     it('should call next with error on not finding user', (done: (err?: any) => void) => {
@@ -665,7 +712,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
           return Promise.reject(null);
         }
       } as UserManager;
-      AuthenticationMWs.login(req, null, next);
+      AuthenticationMWs.login(req, null!, next);
 
 
     });
@@ -697,26 +744,26 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       };
 
       ObjectManagers.getInstance().UserManager = {
-        findOne: (filter: never) => {
+        findOne: () => {
           return Promise.resolve(testUser);
         }
       } as any;
 
       // Add SearchManager mock to avoid errors in buildContext
       ObjectManagers.getInstance().SearchManager = {
-        prepareAndBuildWhereQuery: (query: any) => {
+        prepareAndBuildWhereQuery: () => {
           return Promise.resolve(null);
         }
       } as any;
 
-      // @ts-ignore
+      // @ts-expect-error the mock returns a partial SessionContext
       ObjectManagers.getInstance().SessionManager.buildContext = async (user: any) => {
         expect(user).to.deep.include(testUser);
         return testContext;
       };
 
 
-      AuthenticationMWs.login(req, null, next);
+      AuthenticationMWs.login(req, null!, next);
     });
 
     it('should create context with allowQuery', (done: (err?: any) => void) => {
@@ -759,20 +806,20 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       };
 
       ObjectManagers.getInstance().UserManager = {
-        findOne: (filter: never) => {
+        findOne: () => {
           return Promise.resolve(testUser);
         }
       } as any;
 
 
-      // @ts-ignore
+      // @ts-expect-error the mock returns a partial SessionContext
       ObjectManagers.getInstance().SessionManager.buildContext = async (user: any) => {
         expect(user).to.deep.include(testUser);
         return testContext;
       };
 
 
-      AuthenticationMWs.login(req, null, next);
+      AuthenticationMWs.login(req, null!, next);
     });
 
     it('should create context with blockQuery', (done: (err?: any) => void) => {
@@ -815,9 +862,9 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         }
       };
 
-      // @ts-ignore
+      // @ts-expect-error a partial mock, not a full UserManager
       ObjectManagers.getInstance().UserManager = {
-        findOne: (filter: never) => {
+        findOne: () => {
           return Promise.resolve(testUser);
         }
       } as UserManager;
@@ -830,13 +877,13 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         }
       } as any;
 
-      // @ts-ignore
+      // @ts-expect-error the mock returns a partial SessionContext
       ObjectManagers.getInstance().SessionManager.buildContext = async (user: any) => {
         expect(user).to.deep.include(testUser);
         return testContext;
       };
 
-      AuthenticationMWs.login(req, null, next);
+      AuthenticationMWs.login(req, null!, next);
     });
 
     it('should create context with both allowQuery and blockQuery', (done: (err?: any) => void) => {
@@ -887,9 +934,9 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         }
       };
 
-      // @ts-ignore
+      // @ts-expect-error a partial mock, not a full UserManager
       ObjectManagers.getInstance().UserManager = {
-        findOne: (filter: never) => {
+        findOne: () => {
           return Promise.resolve({...testUser});
         }
       } as UserManager;
@@ -903,7 +950,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         }
       } as any;
 
-      // @ts-ignore
+      // @ts-expect-error the mock returns a partial SessionContext
       ObjectManagers.getInstance().SessionManager.buildContext = async (user: any) => {
         expect(user).to.deep.include({
           name: testUser.name,
@@ -912,14 +959,14 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
         return testContext;
       };
 
-      AuthenticationMWs.login(req, null, next);
+      AuthenticationMWs.login(req, null!, next);
     });
   });
 
   describe('normalizePathParam', async () => {
-    const run = (p: string): { err: ErrorDTO, value: string } => {
+    const run = (p: string | string[]): { err: ErrorDTO | undefined, value: string } => {
       const req: any = {params: {directory: p}};
-      let err: ErrorDTO;
+      let err: ErrorDTO | undefined;
       AuthenticationMWs.normalizePathParam('directory')(req, {} as any, (e?: unknown) => {
         err = e as ErrorDTO;
       });
@@ -930,16 +977,35 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       for (const p of ['..', '../', '../..', 'a/../..', '../x.jpg', 'a/../../x.jpg', '..\\x.jpg'.replace('\\', path.sep)]) {
         const ret = run(p);
         expect(ret.err, p).to.be.instanceOf(ErrorDTO);
-        expect(ret.err.code, p).to.equal(ErrorCodes.INPUT_ERROR);
+        expect(ret.err!.code, p).to.equal(ErrorCodes.INPUT_ERROR);
       }
     });
 
     it('should normalize paths inside the base folder', () => {
-      expect(run(undefined)).to.deep.equal({err: undefined, value: path.sep});
+      expect(run(undefined!)).to.deep.equal({err: undefined, value: path.sep});
       expect(run('a/b.jpg')).to.deep.equal({err: undefined, value: path.normalize('a/b.jpg')});
       expect(run('a/../b.jpg')).to.deep.equal({err: undefined, value: 'b.jpg'});
       expect(run('/a/b.jpg')).to.deep.equal({err: undefined, value: path.normalize('/a/b.jpg')});
       expect(run('..foo.jpg')).to.deep.equal({err: undefined, value: '..foo.jpg'});
+    });
+
+    // Express 5 gives a wildcard param (/*directory) as its decoded segments
+    it('should join and normalize wildcard params', () => {
+      expect(run(['a', 'b.jpg'])).to.deep.equal({err: undefined, value: path.normalize('a/b.jpg')});
+      expect(run(['árvíz', 'tükör fúró.jpg'])).to.deep.equal({err: undefined, value: path.normalize('árvíz/tükör fúró.jpg')});
+      expect(run(['a', '..', 'b.jpg'])).to.deep.equal({err: undefined, value: 'b.jpg'});
+      expect(run(['', ''])).to.deep.equal({err: undefined, value: path.sep});
+      // a leading '/' makes it absolute, so '..' stops at the base folder
+      expect(run(['', '..', 'x'])).to.deep.equal({err: undefined, value: path.normalize('/x')});
+    });
+
+    it('should reject wildcard params escaping the base folder', () => {
+      // a segment can contain a decoded '/' (from %2F)
+      for (const p of [['..'], ['..', 'x.jpg'], ['a', '..', '..'], ['../x.jpg'], ['a/../..', 'x.jpg']]) {
+        const ret = run(p);
+        expect(ret.err, p.join('|')).to.be.instanceOf(ErrorDTO);
+        expect(ret.err!.code, p.join('|')).to.equal(ErrorCodes.INPUT_ERROR);
+      }
     });
   });
 
@@ -1075,7 +1141,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
           done(err);
         }
       };
-      AuthenticationMWs.logout(req, null, next);
+      AuthenticationMWs.logout(req, null!, next);
 
     });
 
@@ -1092,25 +1158,19 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
 
     const authorise = async (context: SessionContext, directory: string) => {
       const req: any = {session: {context}, params: {directory: path.normalize(directory)}, query: {}};
-      let status: number = null;
-      const res: any = {
-        status: (s: number) => {
-          status = s;
-          return res;
-        }
-      };
-      let nextArgs: any[] = null;
-      await AuthenticationMWs.authoriseDirectory('directory')(req, res, (...args: any[]) => {
+      let nextArgs: any[] = null!;
+      await AuthenticationMWs.authoriseDirectory('directory')(req, {} as any, (...args: any[]) => {
         nextArgs = args;
       });
-      return {req, status, nextArgs};
+      const code: ErrorCodes | null = (nextArgs[0] as ErrorDTO | undefined)?.code ?? null;
+      return {req, code, nextArgs};
     };
 
     it('lets available directories through', async () => {
       const ctx = await userContext({allowDirectoryList: [dq('public/*', TextSearchQueryMatchTypes.globMatch)]});
       const r = await authorise(ctx, 'public/sub');
       expect(r.nextArgs).to.deep.equal([]);
-      expect(r.status).to.be.null;
+      expect(r.code).to.be.null;
       expect(r.req.directoryAccess).to.equal(DirectoryAccessTypes.available);
     });
 
@@ -1128,9 +1188,10 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       });
       for (const d of ['other', 'public/private', 'publicity']) {
         const r = await authorise(ctx, d);
-        expect(r.status, d).to.equal(404);
         expect(r.nextArgs[0], d).to.be.instanceOf(ErrorDTO);
         expect((r.nextArgs[0] as ErrorDTO).code, d).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
+        // GalleryMWs.listDirectory answers not existing directories with the same error (see its spec)
+        expect(r.nextArgs, d).to.deep.equal([new ErrorDTO(ErrorCodes.DIRECTORY_NOT_FOUND, 'Directory not found')]);
         expect(r.req.directoryAccess, d).to.be.undefined;
       }
     });
@@ -1139,7 +1200,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const ctx = await userContext({blockDirectoryList: [dq('private/*', TextSearchQueryMatchTypes.globMatch)]});
       const existing = await authorise(ctx, 'private');
       const notExisting = await authorise(ctx, 'private/not_existing_' + Date.now());
-      expect(notExisting.status).to.equal(existing.status);
+      expect(notExisting.code).to.equal(existing.code);
       expect(notExisting.nextArgs).to.deep.equal(existing.nextArgs);
     });
 
@@ -1153,17 +1214,81 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       } as any));
       expect((await authorise(ctx, 'public')).req.directoryAccess).to.equal(DirectoryAccessTypes.available);
       expect((await authorise(ctx, 'public/sub')).req.directoryAccess).to.equal(DirectoryAccessTypes.available);
-      expect((await authorise(ctx, '/')).status).to.equal(404);
-      expect((await authorise(ctx, 'other')).status).to.equal(404);
+      expect((await authorise(ctx, '/')).code).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
+      expect((await authorise(ctx, 'other')).code).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
     });
 
     it('fails closed', async () => {
-      const r = await authorise(undefined, 'public');
-      expect(r.status).to.equal(404);
+      const r = await authorise(undefined!, 'public');
+      expect(r.code).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
       const ctx = await userContext({});
       (ctx.directoryAccess as any).blockList = {}; // broken context
       const r2 = await authorise(ctx, 'public');
-      expect(r2.status).to.equal(404);
+      expect(r2.code).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
+    });
+  });
+
+  describe('failed login log (fail2ban)', async () => {
+    const origWarn = Logger.warn;
+    let warnings: string[];
+
+    beforeEach(() => {
+      warnings = [];
+      Logger.warn = (...args: unknown[]) => {
+        warnings.push(args.join(' '));
+      };
+      NotificationManager.notifications = [];
+      (AuthenticationMWs as any).proxyWarningShown = false;
+      Config.Server.trustProxy = 'false';
+    });
+
+    afterEach(() => {
+      Logger.warn = origWarn;
+      NotificationManager.notifications = [];
+      Config.Server.trustProxy = 'false';
+    });
+
+    const failLogin = async (username: string, headers: Record<string, string> = {}): Promise<void> => {
+      const req: any = {
+        ip: '203.0.113.7',
+        headers,
+        body: {loginCredential: {username, password: 'wrong'}},
+        query: {},
+        params: {}
+      };
+      ObjectManagers.getInstance().UserManager = {
+        findOne: () => Promise.resolve(null)
+      } as any;
+      await new Promise<void>((resolve) => AuthenticationMWs.login(req, null!, () => resolve()));
+    };
+
+    it('logs the client IP in a stable format', async () => {
+      await failLogin('admin');
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.equal('AuthenticationMWs Failed login from IP `203.0.113.7` for user:"admin", the user does not exist');
+    });
+
+    it('does not let the username start a new (forged) log line', async () => {
+      await failLogin('x\n1/1/2026, 1:00:00 AM[WARN_] AuthenticationMWs Failed login from IP `192.168.1.50` for user:y');
+      expect(warnings).to.have.length(1);
+      expect(warnings[0]).to.not.contain('\n');
+      expect(warnings[0]).to.match(/^AuthenticationMWs Failed login from IP `203\.0\.113\.7` for user:"x\\n/);
+    });
+
+    it('warns once when a proxy is not trusted', async () => {
+      await failLogin('a', {'x-forwarded-for': '198.51.100.1'});
+      await failLogin('b', {'x-forwarded-for': '198.51.100.1'});
+      expect(warnings.filter(w => w.includes('Server.trustProxy'))).to.have.length(1);
+      expect(NotificationManager.notifications).to.have.length(1);
+      expect(NotificationManager.notifications[0].message).to.contain('Server.trustProxy');
+    });
+
+    it('does not warn about the proxy without one or when it is trusted', async () => {
+      await failLogin('a');
+      Config.Server.trustProxy = 'uniquelocal';
+      await failLogin('b', {'x-forwarded-for': '198.51.100.1'});
+      expect(warnings.filter(w => w.includes('Server.trustProxy'))).to.have.length(0);
+      expect(NotificationManager.notifications).to.have.length(0);
     });
   });
 });

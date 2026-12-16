@@ -1,20 +1,19 @@
-/* eslint-disable no-unused-expressions,@typescript-eslint/no-unused-expressions */
-import * as path from 'path';
+import {DatabaseType} from '../../../../src/common/config/Enums';
+import * as path from 'node:path';
 import {expect} from 'chai';
 import {Config} from '../../../../src/common/config/private/Config';
 import {GalleryMWs} from '../../../../src/backend/middlewares/GalleryMWs';
 import {ContentWrapper} from '../../../../src/common/entities/ContentWrapper';
 import {MediaDTO} from '../../../../src/common/entities/MediaDTO';
 import {ParentDirectoryDTO} from '../../../../src/common/entities/DirectoryDTO';
-import {DatabaseType} from '../../../../src/common/config/private/PrivateConfig';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {GalleryManager} from '../../../../src/backend/model/database/GalleryManager';
-import {promises as fsp} from 'fs';
+import {promises as fsp} from 'node:fs';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../../../src/backend/model/DirectoryAccess';
 import {SessionContext} from '../../../../src/backend/model/SessionContext';
-import {AuthenticationMWs} from '../../../../src/backend/middlewares/user/AuthenticationMWs';
 import {ErrorCodes, ErrorDTO} from '../../../../src/common/entities/Error';
 import {DirectorySearch, SearchQueryTypes, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {TestHelper} from '../../../TestHelper';
 
 declare const before: any;
 declare const beforeEach: any;
@@ -54,8 +53,8 @@ function makeVideo(name: string, dirPath: string, dirName: string, contentIdenti
 }
 
 describe('GalleryMWs', () => {
+  before(TestHelper.resetConfig);
   before(() => {
-    Config.loadSync();
     Config.Database.type = DatabaseType.sqlite;
     Config.Extensions.enabled = false;
   });
@@ -75,7 +74,7 @@ describe('GalleryMWs', () => {
           media: [photo, video],
           directories: [],
           metaFile: [],
-        } as ParentDirectoryDTO,
+        } as unknown as ParentDirectoryDTO,
         searchResult: null,
       };
 
@@ -96,7 +95,7 @@ describe('GalleryMWs', () => {
           done(err);
         }
       };
-      GalleryMWs.cleanUpGalleryResults(req, null, next);
+      GalleryMWs.cleanUpGalleryResults(req, null!, next);
     });
 
     it('should not pair when contentIdentifiers do not match', (done: (err?: any) => void) => {
@@ -113,7 +112,7 @@ describe('GalleryMWs', () => {
           media: [photo, video],
           directories: [],
           metaFile: [],
-        } as ParentDirectoryDTO,
+        } as unknown as ParentDirectoryDTO,
         searchResult: null,
       };
 
@@ -129,7 +128,7 @@ describe('GalleryMWs', () => {
           done(err);
         }
       };
-      GalleryMWs.cleanUpGalleryResults(req, null, next);
+      GalleryMWs.cleanUpGalleryResults(req, null!, next);
     });
 
     it('should not pair when Live Photo is disabled but should strip contentIdentifier', (done: (err?: any) => void) => {
@@ -146,7 +145,7 @@ describe('GalleryMWs', () => {
           media: [photo, video],
           directories: [],
           metaFile: [],
-        } as ParentDirectoryDTO,
+        } as unknown as ParentDirectoryDTO,
         searchResult: null,
       };
 
@@ -166,7 +165,7 @@ describe('GalleryMWs', () => {
           done(err);
         }
       };
-      GalleryMWs.cleanUpGalleryResults(req, null, next);
+      GalleryMWs.cleanUpGalleryResults(req, null!, next);
       Config.Media.LivePhoto.enabled = true;
     });
 
@@ -203,7 +202,7 @@ describe('GalleryMWs', () => {
           done(err);
         }
       };
-      GalleryMWs.cleanUpGalleryResults(req, null, next);
+      GalleryMWs.cleanUpGalleryResults(req, null!, next);
     });
 
     it('should keep unpaired videos in results', (done: (err?: any) => void) => {
@@ -221,7 +220,7 @@ describe('GalleryMWs', () => {
           media: [photo, video, regularVideo],
           directories: [],
           metaFile: [],
-        } as ParentDirectoryDTO,
+        } as unknown as ParentDirectoryDTO,
         searchResult: null,
       };
 
@@ -241,7 +240,7 @@ describe('GalleryMWs', () => {
           done(err);
         }
       };
-      GalleryMWs.cleanUpGalleryResults(req, null, next);
+      GalleryMWs.cleanUpGalleryResults(req, null!, next);
     });
   });
 
@@ -262,24 +261,17 @@ describe('GalleryMWs', () => {
 
     const callListDirectory = async (directory: string, context: SessionContext, directoryAccess?: DirectoryAccessTypes) => {
       const req: any = {session: {context}, params: {directory}, query: {}, directoryAccess};
-      let status: number = null;
-      const res: any = {
-        status: (s: number) => {
-          status = s;
-          return res;
-        }
-      };
-      let nextArgs: any[] = null;
-      await GalleryMWs.listDirectory(req, res, (...args: any[]) => {
+      let nextArgs: any[] = null!;
+      await GalleryMWs.listDirectory(req, {} as any, (...args: any[]) => {
         nextArgs = args;
       });
-      return {req, status, nextArgs};
+      return {req, nextArgs};
     };
 
     beforeEach(() => {
       origGalleryManager = ObjectManagers.getInstance().GalleryManager;
       origStat = fsp.stat;
-      listArgs = null;
+      listArgs = null!;
       (fsp as any).stat = async () => ({isDirectory: () => true});
       ObjectManagers.getInstance().GalleryManager = {
         listDirectory: async (...args: any[]) => {
@@ -294,27 +286,49 @@ describe('GalleryMWs', () => {
       (fsp as any).stat = origStat;
     });
 
+    it('adds the calculated covers and the indexing to the server timing', async () => {
+      ObjectManagers.getInstance().GalleryManager = {
+        listDirectory: async (...args: any[]) => {
+          Object.assign(args[4].stats, {covers: 25, coversMs: 12.5, indexingMs: 3});
+          return {name: 'sub', path: 'public/', directories: [], media: [], metaFile: []} as any;
+        }
+      } as unknown as GalleryManager;
+      const {req} = await callListDirectory('public/sub', sessionContext({}));
+      expect(req.timing['1.db.covers']).to.deep.include({name: 'calculate 25 covers', endTime: 12.5});
+      expect(req.timing['1.db.index']).to.deep.include({name: 'indexing', endTime: 3});
+    });
+
     it('answers not existing directories the same way as not available ones', async () => {
       (fsp as any).stat = async () => {
         throw new Error('ENOENT');
       };
       const notExisting = await callListDirectory('not_existing', sessionContext({}));
-      expect(notExisting.status).to.equal(404);
       expect((notExisting.nextArgs[0] as ErrorDTO).code).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
       expect(listArgs).to.be.null;
 
-      const res: any = {
-        status: (s: number) => {
-          res.statusCode = s;
-          return res;
-        }
-      };
-      let notAvailableArgs: any[] = null;
-      AuthenticationMWs.directoryNotFound(res, (...args: any[]) => {
-        notAvailableArgs = args;
-      });
-      expect(res.statusCode).to.equal(notExisting.status);
-      expect(notAvailableArgs).to.deep.equal(notExisting.nextArgs);
+      // AuthenticationMWs.authoriseDirectory answers not available directories with the same error (see its spec)
+      expect(notExisting.nextArgs).to.deep.equal([new ErrorDTO(ErrorCodes.DIRECTORY_NOT_FOUND, 'Directory not found')]);
+    });
+
+    it('does not list a directory outside of the image folder', async () => {
+      // fsp.stat is stubbed to "exists": only the path check can stop it
+      for (const dir of ['..', '../other', 'a/../../other']) {
+        const outside = await callListDirectory(dir, sessionContext({}));
+        expect((outside.nextArgs[0] as ErrorDTO).code, dir).to.equal(ErrorCodes.DIRECTORY_NOT_FOUND);
+        expect(listArgs, dir).to.be.null;
+      }
+    });
+
+    it('does not load a file outside of the image folder', async () => {
+      for (const mediaPath of ['../x.jpg', 'a/../../x.jpg']) {
+        const req: any = {params: {mediaPath}};
+        let nextArgs: any[] = null!;
+        await GalleryMWs.loadFile(req, {} as any, (...args: any[]) => {
+          nextArgs = args;
+        });
+        expect((nextArgs[0] as ErrorDTO).code, mediaPath).to.equal(ErrorCodes.PATH_ERROR);
+        expect(req.resultPipe, mediaPath).to.be.undefined;
+      }
     });
 
     it('lists metafiles only for available directories', async () => {

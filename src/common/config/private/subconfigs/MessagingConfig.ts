@@ -1,19 +1,21 @@
 /* eslint-disable @typescript-eslint/no-inferrable-types */
+import {ConfigPriority} from '../../Enums';
 import {ConfigProperty, SubConfigClass} from 'typeconfig/common';
-import {ConfigPriority, TAGS} from '../../public/ClientConfig';
+import {TAGS} from '../../public/ClientConfig';
 
 declare let $localize: (s: TemplateStringsArray) => string;
 
 if (typeof $localize === 'undefined') {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
   // @ts-ignore
-  global.$localize = (s) => s;
+  global.$localize = (s: TemplateStringsArray) => s;
 }
 
 
 @SubConfigClass<TAGS>({softReadonly: true})
 export class EmailSMTPMessagingConfig {
   @ConfigProperty({
+    type: 'string',
     tags: {
       name: $localize`Host`,
       priority: ConfigPriority.advanced,
@@ -24,6 +26,7 @@ export class EmailSMTPMessagingConfig {
   host: string = '';
 
   @ConfigProperty({
+    type: 'float',
     tags: {
       name: $localize`Port`,
       priority: ConfigPriority.advanced,
@@ -33,6 +36,7 @@ export class EmailSMTPMessagingConfig {
   port: number = 587;
 
   @ConfigProperty({
+    type: 'boolean',
     tags: {
       name: $localize`isSecure`,
       priority: ConfigPriority.advanced,
@@ -42,6 +46,7 @@ export class EmailSMTPMessagingConfig {
   secure: boolean = false;
 
   @ConfigProperty({
+    type: 'boolean',
     tags: {
       name: $localize`TLS required`,
       priority: ConfigPriority.advanced,
@@ -52,9 +57,11 @@ export class EmailSMTPMessagingConfig {
 
 
   @ConfigProperty({
+    type: 'string',
     tags: {
       name: $localize`User`,
       priority: ConfigPriority.advanced,
+      uiOptional: true,
     },
     description: $localize`User to connect to the SMTP server.`
   })
@@ -65,6 +72,7 @@ export class EmailSMTPMessagingConfig {
     tags: {
       name: $localize`Password`,
       priority: ConfigPriority.advanced,
+      uiOptional: true,
     },
     type: 'password',
     description: $localize`Password to connect to the SMTP server.`
@@ -77,16 +85,18 @@ export class EmailSMTPMessagingConfig {
 export class EmailMessagingConfig {
 
   @ConfigProperty({
+    type: 'string',
     tags:
         {
           name: $localize`Sender email`,
           priority: ConfigPriority.advanced,
-        } as TAGS,
+        },
     description: $localize`Some services do not allow sending from random e-mail addresses. Set this accordingly.`
   })
   emailFrom: string = 'noreply@pigallery2.com';
 
   @ConfigProperty({
+    type: EmailSMTPMessagingConfig,
     tags:
         {
           name: $localize`SMTP`,
@@ -99,6 +109,7 @@ export class EmailMessagingConfig {
 @SubConfigClass<TAGS>({softReadonly: true})
 export class MessagingConfig {
   @ConfigProperty({
+    type: EmailMessagingConfig,
     tags:
         {
           name: $localize`Email`,

@@ -1,4 +1,5 @@
 /* eslint-disable no-case-declarations */
+import {DatabaseType} from '../../../common/config/Enums';
 import {AutoCompleteItem} from '../../../common/entities/AutoCompleteItem';
 import {SearchResultDTO} from '../../../common/entities/SearchResultDTO';
 import {SQLConnection} from './SQLConnection';
@@ -6,13 +7,14 @@ import {PhotoEntity} from './enitites/PhotoEntity';
 import {DirectoryEntity} from './enitites/DirectoryEntity';
 import {MediaEntity} from './enitites/MediaEntity';
 import {PersonEntry} from './enitites/person/PersonEntry';
-import {Brackets, SelectQueryBuilder, WhereExpression} from 'typeorm';
+import {Brackets, ObjectLiteral, SelectQueryBuilder, WhereExpressionBuilder} from 'typeorm';
 import {Config} from '../../../common/config/private/Config';
 import {
   ANDSearchQuery,
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  MediaPathsSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -26,14 +28,16 @@ import {
   TextSearchQueryTypes,
 } from '../../../common/entities/SearchQueryDTO';
 import {ObjectManagers} from '../ObjectManagers';
-import {DatabaseType} from '../../../common/config/private/PrivateConfig';
 import {Utils} from '../../../common/Utils';
+import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {FileEntity} from './enitites/FileEntity';
-import {SQL_COLLATE} from './enitites/EntityUtils';
+import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
 import {SessionContext} from '../SessionContext';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
+import * as path from 'node:path';
+import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
 import {GalleryManager} from './GalleryManager';
-import * as path from 'path';
 
 export class SearchManager {
   private DIRECTORY_SELECT = [
@@ -44,7 +48,38 @@ export class SearchManager {
   // makes all search query params unique, so typeorm won't mix them
   private queryIdBase = 0;
 
-  public static setSorting<T>(
+  // The value of a param of like()
+  private static likeValue(value: string): string {
+    return sqlFoldsText() ? foldText(value)! : value;
+  }
+
+  /**
+   * A text condition that ignores the accents and the case as far as the DB can, see sqlFoldsText().
+   * @param escape '\' escapes the wildcards of the value (MySQL does it by default, SQLite only with ESCAPE)
+   * @param wrap an SQL expression around the compared text (not around the IS NOT NULL check)
+   */
+  private static like(field: string, param: string, options: { negate?: boolean, escape?: boolean, wrap?: (expr: string) => string } = {}): string {
+    const op = options.negate ? 'NOT LIKE' : 'LIKE';
+    const wrap = options.wrap ?? ((expr: string): string => expr);
+    if (Config.Database.type === DatabaseType.sqlite) {
+      const esc = options.escape ? ' ESCAPE \'\\\'' : '';
+      if (!sqlFoldsText()) {
+        return `${wrap(field)} ${op} :${param}${esc}`;
+      }
+      // most captions, keywords and persons are empty: those rows need no call of the JS function (idea from #1218).
+      // FALSE instead of NULL makes no difference, as the conditions are never negated with NOT (...)
+      // The raw column is checked and folded, so the wrap runs once and only for rows that have a text.
+      return `(${field} IS NOT NULL AND ${wrap(`fold(${field})`)} ${op} :${param}${esc})`;
+    }
+    return `${wrap(field)} ${op} :${param} COLLATE ${SQL_COLLATE}`;
+  }
+
+  // Whether an autocomplete text contains what was typed, ignoring the accents and the case (like MySQL's SQL_COLLATE)
+  private static containsText(text: string, value: string): boolean {
+    return foldText(text)!.toLowerCase().includes(foldText(value)!.toLowerCase());
+  }
+
+  public static setSorting<T extends ObjectLiteral>(
     query: SelectQueryBuilder<T>,
     sortings: SortingMethod[]
   ): SelectQueryBuilder<T> {
@@ -69,6 +104,16 @@ export class SearchManager {
         case SortByTypes.Name:
           query.addOrderBy('media.name', sort.ascending ? 'ASC' : 'DESC');
           break;
+        case SortByTypes.Directory:
+          // Not the same order as the frontend's (GallerySortingService): that compares the paths segment by segment
+          // (tree order: 2020, 2020/Summer, 2021) with a numeric collator. Here it is the parent path first
+          // (2020, 2021, 2020/Summer) in the DB's collation, as the tree order needs a string concat that
+          // differs between SQLite and MySQL. The frontend re-sorts the results anyway; this order only decides
+          // which media survive the maxMediaResult limit and which one is the cover with AlbumCover.Sorting.
+          query.addOrderBy('directory.path', sort.ascending ? 'ASC' : 'DESC');
+          query.addOrderBy('directory.name', sort.ascending ? 'ASC' : 'DESC');
+          query.addOrderBy('media.name', sort.ascending ? 'ASC' : 'DESC');
+          break;
         case SortByTypes.PersonCount:
           query.addOrderBy('media.metadata.personsLength', sort.ascending ? 'ASC' : 'DESC');
           break;
@@ -89,8 +134,8 @@ export class SearchManager {
   }
 
   private static autoCompleteItemsUnique(
-    array: Array<AutoCompleteItem>
-  ): Array<AutoCompleteItem> {
+    array: AutoCompleteItem[]
+  ): AutoCompleteItem[] {
     const a = array.concat();
     for (let i = 0; i < a.length; ++i) {
       for (let j = i + 1; j < a.length; ++j) {
@@ -125,8 +170,8 @@ export class SearchManager {
       const q = photoRepository
         .createQueryBuilder('media')
         .select('DISTINCT(media.metadata.keywords)')
-        .where('media.metadata.keywords LIKE :valueKW COLLATE ' + SQL_COLLATE, {
-          valueKW: '%' + value + '%',
+        .where(SearchManager.like('media.metadata.keywords', 'valueKW'), {
+          valueKW: SearchManager.likeValue('%' + value + '%'),
         });
 
       if (session.projectionQuery) {
@@ -137,18 +182,15 @@ export class SearchManager {
       }
 
       q.limit(Config.Search.AutoComplete.ItemsPerCategory.keyword);
-      (await q.getRawMany())
+      (await q.getRawMany<{ metadataKeywords: string }>())
         .map(
-          (r): Array<string> =>
-            (r.metadataKeywords as string).split(',') as Array<string>
+          (r): string[] =>
+            r.metadataKeywords.split(',')
         )
         .forEach((keywords): void => {
           acList.push(
             ...this.encapsulateAutoComplete(
-              keywords.filter(
-                (k): boolean =>
-                  k.toLowerCase().indexOf(value.toLowerCase()) !== -1
-              ),
+              keywords.filter((k): boolean => SearchManager.containsText(k, value)),
               SearchQueryTypes.keyword
             )
           );
@@ -169,15 +211,15 @@ export class SearchManager {
               .createQueryBuilder('person')
               .select('DISTINCT(person.name), cache.count')
               .leftJoin('person.cache', 'cache', 'cache.projectionKey = :pk', {pk: session.user.projectionKey})
-              .where('person.name LIKE :value COLLATE ' + SQL_COLLATE, {
-                value: '%' + value + '%',
+              .where(SearchManager.like('person.name', 'value'), {
+                value: SearchManager.likeValue('%' + value + '%'),
               })
               .andWhere('cache.count > 0 AND cache.valid = 1')
               .limit(
                 Config.Search.AutoComplete.ItemsPerCategory.person
               )
               .orderBy('cache.count', 'DESC')
-              .getRawMany()
+              .getRawMany<{ name: string }>()
           ).map((r) => r.name),
           SearchQueryTypes.person
         )
@@ -198,17 +240,14 @@ export class SearchManager {
         );
       const b = new Brackets((q) => {
         q.where(
-          'media.metadata.positionData.country LIKE :value COLLATE ' +
-          SQL_COLLATE,
-          {value: '%' + value + '%'}
+          SearchManager.like('media.metadata.positionData.country', 'value'),
+          {value: SearchManager.likeValue('%' + value + '%')}
         ).orWhere(
-          'media.metadata.positionData.state LIKE :value COLLATE ' +
-          SQL_COLLATE,
-          {value: '%' + value + '%'}
+          SearchManager.like('media.metadata.positionData.state', 'value'),
+          {value: SearchManager.likeValue('%' + value + '%')}
         ).orWhere(
-          'media.metadata.positionData.city LIKE :value COLLATE ' +
-          SQL_COLLATE,
-          {value: '%' + value + '%'}
+          SearchManager.like('media.metadata.positionData.city', 'value'),
+          {value: SearchManager.likeValue('%' + value + '%')}
         );
       });
       q.where(b);
@@ -226,20 +265,17 @@ export class SearchManager {
         .limit(Config.Search.AutoComplete.ItemsPerCategory.position);
       (
 
-        await q.getRawMany()
+        await q.getRawMany<{ city: string | null, country: string | null, state: string | null }>()
       )
         .filter((pm): boolean => !!pm)
         .map(
-          (pm): Array<string> =>
-            [pm.city || '', pm.country || '', pm.state || ''] as Array<string>
+          (pm): string[] =>
+            [pm.city || '', pm.country || '', pm.state || ''] as string[]
         )
         .forEach((positions): void => {
           acList.push(
             ...this.encapsulateAutoComplete(
-              positions.filter(
-                (p): boolean =>
-                  p.toLowerCase().indexOf(value.toLowerCase()) !== -1
-              ),
+              positions.filter((p): boolean => SearchManager.containsText(p, value)),
               type === SearchQueryTypes.distance
                 ? type
                 : SearchQueryTypes.position
@@ -256,8 +292,8 @@ export class SearchManager {
       const q = mediaRepository
         .createQueryBuilder('media')
         .select('DISTINCT(media.name)')
-        .where('media.name LIKE :value COLLATE ' + SQL_COLLATE, {
-          value: '%' + value + '%',
+        .where(SearchManager.like('media.name', 'value'), {
+          value: SearchManager.likeValue('%' + value + '%'),
         });
 
 
@@ -273,7 +309,7 @@ export class SearchManager {
       partialResult.push(
         this.encapsulateAutoComplete(
           (
-            await q.getRawMany()
+            await q.getRawMany<{ name: string }>()
           ).map((r) => r.name),
           SearchQueryTypes.file_name
         )
@@ -288,8 +324,8 @@ export class SearchManager {
         .createQueryBuilder('media')
         .select('DISTINCT(media.metadata.caption) as caption')
         .where(
-          'media.metadata.caption LIKE :value COLLATE ' + SQL_COLLATE,
-          {value: '%' + value + '%'}
+          SearchManager.like('media.metadata.caption', 'value'),
+          {value: SearchManager.likeValue('%' + value + '%')}
         );
 
       if (session.projectionQuery) {
@@ -304,9 +340,40 @@ export class SearchManager {
       partialResult.push(
         this.encapsulateAutoComplete(
           (
-            await q.getRawMany()
+            await q.getRawMany<{ caption: string }>()
           ).map((r) => r.caption),
           SearchQueryTypes.caption
+        )
+      );
+    }
+
+    if (
+      type === SearchQueryTypes.any_text ||
+      type === SearchQueryTypes.title
+    ) {
+      const q = photoRepository
+        .createQueryBuilder('media')
+        .select('DISTINCT(media.metadata.title) as title')
+        .where(
+          SearchManager.like('media.metadata.title', 'value'),
+          {value: SearchManager.likeValue('%' + value + '%')}
+        );
+
+      if (session.projectionQuery) {
+        if (session.hasDirectoryProjection) {
+          q.leftJoin('media.directory', 'directory');
+        }
+        q.andWhere(session.projectionQuery);
+      }
+      q.limit(
+        Config.Search.AutoComplete.ItemsPerCategory.title
+      );
+      partialResult.push(
+        this.encapsulateAutoComplete(
+          (
+            await q.getRawMany<{ title: string }>()
+          ).map((r) => r.title),
+          SearchQueryTypes.title
         )
       );
     }
@@ -318,8 +385,8 @@ export class SearchManager {
       const dirQ = directoryRepository
         .createQueryBuilder('directory')
         .leftJoinAndSelect('directory.cache', 'cache', 'cache.projectionKey = :pk AND cache.valid = 1', {pk: session.user.projectionKey})
-        .where('directory.name LIKE :value COLLATE ' + SQL_COLLATE, {
-          value: '%' + value + '%',
+        .where(SearchManager.like('directory.name', 'value'), {
+          value: SearchManager.likeValue('%' + value + '%'),
         })
         .andWhere('(cache.recursiveMediaCount > 0 OR cache.id is NULL)');
       session.directoryAccess.filterDirectoryQuery(dirQ, 'directory');
@@ -347,10 +414,11 @@ export class SearchManager {
     while (result.length < Config.Search.AutoComplete.ItemsPerCategory.maxItems) {
       let adding = false;
       for (let i = 0; i < partialResult.length; ++i) {
-        if (partialResult[i].length <= 0) {
+        const item = partialResult[i].shift(); // first elements are more important
+        if (!item) {
           continue;
         }
-        result.push(partialResult[i].shift()); // first elements are more important
+        result.push(item);
         adding = true;
       }
       if (!adding) {
@@ -362,7 +430,8 @@ export class SearchManager {
     return SearchManager.autoCompleteItemsUnique(result);
   }
 
-  async search(session: SessionContext, queryIN: SearchQueryDTO): Promise<SearchResultDTO> {
+  @ExtensionDecorator(e => e.gallery.SearchManager.search)
+  public async search(session: SessionContext, queryIN: SearchQueryDTO): Promise<SearchResultDTO> {
     const query = await this.prepareQuery(queryIN);
     const connection = await SQLConnection.getConnection();
 
@@ -386,7 +455,11 @@ export class SearchManager {
       q.andWhere(session.projectionQuery);
     }
 
-    result.media = await q.getMany();
+    try {
+      result.media = await q.getMany();
+    } catch (err) {
+      throw SearchQueryTooLargeException.fromDBError(err);
+    }
 
     if (result.media.length > Config.Search.maxMediaResult) {
       result.resultOverflow = true;
@@ -401,7 +474,7 @@ export class SearchManager {
           .getRepository(FileEntity)
           .createQueryBuilder('file')
           .select(['file', ...this.DIRECTORY_SELECT])
-          .where(`file.directoryId IN(${dIds})`)
+          .where(`file.directoryId IN(${dIds.join(',')})`)
           .leftJoin('file.directory', 'directory')
           .getMany();
       }
@@ -435,9 +508,7 @@ export class SearchManager {
 
         // setting covers
         if (result.directories) {
-          for (const item of result.directories) {
-            await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDir(connection, session, item as DirectoryEntity);
-          }
+          await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDirs(connection, session, result.directories);
         }
         // do not show empty directories in search results
         result.directories = result.directories.filter(d => session.directoryAccess.isListedInSearch(d.cache));
@@ -484,25 +555,40 @@ export class SearchManager {
     return await q.getCount();
   }
 
+  public prepareAndBuildWhereQuery(queryIN: SearchQueryDTO, directoryOnly?: false, aliases?: Record<string, string>): Promise<Brackets>;
+  /**
+   * directoryOnly: null if the query has no directory related part
+   */
+  public prepareAndBuildWhereQuery(queryIN: SearchQueryDTO, directoryOnly: boolean, aliases?: Record<string, string>): Promise<Brackets | null>;
   public async prepareAndBuildWhereQuery(
     queryIN: SearchQueryDTO, directoryOnly = false,
-    aliases: { [key: string]: string } = {}): Promise<Brackets> {
+    aliases: Record<string, string> = {}): Promise<Brackets | null> {
     let query = await this.prepareQuery(queryIN);
     if (directoryOnly) {
-      query = this.filterDirectoryQuery(query);
-      if (query === null) {
+      const dirQuery = this.filterDirectoryQuery(query);
+      if (dirQuery === null) {
         return null;
       }
+      query = dirQuery;
     }
     return this.buildWhereQuery(query, directoryOnly, aliases);
   }
 
   public async prepareQuery(queryIN: SearchQueryDTO): Promise<SearchQueryDTO> {
-    let query: SearchQueryDTO = this.expandDirectoryGlobs(Utils.clone(queryIN));
+    let query: SearchQueryDTO = await this.replaceExtensionTerms(Utils.clone(queryIN));
+    query = this.expandDirectoryGlobs(query);
     query = this.assignQueryIDs(query); // assign local ids before flattening SOME_OF queries
     query = this.flattenSameOfQueries(query);
     query = await this.getGPSData(query);
     query = this.convertMatchTypeToGlob(query);
+    return query;
+  }
+
+  /**
+   * Does nothing on its own: extensions replace their own search terms here. It gets a copy that they can change.
+   */
+  @ExtensionDecorator(e => e.gallery.SearchManager.prepareQuery)
+  private async replaceExtensionTerms(query: SearchQueryDTO): Promise<SearchQueryDTO> {
     return query;
   }
 
@@ -516,7 +602,7 @@ export class SearchManager {
   public buildWhereQuery(
     query: SearchQueryDTO,
     directoryOnly = false,
-    aliases: { [key: string]: string } = {}
+    aliases: Record<string, string> = {}
   ): Brackets {
     const queryId = (query as SearchQueryDTOWithID).queryId;
     switch (query.type) {
@@ -548,6 +634,10 @@ export class SearchManager {
         const earth = 6378.137; // radius of the earth in kilometer
         const latDelta = 1 / (((2 * Math.PI) / 360) * earth); // 1 km in degree
         const lonDelta = 1 / (((2 * Math.PI) / 360) * earth); // 1 km in degree
+        const gps = (query as DistanceSearch).from.GPSData;
+        if (gps?.latitude == null || gps.longitude == null) {
+          throw new Error('Distance search query has no GPS coordinates');
+        }
 
         // TODO: properly handle latitude / longitude boundaries
         const trimRange = (value: number, min: number, max: number): number => {
@@ -555,26 +645,26 @@ export class SearchManager {
         };
 
         const minLat = trimRange(
-          (query as DistanceSearch).from.GPSData.latitude -
+          gps.latitude -
           (query as DistanceSearch).distance * latDelta,
           -90,
           90
         );
         const maxLat = trimRange(
-          (query as DistanceSearch).from.GPSData.latitude +
+          gps.latitude +
           (query as DistanceSearch).distance * latDelta,
           -90,
           90
         );
         const minLon = trimRange(
-          (query as DistanceSearch).from.GPSData.longitude -
+          gps.longitude -
           ((query as DistanceSearch).distance * lonDelta) /
           Math.cos(minLat * (Math.PI / 180)),
           -180,
           180
         );
         const maxLon = trimRange(
-          (query as DistanceSearch).from.GPSData.longitude +
+          gps.longitude +
           ((query as DistanceSearch).distance * lonDelta) /
           Math.cos(maxLat * (Math.PI / 180)),
           -180,
@@ -582,7 +672,7 @@ export class SearchManager {
         );
 
         return new Brackets((q): unknown => {
-          const textParam: { [key: string]: number | string } = {};
+          const textParam: Record<string, number | string> = {};
           textParam['maxLat' + queryId] = maxLat;
           textParam['minLat' + queryId] = minLat;
           textParam['maxLon' + queryId] = maxLon;
@@ -669,32 +759,31 @@ export class SearchManager {
         }
 
 
+        // dates are searched by whole days: the parser and the query builder give the max as midnight of the last day,
+        // so the range ends right before the next day starts
+        let maxRelation = '<=';
+        if (query.type === SearchQueryTypes.date && typeof max !== 'undefined') {
+          max += 24 * 60 * 60 * 1000;
+          maxRelation = '<';
+        }
+
         return new Brackets((q): unknown => {
-
-
-          const textParam: { [key: string]: unknown } = {};
-          if (min === max) {
-            textParam['eql' + queryId] = min;
-            q.where(
-              `${field} ${timeOffset} = :eql${queryId}`,
-              textParam
-            );
-            return q;
-          }
-          const minRelation = (query as NegatableSearchQuery).negate ? '<' : '>=';
-          const maxRelation = (query as NegatableSearchQuery).negate ? '>' : '<=';
-
+          const negate = (query as NegatableSearchQuery).negate === true;
+          const textParam: Record<string, unknown> = {};
+          // reminder: !(a && b) = (!a || !b)
+          const whereFN = negate ? 'orWhere' : 'andWhere';
           if (typeof min !== 'undefined') {
             textParam['min' + queryId] = min;
             q.where(
-              `${field} ${timeOffset} ${minRelation} :min${queryId}`,
+              `${field} ${timeOffset} ${negate ? '<' : '>='} :min${queryId}`,
               textParam
             );
           }
           if (typeof max !== 'undefined') {
             textParam['max' + queryId] = max;
-            q.andWhere(
-              `${field} ${timeOffset} ${maxRelation} :max${queryId}`,
+            const relation = negate ? (maxRelation === '<' ? '>=' : '>') : maxRelation;
+            q[typeof min !== 'undefined' ? whereFN : 'where'](
+              `${field} ${timeOffset} ${relation} :max${queryId}`,
               textParam
             );
           }
@@ -728,7 +817,7 @@ export class SearchManager {
             tq.frequency === DatePatternFrequency.weeks_ago ||
             tq.frequency === DatePatternFrequency.days_ago)) {
 
-            if (isNaN(tq.agoNumber)) {
+            if (tq.agoNumber == null || isNaN(tq.agoNumber)) {
               throw new Error('ago number is missing on date pattern search query with frequency: ' + DatePatternFrequency[tq.frequency] + ', ago number: ' + tq.agoNumber);
             }
             const to = new Date();
@@ -754,7 +843,7 @@ export class SearchManager {
             const from = new Date(to);
             from.setUTCDate(from.getUTCDate() - tq.daysLength);
 
-            const textParam: { [key: string]: unknown } = {};
+            const textParam: Record<string, unknown> = {};
             textParam['to' + queryId] = to.getTime();
             textParam['from' + queryId] = from.getTime();
             if (tq.negate) {
@@ -790,8 +879,12 @@ export class SearchManager {
 
           } else {
             // recurring
+            // TODO: "today" is not coherent: the fixed frequencies above use the server's local day (JS),
+            //  but these use the DB's clock: SQLite 'now' is UTC, MySQL CURDATE() is the MySQL server's time zone.
+            //  Compute today's day/week/month in JS and pass them as parameters instead.
+            //  Once fixed, SessionManager.getDayKey() only needs the local date (drop the UTC part).
 
-            const textParam: { [key: string]: unknown } = {};
+            const textParam: Record<string, unknown> = {};
             textParam['diff' + queryId] = tq.daysLength;
             const addWhere = (duration: string, crossesDateBoundary: boolean) => {
 
@@ -896,6 +989,12 @@ export class SearchManager {
 
       case SearchQueryTypes.SOME_OF:
         throw new Error('Some of not supported');
+
+      case SearchQueryTypes.media_paths:
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        return this.buildMediaPathsQuery(query as MediaPathsSearch, queryId, aliases);
     }
 
 
@@ -905,10 +1004,11 @@ export class SearchManager {
         `Invalid search query: Unknown query type: ${SearchQueryTypes[query.type]}(type: ${query.type})`
       );
     }
-    if ((query as TextSearch).matchType !== TextSearchQueryMatchTypes.globMatch) {
+    const matchType = (query as TextSearch).matchType;
+    if (matchType !== TextSearchQueryMatchTypes.globMatch) {
 
       throw new Error(
-        `Invalid text search query match type: ${TextSearchQueryMatchTypes[(query as TextSearch).matchType]}, it should be glob`
+        `Invalid text search query match type: ${matchType === undefined ? matchType : TextSearchQueryMatchTypes[matchType]}, it should be glob`
       );
     }
 
@@ -920,10 +1020,10 @@ export class SearchManager {
       );
     }
 
-    return new Brackets((q: WhereExpression) => {
+    return new Brackets((q: WhereExpressionBuilder) => {
       const convertGlobToLike = (str: string): string => {
         // Match either an escaped character \\(.) or any unescaped SQL/glob special character
-        return str.replace(/\\(.)|([*?%_])/g, (_, escaped, special) => {
+        return str.replace(/\\(.)|([*?%_])/g, (_: string, escaped: string | undefined, special: string | undefined) => {
           if (escaped) {
             if (escaped === '*' || escaped === '?') {
               return escaped;
@@ -961,23 +1061,38 @@ export class SearchManager {
       const whereFN = (query as TextSearch).negate ? 'andWhere' : 'orWhere';
       const whereFNRev = (query as TextSearch).negate ? 'orWhere' : 'andWhere';
 
-      const getLikeExpr = (fieldName: string, paramName: string): string => {
-        const op = (query as TextSearch).negate ? 'NOT LIKE' : 'LIKE';
-        // convertGlobToLike escapes with '\', that is the default in MySQL but SQLite has no default escape character
-        const esc = Config.Database.type === DatabaseType.sqlite ? ' ESCAPE \'\\\'' : '';
-        return `${fieldName} ${op} :${paramName}${queryId}${esc} COLLATE ${SQL_COLLATE}`;
-      };
+      // A double space in a name is usually a typo, and the search query parser collapses it (#1309),
+      // so runs of spaces are collapsed on both sides. The three REPLACEs collapse up to 8 spaces.
+      const collapseSpaces = (fieldName: string): string =>
+        `REPLACE(REPLACE(REPLACE(${fieldName}, '  ', ' '), '  ', ' '), '  ', ' ')`;
+      const textValue = (query as TextSearch).value.replace(/ {2,}/g, ' ');
 
-      const textParam: { [key: string]: unknown } = {};
-      textParam['text' + queryId] = createMatchString(
-        (query as TextSearch).value
-      );
+      const likeValue = (value: string): string => SearchManager.likeValue(value);
+      // convertGlobToLike escapes with '\', that is the default in MySQL but SQLite has no default escape character
+      const likeExpr = (field: string, paramName: string, wrap?: (expr: string) => string): string =>
+        SearchManager.like(field, paramName + queryId, {negate: (query as TextSearch).negate, escape: true, wrap});
+      const getLikeExpr = (fieldName: string, paramName: string): string => likeExpr(fieldName, paramName, collapseSpaces);
+
+      const textParam: Record<string, unknown> = {};
+      textParam['text' + queryId] = likeValue(createMatchString(textValue));
+
+      // NULL NOT LIKE 'x' is NULL, so a negated search needs to add the rows without a value back
+      const matchNullableField = (fieldName: string): void => {
+        q[whereFN](
+          new Brackets((qbr): void => {
+            qbr.where(getLikeExpr(fieldName, 'text'), textParam);
+            if ((query as TextSearch).negate) {
+              qbr.orWhere(`${fieldName} IS NULL`);
+            }
+          })
+        );
+      };
 
       if (
         query.type === SearchQueryTypes.any_text ||
         query.type === SearchQueryTypes.directory
       ) {
-        const dirPathStr = (query as TextSearch).value.replace(
+        const dirPathStr = textValue.replace(
           new RegExp('\\\\', 'g'),
           '/'
         );
@@ -991,8 +1106,21 @@ export class SearchManager {
           // '\' is the LIKE escape character in both DBs (see getLikeExpr), so it needs to be escaped
           return likeStr.replace(/\//g, '\\\\');
         };
+        // './' is the root of the gallery: the pattern has to match the full path, like SearchQueryUtils.matchDirectorySearch.
+        // Without it, 'trip' finds the directories with that name at any depth.
+        if (query.type === SearchQueryTypes.directory && dirPathStr.startsWith('./')) {
+          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(SearchQueryUtils.normalizeDirectoryPath(dirPathStr))));
+          textParam['rootPath' + queryId] = path.join('.', path.sep);
+          const pathAndName = Config.Database.type === DatabaseType.mysql ?
+            `CONCAT(${alias}.path, ${alias}.name)` : `${alias}.path || ${alias}.name`;
+          q[whereFN](
+            getLikeExpr(`(CASE WHEN ${alias}.name = '.' THEN '' WHEN ${alias}.path = :rootPath${queryId} THEN ${alias}.name ELSE ${pathAndName} END)`, 'fullPath'),
+            textParam
+          );
+          return q;
+        }
         const fullDirPath = path.posix.normalize(path.posix.join('./', dirPathStr));
-        textParam['fullPath' + queryId] = toDBSeparator(createMatchString(fullDirPath));
+        textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(fullDirPath)));
         q[whereFN](
           getLikeExpr(`${alias}.path`, 'fullPath'),
           textParam
@@ -1004,17 +1132,17 @@ export class SearchManager {
         };
         q[whereFN](
           new Brackets((dq): unknown => {
-            textParam['dirName' + queryId] = createMatchString(
+            textParam['dirName' + queryId] = likeValue(createMatchString(
               directoryPath.name
-            );
+            ));
             dq[whereFNRev](
               getLikeExpr(`${alias}.name`, 'dirName'),
               textParam
             );
             if (dirPathStr.includes('/')) {
-              textParam['parentName' + queryId] = toDBSeparator(createMatchString(
+              textParam['parentName' + queryId] = likeValue(toDBSeparator(createMatchString(
                 directoryPath.parent
-              ));
+              )));
               dq[whereFNRev](
                 getLikeExpr(`${alias}.path`, 'parentName'),
                 textParam
@@ -1039,26 +1167,23 @@ export class SearchManager {
         (query.type === SearchQueryTypes.any_text && !directoryOnly) ||
         query.type === SearchQueryTypes.caption
       ) {
-        q[whereFN](
-          getLikeExpr('media.metadata.caption', 'text'),
-          textParam
-        );
+        matchNullableField('media.metadata.caption');
+      }
+
+      if (
+        (query.type === SearchQueryTypes.any_text && !directoryOnly) ||
+        query.type === SearchQueryTypes.title
+      ) {
+        matchNullableField('media.metadata.title');
       }
 
       if (
         (query.type === SearchQueryTypes.any_text && !directoryOnly) ||
         query.type === SearchQueryTypes.position
       ) {
-        q[whereFN](
-          getLikeExpr('media.metadata.positionData.country', 'text'),
-          textParam
-        )[whereFN](
-          getLikeExpr('media.metadata.positionData.state', 'text'),
-          textParam
-        )[whereFN](
-          getLikeExpr('media.metadata.positionData.city', 'text'),
-          textParam
-        );
+        matchNullableField('media.metadata.positionData.country');
+        matchNullableField('media.metadata.positionData.state');
+        matchNullableField('media.metadata.positionData.city');
       }
 
       // Matching for array type fields
@@ -1069,28 +1194,34 @@ export class SearchManager {
             qbr[whereFN](
               new Brackets((qb): void => {
                 const globPattern = convertGlobToLike((query as TextSearch).value);
-                const esc = Config.Database.type === DatabaseType.sqlite ? " ESCAPE '\\'" : '';
-                const op = (query as TextSearch).negate ? 'NOT LIKE' : 'LIKE';
 
-                textParam['CtextC' + queryId] = `%,${globPattern},%`;
-                textParam['Ctext' + queryId] = `%,${globPattern}`;
-                textParam['textC' + queryId] = `${globPattern},%`;
-                textParam['text_exact' + queryId] = `${globPattern}`;
+                textParam['CtextC' + queryId] = likeValue(`%,${globPattern},%`);
+                if (sqlFoldsText()) {
+                  // with a comma on both ends one pattern covers all four cases: one fold() call per row instead of four
+                  qb[whereFN](
+                    likeExpr(fieldName, 'CtextC', (expr): string => `(',' || ${expr} || ',')`),
+                    textParam
+                  );
+                  return;
+                }
+                textParam['Ctext' + queryId] = likeValue(`%,${globPattern}`);
+                textParam['textC' + queryId] = likeValue(`${globPattern},%`);
+                textParam['text_exact' + queryId] = likeValue(globPattern);
 
                 qb[whereFN](
-                  `${fieldName} ${op} :CtextC${queryId}${esc} COLLATE ${SQL_COLLATE}`,
+                  likeExpr(fieldName, 'CtextC'),
                   textParam
                 );
                 qb[whereFN](
-                  `${fieldName} ${op} :Ctext${queryId}${esc} COLLATE ${SQL_COLLATE}`,
+                  likeExpr(fieldName, 'Ctext'),
                   textParam
                 );
                 qb[whereFN](
-                  `${fieldName} ${op} :textC${queryId}${esc} COLLATE ${SQL_COLLATE}`,
+                  likeExpr(fieldName, 'textC'),
                   textParam
                 );
                 qb[whereFN](
-                  `${fieldName} ${op} :text_exact${queryId}${esc} COLLATE ${SQL_COLLATE}`,
+                  likeExpr(fieldName, 'text_exact'),
                   textParam
                 );
               })
@@ -1117,6 +1248,28 @@ export class SearchManager {
       }
       return q;
     });
+  }
+
+  /**
+   * The list goes to the DB as one JSON value, so its length is not limited by the number of SQL params.
+   */
+  private buildMediaPathsQuery(query: MediaPathsSearch, queryId: string, aliases: Record<string, string>): Brackets {
+    if (!Array.isArray(query.paths) || !query.paths.every(p => typeof p === 'string')) {
+      throw new Error('Invalid search query: media_paths needs a list of paths');
+    }
+    const param = 'mediaPaths' + queryId;
+    const directory = aliases['directory'] ?? 'directory';
+    const rows = query.paths.map(p => {
+      const {directoryParent, directoryName, fileName} = GalleryManager.splitMediaPath(p);
+      return [directoryParent, directoryName, fileName];
+    });
+    // utf8mb4_bin: the collation of the columns (columnCharsetCS)
+    const list = Config.Database.type === DatabaseType.mysql
+      ? `SELECT jt.dp COLLATE utf8mb4_bin, jt.dn COLLATE utf8mb4_bin, jt.n COLLATE utf8mb4_bin FROM JSON_TABLE(:${param}, '$[*]' COLUMNS(` +
+      `dp VARCHAR(1024) PATH '$[0]', dn VARCHAR(1024) PATH '$[1]', n VARCHAR(1024) PATH '$[2]')) AS jt`
+      : `SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(:${param})`;
+    return new Brackets((q): unknown =>
+      q.where(`(${directory}.path, ${directory}.name, media.name) ${query.negate ? 'NOT IN' : 'IN'} (${list})`, {[param]: JSON.stringify(rows)}));
   }
 
   public hasDirectoryQuery(query: SearchQueryDTO): boolean {
@@ -1164,7 +1317,7 @@ export class SearchManager {
           num: number,
           arr: SearchQueryDTO[],
           start = 0
-        ): SearchQueryDTO[] => {
+        ): SearchQueryDTO[] | null => {
           if (num <= 0 || num > arr.length || start >= arr.length) {
             return null;
           }
@@ -1228,7 +1381,7 @@ export class SearchManager {
    * See SearchQueryUtils.matchDirectorySearch for the same logic without DB.
    */
   protected expandDirectoryGlobs(query: SearchQueryDTO): SearchQueryDTO {
-    if ((query as SearchListQuery).list) {
+    if (Array.isArray((query as SearchListQuery).list)) {
       (query as SearchListQuery).list = (query as SearchListQuery).list.map(q => this.expandDirectoryGlobs(q));
       return query;
     }
@@ -1261,23 +1414,22 @@ export class SearchManager {
   }
 
   protected convertMatchTypeToGlob(query: SearchQueryDTO): SearchQueryDTO {
-    if ((query as ANDSearchQuery | ORSearchQuery).list) {
-      for (
-        let i = 0;
-        i < (query as ANDSearchQuery | ORSearchQuery).list.length;
-        ++i
-      ) {
-        (query as ANDSearchQuery | ORSearchQuery).list[i] =
-          this.convertMatchTypeToGlob(
-            (query as ANDSearchQuery | ORSearchQuery).list[i]
-          );
+    const list: unknown = (query as ANDSearchQuery | ORSearchQuery).list;
+    if (Array.isArray(list)) {
+      for (let i = 0; i < list.length; ++i) {
+        list[i] = this.convertMatchTypeToGlob(list[i] as SearchQueryDTO);
       }
     }
     if (
       TextSearchQueryTypes.includes(query.type) &&
       (query as TextSearch).matchType !== TextSearchQueryMatchTypes.globMatch
     ) {
-      (query as TextSearch).value = (query as TextSearch).value.replace(/([*?])/g, '\\$1');
+      if (typeof (query as TextSearch).value !== 'string') {
+        throw new Error(
+          `Invalid search query: ${SearchQueryTypes[query.type]}(type: ${query.type}) query should contain 'value' property. Query got: ${JSON.stringify(query)}`
+        );
+      }
+      (query as TextSearch).value = (query as TextSearch).value.replace(/([\\*?])/g, '\\$1');
       if ((query as TextSearch).matchType != TextSearchQueryMatchTypes.exact_match) {
         (query as TextSearch).value = `*${(query as TextSearch).value}*`;
       }
@@ -1304,7 +1456,7 @@ export class SearchManager {
         this.queryIdBase = 0;
       }
     }
-    if ((queryIN as SearchListQuery).list) {
+    if (Array.isArray((queryIN as SearchListQuery).list)) {
       (queryIN as SearchListQuery).list.forEach((q) =>
         this.assignQueryIDs(q, id)
       );
@@ -1319,27 +1471,27 @@ export class SearchManager {
   /**
    * Returns only those parts of a query tree that only contains directory-related search queries
    */
-  private filterDirectoryQuery(query: SearchQueryDTO): SearchQueryDTO {
+  private filterDirectoryQuery(query: SearchQueryDTO): SearchQueryDTO | null {
     switch (query.type) {
       case SearchQueryTypes.AND:
-        const andRet = {
-          type: SearchQueryTypes.AND,
-          list: (query as SearchListQuery).list.map((q) =>
-            this.filterDirectoryQuery(q)
-          ),
-        } as ANDSearchQuery;
+        const andList = (query as SearchListQuery).list.map((q) =>
+          this.filterDirectoryQuery(q)
+        );
         // if any of the queries contain non dir query the whole and query is a non dir query
-        if (andRet.list.indexOf(null) !== -1) {
+        if (andList.indexOf(null) !== -1) {
           return null;
         }
-        return andRet;
+        return {
+          type: SearchQueryTypes.AND,
+          list: andList.filter((q): q is SearchQueryDTO => q !== null),
+        } as ANDSearchQuery;
 
       case SearchQueryTypes.OR:
         const orRet = {
           type: SearchQueryTypes.OR,
           list: (query as SearchListQuery).list
             .map((q) => this.filterDirectoryQuery(q))
-            .filter((q) => q !== null),
+            .filter((q): q is SearchQueryDTO => q !== null),
         } as ORSearchQuery;
         if (orRet.list.length === 0) {
           return null;
@@ -1358,26 +1510,17 @@ export class SearchManager {
   }
 
   private async getGPSData(query: SearchQueryDTO): Promise<SearchQueryDTO> {
-    if ((query as ANDSearchQuery | ORSearchQuery).list) {
-      for (
-        let i = 0;
-        i < (query as ANDSearchQuery | ORSearchQuery).list.length;
-        ++i
-      ) {
-        (query as ANDSearchQuery | ORSearchQuery).list[i] =
-          await this.getGPSData(
-            (query as ANDSearchQuery | ORSearchQuery).list[i]
-          );
+    const list: unknown = (query as ANDSearchQuery | ORSearchQuery).list;
+    if (Array.isArray(list)) {
+      for (let i = 0; i < list.length; ++i) {
+        list[i] = await this.getGPSData(list[i] as SearchQueryDTO);
       }
     }
-    if (
-      query.type === SearchQueryTypes.distance &&
-      (query as DistanceSearch).from.value
-    ) {
-      (query as DistanceSearch).from.GPSData =
-        await ObjectManagers.getInstance().LocationManager.getGPSData(
-          (query as DistanceSearch).from.value
-        );
+    if (query.type === SearchQueryTypes.distance) {
+      const from = (query as DistanceSearch).from;
+      if (from.value) {
+        from.GPSData = await ObjectManagers.getInstance().LocationManager.getGPSData(from.value);
+      }
     }
     return query;
   }
@@ -1385,7 +1528,7 @@ export class SearchManager {
   private encapsulateAutoComplete(
     values: string[],
     type: SearchQueryTypes
-  ): Array<AutoCompleteItem> {
+  ): AutoCompleteItem[] {
     const res: AutoCompleteItem[] = [];
     values.forEach((value): void => {
       res.push(new AutoCompleteItem(value, type));

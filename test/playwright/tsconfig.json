@@ -1,0 +1,13 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": ["**/*.ts", "**/*.mts", "../../playwright.config.ts",
+    // the global typings of the backend: the e2e extensions use its types
+    "../../src/backend/middlewares/customtypings/*.d.ts"],
+  // the root tsconfig excludes this folder
+  "exclude": [],
+  "compilerOptions": {
+    "noEmit": true,
+    // process.env.CI, like in the Playwright docs
+    "noPropertyAccessFromIndexSignature": false
+  }
+}

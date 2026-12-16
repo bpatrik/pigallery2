@@ -1,14 +1,15 @@
-import * as path from 'path';
-import {Brackets, Connection, WhereExpressionBuilder} from 'typeorm';
+import {DatabaseType} from '../../common/config/Enums';
+import * as path from 'node:path';
+import {Brackets, DataSource, WhereExpressionBuilder} from 'typeorm';
 import type {SessionContext} from './SessionContext';
 import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 import {SQLConnection} from './database/SQLConnection';
 import {DirectoryEntity} from './database/enitites/DirectoryEntity';
 import {ObjectManagers} from './ObjectManagers';
 import {GalleryManager} from './database/GalleryManager';
+import {sqlIgnoresAccents} from './database/enitites/EntityUtils';
 import {DiskManager} from './fileaccess/DiskManager';
 import {Config} from '../../common/config/private/Config';
-import {DatabaseType} from '../../common/config/private/PrivateConfig';
 import {DirectoryCacheDTO, SubDirectoryDTO} from '../../common/entities/DirectoryDTO';
 import {DirectorySearch} from '../../common/entities/SearchQueryDTO';
 
@@ -61,15 +62,16 @@ export class DirectoryAccess {
     return !!this.context?.user?.usedSharingKey;
   }
 
+  // The lists are also applied in SQL (allowQuery, notBlockedQuery): the checks here ignore the accents the same way
   public isBlocked(dirPath: string): boolean {
-    return !!this.blockList && SearchQueryUtils.matchDirectoryList(dirPath, this.blockList);
+    return !!this.blockList && SearchQueryUtils.matchDirectoryList(dirPath, this.blockList, sqlIgnoresAccents());
   }
 
   /**
    * True if the directory matches all allow lists (does not check the block list)
    */
   public isAllowed(dirPath: string): boolean {
-    return (this.allowLists || []).every(list => SearchQueryUtils.matchDirectoryList(dirPath, list));
+    return (this.allowLists || []).every(list => SearchQueryUtils.matchDirectoryList(dirPath, list, sqlIgnoresAccents()));
   }
 
   /**
@@ -118,11 +120,11 @@ export class DirectoryAccess {
   /**
    * Directories in search results and autocomplete need to be available (not just parents)
    */
-  public isListedInSearch(cache: DirectoryCacheDTO): boolean {
+  public isListedInSearch(cache: DirectoryCacheDTO | undefined): boolean {
     if (this.byPhotos) {
-      return cache?.mediaCount > 0;
+      return (cache?.mediaCount ?? 0) > 0;
     }
-    return cache?.recursiveMediaCount > 0;
+    return (cache?.recursiveMediaCount ?? 0) > 0;
   }
 
   /**
@@ -153,11 +155,11 @@ export class DirectoryAccess {
       SearchQueryUtils.normalizeDirectoryPath(path.join(d.path, d.name));
 
     if (this.byPhotos) {
-      return subDirs.filter(d => !this.isBlocked(relPath(d)) && d.cache?.recursiveMediaCount > 0);
+      return subDirs.filter(d => !this.isBlocked(relPath(d)) && (d.cache?.recursiveMediaCount ?? 0) > 0);
     }
 
     // first path segments (below the listed directory) of the available directories, only loaded if needed
-    let availableBelow: Set<string> = null;
+    let availableBelow: Set<string> | null = null;
     const parentRelPath = relPath(parent);
     const getAvailableBelow = async (): Promise<Set<string>> => {
       if (availableBelow === null) {
@@ -193,7 +195,7 @@ export class DirectoryAccess {
   private isAnchoredParent(dirPath: string): boolean {
     // users only have one allow list
     const list = this.allowLists?.[0];
-    return !!list && SearchQueryUtils.isDirectoryAnchoredParent(dirPath, list);
+    return !!list && SearchQueryUtils.isDirectoryAnchoredParent(dirPath, list, sqlIgnoresAccents());
   }
 
   /**
@@ -223,7 +225,7 @@ export class DirectoryAccess {
     if (dir.cache.mediaCount > 0) {
       return DirectoryAccessTypes.available;
     }
-    if (dir.cache.recursiveMediaCount > 0) {
+    if ((dir.cache.recursiveMediaCount ?? 0) > 0) {
       return DirectoryAccessTypes.parent;
     }
     return DirectoryAccessTypes.none;
@@ -233,7 +235,7 @@ export class DirectoryAccess {
    * Returns the available (allowed and not blocked) directories below the given directory
    */
   private async getAvailableDirectoriesBelow(dirPath: string, onlyOne: boolean): Promise<{ path: string, name: string }[]> {
-    const connection: Connection = await SQLConnection.getConnection();
+    const connection: DataSource = await SQLConnection.getConnection();
     const qb = connection
       .getRepository(DirectoryEntity)
       .createQueryBuilder('directory')

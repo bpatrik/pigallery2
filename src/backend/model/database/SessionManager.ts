@@ -1,4 +1,4 @@
-import * as crypto from 'crypto';
+import * as crypto from 'node:crypto';
 import {SessionUser, SessionContext} from '../SessionContext';
 import {DirectoryAccess, DirectoryFilter} from '../DirectoryAccess';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
@@ -15,14 +15,14 @@ const LOG_TAG = '[SessionManager]';
 
 export class SessionManager {
 
-  public static readonly NO_PROJECTION_KEY = crypto.createHash('md5').update('No Key').digest('hex');
+  public static readonly NO_PROJECTION_KEY = crypto.createHash('sha256').update('No Key').digest('hex').slice(0, 32);
 
   // Session stamps by user id or sharing key (see getSessionStamp), so they do not need a DB query per request.
-  private stamps = new Map<string, { stamp: string, expires?: number }>();
+  private stamps = new Map<string, { stamp: string | null, expires?: number }>();
   private stampGeneration = 0;
 
-  private static andQueries(...queries: SearchQueryDTO[]): SearchQueryDTO {
-    const list = queries.filter(q => !SearchQueryUtils.isQueryEmpty(q));
+  private static andQueries(...queries: (SearchQueryDTO | null | undefined)[]): SearchQueryDTO | null {
+    const list = queries.filter((q): q is SearchQueryDTO => !SearchQueryUtils.isQueryEmpty(q));
     if (list.length === 0) {
       return null;
     }
@@ -49,6 +49,7 @@ export class SessionManager {
       name: 'Guest',
       role: UserRoles.LimitedGuest,
       usedSharingKey: sharing.sharingKey,
+      preventDownload: sharing.preventDownload === true,
       overrideAllowBlockList: true,
       allowQuery: SessionManager.andQueries(this.getMediaQueryForUser(sharing.creator), sharing.searchQuery ?? null),
       allowDirectoryList: creatorLists.allow,
@@ -63,7 +64,7 @@ export class SessionManager {
    * Sessions are stored in the cookie, a session is only valid while its stamp is unchanged,
    * so deleting or changing the user or sharing ends it. Null if the row does not exist or the sharing expired.
    */
-  public async getSessionStamp(user: SessionUser): Promise<string> {
+  public async getSessionStamp(user: SessionUser): Promise<string | null> {
     const key = user.usedSharingKey ? 'sharing:' + user.usedSharingKey : 'user:' + user.id;
     let entry = this.stamps.get(key);
     if (!entry) {
@@ -79,7 +80,7 @@ export class SessionManager {
         this.stamps.set(key, entry);
       }
     }
-    return entry.expires < Date.now() ? null : entry.stamp;
+    return entry.expires !== undefined && entry.expires < Date.now() ? null : entry.stamp;
   }
 
   /**
@@ -90,7 +91,7 @@ export class SessionManager {
     this.stamps.clear();
   }
 
-  private async loadSessionRow(user: SessionUser): Promise<UserEntity | SharingEntity> {
+  private async loadSessionRow(user: SessionUser): Promise<UserEntity | SharingEntity | null> {
     const connection = await SQLConnection.getConnection();
     if (user.usedSharingKey) {
       // not using SharingManager.findOne, that also deletes the expired sharings
@@ -103,33 +104,64 @@ export class SessionManager {
     if (typeof user.id !== 'number') {
       return null;
     }
-    return connection.getRepository(UserEntity).findOneBy({id: user.id});
+    const row = await connection.getRepository(UserEntity).findOneBy({id: user.id});
+    // confirming the release notes must not end the session
+    if (row) {
+      delete row.releaseNotesSeenVersion;
+    }
+    return row;
   }
 
   /**
    * Returns with the final projection query (media and directory allow/block lists) of a sharing.
    */
-  public buildAllowListForSharing(sharing: SharingEntity): SearchQueryDTO {
+  public buildAllowListForSharing(sharing: SharingEntity): SearchQueryDTO | null {
     return this.getQueryForUser(this.createSharingUser(sharing));
   }
 
-  public createProjectionKey(q: SearchQueryDTO) {
-    const canonical = SearchQueryUtils.stringifyForComparison(q);
-    return crypto.createHash('md5').update(canonical).digest('hex');
+  /**
+   * Calendar-day stamp combining UTC and local dates (SQLite 'now' is UTC, MySQL CURDATE() is server local,
+   * and JS mixes both), so relative-date caches refresh across either midnight without a stale window.
+   */
+  public static getDayKey(): string {
+    const now = new Date();
+    return now.toISOString().slice(0, 10) + '|' + now.toDateString();
+  }
+
+  /**
+   * The only place that builds a projection key: buildContext and the cache cleanup (getAllProjections) must agree on it.
+   */
+  public createProjectionKey(q: SearchQueryDTO | null): string {
+    // no projection query, no projection key
+    if (!q) {
+      return SessionManager.NO_PROJECTION_KEY;
+    }
+    let canonical = SearchQueryUtils.stringifyForComparison(q);
+    // relative dates resolve differently every day, so the cached results do too
+    if (SearchQueryUtils.hasRelativeDate(q)) {
+      canonical += '|' + SessionManager.getDayKey();
+    }
+    // the projectionKey columns are 32 characters long
+    return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 32);
+  }
+
+  public getProjectionKeyForUser(user: SessionUser): string {
+    return this.createProjectionKey(this.getQueryForUser(user));
   }
 
   public async buildContext(user: SessionUser): Promise<SessionContext> {
+    if (ObjectManagers.isReady()) {
+      await ObjectManagers.getInstance().onDayChangeIfNeeded();
+    }
     const context = new SessionContext();
-    context.user = user;
-    context.user.projectionKey = SessionManager.NO_PROJECTION_KEY;
     const finalQuery = this.getQueryForUser(user);
+    context.user = Object.assign(user, {projectionKey: this.createProjectionKey(finalQuery)});
 
     if (finalQuery) {
       const sm = ObjectManagers.getInstance().SearchManager;
       // Build the Brackets-based query
       context.projectionQuery = await sm.prepareAndBuildWhereQuery(finalQuery);
       context.hasDirectoryProjection = sm.hasDirectoryQuery(finalQuery);
-      context.user.projectionKey = this.createProjectionKey(finalQuery);
       if (SearchQueryUtils.isQueryEmpty(finalQuery)) {
         Logger.silly(LOG_TAG, 'Empty Projection query.');
       } else {
@@ -142,15 +174,16 @@ export class SessionManager {
     if (dirAccess.allowLists.length > 0) {
       access.allowLists = dirAccess.allowLists;
       access.allowQuery = await this.buildDirectoryFilter(SessionManager.andQueries(
-        ...dirAccess.allowLists.map(l => SearchQueryUtils.directoryListToQuery(l))));
+        ...dirAccess.allowLists.map(l => SearchQueryUtils.directoryListToQuery(l))), 'directory allow list');
     }
     if (user.usedSharingKey && !user.sharingDirectoryQuery) {
       access.byPhotos = true;
     }
     if (dirAccess.blockList.length > 0) {
       access.blockList = dirAccess.blockList;
+      const blockQuery = SearchQueryUtils.directoryListToQuery(dirAccess.blockList);
       access.notBlockedQuery = await this.buildDirectoryFilter(
-        SearchQueryUtils.negate(SearchQueryUtils.directoryListToQuery(dirAccess.blockList)));
+        blockQuery ? SearchQueryUtils.negate(blockQuery) : null, 'directory block list');
     }
     context.directoryAccess = new DirectoryAccess(context, access);
     return context;
@@ -160,12 +193,12 @@ export class SessionManager {
     // If authentication is not required, expose the unauthenticated session only
     if (Config.Users.authenticationRequired === false) {
       const user = ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser();
-      const ctx = await this.buildContext(user as unknown as SessionUser);
+      const ctx = await this.buildContext(user);
       return [ctx];
     }
 
     // List all users and build a session context for each
-    const users = await ObjectManagers.getInstance().UserManager.find({} as any);
+    const users = await ObjectManagers.getInstance().UserManager.find({});
     const sessions: SessionContext[] = [];
     for (const u of users as unknown as SessionUser[]) {
       try {
@@ -173,25 +206,28 @@ export class SessionManager {
         sessions.push(ctx);
       } catch (e) {
         // Log and continue on individual user context build failure to ensure we return other sessions
-        Logger.warn(LOG_TAG, 'Failed to build session context for user id=' + (u as any)?.id + ': ' + (e as Error)?.message);
+        Logger.warn(LOG_TAG, 'Failed to build session context for user id=' + u?.id + ': ' + (e as Error)?.message);
       }
     }
     return sessions;
   }
 
-  private async buildDirectoryFilter(query: SearchQueryDTO): Promise<DirectoryFilter> {
+  private async buildDirectoryFilter(query: SearchQueryDTO | null, what: string): Promise<DirectoryFilter> {
     const sm = ObjectManagers.getInstance().SearchManager;
-    return {
-      directory: await sm.prepareAndBuildWhereQuery(query, true),
-      directories: await sm.prepareAndBuildWhereQuery(query, true, {directory: 'directories'})
-    };
+    const directory = query ? await sm.prepareAndBuildWhereQuery(query, true) : null;
+    const directories = query ? await sm.prepareAndBuildWhereQuery(query, true, {directory: 'directories'}) : null;
+    // fail closed: a list that does not filter directories should not silently expose everything
+    if (!directory || !directories) {
+      throw new Error('Invalid ' + what + ': ' + JSON.stringify(query));
+    }
+    return {directory, directories};
   }
 
   /**
    * Returns the media and the directory allow/block lists combined.
    * Media that is in a not available directory is also not available.
    */
-  private getQueryForUser(user: SessionUser): SearchQueryDTO {
+  private getQueryForUser(user: SessionUser): SearchQueryDTO | null {
     const lists = this.getDirectoryListsForUser(user);
     // directoryListToQuery throws on invalid entries.
     // Fail closed: a misconfigured directory list should not silently expose everything
@@ -204,13 +240,13 @@ export class SessionManager {
     );
   }
 
-  private getMediaQueryForUser(user: SessionUser): SearchQueryDTO {
+  private getMediaQueryForUser(user: SessionUser): SearchQueryDTO | null {
     const blockQuery = user.overrideAllowBlockList ? user.blockQuery : Config.Users.blockQuery;
     const allowQuery = user.overrideAllowBlockList ? user.allowQuery : Config.Users.allowQuery;
 
     return SessionManager.andQueries(
       allowQuery,
-      !SearchQueryUtils.isQueryEmpty(blockQuery) ? SearchQueryUtils.negate(blockQuery) : null
+      blockQuery && !SearchQueryUtils.isQueryEmpty(blockQuery) ? SearchQueryUtils.negate(blockQuery) : null
     );
   }
 
@@ -219,7 +255,7 @@ export class SessionManager {
    */
   private getDirectoryListsForUser(user: SessionUser): { allow: DirectorySearch[], block: DirectorySearch[] } {
     // plain copies, so config objects do not end up in the session
-    const copy = (list: DirectorySearch[]): DirectorySearch[] =>
+    const copy = (list: DirectorySearch[] | null | undefined): DirectorySearch[] =>
       (list || []).map(d => ({type: d.type, value: d.value, matchType: d.matchType, negate: d.negate}));
     return {
       allow: copy(user.overrideAllowBlockList ? user.allowDirectoryList : Config.Users.allowDirectoryList),

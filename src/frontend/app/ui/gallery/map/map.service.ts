@@ -1,10 +1,11 @@
-import {Injectable} from '@angular/core';
+import {MapProviders} from '../../../../../common/config/Enums';
+import { Injectable, inject } from '@angular/core';
 import {NetworkService} from '../../../model/network/network.service';
 import {FileDTO} from '../../../../../common/entities/FileDTO';
 import {Utils} from '../../../../../common/Utils';
 import {Config} from '../../../../../common/config/public/Config';
-import {MapLayers, MapProviders,} from '../../../../../common/config/public/ClientConfig';
-import {LatLng, LatLngLiteral} from 'leaflet';
+import {MapLayers} from '../../../../../common/config/public/ClientConfig';
+import {LatLng, LatLngLiteral, TileLayer, tileLayer} from 'leaflet';
 
 interface GpxStats {
   distance: number; // in meters
@@ -12,8 +13,10 @@ interface GpxStats {
   averageSpeed: number; // in km/h
 }
 
-@Injectable()
+@Injectable({providedIn: 'root'})
 export class MapService {
+  private networkService = inject(NetworkService);
+
   private static readonly OSMLAYERS: MapLayers[] = [
     {
       name: 'street',
@@ -23,7 +26,7 @@ export class MapService {
   ];
   private static MAPBOXLAYERS: MapLayers[] = [];
 
-  constructor(private networkService: NetworkService) {
+  constructor() {
     MapService.MAPBOXLAYERS = [
       {
         name: $localize`street`,
@@ -104,6 +107,14 @@ export class MapService {
     }
   }
 
+  public createTileLayer(layer: MapLayers, attribution: string): TileLayer {
+    return tileLayer(layer.url, {
+      attribution,
+      // OpenStreetMap has no dark tiles: the dark theme darkens them (styles.css)
+      className: Config.Map.mapProvider === MapProviders.OpenStreetMap ? 'map-tiles-auto-dark' : ''
+    });
+  }
+
   private calculateGpxStats(path: (LatLngLiteral & { time?: string }) []): GpxStats {
     if (!path || path.length < 2) {
       return {distance: 0, duration: 0, averageSpeed: 0};
@@ -123,12 +134,12 @@ export class MapService {
     // Try to get time from GPX points if available
     if (path[0]['time']) {
       startTime = new Date(path[0]['time']);
-      endTime = new Date(path[path.length - 1]['time']);
+      endTime = new Date(path[path.length - 1]['time'] ?? NaN);
     }
 
     let duration = startTime && endTime ? (endTime.getTime() - startTime.getTime()) / 1000 : 0;
-    // should be at least 1 second
-    if (duration < 1000) {
+    // should be at least 1 second (also drops an invalid time: NaN)
+    if (!(duration >= 1)) {
       duration = 0;
     }
     const averageSpeed = duration > 0 ? (totalDistance / duration) * 3.6 : 0; // Convert m/s to km/h
@@ -160,13 +171,12 @@ export class MapService {
     );
 
     // Look for name in metadata first, then in track
-    let name = '';
     const metadata = gpx.getElementsByTagName('metadata')?.[0];
     // Only look for direct name children of metadata, don't include author>name
     const metadataName = Array.from(metadata?.children || [])
       .find(child => child.tagName === 'name')?.textContent;
     const trkName = gpx.getElementsByTagName('trk')?.[0]?.getElementsByTagName('name')?.[0]?.textContent;
-    name = metadataName || trkName || '';
+    const name = metadataName || trkName || '';
 
     // Get author from metadata
     const author = gpx.getElementsByTagName('metadata')?.[0]?.getElementsByTagName('author')?.[0]?.getElementsByTagName('name')?.[0]?.textContent;
@@ -178,13 +188,13 @@ export class MapService {
     const getCoordinates = (inputElement: Document, tagName: string): (LatLngLiteral & { time?: string })[] => {
       const elements = inputElement.getElementsByTagName(tagName);
       const ret: LatLngLiteral[] = [];
-      for (let i = 0; i < elements.length; i++) {
+      for (const element of Array.from(elements)) {
         const point: LatLngLiteral & { time?: string } = {
-          lat: parseFloat(elements[i].getAttribute('lat')),
-          lng: parseFloat(elements[i].getAttribute('lon'))
+          lat: parseFloat(element.getAttribute('lat') ?? ''),
+          lng: parseFloat(element.getAttribute('lon') ?? '')
         };
         // Get time if available
-        const timeElement = elements[i].getElementsByTagName('time')[0];
+        const timeElement = element.getElementsByTagName('time')[0];
         if (timeElement) {
           point.time = timeElement.textContent;
         }

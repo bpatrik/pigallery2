@@ -1,24 +1,20 @@
+import {ConfigPriority, LightBoxTitleTexts, MapProviders, NavigationLinkTypes, ScrollLabelModes, ScrollUpModes, ReIndexingSensitivity} from '../../../common/config/Enums';
 import {UserRoles} from '../../../common/entities/UserDTO';
-import {
-  ConfigPriority,
-  LightBoxTitleTexts,
-  MapProviders,
-  NavigationLinkTypes,
-  ScrollUpModes
-} from '../../../common/config/public/ClientConfig';
-import {ReIndexingSensitivity} from '../../../common/config/private/PrivateConfig';
+
 import {SearchQueryTypes} from '../../../common/entities/SearchQueryDTO';
 import {ConfigStyle} from './settings/settings.service';
-import {GroupByTypes, SortByTypes} from '../../../common/entities/SortingMethods';
+import {GroupByTypes, SortByResultTypes, SortByTypes} from '../../../common/entities/SortingMethods';
 import {GridSizes} from '../../../common/entities/GridSizes';
 
 export const EnumTranslations: Record<string, string> = {};
-export const enumToTranslatedArray = (EnumType: any): { key: number; value: string }[] => {
-  const arr: Array<{ key: number; value: string }> = [];
-  for (const enumMember in EnumType) {
+export const enumToTranslatedArray = (EnumType: object): { key: number; value: string }[] => {
+  const arr: { key: number; value: string }[] = [];
+  // a numeric enum: its number keys map to the names
+  const names = EnumType as Record<string, string>;
+  for (const enumMember in names) {
     const key = parseInt(enumMember, 10);
     if (key >= 0) {
-      arr.push({key, value: EnumTranslations[EnumType[enumMember]] || EnumType[enumMember]});
+      arr.push({key, value: EnumTranslations[names[enumMember]] || names[enumMember]});
     }
   }
   return arr;
@@ -37,6 +33,7 @@ EnumTranslations[ConfigPriority[ConfigPriority.underTheHood]] = $localize`Under 
 EnumTranslations[ScrollUpModes[ScrollUpModes.always]] = $localize`Always`;
 EnumTranslations[ScrollUpModes[ScrollUpModes.mobileOnly]] = $localize`Mobile only`;
 EnumTranslations[ScrollUpModes[ScrollUpModes.never]] = $localize`Never`;
+EnumTranslations[ScrollLabelModes[ScrollLabelModes.date]] = $localize`Only by date`;
 
 EnumTranslations[ConfigStyle[ConfigStyle.full]] = $localize`Full`;
 EnumTranslations[ConfigStyle[ConfigStyle.compact]] = $localize`Compact`;
@@ -54,10 +51,12 @@ EnumTranslations[ReIndexingSensitivity[ReIndexingSensitivity.medium]] = $localiz
 
 EnumTranslations[SortByTypes[SortByTypes.Date]] = $localize`date`;
 EnumTranslations[SortByTypes[SortByTypes.Name]] = $localize`name`;
+EnumTranslations[SortByTypes[SortByTypes.Directory]] = $localize`directory`;
 EnumTranslations[SortByTypes[SortByTypes.Rating]] = $localize`rating`;
 EnumTranslations[SortByTypes[SortByTypes.Random]] = $localize`random`;
 EnumTranslations[SortByTypes[SortByTypes.PersonCount]] = $localize`faces`;
 EnumTranslations[SortByTypes[SortByTypes.FileSize]] = $localize`file size`;
+EnumTranslations[SortByResultTypes[SortByResultTypes.Relevance]] = $localize`relevance`;
 
 EnumTranslations[GroupByTypes[GroupByTypes.NoGrouping]] = $localize`don't group`;
 
@@ -73,6 +72,7 @@ EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.search]] = $localize`Se
 EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.gallery]] = $localize`Gallery`;
 EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.albums]] = $localize`Albums`;
 EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.faces]] = $localize`Faces`;
+EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.extensionPage]] = $localize`Extension page`;
 
 
 // Lightbox title text options
@@ -109,6 +109,7 @@ EnumTranslations[SearchQueryTypes[SearchQueryTypes.resolution]] = $localize`Reso
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.directory]] = $localize`Directory`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.file_name]] = $localize`File name`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.caption]] = $localize`Caption`;
+EnumTranslations[SearchQueryTypes[SearchQueryTypes.title]] = $localize`Title`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.orientation]] = $localize`Orientation`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.date_pattern]] = $localize`Date pattern`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.position]] = $localize`Position`;

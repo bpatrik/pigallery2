@@ -14,7 +14,7 @@ export class SharingManager {
    * A sharing needs at least a media (searchQuery) or a directory (directoryQuery) restriction,
    * otherwise it would show everything the creator can see.
    */
-  private static validateQueries(sharing: UpdateSharingDTO): void {
+  private static validateQueries(sharing: Pick<UpdateSharingDTO, 'searchQuery' | 'directoryQuery'>): void {
     if (SearchQueryUtils.isQueryEmpty(sharing.searchQuery) && !sharing.directoryQuery) {
       throw new Error('Invalid sharing: either searchQuery or directoryQuery needs to be set');
     }
@@ -37,10 +37,16 @@ export class SharingManager {
   }
 
   async deleteSharing(sharingKey: string): Promise<void> {
+    if (typeof sharingKey !== 'string' || sharingKey.length === 0) {
+      throw new Error('Invalid sharing key');
+    }
     const connection = await SQLConnection.getConnection();
     const sharing = await connection
       .getRepository(SharingEntity)
       .findOneBy({sharingKey});
+    if (!sharing) {
+      throw new Error('Sharing not found');
+    }
     await connection.getRepository(SharingEntity).remove(sharing);
     ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
   }
@@ -74,7 +80,7 @@ export class SharingManager {
     return await q.getMany();
   }
 
-  async findOne(sharingKey: string): Promise<SharingEntity> {
+  async findOne(sharingKey: string): Promise<SharingEntity | null> {
     await SharingManager.removeExpiredLink();
     const connection = await SQLConnection.getConnection();
     return await connection.getRepository(SharingEntity)
@@ -84,7 +90,7 @@ export class SharingManager {
       .getOne();
   }
 
-  async createSharing(sharing: UpdateSharingDTO): Promise<SharingEntity> {
+  async createSharing(sharing: Omit<UpdateSharingDTO, 'id'>): Promise<SharingEntity> {
     await SharingManager.removeExpiredLink();
     const connection = await SQLConnection.getConnection();
     if (sharing.password) {
@@ -113,12 +119,19 @@ export class SharingManager {
     inSharing: UpdateSharingDTO,
     forceUpdate: boolean
   ): Promise<SharingEntity> {
+    const creatorId = inSharing.creator?.id;
+    if (!Number.isInteger(inSharing.id) || creatorId === undefined || !Number.isInteger(creatorId)) {
+      throw new Error('Invalid sharing, id or creator is missing');
+    }
     const connection = await SQLConnection.getConnection();
 
-    const sharing = await connection.getRepository(SharingEntity).findOneBy({
-      id: inSharing.id,
-      creator: inSharing.creator.id as unknown,
-    });
+    // an Admin (forceUpdate) may update the sharing of anybody; it stays the sharing of its creator
+    const sharing = await connection.getRepository(SharingEntity).findOneBy(forceUpdate === true
+      ? {id: inSharing.id}
+      : {id: inSharing.id, creator: {id: creatorId}});
+    if (!sharing) {
+      throw new Error('Sharing not found');
+    }
 
     if (
       sharing.timeStamp < Date.now() - Config.Sharing.updateTimeout &&
@@ -150,6 +163,9 @@ export class SharingManager {
       sharing.defaultSearchView = null;
     } else if (inSharing.defaultDirectoryView === null) {
       sharing.defaultDirectoryView = null;
+    }
+    if (typeof inSharing.preventDownload === 'boolean') {
+      sharing.preventDownload = inSharing.preventDownload;
     }
     sharing.expires = inSharing.expires;
 

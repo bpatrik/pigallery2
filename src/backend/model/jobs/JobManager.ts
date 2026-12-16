@@ -16,7 +16,7 @@ const LOG_TAG = '[JobManager]';
 
 export class JobManager implements IJobListener, IObjectManager {
   protected timers: { schedule: JobScheduleDTO; timer: NodeJS.Timeout }[] = [];
-  protected progressManager: JobProgressManager = null;
+  protected progressManager!: JobProgressManager; // set by init()
 
   protected get JobRunning(): boolean {
     return (
@@ -26,20 +26,12 @@ export class JobManager implements IJobListener, IObjectManager {
     );
   }
 
-  protected get JobNoParallelRunning(): boolean {
-    return (
-      JobRepository.Instance.getAvailableJobs().findIndex(
-        (j): boolean => j.InProgress === true && j.allowParallelRun
-      ) !== -1
-    );
-  }
-
   async init() {
     this.progressManager = new JobProgressManager();
     this.runSchedules();
   }
 
-  public getProgresses(): { [id: string]: OnTimerJobProgressDTO } {
+  public getProgresses(): Record<string, OnTimerJobProgressDTO> {
     const prg = Utils.clone(this.progressManager.Progresses);
     this.timers.forEach(t => {
       if (!prg[JobDTOUtils.getHashName(t.schedule.jobName, t.schedule.config)]) {
@@ -56,17 +48,15 @@ export class JobManager implements IJobListener, IObjectManager {
     soloRun: boolean,
     allowParallelRun: boolean
   ): Promise<void> {
-    if (
-      (allowParallelRun === false && this.JobRunning === true) ||
-      this.JobNoParallelRunning === true
-    ) {
+    // the flag is about the job that starts, not about the running ones
+    if (!allowParallelRun && this.JobRunning) {
       throw new Error('Can\'t start this job while another is running');
     }
 
     const t = this.findJob(jobName);
     if (t) {
       t.JobListener = this;
-      await t.start(config, soloRun, allowParallelRun);
+      await t.start(config, soloRun);
     } else {
       Logger.warn(LOG_TAG, 'cannot find job to start:' + jobName);
     }
@@ -114,7 +104,7 @@ export class JobManager implements IJobListener, IObjectManager {
         } catch (e) {
           NotificationManager.warning(
             'Job running error:' + item.name,
-            e.toString()
+            String(e)
           );
         }
       }
@@ -127,6 +117,7 @@ export class JobManager implements IJobListener, IObjectManager {
 
   public async cleanUp() {
     this.stopSchedules();
+    await this.progressManager?.cleanUp();
   }
 
   public stopSchedules(): void {
@@ -144,7 +135,7 @@ export class JobManager implements IJobListener, IObjectManager {
     Config.Jobs.scheduled.forEach((s): void => this.runSchedule(s));
   }
 
-  protected findJob(jobName: string): IJob {
+  protected findJob(jobName: string): IJob | undefined {
     return this.getAvailableJobs().find((t): boolean => t.Name === jobName);
   }
 
@@ -165,22 +156,19 @@ export class JobManager implements IJobListener, IObjectManager {
         nextDate.toLocaleString(undefined, {hour12: false})
       );
 
-      const timer: NodeJS.Timeout = setTimeout(async (): Promise<void> => {
+      const timer: NodeJS.Timeout = setTimeout((): void => {
         this.timers = this.timers.filter((t): boolean => t.timer !== timer);
-        try {
-          await this.run(
-            schedule.jobName,
-            schedule.config,
-            false,
-            schedule.allowParallelRun
-          );
-        } catch (e) {
+        void this.run(
+          schedule.jobName,
+          schedule.config,
+          false,
+          schedule.allowParallelRun
+        ).catch((e) => {
           NotificationManager.warning(
             'Job running error:' + schedule.name,
-            e.toString()
+            String(e)
           );
-        }
-        this.runSchedule(schedule);
+        }).finally(() => this.runSchedule(schedule));
       }, nextDate.getTime() - Date.now());
       this.timers.push({schedule, timer});
     } else {

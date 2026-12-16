@@ -1,4 +1,4 @@
-import {Brackets, Connection} from 'typeorm';
+import {Brackets, DataSource} from 'typeorm';
 import {SQLConnection} from './SQLConnection';
 import {ProjectedDirectoryCacheEntity} from './enitites/ProjectedDirectoryCacheEntity';
 import {ProjectedAlbumCacheEntity} from './enitites/album/ProjectedAlbumCacheEntity';
@@ -7,29 +7,38 @@ import {ObjectManagers} from '../ObjectManagers';
 import {UserEntity} from './enitites/UserEntity';
 import {SharingEntity} from './enitites/SharingEntity';
 import {IObjectManager} from './IObjectManager';
-import {ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
+import {DirectoryPathDTO} from '../../../common/entities/DirectoryDTO';
 import {DiskManager} from '../fileaccess/DiskManager';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import {Logger} from '../../Logger';
 import {SessionManager} from './SessionManager';
-import * as path from 'path';
+import * as path from 'node:path';
 import {SessionContext} from '../SessionContext';
 import {MediaEntity} from './enitites/MediaEntity';
+import {sqlBelowDirectory} from './enitites/EntityUtils';
+import {AlbumBaseEntity} from './enitites/album/AlbumBaseEntity';
+import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
 import {Config} from '../../../common/config/private/Config';
-import {DatabaseType} from '../../../common/config/private/PrivateConfig';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
 import {NotificationManager} from '../NotifocationManager';
 
 const LOG_TAG = '[ProjectedCacheManager]';
+// raw aggregates come back as numbers or strings, depending on the driver
+type RawNumber = string | number | null;
 
 export class ProjectedCacheManager implements IObjectManager {
+  // the DBs limit the number of parameters in a query
+  private static readonly SAVE_CHUNK_SIZE = 500;
 
-  async init(): Promise<void> {
-    // Cleanup at startup to avoid stale growth
+  /**
+   * Also runs at startup (ObjectManagers.init), to avoid stale growth.
+   * Projection keys with a relative date change daily, so the old ones go away here.
+   */
+  async onNewDay(): Promise<void> {
     await this.cleanupNonExistingProjections();
   }
 
-  public async onNewDataVersion(changedDir?: ParentDirectoryDTO): Promise<void> {
+  public async onNewDataVersion(changedDir?: DirectoryPathDTO): Promise<void> {
     if (!changedDir) {
       return;
     }
@@ -42,16 +51,28 @@ export class ProjectedCacheManager implements IObjectManager {
   public async getAllProjections(): Promise<string[]> {
     const connection = await SQLConnection.getConnection();
     const activeKeys = new Set<string>();
+    const sm = ObjectManagers.getInstance().SessionManager;
 
     // Always include default projection key
     activeKeys.add(SessionManager.NO_PROJECTION_KEY);
 
+    // Unauthenticated session when authentication is disabled
+    if (Config.Users.authenticationRequired === false) {
+      try {
+        const user = ObjectManagers.getInstance().UserManager.getUnAuthenticatedUser();
+        activeKeys.add(sm.getProjectionKeyForUser(user));
+      } catch (e) {
+        Logger.warn(LOG_TAG, 'Skipping invalid unauthenticated projection: ' + (e as Error)?.message);
+      }
+    }
+
     // Users
     const users = await connection.getRepository(UserEntity).find();
     for (const user of users) {
-      const ctx = await ObjectManagers.getInstance().SessionManager.buildContext(user);
-      if (ctx?.user?.projectionKey) {
-        activeKeys.add(ctx.user.projectionKey);
+      try {
+        activeKeys.add(sm.getProjectionKeyForUser(user));
+      } catch (e) {
+        Logger.warn(LOG_TAG, 'Skipping invalid user projection for user id=' + user.id + ': ' + (e as Error)?.message);
       }
     }
 
@@ -62,9 +83,7 @@ export class ProjectedCacheManager implements IObjectManager {
       .getMany();
     for (const s of shares) {
       try {
-        const q = ObjectManagers.getInstance().SessionManager.buildAllowListForSharing(s);
-        const key = ObjectManagers.getInstance().SessionManager.createProjectionKey(q);
-        activeKeys.add(key);
+        activeKeys.add(sm.createProjectionKey(sm.buildAllowListForSharing(s)));
       } catch (e) {
         // an invalid sharing can't be opened, so it has no projection
         Logger.warn(LOG_TAG, 'Skipping invalid sharing ' + s.sharingKey + ': ' + (e as Error)?.message);
@@ -104,7 +123,7 @@ export class ProjectedCacheManager implements IObjectManager {
 
 
   @ExtensionDecorator(e => e.gallery.ProjectedCacheManager.getCacheForDirectory)
-  public async getCacheForDirectory(connection: Connection, session: SessionContext, dir: {
+  public async getCacheForDirectory(connection: DataSource, session: SessionContext, dir: {
     id: number,
     name: string,
     path: string
@@ -126,11 +145,11 @@ export class ProjectedCacheManager implements IObjectManager {
         'MIN(media.metadata.creationDate) as oldest',
         'MAX(media.metadata.creationDate) as youngest',
       ])
-      .getRawOne();
+      .getRawOne<{ mediaCount: RawNumber, oldest: RawNumber, youngest: RawNumber }>();
 
-    const mediaCount: number = agg?.mediaCount != null ? parseInt(agg.mediaCount as any, 10) : 0;
-    const oldestMedia: number = agg?.oldest != null ? parseInt(agg.oldest as any, 10) : null;
-    const youngestMedia: number = agg?.youngest != null ? parseInt(agg.youngest as any, 10) : null;
+    const mediaCount: number = agg?.mediaCount != null ? parseInt(String(agg.mediaCount), 10) : 0;
+    const oldestMedia: number | null = agg?.oldest != null ? parseInt(String(agg.oldest), 10) : null;
+    const youngestMedia: number | null = agg?.youngest != null ? parseInt(String(agg.youngest), 10) : null;
 
     // Compute recursive media count under projection (includes children) using single SQL query
     const recQb = mediaRepo
@@ -143,12 +162,9 @@ export class ProjectedCacheManager implements IObjectManager {
           if (dir.name === DiskManager.dirName(root) && dir.path === root) {
             // everything is below the root. Only its direct children have './' as path, deeper ones don't.
             q.orWhere('1 = 1');
-          } else if (Config.Database.type === DatabaseType.mysql) {
-            q.orWhere('directory.path like :path || \'%\'', {path: DiskManager.pathFromParent(dir)});
           } else {
-            q.orWhere('directory.path GLOB :path', {
-              path: DiskManager.pathFromParent(dir).replaceAll('[', '[[]') + '*',
-            });
+            const below = sqlBelowDirectory(DiskManager.pathFromParent(dir));
+            q.orWhere(below.sql, below.params);
           }
         })
       );
@@ -156,63 +172,80 @@ export class ProjectedCacheManager implements IObjectManager {
     if (session.projectionQuery) {
       recQb.andWhere(session.projectionQuery);
     }
-    const aggRec = await recQb.select(['COUNT(*) as cnt']).getRawOne();
-    const recursiveMediaCount = aggRec?.cnt != null ? parseInt(aggRec.cnt as any, 10) : 0;
+    const aggRec = await recQb.select(['COUNT(*) as cnt']).getRawOne<{ cnt: RawNumber }>();
+    const recursiveMediaCount = aggRec?.cnt != null ? parseInt(String(aggRec.cnt), 10) : 0;
 
 
     // Compute cover respecting projection
     const coverMedia = await ObjectManagers.getInstance().CoverManager.getCoverForDirectory(session, dir);
 
-    const cacheRepo = connection.getRepository(ProjectedDirectoryCacheEntity);
-
-    // Find existing cache row by (projectionKey, directory)
-    const projectionKey = session?.user?.projectionKey;
-
-    let row = await cacheRepo
-      .createQueryBuilder('pdc')
-      .leftJoin('pdc.directory', 'd')
-      .where('pdc.projectionKey = :pk AND d.id = :dir', {pk: projectionKey, dir: dir.id})
-      .getOne();
-
-    if (!row) {
-      row = new ProjectedDirectoryCacheEntity();
-      row.projectionKey = projectionKey;
-      // Avoid fetching the full directory graph; assign relation by id only
-      row.directory = {id: dir.id} as any;
-    }
-
+    const row = new ProjectedDirectoryCacheEntity();
+    row.projectionKey = session?.user?.projectionKey;
+    // Avoid fetching the full directory graph; assign relation by id only
+    row.directory = {id: dir.id} as DirectoryEntity;
     row.mediaCount = mediaCount || 0;
     row.recursiveMediaCount = recursiveMediaCount || 0;
     row.oldestMedia = oldestMedia ?? null;
     row.youngestMedia = youngestMedia ?? null;
-    row.cover = coverMedia as any;
+    row.cover = coverMedia as MediaEntity; // only its id is saved
     row.valid = true;
 
     return row;
   }
 
-  public async setAndGetCacheForDirectory(connection: Connection, session: SessionContext, dir: {
+  public async setAndGetCacheForDirectory(connection: DataSource, session: SessionContext, dir: {
     id: number,
     name: string,
     path: string
   }): Promise<ProjectedDirectoryCacheEntity> {
-    const cacheRepo = connection.getRepository(ProjectedDirectoryCacheEntity);
-    const row = await this.getCacheForDirectory(connection, session, dir);
-    const ret = await cacheRepo.save(row);
-    // we would not select these either
-    delete ret.projectionKey;
-    delete ret.directory;
-    delete ret.id;
-    if (ret.cover) {
-      delete ret.cover.id;
-    }
-    return ret;
+    return (await this.setAndGetCacheForDirectories(connection, session, [dir]))[0];
   }
 
-  public async setAndGetCacheForAlbum(connection: Connection, session: SessionContext, album: {
+  /**
+   * Calculates the cache of the directories and saves them together: a transaction per directory is slow on a slow disk.
+   */
+  public async setAndGetCacheForDirectories(connection: DataSource, session: SessionContext, dirs: {
+    id: number,
+    name: string,
+    path: string
+  }[]): Promise<ProjectedDirectoryCacheEntity[]> {
+    const rows: ProjectedDirectoryCacheEntity[] = [];
+    for (const dir of dirs) {
+      rows.push(await this.getCacheForDirectory(connection, session, dir));
+    }
+
+    const cacheRepo = connection.getRepository(ProjectedDirectoryCacheEntity);
+    for (let i = 0; i < rows.length; i += ProjectedCacheManager.SAVE_CHUNK_SIZE) {
+      // an other request may save the same directories at the same time, so it can't rely on what is already in the DB
+      await cacheRepo.createQueryBuilder()
+        .insert()
+        .values(rows.slice(i, i + ProjectedCacheManager.SAVE_CHUNK_SIZE))
+        .orUpdate(
+          ['mediaCount', 'recursiveMediaCount', 'oldestMedia', 'youngestMedia', 'coverId', 'valid'],
+          ['projectionKey', 'directoryId']
+        )
+        // Repository.upsert() would reload the rows by id, and mix them up if they were updated instead of inserted
+        .updateEntity(false)
+        .execute();
+    }
+
+    for (const row of rows) {
+      // we would not select these either
+      const partial: Partial<ProjectedDirectoryCacheEntity> = row;
+      delete partial.projectionKey;
+      delete partial.directory;
+      delete partial.id;
+      if (row.cover) {
+        delete (row.cover as Partial<MediaEntity>).id;
+      }
+    }
+    return rows;
+  }
+
+  public async setAndGetCacheForAlbum(connection: DataSource, session: SessionContext, album: {
     name: string,
     id: number,
-    searchQuery: any
+    searchQuery: SearchQueryDTO
   }): Promise<ProjectedAlbumCacheEntity> {
 
 
@@ -258,46 +291,47 @@ export class ProjectedCacheManager implements IObjectManager {
           'MIN(media.metadata.creationDate) as oldest',
           'MAX(media.metadata.creationDate) as youngest',
         ])
-        .getRawOne();
+        .getRawOne<{ itemCount: RawNumber, oldest: RawNumber, youngest: RawNumber }>();
 
 
       // Compute cover respecting projection
-      coverMedia = await ObjectManagers.getInstance().CoverManager.getCoverForAlbum(session, album as any);
+      coverMedia = await ObjectManagers.getInstance().CoverManager.getCoverForAlbum(session, album);
     } catch (e) {
-      Logger.error(LOG_TAG, `Error computing album cache for album "${album.name}": ` + e);
+      Logger.error(LOG_TAG, `Error computing album cache for album "${album.name}": ` + String(e));
       NotificationManager.warning(`Error computing album cache for album "${album.name}"`);
     }
 
-    const itemCount: number = agg?.itemCount != null ? parseInt(agg.itemCount as any, 10) : 0;
-    const oldestMedia: number = agg?.oldest != null ? parseInt(agg.oldest as any, 10) : null;
-    const youngestMedia: number = agg?.youngest != null ? parseInt(agg.youngest as any, 10) : null;
+    const itemCount: number = agg?.itemCount != null ? parseInt(String(agg.itemCount), 10) : 0;
+    const oldestMedia: number | null = agg?.oldest != null ? parseInt(String(agg.oldest), 10) : null;
+    const youngestMedia: number | null = agg?.youngest != null ? parseInt(String(agg.youngest), 10) : null;
 
     if (!row) {
       row = new ProjectedAlbumCacheEntity();
       row.projectionKey = projectionKey;
       // Avoid fetching the full album graph; assign relation by id only
-      row.album = {id: album.id} as any;
+      row.album = {id: album.id} as AlbumBaseEntity;
     }
 
     row.itemCount = itemCount || 0;
     row.oldestMedia = oldestMedia ?? null;
     row.youngestMedia = youngestMedia ?? null;
-    row.cover = coverMedia as any;
+    row.cover = coverMedia as MediaEntity; // only its id is saved
     row.valid = true;
 
     const ret = await cacheRepo.save(row);
     // we would not select these either
-    delete ret.projectionKey;
-    delete ret.album;
-    delete ret.id;
+    const partial: Partial<ProjectedAlbumCacheEntity> = ret;
+    delete partial.projectionKey;
+    delete partial.album;
+    delete partial.id;
     if (ret.cover) {
-      delete ret.cover.id;
+      delete (ret.cover as Partial<MediaEntity>).id;
     }
     return ret;
   }
 
   @ExtensionDecorator(e => e.gallery.ProjectedCacheManager.invalidateDirectoryCache)
-  protected async invalidateDirectoryCache(dir: ParentDirectoryDTO) {
+  protected async invalidateDirectoryCache(dir: DirectoryPathDTO) {
     const connection = await SQLConnection.getConnection();
     const dirRepo = connection.getRepository(DirectoryEntity);
 

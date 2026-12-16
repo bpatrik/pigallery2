@@ -1,6 +1,6 @@
-import {Component, EventEmitter, forwardRef, Input, Output,} from '@angular/core';
+import { Component, forwardRef, inject, input, output, signal } from '@angular/core';
 import {SearchQueryDTO, SearchQueryTypes, TextSearch,} from '../../../../../../common/entities/SearchQueryDTO';
-import { ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, ValidationErrors, Validator, FormsModule } from '@angular/forms';
+import { ControlValueAccessor, NG_VALIDATORS, NG_VALUE_ACCESSOR, type ValidationErrors, Validator, FormsModule } from '@angular/forms';
 import {SearchQueryParserService} from '../search-query-parser.service';
 import {Utils} from '../../../../../../common/Utils';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
@@ -10,7 +10,7 @@ import { GallerySearchQueryEntryComponent } from '../query-enrty/query-entry.sea
 @Component({
     selector: 'app-gallery-search-query-builder',
     templateUrl: './query-builder.gallery.component.html',
-    styleUrls: ['./query-builder.gallery.component.css'],
+    styleUrl: './query-builder.gallery.component.css',
     providers: [
         {
             provide: NG_VALUE_ACCESSOR,
@@ -31,16 +31,14 @@ import { GallerySearchQueryEntryComponent } from '../query-enrty/query-entry.sea
 })
 export class GallerySearchQueryBuilderComponent
     implements ControlValueAccessor, Validator {
-  public searchQueryDTO: SearchQueryDTO = {
-    type: SearchQueryTypes.any_text,
-    value: '',
-  } as TextSearch;
-  @Output() search = new EventEmitter<void>();
-  @Input() placeholder = $localize`Search`;
-  public rawSearchText = '';
+  private searchQueryParserService = inject(SearchQueryParserService);
 
-  constructor(private searchQueryParserService: SearchQueryParserService) {
-  }
+  public readonly searchQueryDTO = signal<SearchQueryDTO>({type: SearchQueryTypes.any_text, value: ''} as TextSearch);
+  readonly searchSubmit = output<void>();
+  readonly placeholder = input<string | undefined>($localize `Search`);
+  // the label of the Enter key of phone keyboards; only fields where Enter searches set it to 'search'
+  readonly enterKeyHint = input<'search' | undefined>();
+  public readonly rawSearchText = signal('');
 
   /**
    * Utils.equalsFilter only checks the keys of its second argument,
@@ -56,12 +54,12 @@ export class GallerySearchQueryBuilderComponent
 
     try {
       const newDTO = this.searchQueryParserService.parse(
-          this.rawSearchText
+          this.rawSearchText()
       );
-      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryDTO, newDTO)) {
+      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryDTO(), newDTO)) {
         return;
       }
-      this.searchQueryDTO = newDTO;
+      this.searchQueryDTO.set(newDTO);
       this.onChange();
     } catch (e) {
       console.error(e);
@@ -69,15 +67,16 @@ export class GallerySearchQueryBuilderComponent
   }
 
   resetQuery(): void {
-    this.searchQueryDTO = {
+    this.searchQueryDTO.set({
       value: '',
       type: SearchQueryTypes.any_text,
-    } as TextSearch;
+    } as TextSearch);
     this.onChange();
   }
 
-  validate(): ValidationErrors {
-    return {required: true};
+  // the field has no constraints, so it is always valid
+  validate(): ValidationErrors | null {
+    return null;
   }
 
   // eslint-disable-next-line @typescript-eslint/no-empty-function
@@ -87,19 +86,19 @@ export class GallerySearchQueryBuilderComponent
   public writeValue(obj: SearchQueryDTO): void {
     try {
       // do not trigger change if nothing changed
-      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryDTO, obj) &&
+      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryDTO(), obj) &&
           GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryParserService.parse(
-              this.rawSearchText
+              this.rawSearchText()
           ), obj)) {
         return;
       }
-    } catch (e) {
+    } catch {
       // if cant parse they are not the same
     }
-    this.searchQueryDTO = obj;
-    this.rawSearchText = this.searchQueryParserService.stringify(
-        this.searchQueryDTO
-    );
+    this.searchQueryDTO.set(obj);
+    this.rawSearchText.set(this.searchQueryParserService.stringify(
+        this.searchQueryDTO()
+    ));
   }
 
   registerOnChange(fn: (_: SearchQueryDTO) => void): void {
@@ -112,20 +111,19 @@ export class GallerySearchQueryBuilderComponent
 
   public onChange(): void {
     try {
-      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryParserService.parse(this.rawSearchText), this.searchQueryDTO)) {
-        this.propagateChange(this.searchQueryDTO);
+      if (GallerySearchQueryBuilderComponent.isSameQuery(this.searchQueryParserService.parse(this.rawSearchText()), this.searchQueryDTO())) {
+        this.propagateChange(this.searchQueryDTO());
         return;
       }
-    } catch (e) {
+    } catch {
       // if cant parse they are not the same
     }
-    this.rawSearchText = this.searchQueryParserService.stringify(
-        this.searchQueryDTO
-    );
-    this.propagateChange(this.searchQueryDTO);
+    this.rawSearchText.set(this.searchQueryParserService.stringify(
+        this.searchQueryDTO()
+    ));
+    this.propagateChange(this.searchQueryDTO());
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   private propagateChange = (_: SearchQueryDTO): void => {
     // ignoring
   };

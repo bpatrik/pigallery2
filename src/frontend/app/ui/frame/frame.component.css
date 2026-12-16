@@ -28,6 +28,26 @@
   transition: transform 0.3s ease-in-out;
 }
 
+/* the right side takes the room the tabs leave; with many tabs, those with a custom name get shorter */
+.navbar-collapse, .navbar-tabs, .navbar-tabs .nav-item:has(.custom-name) {
+  min-width: 0;
+}
+
+.navbar-right {
+  flex: 1 1 0;
+}
+
+.custom-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.dropdown-item.custom-name {
+  max-width: 80vw;
+}
+
 .divider-vertical:first-child {
   display: none;
 }
@@ -52,8 +72,19 @@ a.dropdown-item, button.dropdown-item, div.dropdown-item {
   padding: 0.3rem 1.0rem 0.3rem 0.8rem;
 }
 
-a.dropdown-item ng-icon, button.dropdown-item ng-icon, div.dropdown-item ng-icon {
+/* the Tools submenu sticks out of the menu on the right, so its edge does not line up with the menu's */
+.tools-menu {
+  margin-right: -1rem;
+}
+
+a.dropdown-item ng-icon, button.dropdown-item ng-icon, div.dropdown-item ng-icon, a.dropdown-item app-extension-action-icon {
   margin-right: 0.5rem;
+}
+
+/* the same size and place as an ng-icon */
+a.dropdown-item app-extension-action-icon {
+  font-size: 1.15em;
+  vertical-align: text-top;
 }
 
 ng-icon {
@@ -75,11 +106,11 @@ a.dropdown-item span.badge, button.dropdown-item span.badge {
   width: 3em;
   height: 3em;
   right: -3em;
-  bottom: 3em;
+  bottom: calc(3em + env(safe-area-inset-bottom));
   transition: 0.3s right;
   z-index: 999;
 }
 
 .show-btn-scroll-up {
-  right: 1em;
+  right: calc(1em + env(safe-area-inset-right));
 }

@@ -1,23 +1,28 @@
-/* eslint-disable no-unused-expressions,@typescript-eslint/no-unused-expressions */
+import {DatabaseType} from '../../../../src/common/config/Enums';
 import {expect} from 'chai';
-import * as path from 'path';
+import * as path from 'node:path';
 import {DBTestHelper} from '../../DBTestHelper';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../../../src/backend/model/DirectoryAccess';
-import {SessionUser, SessionContext} from '../../../../src/backend/model/SessionContext';
+import {ContextUser, SessionUser, SessionContext} from '../../../../src/backend/model/SessionContext';
 import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {SharingEntity} from '../../../../src/backend/model/database/enitites/SharingEntity';
 import {UserEntity} from '../../../../src/backend/model/database/enitites/UserEntity';
+import {TestHelper} from '../../../TestHelper';
+import {Config} from '../../../../src/common/config/private/Config';
+
 
 declare let describe: any;
 declare const before: any;
 declare const after: any;
+declare const afterEach: any;
 declare const it: any;
 const tmpDescribe = describe;
 describe = DBTestHelper.describe();
 
 describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
+  before(TestHelper.resetConfig);
   describe = tmpDescribe;
 
   const {none, parent, available} = DirectoryAccessTypes;
@@ -47,7 +52,7 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
   };
 
   const accessOf = async (session: SessionContext, dirs: string[]) => {
-    const ret: { [key: string]: DirectoryAccessTypes } = {};
+    const ret: Record<string, DirectoryAccessTypes> = {};
     for (const d of dirs) {
       ret[d] = await session.directoryAccess.getAccess(path.normalize(d));
     }
@@ -72,7 +77,7 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
   describe('session context', () => {
     it('a new session context has no directory restriction', async () => {
       const s = new SessionContext();
-      s.user = {} as SessionUser;
+      s.user = {} as ContextUser;
       expect(s.directoryAccess).to.be.instanceOf(DirectoryAccess);
       expect(await accessOf(s, ['/', 'public/sub'])).to.deep.equal({'/': available, 'public/sub': available});
     });
@@ -144,6 +149,41 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
       });
     });
 
+    // the lists are checked both in JS and in SQL, the two need to agree (MySQL's collation ignores the accents)
+    describe('accents in the lists', () => {
+      const isSQLite = (): boolean => Config.Database.type === DatabaseType.sqlite;
+      afterEach(() => {
+        Config.Database.sqlite!.accentInsensitiveSearch = false;
+      });
+
+      const check = async (ignoresAccents: boolean): Promise<void> => {
+        const blocked = await userSession({blockDirectoryList: [dq('PRÍVATE')]});
+        expect(await accessOf(blocked, ['private', 'public'])).to.deep.equal({
+          'private': ignoresAccents ? none : available, 'public': available
+        });
+        const allowedGlob = await userSession({allowDirectoryList: [glob('públic/súb/*')]});
+        expect(await accessOf(allowedGlob, ['/', 'public', 'public/sub', 'other'])).to.deep.equal(ignoresAccents
+          ? {'/': parent, 'public': parent, 'public/sub': available, 'other': none}
+          : {'/': parent, 'public': none, 'public/sub': none, 'other': none}); // root is a parent of any anchor
+        // the parents of a like search come from the DB, the directory itself from JS
+        const allowedLike = await userSession({allowDirectoryList: [dq('súb', TextSearchQueryMatchTypes.like)]});
+        expect(await accessOf(allowedLike, ['/', 'public', 'public/sub', 'other'])).to.deep.equal(ignoresAccents
+          ? {'/': parent, 'public': parent, 'public/sub': available, 'other': none}
+          : {'/': none, 'public': none, 'public/sub': none, 'other': none});
+      };
+
+      it('follow the DB', async () => {
+        await check(!isSQLite());
+      });
+
+      it('are ignored on SQLite with accentInsensitiveSearch', async () => {
+        if (!isSQLite()) {
+          return;
+        }
+        Config.Database.sqlite!.accentInsensitiveSearch = true;
+        await check(true);
+      });
+    });
   });
 
   describe('sharing with directory query', () => {

@@ -1,20 +1,38 @@
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
-import {StatisticDTO} from '../../../common/entities/settings/StatisticDTO';
-import {MessengerRepository} from '../../model/messenger/MessengerRepository';
-import {JobStartDTO} from '../../../common/entities/job/JobDTO';
-import {ExtensionListItem} from '../../../common/entities/extension/ExtensionListItem';
 
 export class ExtensionMWs {
+  /**
+   * Passes the request to the routes of the extension that the first segment of the url names (its folder name).
+   * While the app restarts its services, no extension is loaded, so the request falls through (404).
+   */
+  public static handleExtensionRequest(req: Request, res: Response, next: NextFunction): void {
+    if (!ObjectManagers.isReady()) {
+      return next();
+    }
+    ObjectManagers.getInstance().ExtensionManager.handleRequest(req, res, next);
+  }
+
+  /**
+   * The UI contributions of the extensions that the user of the request may see (none without a session).
+   */
+  public static getUIConfig(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): void {
+    req.resultPipe = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs(req.session?.context);
+    return next();
+  }
+
   public static async getExtensionList(
     req: Request,
     res: Response,
     next: NextFunction
   ): Promise<void> {
     try {
-      // Use the new wrapper function to get extensions with installed status
-      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.getExtensionListWithInstallStatus();
+      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.installer.getExtensionList();
       return next();
     } catch (err) {
       if (err instanceof Error) {
@@ -43,7 +61,7 @@ export class ExtensionMWs {
   ): Promise<void> {
     try {
       // Extract the extension ID from the request body
-      const extensionId = req.body.id;
+      const extensionId = (req.body as { id?: string } | undefined)?.id;
 
       if (!extensionId) {
         return next(
@@ -54,11 +72,8 @@ export class ExtensionMWs {
         );
       }
 
-      // Call the installExtension method on the ExtensionManager
-      await ObjectManagers.getInstance().ExtensionManager.installExtension(extensionId);
-
-      // Set the result to an empty object (success)
-      req.resultPipe = { success: true };
+      // tells if the extension is installed but not loaded, because it doesn't support the app version
+      req.resultPipe = await ObjectManagers.getInstance().ExtensionManager.installExtension(extensionId);
       return next();
     } catch (err) {
       if (err instanceof Error) {
@@ -89,7 +104,7 @@ export class ExtensionMWs {
       // Extract the config key (folder name) from the request body
       // Note: The request parameter is called 'path' for backwards compatibility,
       // but it represents the config key used in Config.Extensions.extensions
-      const configKey = req.body.path;
+      const configKey = (req.body as { path?: string } | undefined)?.path;
 
       if (!configKey) {
         return next(
@@ -135,7 +150,7 @@ export class ExtensionMWs {
       // Extract the config key (folder name) from the request body
       // Note: The request parameter is called 'path' for backwards compatibility,
       // but it represents the config key used in Config.Extensions.extensions
-      const configKey = req.body.path;
+      const configKey = (req.body as { path?: string } | undefined)?.path;
 
       if (!configKey) {
         return next(

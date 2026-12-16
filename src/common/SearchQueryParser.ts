@@ -46,6 +46,7 @@ export interface QueryKeywords {
   keyword: string;
   person: string;
   position: string;
+  title: string;
 }
 
 export const defaultQueryKeywords: QueryKeywords = {
@@ -82,6 +83,7 @@ export const defaultQueryKeywords: QueryKeywords = {
   file_name: 'file-name',
   person: 'person',
   position: 'position',
+  title: 'title',
   someOf: 'some-of',
 };
 
@@ -108,7 +110,7 @@ export class SearchQueryParser {
     return text;
   }
 
-  public static stringifyDate(time: number): string {
+  public static stringifyDate(time?: number): string | null {
     if (!time) {
       return null;
     }
@@ -184,7 +186,29 @@ export class SearchQueryParser {
       }
       return parseInt(numSTR[0], 10);
     };
-    if (str.charAt(0) === '(' && str.charAt(str.length - 1) === ')') {
+    // only trim brackets that wrap the whole query, not the ones of
+    // `(a or b) and (c or d)`, which belong to two different groups
+    const isWrappedInBrackets = (): boolean => {
+      if (str.charAt(0) !== '(' || str.charAt(str.length - 1) !== ')') {
+        return false;
+      }
+      let depth = 0;
+      let quotationMark = false;
+      for (let i = 0; i < str.length - 1; ++i) {
+        if (str.charAt(i) === '"') {
+          quotationMark = !quotationMark;
+        } else if (!quotationMark && str.charAt(i) === '(') {
+          depth++;
+        } else if (!quotationMark && str.charAt(i) === ')') {
+          depth--;
+        }
+        if (depth === 0) {
+          return false; // the first bracket closed before the end
+        }
+      }
+      return true;
+    };
+    if (isWrappedInBrackets()) {
       str = str.slice(1, str.length - 1);
     }
     const fistSpace = (start = 0) => {
@@ -218,13 +242,16 @@ export class SearchQueryParser {
     // tokenize
     const tokenEnd = fistSpace();
 
-    // case-insensitive variant of str.startsWith(search, pos) so that
-    // boolean keywords (e.g. `or` vs `OR`) are matched regardless of casing
-    const startsWithI = (search: string, pos: number): boolean =>
-      str.slice(pos, pos + search.length).toLowerCase() === search.toLowerCase();
+    // The boolean keyword (in any case, e.g. `or` and `OR`) comes after the space at tokenEnd.
+    // Only as a whole word: `orange` is not `or`. A bracket or a quotation mark also ends it.
+    const isBooleanKeyword = (keyword: string): boolean => {
+      const end = tokenEnd + 1 + keyword.length;
+      return str.slice(tokenEnd + 1, end).toLowerCase() === keyword.toLowerCase() &&
+        (end === str.length || [' ', '(', '"'].includes(str.charAt(end)));
+    };
 
     if (tokenEnd !== str.length - 1) {
-      if (startsWithI(' ' + this.keywords.and, tokenEnd)) {
+      if (isBooleanKeyword(this.keywords.and)) {
         const rest = this.parse(
           str.slice(tokenEnd + (' ' + this.keywords.and).length),
           implicitAND
@@ -238,7 +265,7 @@ export class SearchQueryParser {
               : [rest]),
           ],
         } as ANDSearchQuery;
-      } else if (startsWithI(' ' + this.keywords.or, tokenEnd)) {
+      } else if (isBooleanKeyword(this.keywords.or)) {
         const rest = this.parse(
           str.slice(tokenEnd + (' ' + this.keywords.or).length),
           implicitAND
@@ -274,7 +301,7 @@ export class SearchQueryParser {
     ) {
       const prefix = str.startsWith(this.keywords.someOf + ':')
         ? this.keywords.someOf + ':'
-        : new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').exec(str)[0];
+        : new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').exec(str)![0]; // tested above
       let tmpList: SearchQueryDTO | SearchQueryDTO[] = this.parse(str.slice(prefix.length + 1, -1), false); // trim brackets
 
       const unfoldList = (q: SearchListQuery): SearchQueryDTO[] => {
@@ -293,7 +320,7 @@ export class SearchQueryParser {
         list: tmpList,
       } as SomeOfSearchQuery;
       if (new RegExp('^\\d*-' + this.keywords.NSomeOf + ':').test(str)) {
-        ret.min = parseInt(new RegExp(/^\d*/).exec(str)[0], 10);
+        ret.min = parseInt(new RegExp(/^\d*/).exec(str)![0], 10); // \d* always matches
       }
       return ret;
     }
@@ -302,13 +329,13 @@ export class SearchQueryParser {
       return s.startsWith(kw + ':') || s.startsWith(kw + '!:');
     };
 
-    const addValueRangeParser = (matcher: string, type: SearchQueryTypes): RangeSearch => {
+    const addValueRangeParser = (matcher: string, type: SearchQueryTypes): RangeSearch | null => {
 
 
       const value =
-        matcher === 'date'
+        matcher === this.keywords.date
           ? '(\\d{4}(?:-\\d{1,2})?(?:-\\d{1,2})?)' // YYYY-MM or YYYY-MM-DD
-          : '(\\d+)';                     // number
+          : '(\\d+(?:\\.\\d+)?)';         // number, also with decimals (e.g. Mpx)
       /**
        * Matching:
        * rating:4..6
@@ -392,10 +419,11 @@ export class SearchQueryParser {
     }
 
 
-    if (new RegExp('^\\d*-' + this.keywords.kmFrom + '!?:').test(str)) {
-      let from = str.slice(
-        new RegExp('^\\d*-' + this.keywords.kmFrom + '!?:').exec(str)[0].length
-      );
+    const kmFromMatch = new RegExp('^(\\d*(?:\\.\\d+)?)-' + this.keywords.kmFrom + '!?:').exec(str);
+    if (kmFromMatch) {
+      // the distance can have decimals (e.g. 0.5-km-from:...)
+      const distance = parseFloat(kmFromMatch[1]) || 0;
+      let from = str.slice(kmFromMatch[0].length);
       if (
         (from.charAt(0) === '(' && from.charAt(from.length - 1) === ')') ||
         (from.charAt(0) === '"' && from.charAt(from.length - 1) === '"')
@@ -411,7 +439,7 @@ export class SearchQueryParser {
         const longitude = parseFloat(coordMatch[2]);
         return {
           type: SearchQueryTypes.distance,
-          distance: intFromRegexp(str),
+          distance,
           from: {
             GPSData: {
               latitude,
@@ -419,7 +447,7 @@ export class SearchQueryParser {
             }
           },
           // only add negate if the value is true
-          ...(new RegExp('^\\d*-' + this.keywords.kmFrom + '!:').test(str) && {
+          ...(kmFromMatch[0].endsWith('!:') && {
             negate: true,
           }),
         } as DistanceSearch;
@@ -428,10 +456,10 @@ export class SearchQueryParser {
       // If not coordinates, treat as location text
       return {
         type: SearchQueryTypes.distance,
-        distance: intFromRegexp(str),
+        distance,
         from: {value: from},
         // only add negate if the value is true
-        ...(new RegExp('^\\d*-' + this.keywords.kmFrom + '!:').test(str) && {
+        ...(kmFromMatch[0].endsWith('!:') && {
           negate: true,
         }),
       } as DistanceSearch;
@@ -451,8 +479,8 @@ export class SearchQueryParser {
       new RegExp('^' + SearchQueryParser.humanToRegexpStr(this.keywords.lastNDays) + '!?:').test(str)) {
 
       const freqStr = str.indexOf('!:') === -1 ? str.slice(str.indexOf(':') + 1) : str.slice(str.indexOf('!:') + 2);
-      let freq: DatePatternFrequency = null;
-      let ago;
+      let freq: DatePatternFrequency | null = null;
+      let ago: number | undefined;
       if (freqStr == this.keywords.every_week) {
         freq = DatePatternFrequency.every_week;
       } else if (freqStr == this.keywords.every_month) {
@@ -482,28 +510,28 @@ export class SearchQueryParser {
             str.startsWith(this.keywords.sameDay + '!:')) && {
             negate: true
           }),
-          ...(!isNaN(ago) && {agoNumber: ago})
+          ...(ago !== undefined && !isNaN(ago) && {agoNumber: ago})
         } as DatePatternSearch;
       }
     }
 
     // parse text search
     const tmp = TextSearchQueryTypes.map((type) => ({
-      key: (this.keywords as never)[SearchQueryTypes[type]] + ':',
+      key: this.keywords[SearchQueryTypes[type] as keyof QueryKeywords] + ':',
       queryTemplate: {type, value: ''} as TextSearch,
     })).concat(
       TextSearchQueryTypes.map((type) => ({
-        key: (this.keywords as never)[SearchQueryTypes[type]] + '!:',
+        key: this.keywords[SearchQueryTypes[type] as keyof QueryKeywords] + '!:',
         queryTemplate: {type, value: '', negate: true} as TextSearch,
       }))
     ).concat(
       TextSearchQueryTypes.map((type) => ({
-        key: (this.keywords as never)[SearchQueryTypes[type]] + '~:',
+        key: this.keywords[SearchQueryTypes[type] as keyof QueryKeywords] + '~:',
         queryTemplate: {type, value: '', matchType: TextSearchQueryMatchTypes.globMatch} as TextSearch,
       }))
     ).concat(
       TextSearchQueryTypes.map((type) => ({
-        key: (this.keywords as never)[SearchQueryTypes[type]] + '!~:',
+        key: this.keywords[SearchQueryTypes[type] as keyof QueryKeywords] + '!~:',
         queryTemplate: {type, value: '', negate: true, matchType: TextSearchQueryMatchTypes.globMatch} as TextSearch,
       }))
     );
@@ -538,7 +566,7 @@ export class SearchQueryParser {
     return {type: SearchQueryTypes.any_text, value: str} as TextSearch;
   }
 
-  public stringify(query: SearchQueryDTO): string {
+  public stringify(query: SearchQueryDTO | null | undefined): string {
     const ret = this.stringifyOneEntry(query);
     if (ret.charAt(0) === '(' && ret.charAt(ret.length - 1) === ')') {
       return ret.slice(1, ret.length - 1);
@@ -546,7 +574,23 @@ export class SearchQueryParser {
     return ret;
   }
 
-  private stringifyOneEntry(query: SearchQueryDTO): string {
+  /**
+   * True for the search term of an extension with more words, e.g. `similar:(red car)` or `similar:"red car"`. The app reads it as one text
+   * with an unknown keyword, so it can be written as it is, without `any-text:(…)` around it.
+   */
+  private isExtensionTerm(value: string): boolean {
+    if (!/^\p{L}[\p{L}\p{N}_-]*:(\([^()"]*\)|"[^"]*")$/u.test(value)) {
+      return false;
+    }
+    try {
+      const parsed = this.parse(value) as TextSearch;
+      return parsed.type === SearchQueryTypes.any_text && parsed.value === value;
+    } catch {
+      return false; // a keyword of the app with a wrong value
+    }
+  }
+
+  private stringifyOneEntry(query: SearchQueryDTO | null | undefined): string {
     if (!query || !query.type) {
       return '';
     }
@@ -611,14 +655,17 @@ export class SearchQueryParser {
         if (dq.type == SearchQueryTypes.person_count) {
           kw = this.keywords.personCount;
         }
-        let minStr = '' + dq.min;
-        let maxStr = '' + dq.max;
+        let minStr: string | null = '' + dq.min;
+        let maxStr: string | null = '' + dq.max;
         if (dq.type == SearchQueryTypes.date) {
           minStr = SearchQueryParser.stringifyDate(dq.min);
           maxStr = SearchQueryParser.stringifyDate(dq.max);
         }
 
-        if (isNaN(dq.min) && isNaN(dq.max)) {
+        // a missing bound counts as NaN, like isNaN(undefined)
+        const min = dq.min ?? NaN;
+        const max = dq.max ?? NaN;
+        if (isNaN(min) && isNaN(max)) {
           return '';
         }
         if (dq.min == dq.max) {
@@ -628,7 +675,7 @@ export class SearchQueryParser {
             '=' +
             minStr
           );
-        } else if (!isNaN(dq.min) && !isNaN(dq.max)) {
+        } else if (!isNaN(min) && !isNaN(max)) {
           return (
             kw +
             negateSign +
@@ -637,7 +684,7 @@ export class SearchQueryParser {
             '..' +
             maxStr
           );
-        } else if (!isNaN(dq.min)) {
+        } else if (!isNaN(min)) {
           return (
             kw +
             negateSign +
@@ -720,6 +767,10 @@ export class SearchQueryParser {
         return strBuilder;
       }
       case SearchQueryTypes.any_text:
+        if (!isGlob && !negateSign && (query as TextSearch).matchType !== TextSearchQueryMatchTypes.exact_match &&
+          this.isExtensionTerm((query as TextSearch).value)) {
+          return (query as TextSearch).value;
+        }
         if (!(query as TextSearch).negate &&
           (typeof (query as TextSearch).matchType === 'undefined' ||
             (query as TextSearch).matchType === TextSearchQueryMatchTypes.like) &&
@@ -730,7 +781,7 @@ export class SearchQueryParser {
           );
         } else {
           return (
-            (this.keywords as never)[SearchQueryTypes[query.type]] +
+            this.keywords[SearchQueryTypes[query.type] as keyof QueryKeywords] +
             op +
             SearchQueryParser.stringifyText(
               (query as TextSearch).value,
@@ -745,11 +796,12 @@ export class SearchQueryParser {
       case SearchQueryTypes.caption:
       case SearchQueryTypes.file_name:
       case SearchQueryTypes.directory:
+      case SearchQueryTypes.title:
         if (!(query as TextSearch).value) {
           return '';
         }
         return (
-          (this.keywords as never)[SearchQueryTypes[query.type]] +
+          this.keywords[SearchQueryTypes[query.type] as keyof QueryKeywords] +
           op +
           SearchQueryParser.stringifyText(
             (query as TextSearch).value,

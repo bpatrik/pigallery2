@@ -1,9 +1,12 @@
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ObjectManagers} from '../../model/ObjectManagers';
-import {StatisticDTO} from '../../../common/entities/settings/StatisticDTO';
 import {MessengerRepository} from '../../model/messenger/MessengerRepository';
 import {JobStartDTO} from '../../../common/entities/job/JobDTO';
+import {RequestParams} from '../RequestParams';
+import {BuildInfo} from '../../model/BuildInfo';
+import {ReleaseNotesDTO} from '../../../common/entities/ReleaseNotesDTO';
+import {Config} from '../../../common/config/private/Config';
 
 export class AdminMWs {
   public static async loadStatistic(
@@ -23,7 +26,7 @@ export class AdminMWs {
         videos: await galleryManager.countVideos(),
         diskUsage: await galleryManager.countMediaSize(),
         persons: await personManager.countFaces(),
-      } as StatisticDTO;
+      };
       return next();
     } catch (err) {
       if (err instanceof Error) {
@@ -81,9 +84,10 @@ export class AdminMWs {
     next: NextFunction
   ): Promise<void> {
     try {
-      const id = req.params['id'];
-      const jobStart: JobStartDTO = req.body;
-      const JobConfig: Record<string, unknown> = jobStart.config;
+      const id = RequestParams.getRequired(req, 'id');
+      // Express 5 leaves req.body undefined without a JSON body; the job then runs with its defaults
+      const jobStart = (req.body ?? {}) as JobStartDTO;
+      const JobConfig: Record<string, unknown> = jobStart.config ?? {};
       const soloRun: boolean = jobStart.soloRun;
       const allowParallelRun: boolean = jobStart.allowParallelRun;
       await ObjectManagers.getInstance().JobManager.run(
@@ -116,7 +120,7 @@ export class AdminMWs {
 
   public static stopJob(req: Request, res: Response, next: NextFunction): void {
     try {
-      const id = req.params['id'];
+      const id = RequestParams.getRequired(req, 'id');
       ObjectManagers.getInstance().JobManager.stop(id);
       req.resultPipe = 'ok';
       return next();
@@ -223,6 +227,46 @@ export class AdminMWs {
           err
         )
       );
+    }
+  }
+
+  public static async loadReleaseNotes(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const id = req.session.context?.user?.id;
+      // a user without id (no authentication) never confirmed anything
+      const user = typeof id === 'number' ? await ObjectManagers.getInstance().UserManager.findOne({id}) : null;
+      const releaseNotes: ReleaseNotesDTO = {
+        build: BuildInfo.get(),
+        notes: await BuildInfo.loadReleaseNotes(),
+        seenVersion: user?.releaseNotesSeenVersion ?? null
+      };
+      req.resultPipe = releaseNotes;
+      return next();
+    } catch (err) {
+      return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error while loading the release notes', err));
+    }
+  }
+
+  /**
+   * Saves the running version (not one the client sends) as the one whose release notes the admin confirmed.
+   */
+  public static async setReleaseNotesSeen(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const id = req.session.context?.user?.id;
+      if (typeof id === 'number') {
+        await ObjectManagers.getInstance().UserManager.setReleaseNotesSeenVersion(id, Config.Environment.appVersion ?? null);
+      }
+      return next();
+    } catch (err) {
+      return next(new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error while saving the release notes as seen', err));
     }
   }
 }

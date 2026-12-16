@@ -53,6 +53,7 @@ orientation:landscape
 
 keyword:"house"
 caption:"caption"
+title:"title"
 directory:"dir name/another dir"
 file_name:"img.jpg"
 person:"John"
@@ -79,6 +80,7 @@ John or Kate # photos with "John" or "Kate" (any string match)
 ### Folder Sorting
 Add an empty file like `.order_[ORDER].pg2conf` to a folder to override the default sorting for that folder. It's not recursively applied to subfolders.
 Replace `[ORDER]` with one of the following:
+
 - `descending_name`
 - `ascending_name`
 - `descending_date`
@@ -127,14 +129,21 @@ Recommended usage with a [Kiosk app](https://www.fully-kiosk.com/).
 Search for `(person:John or person:Kate) and last-7-days:every-year`, then Menu -> Tools -> Photo Frame.
 
 ### Extension support
-Build your own extensions. Mostly server-side changes are supported with minimal UI modifications. You can add your own button to the photos and do whatever on the server side.  See: [Extension Development](development/extensions.md)
+Build your own extensions. Mostly server-side changes are supported with minimal UI modifications. You can add your own button to the photos and do whatever on the server side.  See: [Extension Development](development/extensions/index.md)
 ![Extension](assets/extension.png)
+
+### Featured extensions
+You can install these on the settings page, under *Extensions*.
+
+- **[Smart search](https://github.com/bpatrik/pigallery2-smart-search-extension)**: finds photos by what they show, without any tags. Just type `dog on the beach` into the search box.
+  An AI model looks at your photos on your own server, no photo leaves it. It needs PiGallery2 3.9.12 or newer, and the Debian docker image.
+
 ---
 
 ## Detailed Feature List
 
 - **Supported Formats**:
-    - Images: `jpg, jpeg, jpe, webp, png, gif, svg, dng*, arw*, heic*` (depends on the docker container's vips build)
+    - Images: `jpg, jpeg, jpe, webp, png, gif, svg, avif, tiff, jxl*, dng*, arw*, heic*` (depends on the docker container's vips build)
     - Videos: `mp4, ogg, ogv, webm`
 - **Rendering directories as is**:
     - Recursive subdirectories listing.
@@ -157,7 +166,7 @@ Build your own extensions. Mostly server-side changes are supported with minimal
 - **Authentication options**:
     - No authentication.
     - Basic, built-in authentication.
-    - ORCID support [#1096](https://github.com/bpatrik/pigallery2/issues/1096)
+    - OIDC (OpenID Connect) support [#1096](https://github.com/bpatrik/pigallery2/issues/1096)
 - **Client-side Caching**: For directories and search results.
 - **GPS & Maps**:
     - Render photos on OpenStreetMap.
@@ -165,12 +174,13 @@ Build your own extensions. Mostly server-side changes are supported with minimal
     - Support for any tile URL provider.
 - **Photo Frame**:
     - Automatically show and loop through photos of a given directory or search result. [#1060](https://github.com/bpatrik/pigallery2/issues/1060)
-- **Extensions**: Build your own extensions. See: [Extension Development](development/extensions.md)
+- **Extensions**: Build your own extensions. See: [Extension Development](development/extensions/index.md)
 - **Upload support**: Drag and drop allowed with per-directory whitelist. [#1118](https://github.com/bpatrik/pigallery2/issues/1118) 
-- **Snappy Experience**: Indexes gallery to DB (MySQL and SQLite support).
+- **Snappy Experience**: Indexes gallery to DB (SQLite, MySQL 8.0+ and MariaDB 10.6+ support).
 - **Faces (Persons)**: Reads Adobe's XMP Face region metadata.
 - **Internationalization**: Full translation support.
 - **Responsive Design**: Phone, tablet, and desktop support.
+- **Installable (PWA)**: Install it on your phone as an app. See: [Apps & 3rd party tools](third-party.md)
 - **Setup Page**: Easy configuration UI.
 - **Random Photo URL**: For 3rd party integrations.
 - **Video Support**:

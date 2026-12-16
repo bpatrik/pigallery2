@@ -1,77 +1,113 @@
-<div #photoContainer class="photo-container rounded" (mouseover)="mouseOver()" (mouseout)="mouseOut()">
+<div #photoContainer class="photo-container rounded"
+  (mouseenter)="mouseOver()" (mouseleave)="mouseOut()"
+  (focusin)="mouseOver()" (focusout)="mouseOut()">
 
 
-  <img alt="{{gridMedia.media.name}}" #img [src]="thumbnail.Src"
-       (load)="loaded=true"
-       [class.loading]="!loaded"
-       *ngIf="thumbnail.Available">
+  <!-- a link to the lightbox: Tab reaches the photo and Enter opens it, also in a new tab -->
+  <a class="photo-link" [routerLink]="[]" [queryParams]="lightboxLink().queryParams" [state]="lightboxLink().state">
+    <!-- an extension shows the media: always, or if the thumbnail can't be made -->
+    @if (extensionContent.shows()) {
+      <app-extension-media-content [content]="extensionContent" [gridMedia]="gridMedia()" />
+    } @else if (thumbnail.Available) {
+      <img alt="{{gridMedia().media.name}}" #img [src]="thumbnail.Src"
+        (load)="loaded=true"
+        [class.loading]="!loaded"
+        [class.fade-in]="fadeIn"
+        >
+    } @else {
+      <app-gallery-grid-photo-loading [error]="thumbnail.Error"
+        [animate]="thumbnail.Loading"
+         />
+    }
+  </a>
 
-  <app-gallery-grid-photo-loading
-    [error]="thumbnail.Error"
-    [animate]="thumbnail.loading"
-    *ngIf="!thumbnail.Available">
-  </app-gallery-grid-photo-loading>
+  <!-- the sections of extensions: a layer over the photo, below the rest of the tile -->
+  @if (extensionTileSections().length > 0) {
+    <app-extension-tile-sections [gridMedia]="gridMedia()" [hovered]="infoBarVisible()" />
+  }
 
 
-  <div *ngIf="gridMedia.isVideo()" class="video-indicator">
-    {{gridMedia.Video.metadata.duration  | duration}}
-    <ng-icon name="ionVideocamOutline"></ng-icon>
-  </div>
+  @if (isVideo()) {
+    <div class="video-indicator">
+      {{gridMedia().Video.metadata.duration  | duration}}
+      <ng-icon name="ionVideocamOutline" />
+    </div>
+  }
 
-  <div *ngIf="gridMedia.isLivePhoto()" class="live-photo-indicator">
-    LIVE
-  </div>
+  @if (isLivePhoto()) {
+    <div class="live-photo-indicator">
+      LIVE
+    </div>
+  }
 
-  <!-- Media buttons -->
-  <div class="media-buttons" *ngIf="mediaButtons.length > 0">
-    <button *ngFor="let button of mediaButtons"
+  <!-- the actions of extensions -->
+  @if (extensionActions().length > 0) {
+    <div class="media-buttons">
+      @for (row of extensionActions(); track row.key) {
+        @if (row.clickable) {
+          <button type="button"
             class="media-button"
-            [class.always-visible]="button.alwaysVisible"
-            [class.no-click]="!button.apiPath"
-            [title]="button.name"
-            (click)="onMediaButtonClick(button, $event)">
-      <svg xmlns="http://www.w3.org/2000/svg"
-           class="media-button-icon"
-           fill="currentcolor"
-           [attr.viewBox]="button.svgIcon.viewBox || '0 0 512 512'"
-           [innerHtml]="button.svgIcon.items | safeHtml">
-      </svg>
-    </button>
-  </div>
+            [class.always-visible]="row.pinned"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label"
+            (click)="onExtensionActionClick(row.action, $event)">
+            <app-extension-action-icon class="media-button-icon" [svgIcon]="row.action.svgIcon" />
+          </button>
+        } @else {
+          <!-- an indicator: not clickable -->
+          <span class="media-button no-click" role="img"
+            [class.always-visible]="row.pinned"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label">
+            <app-extension-action-icon class="media-button-icon" [svgIcon]="row.action.svgIcon" />
+          </span>
+        }
+      }
+    </div>
+  }
 
 
   <!--Info box -->
-  <div class="info rounded-bottom"
-       *ngIf="infoBarVisible">
-    <div class="photo-name">{{Title}}</div>
-
-    <div class="photo-position" *ngIf="gridMedia.hasPositionData()">
-      <ng-icon name="ionLocationOutline"></ng-icon>
-      <ng-template [ngIf]="getPositionText()">
-        <a [routerLink]="['/search', getPositionSearchQuery()]"
-           *ngIf="searchEnabled">{{getPositionText()}}</a>
-        <span *ngIf="!searchEnabled">{{getPositionText()}}</span>
-      </ng-template>
+  @if (infoBarVisible()) {
+    <div class="info rounded-bottom"
+      >
+      <div class="photo-name">{{title()}}</div>
+      @if (hasPositionData()) {
+        <div class="photo-position">
+          <ng-icon name="ionLocationOutline" />
+          @if (positionText()) {
+            @if (searchEnabled) {
+              <a [routerLink]="['/search', positionLink()]"
+              >{{positionText()}}</a>
+            }
+            @if (!searchEnabled) {
+              <span>{{positionText()}}</span>
+            }
+          }
+        </div>
+      }
+      @if (keywords(); as keywords) {
+        <div class="photo-keywords">
+          @for (keyword of keywords; track keyword; let last = $last) {
+            @if (searchEnabled) {
+              <a [routerLink]="['/search', keyword.link]">
+                @switch (keyword.type) {
+                  @case (SearchQueryTypes.keyword) {#}
+                  @case (SearchQueryTypes.person) {<ng-icon name="ionPersonOutline" />}
+                }<!--
+             -->{{keyword.value}}</a>
+            } @else {
+              <span>
+                @switch (keyword.type) {
+                  @case (SearchQueryTypes.keyword) {#}
+                  @case (SearchQueryTypes.person) {<ng-icon name="ionPersonOutline" />}
+                }<!--
+             -->{{keyword.value}}</span>
+            }<!--
+         -->@if (!last) {,&#160;}
+          }
+        </div>
+      }
     </div>
-
-    <div class="photo-keywords" *ngIf="keywords">
-      <ng-template ngFor let-keyword [ngForOf]="keywords" let-last="last">
-        <a *ngIf="searchEnabled"
-           [routerLink]="['/search', getTextSearchQuery(keyword.value,keyword.type)]" [ngSwitch]="keyword.type">
-          <ng-template [ngSwitchCase]="SearchQueryTypes.keyword">#</ng-template><!--
-       -->
-          <ng-template [ngSwitchCase]="SearchQueryTypes.person">
-            <ng-icon name="ionPersonOutline"></ng-icon>
-          </ng-template><!--
-       -->{{keyword.value}}</a>
-        <span *ngIf="!searchEnabled" [ngSwitch]="keyword.type">
-          <ng-template [ngSwitchCase]="SearchQueryTypes.keyword">#</ng-template><!--
-       --><ng-template [ngSwitchCase]="SearchQueryTypes.person"><ng-icon
-          name="ionPersonOutline"></ng-icon></ng-template><!--
-       -->{{keyword.value}}</span>
-        <ng-template [ngIf]="!last">,&#160;</ng-template>
-      </ng-template>
-
-    </div>
-  </div>
+  }
 </div>

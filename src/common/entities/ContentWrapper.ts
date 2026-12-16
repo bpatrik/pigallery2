@@ -1,22 +1,20 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import {DirectoryBaseDTO, DirectoryPathDTO, ParentDirectoryDTO} from './DirectoryDTO';
 import {SearchResultDTO} from './SearchResultDTO';
 import {Utils} from '../Utils';
-import {MediaDTO, MediaDTOUtils} from './MediaDTO';
+import {LiveVideoInfo, MediaDimension, MediaDTO, MediaDTOUtils, RatingTypes} from './MediaDTO';
+import {FaceRegionBox, GPSMetadata} from './PhotoDTO';
 import {FileDTO} from './FileDTO';
-import {VideoDTO} from './VideoDTO';
-import {PhotoDTO} from './PhotoDTO';
 
 
 export interface ContentWrapper {
-  directory: ParentDirectoryDTO;
-  searchResult: SearchResultDTO;
+  directory?: ParentDirectoryDTO | null;
+  searchResult?: SearchResultDTO | null;
   notModified?: boolean;
 }
 
 export interface PackedContentWrapper {
-  directory: ParentDirectoryDTO;
-  searchResult: SearchResultDTO;
+  directory?: ParentDirectoryDTO | null;
+  searchResult?: SearchResultDTO | null;
   notModified?: boolean;
   map: {
     faces: string[],
@@ -43,6 +41,132 @@ export interface ContentWrapperWithError extends ContentWrapper {
 export interface PackedContentWrapperWithError extends PackedContentWrapper {
   error?: string;
 }
+
+/**
+ * The packer builds new media objects with short field names, the unpacker renames the fields in place.
+ * The interfaces below list both the DTO and the packed field names of each level,
+ * so the same object can be read before and after a field is renamed.
+ * Map fields (e.g. `l` of the camera) hold the index of the value in PackedContentWrapper.map.
+ */
+interface PackedFace {
+  name: string;
+  box?: FaceRegionBox;
+  b?: number[]; // [top, left, height, width]
+}
+
+interface PackedCameraData {
+  lens?: string;
+  l?: number;
+  make?: string;
+  m?: number;
+  model?: string;
+  o?: number;
+  ISO?: number;
+  i?: number;
+  fStop?: number;
+  s?: number;
+  exposure?: number;
+  e?: number;
+  focalLength?: number;
+  a?: number;
+}
+
+interface PackedPositionData {
+  country?: string;
+  c?: number;
+  city?: string;
+  cy?: number;
+  state?: string;
+  s?: number;
+  GPSData?: GPSMetadata;
+  g?: (number | undefined)[]; // [latitude, longitude]
+}
+
+interface PackedMetadata {
+  size?: MediaDimension;
+  d?: number[]; // [width, height]
+  fileSize?: number;
+  s?: number;
+  creationDate?: number;
+  t?: number; // in seconds
+  creationDateOffset?: string;
+  o?: number; // in minutes
+  rating?: RatingTypes;
+  r?: RatingTypes;
+  caption?: string;
+  a?: string;
+  title?: string;
+  h?: string;
+  faces?: PackedFace[];
+  f?: number[][]; // [...box, name]
+  keywords?: string[];
+  k?: number[];
+  cameraData?: PackedCameraData;
+  c?: PackedCameraData;
+  positionData?: PackedPositionData;
+  p?: PackedPositionData;
+  // video only, dropped from photos
+  bitRate?: number | null;
+  duration?: number;
+}
+
+interface PackedFile {
+  id?: number;
+  directory?: DirectoryPathDTO & { id?: number };
+  d?: number;
+  name?: string;
+  n?: string;
+  missingThumbnails?: number;
+  t?: number;
+  liveVideoPath?: string;
+  l?: string;
+  liveVideoInfo?: LiveVideoInfo;
+  li?: LiveVideoInfo;
+  metadata?: PackedMetadata;
+  m?: PackedMetadata;
+  relevance?: number; // only in ranked search results, not packed
+}
+
+interface PackedDirectory {
+  parent?: unknown;
+  cache?: {
+    id?: number;
+    projectionKey?: string;
+    directory?: unknown;
+    valid?: boolean;
+    cover?: { id?: number; directory: DirectoryPathDTO } | null;
+  };
+  media?: PackedFile[];
+  metaFile?: PackedFile[];
+  directories?: PackedDirectory[];
+}
+
+/**
+ * Index of the value in the map, adds it if it is not there yet
+ */
+const toIndex = (map: string[], reverseMap: Map<string, number>, value: string): number => {
+  let index = reverseMap.get(value);
+  if (index === undefined) {
+    index = map.length;
+    reverseMap.set(value, index);
+    map.push(value);
+  }
+  return index;
+};
+
+const isSet = <T>(value: T | null | undefined): value is T => value !== null && value !== undefined;
+
+const hasFields = (o: object): boolean => Object.keys(o).length > 0;
+
+/**
+ * Copies a field under its packed name. A falsy value (e.g. rating: 0) keeps its name, an empty one is skipped.
+ */
+const packField = <T extends object>(from: T, to: T, name: keyof T, packedName: keyof T): void => {
+  const value = from[name];
+  if (isSet(value)) {
+    to[value ? packedName : name] = value;
+  }
+};
 
 export class ContentWrapperUtils {
   // the list length marker bit also needs to fit into a safe integer (2^53)
@@ -87,7 +211,7 @@ export class ContentWrapperUtils {
     return true;
   }
 
-  static equalsMedia(d1: FileDTO, d2: FileDTO): boolean {
+  static equalsMedia(d1: FileDTO | null | undefined, d2: FileDTO | null | undefined): boolean {
     if (d1 === d2) {
       return true;
     }
@@ -112,7 +236,7 @@ export class ContentWrapperUtils {
 
   }
 
-  static equalsPartialDirectory(d1: DirectoryBaseDTO, d2: DirectoryBaseDTO): boolean {
+  static equalsPartialDirectory(d1: DirectoryBaseDTO | null | undefined, d2: DirectoryBaseDTO | null | undefined): boolean {
     if (d1 === d2) {
       return true;
     }
@@ -124,8 +248,8 @@ export class ContentWrapperUtils {
       return false;
     }
 
-    const {cover: d1cover, ...d1c} = d1.cache;
-    const {cover: d2cover, ...d2c} = d2.cache;
+    const {cover: d1cover, ...d1c} = d1.cache ?? {};
+    const {cover: d2cover, ...d2c} = d2.cache ?? {};
 
     if (!Utils.equalsFilter(d1c, d2c)) {
       return false;
@@ -195,7 +319,7 @@ export class ContentWrapperUtils {
    * to keep the length of the list (e.g.: [true, false] -> 0b101).
    * Returns null if the list is too long to be stored in a safe integer.
    */
-  static booleansToBitmask(list: boolean[]): number {
+  static booleansToBitmask(list: boolean[]): number | null {
     if (list.length > ContentWrapperUtils.MAX_BITMASK_LENGTH) {
       return null;
     }
@@ -258,11 +382,10 @@ export class ContentWrapperUtils {
     }
 
     // remove empty maps
-    for (const k in cw.map) {
-      // @ts-ignore
-      if (cw.map[k].length === 0) {
-        // @ts-ignore
-        delete cw.map[k];
+    const map = cw.map as Partial<PackedContentWrapper['map']>;
+    for (const k of Object.keys(map) as (keyof PackedContentWrapper['map'])[]) {
+      if (map[k]?.length === 0) {
+        delete map[k];
       }
     }
 
@@ -271,8 +394,8 @@ export class ContentWrapperUtils {
 
   }
 
-  static unpack(cwIn: PackedContentWrapper): ContentWrapper {
-    const cw = {...cwIn};
+  static unpack(cwIn: PackedContentWrapper | null): ContentWrapper {
+    const cw = {...cwIn} as PackedContentWrapper;
     if (!cw || cw.notModified) {
       return cw;
     }
@@ -282,13 +405,13 @@ export class ContentWrapperUtils {
     } else if (cw.searchResult) {
       ContentWrapperUtils.unPackDirectory(cw, cw.searchResult, true);
     }
-    delete cw.map;
+    delete (cw as Partial<PackedContentWrapper>).map;
     return cw;
   }
 
   public static build(
-    directory: ParentDirectoryDTO = null,
-    searchResult: SearchResultDTO = null,
+    directory: ParentDirectoryDTO | null = null,
+    searchResult: SearchResultDTO | null = null,
     notModified?: boolean
   ) {
     const cw: ContentWrapper = {
@@ -299,498 +422,304 @@ export class ContentWrapperUtils {
     return cw;
   }
 
-  private static mapify(cw: PackedContentWrapper, media: FileDTO, isSearchResult: boolean): void {
+
+  private static directoryIndex(cw: PackedContentWrapper, directory: DirectoryPathDTO): number {
+    const reverseMap = cw.reverseMap!.directories; // pack() sets it for the time of packing
+    const key = directory.path + '/' + directory.name;
+    let index = reverseMap.get(key);
+    if (index === undefined) {
+      index = cw.map.directories.length;
+      reverseMap.set(key, index);
+      cw.map.directories.push({path: directory.path, name: directory.name});
+    }
+    return index;
+  }
+
+  /**
+   * Packs a media or a meta file. This runs for every listed media, so it builds new objects without the empty fields:
+   * renaming and deleting the fields in place is several times slower.
+   */
+  private static packFile(cw: PackedContentWrapper, file: PackedFile, isSearchResult: boolean): PackedFile {
+    const {id, directory, name, missingThumbnails, liveVideoPath, liveVideoInfo, metadata, ...rest} = file;
+    const packed: PackedFile = Utils.removeNullOrEmptyObj(rest);
     if (isSearchResult) {
-      const k = JSON.stringify(media.directory);
-      if (!cw.reverseMap.directories.has(k)) {
-        cw.reverseMap.directories.set(k, cw.map.directories.length);
-        cw.map.directories.push(media.directory);
-      }
-      // @ts-ignore
-      media.d = cw.reverseMap.directories.get(k);
-      delete media.directory;
+      // for gallery listing, photos belong to one directory, the client knows it
+      packed.d = ContentWrapperUtils.directoryIndex(cw, directory!);
+    }
+    packed.n = name;
+    if (isSet(missingThumbnails)) {
+      packed.t = missingThumbnails;
+    }
+    if (isSet(liveVideoPath)) {
+      packed.l = liveVideoPath;
+    }
+    if (isSet(liveVideoInfo)) {
+      packed.li = Utils.removeNullOrEmptyObj(liveVideoInfo);
+    }
+    if (metadata) {
+      packed.m = ContentWrapperUtils.packMetadata(cw, metadata, MediaDTOUtils.isVideo(file as FileDTO));
+    }
+    return packed;
+  }
+
+  private static packMetadata(cw: PackedContentWrapper, metadata: PackedMetadata, isVideo: boolean): PackedMetadata {
+    const reverseMap = cw.reverseMap!; // pack() sets it for the time of packing
+    const {
+      size, fileSize, creationDate, creationDateOffset, rating, caption, title, faces, keywords, cameraData, positionData,
+      bitRate, duration, ...rest
+    } = metadata;
+    const packed: PackedMetadata = Utils.removeNullOrEmptyObj(rest);
+    packed.d = [size!.width, size!.height];
+    if (isSet(fileSize)) {
+      packed.s = fileSize;
+    }
+    packed.t = creationDate! / 1000; // skip millies
+    const offset = creationDateOffset ? Utils.getOffsetMinutes(creationDateOffset) : undefined; // offset in minutes
+    if (isSet(offset)) {
+      packed.o = offset;
+    }
+    packField(metadata, packed, 'rating', 'r');
+    packField(metadata, packed, 'title', 'h');
+    if (keywords?.length) {
+      packed.k = keywords.map(k => toIndex(cw.map.keywords, reverseMap.keywords, k));
     }
 
-
-    // @ts-ignore
-    (media as MediaDTO)['n'] = (media as MediaDTO).name;
-    delete (media as MediaDTO).name;
-
-    if (typeof (media as MediaDTO).missingThumbnails !== 'undefined') {
-      // @ts-ignore
-      (media as MediaDTO)['t'] = (media as MediaDTO).missingThumbnails;
-      delete (media as MediaDTO).missingThumbnails;
+    if (isVideo) {
+      if (isSet(bitRate)) {
+        packed.bitRate = bitRate;
+      }
+      if (isSet(duration)) {
+        packed.duration = duration;
+      }
+      return packed;
     }
 
-    if (typeof (media as MediaDTO).liveVideoPath !== 'undefined') {
-      // @ts-ignore
-      (media as MediaDTO)['l'] = (media as MediaDTO).liveVideoPath;
-      delete (media as MediaDTO).liveVideoPath;
+    packField(metadata, packed, 'caption', 'a');
+    if (faces?.length) {
+      packed.f = faces.map(({box, name}) =>
+        [box!.top, box!.left, box!.height, box!.width, toIndex(cw.map.faces, reverseMap.faces, name)]);
     }
-
-    if (typeof (media as MediaDTO).liveVideoInfo !== 'undefined') {
-      // @ts-ignore
-      (media as MediaDTO)['li'] = (media as MediaDTO).liveVideoInfo;
-      delete (media as MediaDTO).liveVideoInfo;
+    if (cameraData) {
+      const c: PackedCameraData = {};
+      if (cameraData.lens) {
+        c.l = toIndex(cw.map.lens, reverseMap.lens, cameraData.lens);
+      }
+      if (cameraData.make) {
+        c.m = toIndex(cw.map.camera, reverseMap.camera, cameraData.make);
+      }
+      if (cameraData.model) {
+        c.o = toIndex(cw.map.camera, reverseMap.camera, cameraData.model);
+      }
+      packField(cameraData, c, 'ISO', 'i');
+      packField(cameraData, c, 'fStop', 's');
+      packField(cameraData, c, 'exposure', 'e');
+      packField(cameraData, c, 'focalLength', 'a');
+      if (hasFields(c)) {
+        packed.c = c;
+      }
     }
-
-    if ((media as MediaDTO).metadata) {
-      // @ts-ignore
-      (media as MediaDTO).metadata['d'] = [(media as MediaDTO).metadata.size.width, (media as MediaDTO).metadata.size.height];
-      delete (media as MediaDTO).metadata.size;
-      // @ts-ignore
-      (media as MediaDTO).metadata['s'] = (media as MediaDTO).metadata.fileSize;
-      delete (media as MediaDTO).metadata.fileSize;
-
-      // @ts-ignore
-      (media as MediaDTO).metadata['t'] = (media as MediaDTO).metadata.creationDate / 1000; // skip millies
-      delete (media as MediaDTO).metadata.creationDate;
-
-      if ((media as MediaDTO).metadata.creationDateOffset) {
-        // @ts-ignore
-        (media as MediaDTO).metadata['o'] = Utils.getOffsetMinutes((media as MediaDTO).metadata.creationDateOffset); // offset in minutes
-        delete (media as MediaDTO).metadata.creationDateOffset;
+    if (positionData) {
+      const p: PackedPositionData = {};
+      if (positionData.country) {
+        p.c = toIndex(cw.map.keywords, reverseMap.keywords, positionData.country);
       }
-
-      if ((media as PhotoDTO).metadata.rating) {
-        // @ts-ignore
-        (media as PhotoDTO).metadata['r'] = (media as PhotoDTO).metadata.rating;
-        delete (media as PhotoDTO).metadata.rating;
+      if (positionData.city) {
+        p.cy = toIndex(cw.map.keywords, reverseMap.keywords, positionData.city);
       }
-      if ((media as PhotoDTO).metadata.caption) {
-        // @ts-ignore
-        (media as PhotoDTO).metadata['a'] = (media as PhotoDTO).metadata.caption;
-        delete (media as PhotoDTO).metadata.caption;
+      if (positionData.state) {
+        p.s = toIndex(cw.map.keywords, reverseMap.keywords, positionData.state);
       }
-
-      if ((media as PhotoDTO).metadata.faces) {
-        for (let i = 0; i < (media as PhotoDTO).metadata.faces.length; ++i) {
-          const name = (media as PhotoDTO).metadata.faces[i].name;
-          if (!cw.reverseMap.faces.has(name)) {
-            cw.reverseMap.faces.set(name, cw.map.faces.length);
-            cw.map.faces.push(name);
-          }
-          // @ts-ignore
-          (media as PhotoDTO).metadata.faces[i] = [...(media as PhotoDTO).metadata.faces[i].b, cw.reverseMap.faces.get(name)];
-        }
-
-        // @ts-ignore
-        (media as PhotoDTO).metadata['f'] = (media as PhotoDTO).metadata.faces;
-        delete (media as PhotoDTO).metadata.faces;
+      const gps = positionData.GPSData;
+      if (gps && (isSet(gps.latitude) || isSet(gps.longitude))) {
+        p.g = [gps.latitude, gps.longitude];
       }
-
-      if ((media as PhotoDTO).metadata.keywords) {
-        for (let i = 0; i < (media as PhotoDTO).metadata.keywords.length; ++i) {
-          const k = (media as PhotoDTO).metadata.keywords[i];
-          if (!cw.reverseMap.keywords.has(k)) {
-            cw.reverseMap.keywords.set(k, cw.map.keywords.length);
-            cw.map.keywords.push(k);
-          }
-          // @ts-ignore
-          (media as PhotoDTO).metadata.keywords[i] = cw.reverseMap.keywords.get(k);
-        }
-        // @ts-ignore
-        (media as PhotoDTO).metadata['k'] = (media as PhotoDTO).metadata.keywords;
-        delete (media as PhotoDTO).metadata.keywords;
+      if (hasFields(p)) {
+        packed.p = p;
       }
-      const mapifyOne = <T>(map: string[], reverseMap: Map<string, number>,
-                            obj: T, key: keyof T, mappedKey: string) => {
+    }
+    return packed;
+  }
 
-        // @ts-ignore
-        const k: string = obj[key];
-
-        if (!reverseMap.has(k)) {
-          reverseMap.set(k, map.length);
-          map.push(k);
-        }
-        // @ts-ignore
-        obj[mappedKey] = reverseMap.get(k);
-        delete obj[key];
+  private static packDirectory(cw: PackedContentWrapper, dirIn: DirectoryBaseDTO | SearchResultDTO, isSearchResult = false): void {
+    const dir = dirIn as PackedDirectory;
+    if (dir.cache?.cover) {
+      dir.cache.cover.directory = {
+        path: dir.cache.cover.directory.path,
+        name: dir.cache.cover.directory.name,
       };
-      if ((media as PhotoDTO).metadata.cameraData) {
-        if ((media as PhotoDTO).metadata.cameraData.lens) {
-          mapifyOne(cw.map.lens, cw.reverseMap.lens,
-            (media as PhotoDTO).metadata.cameraData, 'lens', 'l');
-        }
-        if ((media as PhotoDTO).metadata.cameraData.make) {
-          mapifyOne(cw.map.camera, cw.reverseMap.camera,
-            (media as PhotoDTO).metadata.cameraData, 'make', 'm');
-        }
-        if ((media as PhotoDTO).metadata.cameraData.model) {
-          mapifyOne(cw.map.camera, cw.reverseMap.camera,
-            (media as PhotoDTO).metadata.cameraData, 'model', 'o');
-        }
-
-        if ((media as PhotoDTO).metadata.cameraData.ISO) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData['i'] = (media as PhotoDTO).metadata.cameraData.ISO;
-          delete (media as PhotoDTO).metadata.cameraData.ISO;
-        }
-        if ((media as PhotoDTO).metadata.cameraData.fStop) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData['s'] = (media as PhotoDTO).metadata.cameraData.fStop;
-          delete (media as PhotoDTO).metadata.cameraData.fStop;
-        }
-        if ((media as PhotoDTO).metadata.cameraData.exposure) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData['e'] = (media as PhotoDTO).metadata.cameraData.exposure;
-          delete (media as PhotoDTO).metadata.cameraData.exposure;
-        }
-        if ((media as PhotoDTO).metadata.cameraData.focalLength) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData['a'] = (media as PhotoDTO).metadata.cameraData.focalLength;
-          delete (media as PhotoDTO).metadata.cameraData.focalLength;
-        }
-
-        // @ts-ignore
-        (media as PhotoDTO).metadata['c'] = (media as PhotoDTO).metadata.cameraData;
-        delete (media as PhotoDTO).metadata.cameraData;
-      }
-      if ((media as PhotoDTO).metadata.positionData) {
-        if ((media as PhotoDTO).metadata.positionData.country) {
-          mapifyOne(cw.map.keywords, cw.reverseMap.keywords,
-            (media as PhotoDTO).metadata.positionData, 'country', 'c');
-        }
-        if ((media as PhotoDTO).metadata.positionData.city) {
-          mapifyOne(cw.map.keywords, cw.reverseMap.keywords,
-            (media as PhotoDTO).metadata.positionData, 'city', 'cy');
-        }
-        if ((media as PhotoDTO).metadata.positionData.state) {
-          mapifyOne(cw.map.keywords, cw.reverseMap.keywords,
-            (media as PhotoDTO).metadata.positionData, 'state', 's');
-        }
-
-        if ((media as PhotoDTO).metadata.positionData.GPSData) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.positionData['g'] = [(media as PhotoDTO).metadata.positionData.GPSData.latitude, (media as PhotoDTO).metadata.positionData.GPSData.longitude];
-          delete (media as PhotoDTO).metadata.positionData.GPSData;
-        }
-        // @ts-ignore
-        (media as PhotoDTO).metadata['p'] = (media as PhotoDTO).metadata.positionData;
-        delete (media as PhotoDTO).metadata.positionData;
-      }
-
-      // @ts-ignore
-      (media as PhotoDTO)['m'] = (media as PhotoDTO).metadata;
-      delete (media as PhotoDTO).metadata;
-    }
-
-  }
-
-  private static packMedia(cw: PackedContentWrapper, media: MediaDTO[], isSearchResult: boolean): void {
-
-    // clean up media
-    for (let i = 0; i < media.length; ++i) {
-      const m = media[i];
-      delete m.id;
-
-      if (m.directory) {
-        if (isSearchResult) {
-          // keep the directory for search result
-          m.directory = {
-            path: (m.directory as DirectoryBaseDTO).path,
-            name: (m.directory as DirectoryBaseDTO).name,
-          } as DirectoryPathDTO;
-        } else {
-          // for gallery listing, photos belong to one directory,
-          // this can be deleted as the directory know its child
-          delete m.directory;
-        }
-      }
-
-      if (MediaDTOUtils.isPhoto(m)) {
-        delete (m as VideoDTO).metadata.bitRate;
-        delete (m as VideoDTO).metadata.duration;
-
-        // compress faces
-        if ((m as PhotoDTO).metadata.faces) {
-          for (let j = 0; j < (m as PhotoDTO).metadata.faces.length; ++j) {
-            const f = (m as PhotoDTO).metadata.faces[j];
-            // @ts-ignore
-            f['b'] = [f.box.top, f.box.left, f.box.height, f.box.width];
-            delete f.box;
-          }
-        }
-        ContentWrapperUtils.mapify(cw, m, isSearchResult);
-      } else if (MediaDTOUtils.isVideo(m)) {
-        delete (m as PhotoDTO).metadata.caption;
-        delete (m as PhotoDTO).metadata.cameraData;
-        delete (m as PhotoDTO).metadata.faces;
-        delete (m as PhotoDTO).metadata.positionData;
-        ContentWrapperUtils.mapify(cw, m, isSearchResult);
-      }
-      Utils.removeNullOrEmptyObj(m);
-    }
-  }
-
-  private static packDirectory(cw: PackedContentWrapper, dir: DirectoryBaseDTO | SearchResultDTO, isSearchResult = false): void {
-    if ((dir as DirectoryBaseDTO).cache?.cover) {
-      (dir as DirectoryBaseDTO).cache.cover.directory = {
-        path: (dir as DirectoryBaseDTO).cache.cover.directory.path,
-        name: (dir as DirectoryBaseDTO).cache.cover.directory.name,
-      } as DirectoryPathDTO;
 
       // make sure that it is a different object as one of the photo in the media[]
       // as the next foreach would remove the directory
-      (dir as DirectoryBaseDTO).cache.cover = Utils.clone((dir as DirectoryBaseDTO).cache.cover);
+      dir.cache.cover = Utils.clone(dir.cache.cover);
     }
 
-    if (dir.media) {
-      ContentWrapperUtils.packMedia(cw, dir.media, isSearchResult);
-    }
+    const media = dir.media?.map(m => ContentWrapperUtils.packFile(cw, m, isSearchResult));
+    delete dir.media; // added after the clean up below, as it is already clean
 
     if (dir.metaFile) {
-      for (let i = 0; i < dir.metaFile.length; ++i) {
-        if (isSearchResult) {
-          delete (dir.metaFile[i].directory as DirectoryBaseDTO).id;
-        } else {
-          delete dir.metaFile[i].directory;
-        }
-        delete dir.metaFile[i].id;
-        ContentWrapperUtils.mapify(cw, dir.metaFile[i], isSearchResult);
-      }
+      dir.metaFile = dir.metaFile.map(m => ContentWrapperUtils.packFile(cw, m, isSearchResult));
     }
     if (dir.directories) {
-      for (let i = 0; i < dir.directories.length; ++i) {
+      for (const subDir of dir.directories) {
         // first remove the parent otherwise it will be a infinite recursion
-        delete dir.directories[i].parent;
-        ContentWrapperUtils.packDirectory(cw, dir.directories[i]);
+        delete subDir.parent;
+        ContentWrapperUtils.packDirectory(cw, subDir as DirectoryBaseDTO);
       }
     }
 
     // should not go to the client side
-    delete (dir as DirectoryBaseDTO).cache?.directory; // client know its directory
-    delete (dir as DirectoryBaseDTO).cache?.cover?.id;
-    delete (dir as DirectoryBaseDTO).cache?.id;
-    delete (dir as DirectoryBaseDTO).cache?.projectionKey; // client already knows its projectionKey
-    delete (dir as DirectoryBaseDTO).cache?.valid;
+    delete dir.cache?.directory; // client know its directory
+    delete dir.cache?.cover?.id;
+    delete dir.cache?.id;
+    delete dir.cache?.projectionKey; // client already knows its projectionKey
+    delete dir.cache?.valid;
 
     Utils.removeNullOrEmptyObj(dir);
+    if (media?.length) {
+      dir.media = media;
+    }
   }
 
-  private static deMapify(cw: PackedContentWrapper, media: FileDTO, isSearchResult: boolean): void {
-
-    const deMapifyOne = <T>(map: any[],
-                            obj: T, key: keyof T, mappedKey: string) => {
-      // @ts-ignore
-      obj[key] = map[obj[mappedKey]];
-      // @ts-ignore
-      delete obj[mappedKey];
-    };
+  private static deMapify(cw: PackedContentWrapper, media: PackedFile, isSearchResult: boolean): void {
     if (isSearchResult) {
-      deMapifyOne(cw.map.directories, media, 'directory', 'd');
+      media.directory = cw.map.directories[media.d!];
+      delete media.d;
     }
 
-    // @ts-ignore
-    if ((media as MediaDTO)['n']) {
-      // @ts-ignore
-      (media as PhotoDTO).name = (media as PhotoDTO)['n'];
-      // @ts-ignore
-      delete (media as PhotoDTO)['n'];
+    if (media.n) {
+      media.name = media.n;
+      delete media.n;
     }
-    // @ts-ignore
-    if ((media as MediaDTO)['t']) {
-      // @ts-ignore
-      (media as PhotoDTO).missingThumbnails = (media as PhotoDTO)['t'];
-      // @ts-ignore
-      delete (media as PhotoDTO)['t'];
+    if (media.t) {
+      media.missingThumbnails = media.t;
+      delete media.t;
     }
-    // @ts-ignore
-    if ((media as MediaDTO)['l']) {
-      // @ts-ignore
-      (media as PhotoDTO).liveVideoPath = (media as PhotoDTO)['l'];
-      // @ts-ignore
-      delete (media as PhotoDTO)['l'];
+    if (media.l) {
+      media.liveVideoPath = media.l;
+      delete media.l;
     }
-    // @ts-ignore
-    if ((media as MediaDTO)['li']) {
-      // @ts-ignore
-      (media as PhotoDTO).liveVideoInfo = (media as PhotoDTO)['li'];
-      // @ts-ignore
-      delete (media as PhotoDTO)['li'];
+    if (media.li) {
+      media.liveVideoInfo = media.li;
+      delete media.li;
     }
 
-    // @ts-ignore
-    if ((media as MediaDTO)['m']) {
-      // @ts-ignore
-      (media as PhotoDTO).metadata = (media as PhotoDTO)['m'];
-      // @ts-ignore
-      delete (media as PhotoDTO)['m'];
+    if (media.m) {
+      const metadata = media.m;
+      media.metadata = metadata;
+      delete media.m;
 
-      (media as MediaDTO).metadata.size = {
-        // @ts-ignore
-        width: (media as MediaDTO).metadata['d'][0],
-        // @ts-ignore
-        height: (media as MediaDTO).metadata['d'][1],
+      metadata.size = {
+        width: metadata.d![0],
+        height: metadata.d![1],
       };
-      // @ts-ignore
-      delete (media as MediaDTO).metadata['d'];
+      delete metadata.d;
 
 
-      // @ts-ignore
-      if (typeof (media as PhotoDTO).metadata['t'] !== 'undefined') {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.creationDate = (media as PhotoDTO).metadata['t'] * 1000;
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata['t'];
+      if (typeof metadata.t !== 'undefined') {
+        metadata.creationDate = metadata.t * 1000;
+        delete metadata.t;
       }
 
-      // @ts-ignore
-      if (typeof (media as PhotoDTO).metadata['o'] !== 'undefined') {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.creationDateOffset = Utils.getOffsetString((media as PhotoDTO).metadata['o']);//convert offset from minutes to String
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata['o'];
+      if (typeof metadata.o !== 'undefined') {
+        metadata.creationDateOffset = Utils.getOffsetString(metadata.o);//convert offset from minutes to String
+        delete metadata.o;
       }
 
-      // @ts-ignore
-      if (typeof (media as PhotoDTO).metadata['r'] !== 'undefined') {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.rating = (media as PhotoDTO).metadata['r'];
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata['r'];
+      if (typeof metadata.r !== 'undefined') {
+        metadata.rating = metadata.r;
+        delete metadata.r;
       }
 
-      // @ts-ignore
-      if (typeof (media as PhotoDTO).metadata['a'] !== 'undefined') {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.caption = (media as PhotoDTO).metadata['a'];
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata['a'];
+      if (typeof metadata.a !== 'undefined') {
+        metadata.caption = metadata.a;
+        delete metadata.a;
       }
 
-      // @ts-ignore
-      (media as PhotoDTO).metadata.fileSize = (media as PhotoDTO).metadata['s'];
-      // @ts-ignore
-      delete (media as PhotoDTO).metadata['s'];
-
-
-      // @ts-ignore
-      if ((media as PhotoDTO).metadata['f']) {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.faces = (media as PhotoDTO).metadata['f'];
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata['f'];
-        for (let j = 0; j < (media as PhotoDTO).metadata.faces.length; ++j) {
-          // @ts-ignore
-          const boxArr: number[] = (media as PhotoDTO).metadata.faces[j];
-          (media as PhotoDTO).metadata.faces[j] = {
-            box: {
-              top: boxArr[0],
-              left: boxArr[1],
-              height: boxArr[2],
-              width: boxArr[3],
-            },
-            // @ts-ignore
-            name: boxArr[4]
-          };
-        }
-
-        for (let i = 0; i < (media as PhotoDTO).metadata.faces.length; ++i) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.faces[i].name = cw.map.faces[(media as PhotoDTO).metadata.faces[i].name];
-
-        }
-
+      if (typeof metadata.h !== 'undefined') {
+        metadata.title = metadata.h;
+        delete metadata.h;
       }
-      // @ts-ignore
-      if ((media as PhotoDTO).metadata['k']) {
 
-        // @ts-ignore
-        (media as PhotoDTO).metadata.keywords = (media as PhotoDTO).metadata['k'];
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata['k'];
-        for (let i = 0; i < (media as PhotoDTO).metadata.keywords.length; ++i) {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.keywords[i] = cw.map.keywords[(media as PhotoDTO).metadata.keywords[i]];
-        }
+      metadata.fileSize = metadata.s;
+      delete metadata.s;
+
+
+      if (metadata.f) {
+        metadata.faces = metadata.f.map(boxArr => ({
+          box: {
+            top: boxArr[0],
+            left: boxArr[1],
+            height: boxArr[2],
+            width: boxArr[3],
+          },
+          name: cw.map.faces[boxArr[4]]
+        }));
+        delete metadata.f;
       }
-      // @ts-ignore
-      if ((media as PhotoDTO).metadata['c']) {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.cameraData = (media as PhotoDTO).metadata.c;
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata.c;
+      if (metadata.k) {
+        metadata.keywords = metadata.k.map(k => cw.map.keywords[k]);
+        delete metadata.k;
+      }
+      if (metadata.c) {
+        const cameraData = metadata.c;
+        metadata.cameraData = cameraData;
+        delete metadata.c;
 
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData.l !== 'undefined') {
-          deMapifyOne(cw.map.lens,
-            (media as PhotoDTO).metadata.cameraData, 'lens', 'l');
+        if (typeof cameraData.l !== 'undefined') {
+          cameraData.lens = cw.map.lens[cameraData.l];
+          delete cameraData.l;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData.m !== 'undefined') {
-          deMapifyOne(cw.map.camera,
-            (media as PhotoDTO).metadata.cameraData, 'make', 'm');
+        if (typeof cameraData.m !== 'undefined') {
+          cameraData.make = cw.map.camera[cameraData.m];
+          delete cameraData.m;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData['o'] !== 'undefined') {
-          deMapifyOne(cw.map.camera,
-            (media as PhotoDTO).metadata.cameraData, 'model', 'o');
+        if (typeof cameraData.o !== 'undefined') {
+          cameraData.model = cw.map.camera[cameraData.o];
+          delete cameraData.o;
         }
 
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData['i'] !== 'undefined') {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData.ISO = (media as PhotoDTO).metadata.cameraData['i'];
-          // @ts-ignore
-          delete (media as PhotoDTO).metadata.cameraData['i'];
+        if (typeof cameraData.i !== 'undefined') {
+          cameraData.ISO = cameraData.i;
+          delete cameraData.i;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData['a'] !== 'undefined') {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData.focalLength = (media as PhotoDTO).metadata.cameraData['a'];
-          // @ts-ignore
-          delete (media as PhotoDTO).metadata.cameraData['a'];
+        if (typeof cameraData.a !== 'undefined') {
+          cameraData.focalLength = cameraData.a;
+          delete cameraData.a;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData['e'] !== 'undefined') {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData.exposure = (media as PhotoDTO).metadata.cameraData['e'];
-          // @ts-ignore
-          delete (media as PhotoDTO).metadata.cameraData['e'];
+        if (typeof cameraData.e !== 'undefined') {
+          cameraData.exposure = cameraData.e;
+          delete cameraData.e;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.cameraData['s'] !== 'undefined') {
-          // @ts-ignore
-          (media as PhotoDTO).metadata.cameraData.fStop = (media as PhotoDTO).metadata.cameraData['s'];
-          // @ts-ignore
-          delete (media as PhotoDTO).metadata.cameraData['s'];
+        if (typeof cameraData.s !== 'undefined') {
+          cameraData.fStop = cameraData.s;
+          delete cameraData.s;
         }
 
       }
-      // @ts-ignore
-      if ((media as PhotoDTO).metadata['p']) {
-        // @ts-ignore
-        (media as PhotoDTO).metadata.positionData = (media as PhotoDTO).metadata.p;
-        // @ts-ignore
-        delete (media as PhotoDTO).metadata.p;
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.positionData.c !== 'undefined') {
-          deMapifyOne(cw.map.keywords,
-            (media as PhotoDTO).metadata.positionData, 'country', 'c');
+      if (metadata.p) {
+        const positionData = metadata.p;
+        metadata.positionData = positionData;
+        delete metadata.p;
+        if (typeof positionData.c !== 'undefined') {
+          positionData.country = cw.map.keywords[positionData.c];
+          delete positionData.c;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.positionData.cy !== 'undefined') {
-          deMapifyOne(cw.map.keywords,
-            (media as PhotoDTO).metadata.positionData, 'city', 'cy');
+        if (typeof positionData.cy !== 'undefined') {
+          positionData.city = cw.map.keywords[positionData.cy];
+          delete positionData.cy;
         }
-        // @ts-ignore
-        if (typeof (media as PhotoDTO).metadata.positionData.s !== 'undefined') {
-          deMapifyOne(cw.map.keywords,
-            (media as PhotoDTO).metadata.positionData, 'state', 's');
+        if (typeof positionData.s !== 'undefined') {
+          positionData.state = cw.map.keywords[positionData.s];
+          delete positionData.s;
         }
 
-        // @ts-ignore
-        if ((media as PhotoDTO).metadata.positionData['g']) {
-          (media as PhotoDTO).metadata.positionData.GPSData =
+        if (positionData.g) {
+          positionData.GPSData =
             {
-              // @ts-ignore
-              latitude: (media as PhotoDTO).metadata.positionData['g'][0],
-              // @ts-ignore
-              longitude: (media as PhotoDTO).metadata.positionData['g'][1]
+              latitude: positionData.g[0],
+              longitude: positionData.g[1]
             };
-          // @ts-ignore
-          delete (media as PhotoDTO).metadata.positionData['g'];
+          delete positionData.g;
         }
       }
     }
@@ -834,4 +763,3 @@ export class ContentWrapperUtils {
 
   }
 }
-

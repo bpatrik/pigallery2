@@ -8,17 +8,34 @@ import {SessionContext} from '../SessionContext';
 import {ProjectedAlbumCacheEntity} from './enitites/album/ProjectedAlbumCacheEntity';
 import {ProjectionAwareManager} from './ProjectionAwareManager';
 import {NotificationManager} from '../NotifocationManager';
-import {Job} from '../jobs/jobs/Job';
+import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
+import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 
 const LOG_TAG = '[AlbumManager]';
 
 export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
+
+  /**
+   * Throws if the album can't be saved: its name is empty or its search query is not valid.
+   */
+  private static validateSavedSearch(name: string, searchQuery: SearchQueryDTO): void {
+    if (typeof name !== 'string' || name.trim() === '') {
+      throw new Error('Invalid saved search, name is missing');
+    }
+    if (!searchQuery) {
+      throw new Error(`Invalid saved search '${name}', search query is missing`);
+    }
+    // also rejects unknown query types
+    SearchQueryUtils.validateSearchQuery(searchQuery, `Saved search '${name}'`);
+  }
 
   public async addIfNotExistSavedSearch(
     name: string,
     searchQuery: SearchQueryDTO,
     lockedAlbum: boolean
   ): Promise<void> {
+    AlbumManager.validateSavedSearch(name, searchQuery);
     const connection = await SQLConnection.getConnection();
     const album = await connection
       .getRepository(SavedSearchEntity)
@@ -35,6 +52,7 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     searchQuery: SearchQueryDTO,
     lockedAlbum?: boolean
   ): Promise<void> {
+    AlbumManager.validateSavedSearch(name, searchQuery);
     const connection = await SQLConnection.getConnection();
     await connection
       .getRepository(SavedSearchEntity)
@@ -42,7 +60,11 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     this.resetMemoryCache();
   }
 
+  @ExtensionDecorator(e => e.gallery.AlbumManager.deleteAlbum)
   public async deleteAlbum(id: number): Promise<void> {
+    if (!Number.isInteger(id)) {
+      throw new Error('Invalid album id: ' + id);
+    }
     const connection = await SQLConnection.getConnection();
     const albumCount = await connection
       .getRepository(AlbumBaseEntity)
@@ -90,6 +112,26 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     return result;
   }
 
+  /**
+   * Albums whose own query has a relative date change daily, also for projection keys that do not.
+   */
+  public override async onNewDay(): Promise<void> {
+    const connection = await SQLConnection.getConnection();
+    const albums = await connection.getRepository(SavedSearchEntity).find({select: {id: true, searchQuery: true}});
+    const relativeAlbumIds = albums
+      .filter(a => SearchQueryUtils.hasRelativeDate(a.searchQuery))
+      .map(a => a.id);
+    if (relativeAlbumIds.length > 0) {
+      await connection.getRepository(ProjectedAlbumCacheEntity)
+        .createQueryBuilder()
+        .update()
+        .set({valid: false})
+        .where('albumId IN (:...ids)', {ids: relativeAlbumIds})
+        .execute();
+    }
+    await super.onNewDay();
+  }
+
   protected async invalidateDBCache(): Promise<void> {
     // Invalidate all album cache entries
     const connection = await SQLConnection.getConnection();
@@ -125,11 +167,11 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
         await new Promise(setImmediate);
       } catch (e) {
         Logger.error(LOG_TAG, `Could not update album data for album '${a.name}', query: ${JSON.stringify(a.searchQuery)}`, e);
-        NotificationManager.warning(`Could not update album data`, {
+        NotificationManager.warning(`Could not update album data for album '${a.name}'. Is its search query valid?`, {
           id: a.id,
           searchQuery: a.searchQuery,
           name: a.name,
-          error: e.toString()
+          error: String(SearchQueryTooLargeException.fromDBError(e))
         });
       }
     }

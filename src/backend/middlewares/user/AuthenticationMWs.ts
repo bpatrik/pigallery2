@@ -6,16 +6,22 @@ import {Config} from '../../../common/config/private/Config';
 import {PasswordHelper} from '../../model/PasswordHelper';
 import {Utils} from '../../../common/Utils';
 import {QueryParams} from '../../../common/QueryParams';
-import * as path from 'path';
+import * as path from 'node:path';
 import {Logger} from '../../Logger';
 import {SessionUser, SessionContext} from '../../model/SessionContext';
 import {Brackets} from 'typeorm';
 import {DirectoryAccess, DirectoryAccessTypes} from '../../model/DirectoryAccess';
 import {OIDCAuthService} from './OIDCAuthService';
+import {RequestParams} from '../RequestParams';
+import {RequestSession} from '../RequestSession';
+import {LoginCredential} from '../../../common/entities/LoginCredential';
+import {NotificationManager} from '../../model/NotifocationManager';
+import {ProjectPath} from '../../ProjectPath';
 
 const LOG_TAG = 'AuthenticationMWs';
 
 export class AuthenticationMWs {
+  private static proxyWarningShown = false;
 
   public static async tryAuthenticate(
     req: Request,
@@ -35,7 +41,7 @@ export class AuthenticationMWs {
         await AuthenticationMWs.startSession(req, user);
       }
       // eslint-disable-next-line no-empty
-    } catch (err) {
+    } catch {
     }
 
     return next();
@@ -58,19 +64,18 @@ export class AuthenticationMWs {
         return next();
       }
     } catch (err) {
-      res.status(500);
       return next(new ErrorDTO(ErrorCodes.INTERNAL, null, err));
     }
 
     let user;
     try {
       user = await AuthenticationMWs.getSharingUser(req);
-    } catch (err) {
+    } catch {
+      // no sharing user, handled below
     }
 
     // no sharing user yet (eg.: its password protected)
     if (!user) {
-      res.status(401);
       return next(
         new ErrorDTO(ErrorCodes.NOT_AUTHENTICATED_SHARING, 'Not authenticated sharing')
       );
@@ -80,7 +85,6 @@ export class AuthenticationMWs {
     try {
       await AuthenticationMWs.startSession(req, user);
     } catch (err) {
-      res.status(500);
       return next(new ErrorDTO(ErrorCodes.INTERNAL, null, err));
     }
     return next();
@@ -94,9 +98,8 @@ export class AuthenticationMWs {
       res: Response,
       next: NextFunction
     ): void {
-      const p = path.normalize(req.params[paramName] || path.sep);
-      // normalize() resolves inner '..' segments, only a leading one can escape the base folder
-      if (p === '..' || p.startsWith('..' + path.sep)) {
+      const p = ProjectPath.normalizeRequestPath(RequestParams.get(req, paramName));
+      if (p === null) {
         return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'Invalid path'));
       }
       req.params[paramName] = p;
@@ -114,9 +117,9 @@ export class AuthenticationMWs {
       next: NextFunction
     ): Promise<void> {
       try {
-        const p: string = req.params[paramName];
+        const p = RequestParams.getRequired(req, paramName);
 
-        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMetaFile(req.session.context, p)) {
+        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMetaFile(RequestSession.getContext(req), p)) {
           res.sendStatus(404); // same as not existing
           return;
         }
@@ -145,28 +148,56 @@ export class AuthenticationMWs {
       next: NextFunction
     ): Promise<void> {
       try {
-        const dirRelPath: string = req.params[paramName] || path.sep;
+        const dirRelPath: string = RequestParams.get(req, paramName) || path.sep;
         const access = req.session.context?.directoryAccess
           ? await req.session.context.directoryAccess.getAccess(dirRelPath)
           : DirectoryAccessTypes.none;
         if (access === DirectoryAccessTypes.none) {
-          return AuthenticationMWs.directoryNotFound(res, next);
+          return AuthenticationMWs.directoryNotFound(next);
         }
         req.directoryAccess = access;
         return next();
       } catch (e) {
         // On error, fail closed to be safe
         Logger.warn(LOG_TAG, 'authoriseDirectory error:', e);
-        return AuthenticationMWs.directoryNotFound(res, next);
+        return AuthenticationMWs.directoryNotFound(next);
       }
     };
   }
 
   /**
-   * The response for not existing and not available directories. They need to be the same.
+   * The response for not existing and not available directories. They need to be the same:
+   * GalleryMWs.listDirectory answers not existing directories with the same status and error.
    */
-  public static directoryNotFound(res: Response, next: NextFunction): void {
-    res.status(404);
+  /**
+   * Logs a failed login in a stable format for fail2ban (see docs/setup/advanced/fail2ban.md):
+   * Failed login from IP `<ip>` <details>
+   * User input in details must be JSON.stringify-ed: a raw newline would start a new log line
+   * that the client controls, e.g. a fake failed login of someone else's IP.
+   */
+  private static logFailedLogin(req: Request, details: string): void {
+    Logger.warn(LOG_TAG, 'Failed login from IP `' + req.ip + '` ' + details);
+  }
+
+  /**
+   * Behind a reverse proxy, req.ip is the proxy's IP unless Server.trustProxy is set,
+   * so fail2ban would only ever see (and ban) the proxy. Tell the admin once.
+   */
+  private static warnIfBehindUntrustedProxy(req: Request): void {
+    if (AuthenticationMWs.proxyWarningShown ||
+      Config.Server.trustProxy !== 'false' ||
+      !req.headers?.['x-forwarded-for']) {
+      return;
+    }
+    AuthenticationMWs.proxyWarningShown = true;
+    const msg = 'The request came through a reverse proxy (it has an X-Forwarded-For header), but Server.trustProxy does not trust it, ' +
+      'so failed logins are logged with the proxy\'s IP (' + req.ip + ') instead of the client\'s. ' +
+      'Set Server.trustProxy (e.g. to "uniquelocal") so tools like fail2ban see the real IP.';
+    Logger.warn(LOG_TAG, msg);
+    NotificationManager.warning(msg);
+  }
+
+  private static directoryNotFound(next: NextFunction): void {
     return next(new ErrorDTO(ErrorCodes.DIRECTORY_NOT_FOUND, 'Directory not found'));
   }
 
@@ -179,9 +210,9 @@ export class AuthenticationMWs {
       next: NextFunction
     ): Promise<void> {
       try {
-        const mediaRelPath: string = req.params[paramName];
+        const mediaRelPath = RequestParams.getRequired(req, paramName);
 
-        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMedia(req.session.context, mediaRelPath)) {
+        if (!await ObjectManagers.getInstance().GalleryManager.authoriseMedia(RequestSession.getContext(req), mediaRelPath)) {
           res.sendStatus(404); // same as a not existing media, so it can't be used to probe paths
           return;
         }
@@ -205,8 +236,9 @@ export class AuthenticationMWs {
       res: Response,
       next: NextFunction
     ): void {
-      if (req.session.context?.user.role < role) {
-        res.status(401);
+      // fail closed: a request without session is not authorised
+      const userRole = req.session.context?.user.role;
+      if (userRole === undefined || userRole < role) {
         return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED));
       }
       return next();
@@ -221,21 +253,18 @@ export class AuthenticationMWs {
     if (Config.Sharing.enabled === false) {
       return next();
     }
+    AuthenticationMWs.warnIfBehindUntrustedProxy(req);
+    const sharingKey = AuthenticationMWs.getSharingKey(req);
     // not enough parameter
-    if (
-      !req.query[QueryParams.gallery.sharingKey_query] &&
-      !req.params[QueryParams.gallery.sharingKey_params]
-    ) {
+    if (!sharingKey) {
       return next(
         new ErrorDTO(ErrorCodes.INPUT_ERROR, 'no sharing key provided')
       );
     }
 
     try {
-      const password = (req.body ? req.body.password : null) || null;
-      const sharingKey: string =
-        (req.query[QueryParams.gallery.sharingKey_query] as string) ||
-        (req.params[QueryParams.gallery.sharingKey_params] as string);
+      const body = req.body as { password?: string } | undefined;
+      const password = (body ? body.password : null) || null;
       const sharing = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
 
       if (
@@ -245,8 +274,7 @@ export class AuthenticationMWs {
             sharing.password) &&
           !PasswordHelper.comparePassword(password, sharing.password))
       ) {
-        Logger.warn(LOG_TAG, 'Failed login from IP `' + req.ip + '` with sharing:' + sharing.sharingKey + ', bad password');
-        res.status(401);
+        AuthenticationMWs.logFailedLogin(req, 'with sharing:' + JSON.stringify(sharingKey) + ', bad password');
         return next(new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND));
       }
 
@@ -276,17 +304,19 @@ export class AuthenticationMWs {
     if (Config.Users.authenticationRequired === false) {
       return res.sendStatus(404);
     }
+    AuthenticationMWs.warnIfBehindUntrustedProxy(req);
 
     // not enough parameters
+    const body = req.body as { loginCredential?: Partial<LoginCredential> } | undefined;
     if (
-      typeof req.body === 'undefined' ||
-      typeof req.body.loginCredential === 'undefined' ||
-      typeof req.body.loginCredential.username !== 'string' ||
-      typeof req.body.loginCredential.password !== 'string' ||
-      req.body.loginCredential.username.length === 0 ||
-      req.body.loginCredential.password.length === 0
+      typeof body === 'undefined' ||
+      typeof body.loginCredential === 'undefined' ||
+      typeof body.loginCredential.username !== 'string' ||
+      typeof body.loginCredential.password !== 'string' ||
+      body.loginCredential.username.length === 0 ||
+      body.loginCredential.password.length === 0
     ) {
-      Logger.warn(LOG_TAG, 'Failed login from IP `' + req.ip + '` no user or password provided');
+      AuthenticationMWs.logFailedLogin(req, 'no user or password provided');
       return next(
         new ErrorDTO(
           ErrorCodes.INPUT_ERROR,
@@ -294,17 +324,23 @@ export class AuthenticationMWs {
         )
       );
     }
+    const credential = body.loginCredential;
     try {
       // let's find the user
       const user = await ObjectManagers.getInstance().UserManager.findOne({
-        name: req.body.loginCredential.username,
-        password: req.body.loginCredential.password,
+        name: credential.username,
+        password: credential.password,
       });
-      await AuthenticationMWs.startSession(req, user, req.body.loginCredential.rememberMe);
+      if (!user) {
+        throw new Error('No entry found');
+      }
+      await AuthenticationMWs.startSession(req, user, credential.rememberMe);
       return next();
     } catch (err) {
-      Logger.warn(LOG_TAG, 'Failed login from IP `' + req.ip + '` for user:' + req.body.loginCredential.username
-        + ', bad password');
+      // tell the admin in the log if the user is missing, e.g. because the DB got rebuilt; the client never learns it
+      const exists = !!(await ObjectManagers.getInstance().UserManager.findOne({name: credential.username}).catch(() => null));
+      AuthenticationMWs.logFailedLogin(req, 'for user:' + JSON.stringify(credential.username)
+        + (exists ? ', bad password' : ', the user does not exist'));
       return next(
         new ErrorDTO(
           ErrorCodes.CREDENTIAL_NOT_FOUND,
@@ -423,19 +459,18 @@ export class AuthenticationMWs {
     return !(context.directoryAccess instanceof DirectoryAccess);
   }
 
-  private static getSharingKey(req: Request) {
+  private static getSharingKey(req: Request): string | undefined {
     return (req.query[QueryParams.gallery.sharingKey_query] as string) ||
-      (req.params[QueryParams.gallery.sharingKey_params] as string);
+      RequestParams.get(req, QueryParams.gallery.sharingKey_params);
   }
 
-  private static async getSharingUser(req: Request): Promise<SessionUser> {
+  private static async getSharingUser(req: Request): Promise<SessionUser | null> {
+    const sharingKey = this.getSharingKey(req);
     if (
-      Config.Sharing.enabled === false || !(typeof this.getSharingKey(req) === 'string' && this.getSharingKey(req) !== '')
+      Config.Sharing.enabled === false || !(typeof sharingKey === 'string' && sharingKey !== '')
     ) {
       return null;
     }
-
-    const sharingKey: string = this.getSharingKey(req);
     const sharing = await ObjectManagers.getInstance().SharingManager.findOne(sharingKey);
     if (!sharing || sharing.expires < Date.now()) {
       return null;

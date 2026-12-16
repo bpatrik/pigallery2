@@ -1,23 +1,27 @@
 <app-frame>
 
-  <app-faces-navbar navbar-appendix></app-faces-navbar>
+  <app-faces-navbar navbar-appendix />
 
   <div body #container class="container-fluid">
-    <app-face *ngFor="let person of favourites | async"
-              [person]="person"
-              [size]="size"></app-face>
-    <hr *ngIf="(nonFavourites | async).length > 0"/>
-    <app-face *ngFor="let person of nonFavourites | async"
-              [person]="person"
-              [size]="size"></app-face>
+    @for (person of favourites(); track person.id) {
+      <app-face [person]="person"
+      [size]="size" />
+    }
+    @if (nonFavourites().length > 0) {
+      <hr/>
+    }
+    @for (person of nonFavourites(); track person.id) {
+      <app-face [person]="person"
+      [size]="size" />
+    }
 
-    <div class="d-flex no-face-msg"
-         *ngIf="(nonFavourites | async).length == 0 && (favourites | async).length == 0">
-      <div class="flex-fill">
-        <h2>:(
-          <ng-container i18n>No faces to show.</ng-container>
-        </h2>
-      </div>
-    </div>
+    @if (isLoading()) {
+      <app-spinner />
+    } @else if (nonFavourites().length === 0 && favourites().length === 0) {
+      <app-empty-state class="no-face-msg" icon="ionPeopleOutline" center>
+        <ng-container i18n>No faces to show.</ng-container>
+        <span hint i18n>Faces come from the face regions in the metadata of the photos. Tag the faces in your photo manager (e.g. digiKam, Lightroom), then index the photos again.</span>
+      </app-empty-state>
+    }
   </div>
 </app-frame>

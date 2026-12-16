@@ -13,8 +13,7 @@ test/frontend/**/*.js
 test/frontend/**/*.js.map
 test/common/**/*.js
 test/common/**/*.js.map
-test/e2e/**/*.js
-test/e2e/**/*.js.map
+/test/e2e/
 test/*.js
 test/*.js.map
 test/tmp/*
@@ -27,21 +26,21 @@ config.json
 users.db
 sqlite.db
 dist/
-release/
+/release/
 out-tsc/
 ffmpeg/
 locale.source.xlf
 test.*
 test2.*
 /db/
-/test/cypress/screenshots/
 /extensions/
 /extension/lib/
+/extension/index.js
+/extension/index.d.ts
 *.sublime-project
 *.sublime-workspace
 .DS_Store
 /coverage/
-.nyc_output/
 .vscode*
 !test/setup-local.js  # Excludes setup.js from the ignore rule
 /demo/tmp2/
@@ -51,14 +50,22 @@ test2.*
 /*.js.*
 /*.js.map
 /sendmail/
-/test/cypress/e2e/fb-messenger.*
-/test/cypress/support/*.js*
-/test/cypress/support/*.js.map
-/test/cypress/e2e/*.cy.js*
-/test/cypress/e2e/*.cy.js.map
 /docs/index.html.js*
 /bm_config.json
-/cypress.env.json
 /wiki/
 /site/
 /.junie/
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/test/playwright/.auth/
+/test/playwright/screenshots/
+# Playwright runs the .ts specs; compiled copies (e.g. from the IDE) would run the tests twice
+test/playwright/**/*.js
+test/playwright/**/*.js.map
+# the e2e extensions are TypeScript: test/playwright/fixtures/extensions/build.ts transpiles them
+test/playwright/fixtures/extensions/**/*.js
+test/playwright/fixtures/extensions/**/*.mjs

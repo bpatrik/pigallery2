@@ -1,210 +1,181 @@
-import {Component, ElementRef, Input, OnDestroy, OnInit, ViewChild,} from '@angular/core';
-import {Dimension, IRenderable} from '../../../../model/IRenderable';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, viewChild, input, signal, untracked } from '@angular/core';
+import {type Dimension, IRenderable} from '../../../../model/IRenderable';
 import {GridMedia} from '../GridMedia';
 import {RouterLink} from '@angular/router';
 import {Thumbnail, ThumbnailManagerService,} from '../../thumbnailManager.service';
 import {Config} from '../../../../../../common/config/public/Config';
 import {PageHelper} from '../../../../model/page.helper';
 import {PhotoDTO, PhotoMetadata,} from '../../../../../../common/entities/PhotoDTO';
-import {SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,} from '../../../../../../common/entities/SearchQueryDTO';
+import {SearchQueryTypes} from '../../../../../../common/entities/SearchQueryDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {ExtensionService} from '../../../../model/extension.service';
-import {MediaButtonModalService} from './media-button-modal/media-button-modal.service';
-import {NgFor, NgIf, NgSwitch, NgSwitchCase} from '@angular/common';
+import {ExtensionService} from '../../../extension/extension.service';
+import {ExtensionActionService} from '../../../extension/extension-action.service';
+
 import {GalleryPhotoLoadingComponent} from './loading/loading.photo.grid.gallery.component';
 import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
-import {SafeHtmlPipe} from '../../../../pipes/SafeHTMLPipe';
-import {IClientMediaButtonConfig, IMetadataFilter} from '../../../../../../common/entities/extension/IClientUIConfig';
-import {Utils} from '../../../../../../common/Utils';
+import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
+import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import {TileSectionsComponent} from '../../../extension/tile-sections/tile-sections.component';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
+import {ExtensionMediaContentService} from '../../../extension/media-content/extension-media-content.service';
+import {MediaContentComponent} from '../../../extension/media-content/media-content.component';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
-
-export interface IClientMediaButtonConfigWithBaseApiPath extends IClientMediaButtonConfig {
-  extensionBasePath: string;
-}
+import {QueryService} from '../../../../model/query.service';
+import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
 
 @Component({
   selector: 'app-gallery-grid-photo',
   templateUrl: './photo.grid.gallery.component.html',
-  styleUrls: ['./photo.grid.gallery.component.css'],
+  styleUrl: './photo.grid.gallery.component.css',
   imports: [
-    NgIf,
     GalleryPhotoLoadingComponent,
     NgIconComponent,
     RouterLink,
-    NgFor,
-    NgSwitch,
-    NgSwitchCase,
     DurationPipe,
-    SafeHtmlPipe,
-  ]
+    ActionIconComponent,
+    TileSectionsComponent,
+    MediaContentComponent
+]
 })
 export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
-  @Input() gridMedia: GridMedia;
-  @ViewChild('img', {static: false}) imageRef: ElementRef;
-  @ViewChild('photoContainer', {static: true}) container: ElementRef;
+  private thumbnailService = inject(ThumbnailManagerService);
+  private authService = inject(AuthenticationService);
+  private extensionService = inject(ExtensionService);
+  private extensionActionService = inject(ExtensionActionService);
+  private elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private queryService = inject(QueryService);
+  private scrollRestoration = inject(ScrollRestorationService);
 
-  thumbnail: Thumbnail;
-  keywords: { value: string; type: SearchQueryTypes }[] = null;
-  infoBarVisible = false;
-  animationTimer: number = null;
+  readonly gridMedia = input.required<GridMedia>();
+  // the grid rendered this photo already (e.g. it was scrolled out and back): it shows up at once, without fading in again
+  readonly shownBefore = input(false);
+  readonly imageRef = viewChild<ElementRef>('img');
+  readonly container = viewChild.required<ElementRef>('photoContainer');
+
+  thumbnail!: Thumbnail; // set by ngOnInit()
+  readonly infoBarVisible = signal(false);
+  animationTimer: number | null = null;
 
   readonly SearchQueryTypes: typeof SearchQueryTypes = SearchQueryTypes;
   searchEnabled = true;
 
-  wasInView: boolean = null;
+  wasInView: boolean | null = null;
   loaded = false;
-  public mediaButtons: IClientMediaButtonConfigWithBaseApiPath[];
+  // only a photo shown the first time fades in: browser back and forward or a scroll back show the same photos again at once
+  fadeIn = true;
 
-  constructor(
-    private thumbnailService: ThumbnailManagerService,
-    private authService: AuthenticationService,
-    private extensionService: ExtensionService,
-    private modalService: MediaButtonModalService
-  ) {
+  // the query params of the link to this media in the lightbox
+  readonly lightboxLink = computed(() => this.queryService.getLightboxLink(this.gridMedia().media));
+  readonly isVideo = computed((): boolean => this.gridMedia().isVideo());
+  readonly isLivePhoto = computed((): boolean => this.gridMedia().isLivePhoto());
+  readonly hasPositionData = computed((): boolean => this.gridMedia().hasPositionData());
+
+  readonly title = computed((): string => {
+    if (Config.Gallery.captionFirstNaming === false) {
+      return this.gridMedia().media.name;
+    }
+    const caption = (this.gridMedia().media as PhotoDTO).metadata.caption;
+    if (caption) {
+      if (caption.length > 20) {
+        return (
+          caption.substring(0, 17) +
+          '...'
+        );
+      }
+      return caption;
+    }
+    return this.gridMedia().media.name;
+  });
+
+  // the faces and keywords of the media with their search links, null if it has none
+  readonly keywords = computed((): { value: string; type: SearchQueryTypes; link: string }[] | null => {
+    const metadata = this.gridMedia().media.metadata as PhotoMetadata;
+    if (
+      !(metadata.keywords && metadata.keywords.length > 0) &&
+      !(metadata.faces && metadata.faces.length > 0)
+    ) {
+      return null;
+    }
+    let keywords: { value: string; type: SearchQueryTypes }[] = [];
+    if (Config.Faces.enabled) {
+      const names: string[] = (metadata.faces || []).map(
+        (f): string => f.name
+      );
+      keywords = names
+        .filter((name, index): boolean => names.indexOf(name) === index)
+        .map((n): { type: SearchQueryTypes; value: string } => ({
+          value: n,
+          type: SearchQueryTypes.person,
+        }));
+    }
+    return keywords.concat(
+      (metadata.keywords || []).map(
+        (k): { type: SearchQueryTypes; value: string } => ({
+          value: k,
+          type: SearchQueryTypes.keyword,
+        })
+      )
+    ).map(k => ({...k, link: SearchQueryUtils.urlifyExactMatch(k.type, k.value)}));
+  });
+
+  readonly positionText = computed((): string => {
+    const gridMedia = this.gridMedia();
+    const positionData = (gridMedia?.media as PhotoDTO | undefined)?.metadata.positionData;
+    if (!gridMedia || !gridMedia.isPhoto() || !positionData) {
+      return '';
+    }
+    return ( //not much space in the gridview, so we only deliver city, or state or country
+      positionData.city ||
+      positionData.state ||
+      positionData.country || ''
+    ).trim();
+  });
+
+  readonly positionLink = computed((): string => SearchQueryUtils.urlifyExactMatch(SearchQueryTypes.position, this.positionText()));
+
+  // the actions of extensions that match this media and the user, the always visible ones first
+  private readonly matchingExtensionActions = computed((): ExtensionActionRow[] => {
+    const rows = ExtensionActionHelper.rows('mediaTile', this.extensionService.mediaTileActions(), this.gridMedia().media, this.authService.user()?.role);
+    return [...rows.filter(r => r.pinned), ...rows.filter(r => !r.pinned)];
+  });
+
+  // the sections of extensions on the tiles; without them a tile has no layer for them
+  readonly extensionTileSections = this.extensionService.mediaTileSections;
+
+  // the thumbnail as a signal, for what depends on it failing
+  private readonly thumbnailRef = signal<Thumbnail | null>(null);
+  // an element of an extension may show the media in the place of the thumbnail: always, or if it can't be made
+  readonly extensionContent = inject(ExtensionMediaContentService).create('mediaTileContent',
+    computed(() => this.gridMedia().media), computed((): boolean => this.thumbnailRef()?.Error ?? false));
+  // an always element shows the media: the thumbnail loads only once it gave up
+  private thumbnailDeferred = false;
+
+  // the hover-only buttons exist only while the tile is hovered (or focused)
+  readonly extensionActions = computed(() =>
+    this.infoBarVisible() ? this.matchingExtensionActions() : this.matchingExtensionActions().filter(r => r.pinned));
+
+  constructor() {
     this.searchEnabled = this.authService.canSearch();
+    effect(() => {
+      if (!this.extensionContent.replacesApp() && this.thumbnailDeferred) {
+        this.thumbnailDeferred = false;
+        untracked(() => this.thumbnail.load());
+      }
+    });
   }
 
   get ScrollListener(): boolean {
     return !this.thumbnail.Available && !this.thumbnail.Error;
   }
 
-  get Title(): string {
-    if (Config.Gallery.captionFirstNaming === false) {
-      return this.gridMedia.media.name;
-    }
-    if ((this.gridMedia.media as PhotoDTO).metadata.caption) {
-      if ((this.gridMedia.media as PhotoDTO).metadata.caption.length > 20) {
-        return (
-          (this.gridMedia.media as PhotoDTO).metadata.caption.substring(0, 17) +
-          '...'
-        );
-      }
-      return (this.gridMedia.media as PhotoDTO).metadata.caption;
-    }
-    return this.gridMedia.media.name;
-  }
-
-  updateMediaButtons(): void {
-    if (!this.extensionService.UIExtensionConfig) {
-      return;
-    }
-
-    const allButtons: IClientMediaButtonConfigWithBaseApiPath[] = [];
-    this.extensionService.UIExtensionConfig.forEach(config => {
-      if (config.mediaButtons) {
-        const buttons: IClientMediaButtonConfigWithBaseApiPath[] = Utils.clone(config.mediaButtons)
-          .map((b: IClientMediaButtonConfigWithBaseApiPath) => {
-            b.extensionBasePath = config.extensionBasePath;
-            return b;
-          });
-
-        allButtons.push(...buttons);
-      }
-    });
-
-    this.mediaButtons = allButtons.filter(button => {
-      if (this.gridMedia.isVideo() && button.skipVideos) {
-        return false;
-      }
-      if (this.gridMedia.isPhoto() && button.skipPhotos) {
-        return false;
-      }
-
-      // Check metadataFilter
-      if (button.metadataFilter && button.metadataFilter.length > 0) {
-        return this.matchesMetadataFilter(button.metadataFilter);
-      }
-
-      return true;
-    });
-
-    // move always visible buttons to the front
-    this.mediaButtons = [...this.mediaButtons.filter(b => b.alwaysVisible), ...this.mediaButtons.filter(b => !b.alwaysVisible)];
-  }
-
-  matchesMetadataFilter(filters: IMetadataFilter[]): boolean {
-    const metadata = this.gridMedia.media.metadata;
-
-    // All filters must match (AND logic)
-    return filters.every(filter => {
-      // Get the value from metadata using the field path (e.g., 'rating' or 'size.width')
-      const fieldParts = filter.field.split('.');
-      let fieldValue: any = metadata;
-
-      for (const part of fieldParts) {
-        if (fieldValue === undefined || fieldValue === null) {
-          break;
-        }
-        fieldValue = fieldValue[part];
-      }
-
-      if (fieldValue === undefined || fieldValue === null) {
-        // A missing field (e.g. a photo without keywords) does not contain anything
-        return filter.comparator === '!contains';
-      }
-
-      // Compare based on comparator
-      switch (filter.comparator) {
-        case '>=':
-          return fieldValue >= filter.value;
-        case '<=':
-          return fieldValue <= filter.value;
-        case '==':
-          return fieldValue == filter.value; // Use == for loose equality
-        case 'contains':
-          return GalleryPhotoComponent.contains(fieldValue, filter.value);
-        case '!contains':
-          return !GalleryPhotoComponent.contains(fieldValue, filter.value);
-        default:
-          return false;
-      }
-    });
-  }
-
-  /**
-   * Arrays (e.g. keywords): exact item match. Strings (e.g. caption): substring match.
-   */
-  private static contains(fieldValue: unknown, value: string | number): boolean {
-    if (Array.isArray(fieldValue)) {
-      return fieldValue.some(item => item == value); // Use == for loose equality
-    }
-    if (typeof fieldValue === 'string') {
-      return fieldValue.includes(String(value));
-    }
-    return false;
-  }
-
   ngOnInit(): void {
-    this.thumbnail = this.thumbnailService.getThumbnail(this.gridMedia);
-    const metadata = this.gridMedia.media.metadata as PhotoMetadata;
-    if (
-      (metadata.keywords && metadata.keywords.length > 0) ||
-      (metadata.faces && metadata.faces.length > 0)
-    ) {
-      this.keywords = [];
-      if (Config.Faces.enabled) {
-        const names: string[] = (metadata.faces || []).map(
-          (f): string => f.name
-        );
-        this.keywords = names
-          .filter((name, index): boolean => names.indexOf(name) === index)
-          .map((n): { type: SearchQueryTypes; value: string } => ({
-            value: n,
-            type: SearchQueryTypes.person,
-          }));
-      }
-      this.keywords = this.keywords.concat(
-        (metadata.keywords || []).map(
-          (k): { type: SearchQueryTypes; value: string } => ({
-            value: k,
-            type: SearchQueryTypes.keyword,
-          })
-        )
-      );
-    }
-
-    this.updateMediaButtons();
+    // no request for a thumbnail that an extension's element replaces
+    this.thumbnailDeferred = this.extensionContent.replacesApp();
+    this.thumbnail = this.thumbnailDeferred ?
+      this.thumbnailService.getLazyThumbnail(this.gridMedia()) : this.thumbnailService.getThumbnail(this.gridMedia());
+    this.thumbnailRef.set(this.thumbnail);
+    this.fadeIn = this.scrollRestoration.restoreTarget() === null && !this.shownBefore();
   }
 
   ngOnDestroy(): void {
@@ -218,10 +189,10 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
   isInView(): boolean {
     return (
       PageHelper.ScrollY <
-      this.container.nativeElement.offsetTop +
-      this.container.nativeElement.clientHeight &&
+      this.container().nativeElement.offsetTop +
+      this.container().nativeElement.clientHeight &&
       PageHelper.ScrollY + window.innerHeight >
-      this.container.nativeElement.offsetTop
+      this.container().nativeElement.offsetTop
     );
   }
 
@@ -236,35 +207,8 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
     }
   }
 
-  getPositionSearchQuery(): string {
-    return SearchQueryUtils.urlify({
-      type: SearchQueryTypes.position,
-      matchType: TextSearchQueryMatchTypes.exact_match,
-      value: this.getPositionText(),
-    } as TextSearch);
-  }
-
-  getTextSearchQuery(name: string, type: SearchQueryTypes): string {
-    return SearchQueryUtils.urlify({
-      type,
-      matchType: TextSearchQueryMatchTypes.exact_match,
-      value: name,
-    } as TextSearch);
-  }
-
-  getPositionText(): string {
-    if (!this.gridMedia || !this.gridMedia.isPhoto() || !(this.gridMedia.media as PhotoDTO).metadata.positionData) {
-      return '';
-    }
-    return ( //not much space in the gridview, so we only deliver city, or state or country
-      (this.gridMedia.media as PhotoDTO).metadata.positionData.city ||
-      (this.gridMedia.media as PhotoDTO).metadata.positionData.state ||
-      (this.gridMedia.media as PhotoDTO).metadata.positionData.country || ''
-    ).trim();
-  }
-
   mouseOver(): void {
-    this.infoBarVisible = true;
+    this.infoBarVisible.set(true);
     if (this.animationTimer != null) {
       clearTimeout(this.animationTimer);
       this.animationTimer = null;
@@ -277,27 +221,20 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
     }
     this.animationTimer = window.setTimeout((): void => {
       this.animationTimer = null;
-      this.infoBarVisible = false;
+      this.infoBarVisible.set(false);
     }, 500);
   }
 
-  onMediaButtonClick(button: IClientMediaButtonConfigWithBaseApiPath, event: Event): void {
+  onExtensionActionClick(action: ClientExtensionAction, event: Event): void {
     event.stopPropagation();
     event.preventDefault();
-
-    if(!button.apiPath){
-      return; // this is a fake button, nothing to call
-    }
-
-    if (button.popup) {
-      this.modalService.showModal(button, this.gridMedia);
-    } else {
-      this.modalService.executeButtonAction(button, this.gridMedia);
-    }
+    this.extensionActionService.click(action, this.gridMedia().media).catch(console.error);
   }
 
+  // the position of the tile in the page; also while its thumbnail is loading (no <img> yet)
   public getDimension(): Dimension {
-    if (!this.imageRef?.nativeElement?.offsetParent) {
+    const host = this.elementRef.nativeElement;
+    if (!host.offsetParent) {
       return {
         top: 0,
         left: 0,
@@ -305,11 +242,12 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
         height: 0,
       };
     }
+    const image = this.imageRef()?.nativeElement as HTMLImageElement;
     return {
-      top: this.imageRef.nativeElement.offsetParent.offsetTop,
-      left: this.imageRef.nativeElement.offsetParent.offsetLeft,
-      width: this.imageRef.nativeElement.width,
-      height: this.imageRef.nativeElement.height,
+      top: host.offsetTop,
+      left: host.offsetLeft,
+      width: image ? image.width : this.gridMedia().renderWidth,
+      height: image ? image.height : this.gridMedia().renderHeight,
     };
   }
 }

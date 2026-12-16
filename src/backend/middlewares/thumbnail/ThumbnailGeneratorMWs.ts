@@ -1,5 +1,5 @@
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {ContentWrapper} from '../../../common/entities/ContentWrapper';
@@ -11,10 +11,14 @@ import {MediaDTO} from '../../../common/entities/MediaDTO';
 import {PhotoProcessing} from '../../model/fileaccess/fileprocessing/PhotoProcessing';
 import {ServerTime} from '../ServerTimingMWs';
 import {PersonEntry} from '../../model/database/enitites/person/PersonEntry';
+import {RequestParams} from '../RequestParams';
 
 export class ThumbnailGeneratorMWs {
-  private static ThumbnailMapEntries =
-    Config.Media.Photo.generateThumbnailMapEntries();
+  /**
+   * From this many photos of a folder, its thumbnails are looked up by reading the thumbnail folder once
+   * instead of checking every file. Reading it is cheap, except for a few photos of a huge folder.
+   */
+  private static readonly MIN_PHOTOS_TO_READ_FOLDER = 3;
 
   @ServerTime('2.th', 'Thumbnail decoration')
   public static async addThumbnailInformation(
@@ -27,28 +31,24 @@ export class ThumbnailGeneratorMWs {
     }
 
     try {
-      const cw: ContentWrapper = req.resultPipe as ContentWrapper;
+      const cw: ContentWrapper = req.resultPipe;
       if (cw.notModified === true) {
         return next();
       }
 
-      // regenerate in case the list change since startup
-      ThumbnailGeneratorMWs.ThumbnailMapEntries =
-        Config.Media.Photo.generateThumbnailMapEntries();
       if (cw.directory) {
-        ThumbnailGeneratorMWs.addThInfoTODir(cw.directory);
+        await ThumbnailGeneratorMWs.addThInfoToDir(cw.directory);
       }
       if (cw.searchResult && cw.searchResult.media) {
-        ThumbnailGeneratorMWs.addThInfoToPhotos(cw.searchResult.media);
+        await ThumbnailGeneratorMWs.addThInfoToPhotos(cw.searchResult.media);
       }
     } catch (error) {
       console.error(error);
-      res.status(500);
       return next(
         new ErrorDTO(
           ErrorCodes.INTERNAL,
           'error during postprocessing result (adding thumbnail info)',
-          error.toString()
+          String(error)
         )
       );
     }
@@ -56,7 +56,6 @@ export class ThumbnailGeneratorMWs {
     return next();
   }
 
-  // eslint-disable-next-line @typescript-eslint/typedef, @typescript-eslint/explicit-function-return-type, @typescript-eslint/explicit-module-boundary-types
   public static addThumbnailInfoForPersons(
     req: Request,
     res: Response,
@@ -66,7 +65,7 @@ export class ThumbnailGeneratorMWs {
       return next();
     }
 
-    let erroredItem: PersonEntry = null;
+    let erroredItem: PersonEntry | null = null;
     try {
       const size: number = Config.Media.Photo.personThumbnailSize;
 
@@ -96,12 +95,11 @@ export class ThumbnailGeneratorMWs {
         item.missingThumbnail = !fs.existsSync(thPath);
       }
     } catch (error) {
-      res.status(500);
       return next(
         new ErrorDTO(
           ErrorCodes.INTERNAL,
           `Error during postprocessing result: adding thumbnail info for persons. Failed on: person ${erroredItem?.name}, at ${erroredItem?.cache?.sampleRegion?.media?.name} `,
-          error.toString()
+          String(error)
         )
       );
     }
@@ -127,7 +125,7 @@ export class ThumbnailGeneratorMWs {
         new ErrorDTO(
           ErrorCodes.THUMBNAIL_GENERATION_ERROR,
           'Error during generating face thumbnail: ' + person.name,
-          error.toString()
+          String(error)
         )
       );
     }
@@ -148,7 +146,7 @@ export class ThumbnailGeneratorMWs {
       // load parameters
       const mediaPath = req.resultPipe as string;
       let size: number =
-        parseInt(req.params.size, 10) ||
+        parseInt(RequestParams.get(req, 'size') ?? '', 10) ||
         Config.Media.Photo.thumbnailSizes[0];
 
       // validate size
@@ -168,8 +166,8 @@ export class ThumbnailGeneratorMWs {
         return next(
           new ErrorDTO(
             ErrorCodes.THUMBNAIL_GENERATION_ERROR,
-            'Error during generating thumbnail: ' + mediaPath,
-            error.toString()
+            'Error during generating thumbnail: ' + RequestParams.get(req, 'mediaPath'),
+            'Failed on ' + mediaPath + ': ' + String(error)
           )
         );
       }
@@ -204,52 +202,62 @@ export class ThumbnailGeneratorMWs {
         return next(
           new ErrorDTO(
             ErrorCodes.THUMBNAIL_GENERATION_ERROR,
-            'Error during generating thumbnail: ' + mediaPath,
-            error.toString()
+            'Error during generating thumbnail: ' + RequestParams.get(req, 'mediaPath'),
+            'Failed on ' + mediaPath + ': ' + String(error)
           )
         );
       }
     };
   }
 
-  private static addThInfoTODir(
+  private static async addThInfoToDir(
     directory: ParentDirectoryDTO | SubDirectoryDTO
-  ): void {
-    if (typeof directory.media !== 'undefined') {
-      ThumbnailGeneratorMWs.addThInfoToPhotos(directory.media, directory);
+  ): Promise<void> {
+    const photos: MediaDTO[] = [...(directory.media ?? [])];
+    if (directory.cache?.cover) {
+      photos.push(directory.cache.cover);
     }
-    if (directory.cache.cover) {
-      ThumbnailGeneratorMWs.addThInfoToAPhoto(directory.cache.cover, directory);
+    await ThumbnailGeneratorMWs.addThInfoToPhotosOfDir(photos, directory);
+  }
+
+  private static async addThInfoToPhotos(photos: MediaDTO[]): Promise<void> {
+    const directories = new Map<string, MediaDTO[]>();
+    for (const photo of photos) {
+      const key = photo.directory.path + '/' + photo.directory.name;
+      const list = directories.get(key);
+      if (list) {
+        list.push(photo);
+      } else {
+        directories.set(key, [photo]);
+      }
+    }
+    for (const list of directories.values()) {
+      await ThumbnailGeneratorMWs.addThInfoToPhotosOfDir(list, list[0].directory);
     }
   }
 
-  private static addThInfoToPhotos(photos: MediaDTO[], directory?: DirectoryPathDTO): void {
-    for (let i = 0; i < photos.length; ++i) {
-      this.addThInfoToAPhoto(photos[i], directory ? directory : photos[i].directory);
+  private static async addThInfoToPhotosOfDir(photos: MediaDTO[], directory: DirectoryPathDTO): Promise<void> {
+    if (photos.length === 0) {
+      return;
     }
-  }
-
-  private static addThInfoToAPhoto(photo: MediaDTO, directory: DirectoryPathDTO): void {
-    const fullMediaPath = path.join(
-      ProjectPath.ImageFolder,
-      directory.path,
-      directory.name,
-      photo.name
+    const thFolder = PhotoProcessing.generateConvertedFolder(
+      path.join(ProjectPath.ImageFolder, directory.path, directory.name)
     );
-    for (let i = 0; i < ThumbnailGeneratorMWs.ThumbnailMapEntries.length; ++i) {
-      const entry = ThumbnailGeneratorMWs.ThumbnailMapEntries[i];
-      const thPath = PhotoProcessing.generateConvertedPath(
-        fullMediaPath,
-        entry.size
-      );
-      if (fs.existsSync(thPath) !== true) {
-        if (typeof photo.missingThumbnails === 'undefined') {
-          photo.missingThumbnails = 0;
+    let exists = (file: string): boolean => fs.existsSync(path.join(thFolder, file));
+    if (photos.length >= ThumbnailGeneratorMWs.MIN_PHOTOS_TO_READ_FOLDER) {
+      // the folder does not exist until its first thumbnail is generated
+      const files = new Set(await fs.promises.readdir(thFolder).catch((): string[] => []));
+      exists = (file: string): boolean => files.has(file);
+    }
+
+    const sizes = Config.Media.Photo.generateThumbnailMapEntries();
+    for (const photo of photos) {
+      for (const {size, bit} of sizes) {
+        if (!exists(PhotoProcessing.generateConvertedName(photo.name, size))) {
+          // this is a bitwise operation
+          photo.missingThumbnails = (photo.missingThumbnails ?? 0) + bit;
         }
-        // this is a bitwise operation
-        photo.missingThumbnails += entry.bit;
       }
     }
   }
 }
-

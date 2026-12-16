@@ -1,109 +1,76 @@
-import {Component, OnDestroy, OnInit, TemplateRef} from '@angular/core';
-import {ContentWrapper} from '../../../../../common/entities/ContentWrapper';
+import {Component, TemplateRef, computed, inject, signal} from '@angular/core';
 import {Config} from '../../../../../common/config/public/Config';
 import {NotificationService} from '../../../model/notification.service';
 import {BsModalService} from 'ngx-bootstrap/modal';
-import {BsModalRef} from 'ngx-bootstrap/modal/bs-modal-ref.service';
-import {NetworkService} from '../../../model/network/network.service';
-import {Subscription} from 'rxjs';
-import {SearchQueryDTO, SearchQueryTypes, TextSearch,} from '../../../../../common/entities/SearchQueryDTO';
-import {ActivatedRoute, Params} from '@angular/router';
-import {QueryParams} from '../../../../../common/QueryParams';
-import {SearchQueryParserService} from '../search/search-query-parser.service';
+import {BsModalRef} from 'ngx-bootstrap/modal';
+import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../../common/entities/SearchQueryDTO';
 import {ContentLoaderService} from '../contentLoader.service';
 import { NgIconComponent } from '@ng-icons/core';
 import { FormsModule } from '@angular/forms';
-import { ClipboardModule } from 'ngx-clipboard';
+import {CopyDirective} from '../../utils/copy/copy.directive';
 import { GallerySearchQueryBuilderComponent } from '../search/query-builder/query-bulder.gallery.component';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
+import {Utils} from '../../../../../common/Utils';
 
 @Component({
     selector: 'app-gallery-random-query-builder',
     templateUrl: './random-query-builder.gallery.component.html',
-    styleUrls: ['./random-query-builder.gallery.component.css'],
+    styleUrl: './random-query-builder.gallery.component.css',
     imports: [
         NgIconComponent,
         FormsModule,
-        ClipboardModule,
+        CopyDirective,
         GallerySearchQueryBuilderComponent,
     ]
 })
-export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
-  public searchQueryDTO: SearchQueryDTO = {
-    type: SearchQueryTypes.any_text,
-    value: '',
-  } as TextSearch;
-  enabled = true;
-  url = '';
+export class RandomQueryBuilderGalleryComponent {
+  contentLoaderService = inject(ContentLoaderService);
+  private notification = inject(NotificationService);
+  private modalService = inject(BsModalService);
 
-  contentSubscription: Subscription = null;
+  /**
+   * The random link starts with the photos on the screen: the query of the opened search or the opened folder.
+   */
+  private readonly shownQuery = computed((): SearchQueryDTO | null => {
+    const c = this.contentLoaderService.content();
+    if (c?.searchResult) {
+      return c.searchResult.searchQuery;
+    }
+    if (c?.directory) {
+      return {
+        type: SearchQueryTypes.directory,
+        matchType: TextSearchQueryMatchTypes.exact_match,
+        value: Utils.concatUrls('./', c.directory.path, c.directory.name)
+      } as TextSearch;
+    }
+    return null;
+  });
+  public readonly searchQueryDTO = signal<SearchQueryDTO>({type: SearchQueryTypes.any_text, value: ''} as TextSearch);
+  readonly enabled = computed((): boolean => this.shownQuery() !== null);
+  readonly url = signal('');
 
-  modalRef: BsModalRef;
 
-  private readonly subscription: Subscription = null;
-
-  constructor(
-      public contentLoaderService: ContentLoaderService,
-      private notification: NotificationService,
-      private searchQueryParserService: SearchQueryParserService,
-      private route: ActivatedRoute,
-      private modalService: BsModalService
-  ) {
-    this.subscription = this.route.params.subscribe((params: Params) => {
-      if (!params[QueryParams.gallery.search.query]) {
-        return;
-      }
-      const searchQuery = JSON.parse(params[QueryParams.gallery.search.query]);
-      if (searchQuery) {
-        this.searchQueryDTO = searchQuery;
-        this.onQueryChange();
-      }
-    });
-  }
-
-  get HTMLSearchQuery(): string {
-    return SearchQueryUtils.urlify(this.searchQueryDTO);
-  }
+  modalRef: BsModalRef | null = null;
 
   onQueryChange(): void {
-    this.url = NetworkService.buildUrl(
-        Config.Server.getPublicUrl(Config.Server.apiPath, '/gallery/random/') + '/' + this.HTMLSearchQuery
-    );
+    this.url.set(Config.Server.getPublicUrl(Config.Server.apiPath, '/gallery/random/',
+      encodeURIComponent(SearchQueryUtils.urlify(this.searchQueryDTO()))));
   }
 
-  ngOnInit(): void {
-    this.contentSubscription = this.contentLoaderService.content.subscribe(
-        (content: ContentWrapper) => {
-          this.enabled = !!content?.directory;
-          if (!this.enabled) {
-            return;
-          }
-          // this.data.directory = Utils.concatUrls((<DirectoryDTO>content.directory).path, (<DirectoryDTO>content.directory).name);
-        }
-    );
-  }
-
-  ngOnDestroy(): void {
-    if (this.contentSubscription !== null) {
-      this.contentSubscription.unsubscribe();
-    }
-
-    if (this.subscription !== null) {
-      this.subscription.unsubscribe();
-    }
-  }
-
-  openModal(template: TemplateRef<unknown>): boolean {
-    if (!this.enabled) {
-      return;
+  openModal(template: TemplateRef<unknown>): boolean | undefined {
+    const shown = this.shownQuery();
+    if (!shown) {
+      return undefined;
     }
     if (this.modalRef) {
-      this.modalRef.hide();
+      this.modalRef?.hide();
     }
 
+    // a copy: the builder must not change the query of the shown search
+    this.searchQueryDTO.set(structuredClone(shown));
+    this.onQueryChange();
     this.modalRef = this.modalService.show(template, {class: 'modal-lg'});
     document.body.style.paddingRight = '0px';
-    this.onQueryChange();
     return false;
   }
 
@@ -112,7 +79,7 @@ export class RandomQueryBuilderGalleryComponent implements OnInit, OnDestroy {
   }
 
   public hideModal(): void {
-    this.modalRef.hide();
+    this.modalRef?.hide();
     this.modalRef = null;
   }
 }

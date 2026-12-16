@@ -1,24 +1,27 @@
+import {ReIndexingSensitivity} from '../../../../src/common/config/Enums';
 import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
-import * as path from 'path';
+import * as path from 'node:path';
 import * as chai from 'chai';
 import {expect} from 'chai';
 import {SuperAgentStatic} from 'superagent';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {DBTestHelper} from '../../DBTestHelper';
-import {ReIndexingSensitivity} from '../../../../src/common/config/private/PrivateConfig';
 import {TestHelper} from '../../../TestHelper';
 import {default as chaiHttp, request} from 'chai-http';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
+import {ORSearchQuery, SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import AdmZip from 'adm-zip';
+import * as fs from 'node:fs';
+import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 
-process.env.NODE_ENV = 'test';
+process.env['NODE_ENV'] = 'test';
 chai.should();
 chai.use(chaiHttp);
 
 // to help WebStorm to handle the test cases
 declare let describe: any;
-declare const after: any;
 declare const it: any;
 declare global {
   export interface Object {
@@ -30,6 +33,7 @@ const tmpDescribe = describe;
 describe = DBTestHelper.describe({sqlite: true});
 
 describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
+  before(TestHelper.resetConfig);
   describe = tmpDescribe;
 
   let server: Server;
@@ -165,6 +169,38 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
       expect(result.body).to.be.instanceof(Buffer);
     });
 
+    // CUJ 15: browsers (Safari always, others for seeking) ask for a video in ranges
+    it('should serve a range of the raw video with 206 and Content-Range', async () => {
+      const size = fs.statSync(path.join(__dirname, '../../assets/video.mp4')).size;
+      const result = await (request.execute(server.Server) as SuperAgentStatic)
+        .get(Config.Server.apiPath + '/gallery/content/video.mp4')
+        .set('Range', 'bytes=0-99');
+
+      (result.should as any).have.status(206);
+      expect(result.header['accept-ranges']).to.equal('bytes');
+      expect(result.header['content-range']).to.equal('bytes 0-99/' + size);
+      expect(Number(result.header['content-length'])).to.equal(100);
+    });
+
+    it('should serve a range from the middle of the bestFit video (seeking)', async () => {
+      const result = await (request.execute(server.Server) as SuperAgentStatic)
+        .get(Config.Server.apiPath + '/gallery/content/video.mp4/bestFit')
+        .set('Range', 'bytes=100-');
+
+      (result.should as any).have.status(206);
+      expect(result.header['content-range']).to.match(/^bytes 100-\d+\/\d+$/);
+    });
+
+    it('should answer 416 to a range past the end of the video', async () => {
+      const size = fs.statSync(path.join(__dirname, '../../assets/video.mp4')).size;
+      const result = await (request.execute(server.Server) as SuperAgentStatic)
+        .get(Config.Server.apiPath + '/gallery/content/video.mp4')
+        .set('Range', 'bytes=' + (size + 10) + '-');
+
+      (result.should as any).have.status(416);
+      expect(result.header['content-range']).to.equal('bytes */' + size);
+    });
+
     it('should get video icon', async () => {
       const result = await (request.execute(server.Server) as SuperAgentStatic)
         .get(Config.Server.apiPath + '/gallery/content/video.mp4/icon');
@@ -191,7 +227,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
       const result = await (request.execute(server.Server) as SuperAgentStatic)
         .get(Config.Server.apiPath + '/gallery/content/nonexistent.mp4');
 
-      (result.should as any).have.status(200);
+      (result.should as any).have.status(404);
       expect(result.body.error).to.not.be.equal(null);
       expect(result.body.result).to.be.equal(null);
       expect(result.body.error.code).to.be.equal(ErrorCodes.PATH_ERROR);
@@ -201,7 +237,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
       const result = await (request.execute(server.Server) as SuperAgentStatic)
         .get(Config.Server.apiPath + '/gallery/content/nonexistent.mp4/icon');
 
-      (result.should as any).have.status(200);
+      (result.should as any).have.status(404);
       expect(result.body.error).to.not.be.equal(null);
       expect(result.body.result).to.be.equal(null);
       expect(result.body.error.code).to.be.equal(ErrorCodes.PATH_ERROR);
@@ -211,7 +247,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
       const result = await (request.execute(server.Server) as SuperAgentStatic)
         .get(Config.Server.apiPath + '/gallery/content/nonexistent.gpx');
 
-      (result.should as any).have.status(200);
+      (result.should as any).have.status(404);
       expect(result.body.error).to.not.be.equal(null);
       expect(result.body.result).to.be.equal(null);
       expect(result.body.error.code).to.be.equal(ErrorCodes.PATH_ERROR);
@@ -221,10 +257,111 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
       const result = await (request.execute(server.Server) as SuperAgentStatic)
         .get(Config.Server.apiPath + '/gallery/content/nonexistent.gpx/bestFit');
 
-      (result.should as any).have.status(200);
+      (result.should as any).have.status(404);
       expect(result.body.error).to.not.be.equal(null);
       expect(result.body.result).to.be.equal(null);
       expect(result.body.error.code).to.be.equal(ErrorCodes.PATH_ERROR);
+    });
+  });
+
+  describe('Cache-Control', async () => {
+
+    beforeEach(setUp);
+    afterEach(tearDown);
+
+    const get = (url: string) => (request.execute(server.Server) as SuperAgentStatic)
+      .get(Config.Server.apiPath + url);
+
+    it('should cache photos and thumbnails for a day', async () => {
+      const photo = await get('/gallery/content/wild-1-small.jpg');
+      (photo.should as any).have.status(200);
+      expect(photo.headers['cache-control']).to.equal('private, max-age=86400');
+
+      const thumbnail = await get('/gallery/content/wild-1-small.jpg/240');
+      (thumbnail.should as any).have.status(200);
+      expect(thumbnail.headers['cache-control']).to.equal('private, max-age=86400');
+    });
+
+    it('should revalidate bestFit video', async () => {
+      const result = await get('/gallery/content/video.mp4/bestFit');
+      (result.should as any).have.status(200);
+      expect(result.headers['cache-control']).to.equal('private, no-cache');
+      expect(result.headers['etag']).to.be.a('string');
+    });
+
+    it('should not store random photo', async () => {
+      // the content request would save the folder in the background, the random query needs it in the DB
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
+      const result = await get('/gallery/random/' + encodeURIComponent(JSON.stringify({type: SearchQueryTypes.any_text, value: 'wild'})));
+      (result.should as any).have.status(200);
+      expect(result.headers['content-type']).to.equal('image/jpeg');
+      expect(result.headers['cache-control']).to.equal('no-store');
+    });
+  });
+
+  describe('/GET /api/gallery/zip/', async () => {
+
+    beforeEach(setUp);
+    afterEach(tearDown);
+
+    const getZip = async (query: SearchQueryDTO): Promise<{ status: number, headers: Record<string, string>, body: Buffer }> =>
+      (request.execute(server.Server) as SuperAgentStatic)
+        .get(Config.Server.apiPath + '/gallery/zip/' + encodeURIComponent(JSON.stringify(query)))
+        .buffer(true)
+        .parse((res, cb) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (c: Buffer) => chunks.push(c));
+          res.on('end', () => cb(null, Buffer.concat(chunks)));
+        });
+
+    it('should zip the search result with unique file names', async () => {
+      // the search needs the folders in the DB
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('sidecar', true);
+
+      const result = await getZip({
+        type: SearchQueryTypes.OR,
+        list: [
+          {type: SearchQueryTypes.file_name, value: 'Chars'} as TextSearch,
+          {type: SearchQueryTypes.file_name, value: 'öüóőúéáű'} as TextSearch
+        ]
+      } as ORSearchQuery);
+
+      (result.should as any).have.status(200);
+      expect(result.headers['content-type']).to.equal('application/zip');
+      expect(result.headers['content-disposition']).to.equal('attachment; filename=SearchResults.zip');
+
+      const entries = new AdmZip(result.body).getEntries();
+      expect(entries.map(e => e.entryName).sort()).to.deep.equal([
+        'Chars.jpg', 'Chars_2.jpg', 'Chars_exiftool.jpg', 'Chars_exiftool_2.jpg', 'test image öüóőúéáű-.,.jpg'
+      ]);
+      const assets = path.join(__dirname, '../../assets');
+      const sources = ['Chars.jpg', 'Chars_exiftool.jpg', 'sidecar/Chars.jpg', 'sidecar/Chars_exiftool.jpg', 'test image öüóőúéáű-.,.jpg']
+        .map(f => fs.readFileSync(path.join(assets, f)));
+      for (const e of entries) {
+        expect(sources.some(s => s.equals(e.getData())), e.entryName).to.be.true;
+      }
+    });
+
+    it('should name the zip of the root folder after the gallery', async () => {
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
+
+      // the root folder, as the navbar sends it
+      const result = await getZip({
+        type: SearchQueryTypes.directory,
+        matchType: TextSearchQueryMatchTypes.exact_match,
+        value: '.'
+      } as TextSearch);
+
+      (result.should as any).have.status(200);
+      expect(result.headers['content-disposition']).to.equal('attachment; filename="' + Config.Server.applicationTitle + '.zip"');
+    });
+
+    it('should not zip an empty search result', async () => {
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory('.', true);
+      const result = await getZip({type: SearchQueryTypes.file_name, value: 'no_such_file'} as TextSearch);
+      expect(result.headers['content-type']).to.contain('application/json');
+      expect(JSON.parse(result.body.toString('utf8')).error.code).to.equal(ErrorCodes.INPUT_ERROR);
     });
   });
 
@@ -242,7 +379,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
     it('LimitedGuest should not use autocomplete', async () => {
       Config.Users.unAuthenticatedUserRole = UserRoles.LimitedGuest;
       const result = await get('/autocomplete/a');
-      (result.should as any).have.status(401);
+      (result.should as any).have.status(403);
     });
 
     it('Guest should use autocomplete', async () => {
@@ -254,7 +391,7 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
     it('Guest should not see notifications', async () => {
       Config.Users.unAuthenticatedUserRole = UserRoles.Guest;
       const result = await get('/notifications');
-      (result.should as any).have.status(401);
+      (result.should as any).have.status(403);
     });
 
     it('User should see notifications', async () => {

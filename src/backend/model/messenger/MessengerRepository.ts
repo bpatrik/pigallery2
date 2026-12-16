@@ -4,8 +4,8 @@ import {StdoutMessenger} from './StdoutMessenger';
 
 export class MessengerRepository {
 
-  private static instance: MessengerRepository = null;
-  messengers: { [key: string]: Messenger } = {};
+  private static instance: MessengerRepository | null = null;
+  messengers: Record<string, Messenger> = {};
 
   public static get Instance(): MessengerRepository {
     if (MessengerRepository.instance == null) {

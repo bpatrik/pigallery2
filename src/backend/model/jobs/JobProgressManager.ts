@@ -1,5 +1,5 @@
-import {promises as fsp} from 'fs';
-import * as path from 'path';
+import {promises as fsp} from 'node:fs';
+import * as path from 'node:path';
 import {ProjectPath} from '../../ProjectPath';
 import {Config} from '../../../common/config/private/Config';
 import {JobProgressDTO, JobProgressStates,} from '../../../common/entities/job/JobProgressDTO';
@@ -8,23 +8,21 @@ export class JobProgressManager {
   private static readonly VERSION = 3;
   private db: {
     version: number;
-    progresses: {
-      [key: string]: { progress: JobProgressDTO; timestamp: number };
-    };
+    progresses: Record<string, { progress: JobProgressDTO; timestamp: number }>;
   } = {
     version: JobProgressManager.VERSION,
     progresses: {},
   };
   private readonly dbPath: string;
-  private timer: NodeJS.Timeout = null;
+  private timer: NodeJS.Timeout | null = null;
 
   constructor() {
     this.dbPath = path.join(ProjectPath.DBFolder, 'jobs.db');
     this.loadDB().catch(console.error);
   }
 
-  get Progresses(): { [key: string]: JobProgressDTO } {
-    const m: { [key: string]: JobProgressDTO } = {};
+  get Progresses(): Record<string, JobProgressDTO> {
+    const m: Record<string, JobProgressDTO> = {};
     for (const key of Object.keys(this.db.progresses)) {
       m[key] = this.db.progresses[key].progress;
       if (
@@ -41,14 +39,26 @@ export class JobProgressManager {
     this.delayedSave();
   }
 
+  /**
+   * Writes out a pending delayed save, so it does not fire after shutdown.
+   */
+  async cleanUp(): Promise<void> {
+    if (this.timer === null) {
+      return;
+    }
+    clearTimeout(this.timer);
+    this.timer = null;
+    await this.saveDB().catch(console.error);
+  }
+
   private async loadDB(): Promise<void> {
     try {
       await fsp.access(this.dbPath);
-    } catch (e) {
+    } catch {
       return;
     }
     const data = await fsp.readFile(this.dbPath, 'utf8');
-    const db = JSON.parse(data);
+    const db = JSON.parse(data) as typeof this.db;
     if (db.version !== JobProgressManager.VERSION) {
       return;
     }
@@ -58,7 +68,7 @@ export class JobProgressManager {
         Object.keys(this.db.progresses).length >
         Config.Jobs.maxSavedProgress
         ) {
-      let min: string = null;
+      let min: string | null = null;
       for (const key of Object.keys(this.db.progresses)) {
         if (
             min === null ||
@@ -66,6 +76,9 @@ export class JobProgressManager {
         ) {
           min = key;
         }
+      }
+      if (min === null) {
+        break;
       }
       delete this.db.progresses[min];
     }
@@ -81,6 +94,7 @@ export class JobProgressManager {
   }
 
   private async saveDB(): Promise<void> {
+    await fsp.mkdir(path.dirname(this.dbPath), {recursive: true});
     await fsp.writeFile(this.dbPath, JSON.stringify(this.db));
   }
 
@@ -88,7 +102,7 @@ export class JobProgressManager {
     if (this.timer !== null) {
       return;
     }
-    this.timer = setTimeout(async (): Promise<void> => {
+    this.timer = setTimeout((): void => {
       this.saveDB().catch(console.error);
       this.timer = null;
     }, 5000);

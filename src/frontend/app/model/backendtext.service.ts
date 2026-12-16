@@ -2,10 +2,10 @@ import {Injectable} from '@angular/core';
 import {backendText, backendTexts} from '../../../common/BackendTexts';
 import {DefaultsJobs} from '../../../common/entities/job/JobDTO';
 
-@Injectable()
+@Injectable({providedIn: 'root'})
 export class BackendtextService {
 
-  public get(id: backendText | string): string {
+  public get(id: backendText | string): string | null {
     if (typeof id === 'string') {
       return id;
     }
@@ -51,9 +51,11 @@ export class BackendtextService {
     }
   }
 
-  public getJobName(job: DefaultsJobs | string): string {
+  /** The translated name of the app's jobs. A job of an extension only has the name that the extension gave it. */
+  public getJobName(job: DefaultsJobs | string): string | null {
+    const name = typeof job === 'string' ? job : null;
     if (typeof job === 'string') {
-      job = DefaultsJobs[job as any];
+      job = DefaultsJobs[job as keyof typeof DefaultsJobs];
     }
     switch (job as DefaultsJobs) {
       case DefaultsJobs.Indexing:
@@ -79,13 +81,13 @@ export class BackendtextService {
       case DefaultsJobs['Top Pick Sending']:
         return $localize`Top Pick Sending`;
       default:
-        return null;
+        return name;
     }
   }
 
-  public getJobDescription(job: DefaultsJobs | string): string {
+  public getJobDescription(job: DefaultsJobs | string): string | null {
     if (typeof job === 'string') {
-      job = DefaultsJobs[job as any];
+      job = DefaultsJobs[job as keyof typeof DefaultsJobs];
     }
     const notNeeded = ' --' + $localize`It is not necessary to run this job explicitly as the app can do this on-the-file while navigation the gallery. This only speeds up the navigation speed in the app.`;
     switch (job as DefaultsJobs) {

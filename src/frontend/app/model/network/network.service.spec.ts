@@ -1,26 +1,24 @@
-import {getTestBed, inject, TestBed} from '@angular/core/testing';
+import {inject, TestBed} from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import {NetworkService} from './network.service';
 import {Message} from '../../../../common/entities/Message';
 import {LoadingBarService} from '@ngx-loading-bar/core';
 import {VersionService} from '../version.service';
 import {Config} from '../../../../common/config/public/Config';
-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+import {provideHttpClient, withXhr} from '@angular/common/http';
 
 describe('NetworkService Success tests', () => {
   const testUrl = '/test/url';
   const testData = {data: 'testData'};
   const testResponse = 'testResponse';
   const testResponseMessage = new Message(null, testResponse);
-  let injector;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
     imports: [],
-    providers: [VersionService, LoadingBarService, NetworkService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [VersionService, LoadingBarService, NetworkService, provideHttpClient(withXhr()), provideHttpClientTesting()]
 });
-    injector = getTestBed();
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -33,7 +31,7 @@ describe('NetworkService Success tests', () => {
       (networkService: NetworkService) => {
         networkService
             .getJson(testUrl)
-            .then((res: string) => {
+            .then((res) => {
               expect(res).toBe(testResponse);
             })
             .catch((err) => {
@@ -53,7 +51,7 @@ describe('NetworkService Success tests', () => {
       (networkService: NetworkService) => {
         networkService
             .postJson(testUrl, testData)
-            .then((res: string) => {
+            .then((res) => {
               expect(res).toBe(testResponse);
             })
             .catch((err) => {
@@ -69,7 +67,7 @@ describe('NetworkService Success tests', () => {
 
         networkService
             .postJson(testUrl)
-            .then((res: string) => {
+            .then((res) => {
               expect(res).toBe(testResponse);
             })
             .catch((err) => {
@@ -129,15 +127,13 @@ describe('NetworkService Fail tests', () => {
   const testUrl = '/test/url';
   const testData = {data: 'testData'};
   const testError = 'testError';
-  let injector;
   let httpMock: HttpTestingController;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
     imports: [],
-    providers: [VersionService, LoadingBarService, NetworkService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+    providers: [VersionService, LoadingBarService, NetworkService, provideHttpClient(withXhr()), provideHttpClientTesting()]
 });
-    injector = getTestBed();
     httpMock = TestBed.inject(HttpTestingController);
   });
 
@@ -162,7 +158,7 @@ describe('NetworkService Fail tests', () => {
         const mockReq = httpMock.expectOne({method: 'GET'});
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(new ProgressEvent('error'), {statusText: testError});
       }
   ));
 
@@ -184,7 +180,7 @@ describe('NetworkService Fail tests', () => {
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
         expect(mockReq.request.body).toEqual(testData);
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(new ProgressEvent('error'), {statusText: testError});
       }
   ));
 
@@ -206,7 +202,7 @@ describe('NetworkService Fail tests', () => {
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
         expect(mockReq.request.body).toEqual(testData);
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(new ProgressEvent('error'), {statusText: testError});
       }
   ));
 
@@ -227,7 +223,7 @@ describe('NetworkService Fail tests', () => {
         const mockReq = httpMock.expectOne({method: 'DELETE'});
         expect(mockReq.cancelled).toBeFalsy();
         expect(mockReq.request.responseType).toEqual('json');
-        mockReq.error(null, {statusText: testError});
+        mockReq.error(new ProgressEvent('error'), {statusText: testError});
       }
   ));
 });

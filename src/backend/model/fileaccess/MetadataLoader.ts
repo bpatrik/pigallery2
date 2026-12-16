@@ -1,4 +1,4 @@
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 
 import {Config} from '../../../common/config/private/Config';
 import {FaceRegion, PhotoMetadata} from '../../../common/entities/PhotoDTO';
@@ -8,21 +8,46 @@ import {Logger} from '../../Logger';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
 import * as exifr from 'exifr';
-import * as exifReader from 'exif-reader';
-import * as sharp from 'sharp';
-import {FfprobeData} from 'fluent-ffmpeg';
-import * as util from 'node:util';
-import * as path from 'path';
+import exifReader from 'exif-reader';
+import sharp from 'sharp';
+import * as path from 'node:path';
 import {Utils} from '../../../common/Utils';
-import {FFmpegFactory} from '../FFmpegFactory';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
+import {FFmpeg} from '../FFmpeg';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import {DateTags} from './MetadataCreationDate';
 
-const {imageSizeFromFile} = require('image-size/fromFile');
+const {imageSizeFromFile} = require('image-size/fromFile') as typeof import('image-size/fromFile');
 const LOG_TAG = '[MetadataLoader]';
-const ffmpeg = FFmpegFactory.get();
+// exifr returns loosely shaped tag groups (ifd0, exif, gps, iptc, xmp, ...) and types them as any itself;
+// mapping every tag to a typed shape is not worth it here.
+/* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ExifData = any;
 
 sharp.cache(false);
+
+// exifr (unmaintained) leaves its FileHandle open whenever reading or parsing throws (e.g. on an empty file).
+// Node 26 turns a FileHandle that the garbage collector closes into an uncaught error that crashes the app (#1408),
+// so it gets closed on every error here and in MetadataLoader.parseExif().
+const ExifrFsReader = exifr.fileReaders.get('fs');
+exifr.fileReaders.set('fs', class extends ExifrFsReader {
+  async read(): Promise<void> {
+    try {
+      await super.read();
+    } catch (err) {
+      await this['close']();
+      throw err;
+    }
+  }
+
+  // exifr calls fileHandle.stat(path). Node 26 rejects the string as `options`, so every chunked read throws.
+  async open(): Promise<void> {
+    if (this['fh'] === undefined) {
+      this['fh'] = await this['fs'].open(this['input'], 'r');
+      this['size'] = (await this['fh'].stat()).size;
+    }
+  }
+});
 
 export class MetadataLoader {
 
@@ -31,6 +56,26 @@ export class MetadataLoader {
     creationDate: 0,
     fileSize: 0,
   };
+
+  /**
+   * Same as exifr.parse(), but always closes the file, also when parsing throws.
+   */
+  private static async parseExif(fullPath: string, options: Record<string, boolean>): Promise<ExifData> {
+    const exr: ExifData = new exifr.Exifr(options); // exifr's typings miss exr.file
+    try {
+      await exr.read(fullPath);
+      return await exr.parse();
+    } finally {
+      await exr.file?.close();
+    }
+  }
+
+  /**
+   * True if exifr returned nothing but errors (with mergeOutput: false it reports them in an 'errors' section).
+   */
+  private static isOnlyErrors(exif: Record<string, unknown> | undefined): boolean {
+    return !!exif && Array.isArray(exif['errors']) && Object.keys(exif).every(k => k === 'errors');
+  }
 
   @ExtensionDecorator(e => e.gallery.MetadataLoader.loadVideoMetadata)
   public static async loadVideoMetadata(fullPath: string): Promise<VideoMetadata> {
@@ -57,20 +102,18 @@ export class MetadataLoader {
     try {
 
 
-      const data: FfprobeData = await util.promisify<FfprobeData>(
-        // wrap to arrow function otherwise 'this' is lost for ffprobe
-        (cb) => ffmpeg(fullPath).ffprobe(cb)
-      )();
+      const data = await FFmpeg.probe(fullPath);
 
       try {
         for (const stream of data.streams) {
-          if (stream.width) {
+          if (stream.width && stream.height) {
             metadata.size.width = stream.width;
             metadata.size.height = stream.height;
 
+            const rotation = stream.side_data_list?.find(sd => sd.rotation !== undefined)?.rotation;
             if (
-              Utils.isInt32(parseInt('' + stream.rotation, 10)) &&
-              (Math.abs(parseInt('' + stream.rotation, 10)) / 90) % 2 === 1
+              Utils.isInt32(parseInt('' + rotation, 10)) &&
+              (Math.abs(parseInt('' + rotation, 10)) / 90) % 2 === 1
             ) {
               // noinspection JSSuspiciousNameCombination
               metadata.size.width = stream.height;
@@ -79,25 +122,25 @@ export class MetadataLoader {
             }
 
             if (
-              Utils.isInt32(Math.floor(parseFloat(stream.duration) * 1000))
+              Utils.isInt32(Math.floor(parseFloat(stream.duration ?? '') * 1000))
             ) {
               metadata.duration = Math.floor(
-                parseFloat(stream.duration) * 1000
+                parseFloat(stream.duration ?? '') * 1000
               );
             }
 
-            if (Utils.isInt32(parseInt(stream.bit_rate, 10))) {
-              metadata.bitRate = parseInt(stream.bit_rate, 10) || null;
+            if (Utils.isInt32(parseInt(stream.bit_rate ?? '', 10))) {
+              metadata.bitRate = parseInt(stream.bit_rate ?? '', 10) || null;
             }
-            if (Utils.isInt32(parseInt(stream.avg_frame_rate, 10))) {
-              metadata.fps = parseInt(stream.avg_frame_rate, 10) || null;
+            if (Utils.isInt32(parseInt(stream.avg_frame_rate ?? '', 10))) {
+              metadata.fps = parseInt(stream.avg_frame_rate ?? '', 10) || null;
             }
             if (
               stream.tags !== undefined &&
-              typeof stream.tags.creation_time === 'string'
+              typeof stream.tags['creation_time'] === 'string'
             ) {
               metadata.creationDate =
-                Date.parse(stream.tags.creation_time) ||
+                Date.parse(stream.tags['creation_time']) ||
                 metadata.creationDate;
             }
             break;
@@ -111,37 +154,36 @@ export class MetadataLoader {
         if (
           metadata.duration === 0 &&
           data.format.duration !== undefined &&
-          Utils.isInt32(Math.floor(data.format.duration * 1000))
+          Utils.isInt32(Math.floor(parseFloat(data.format.duration) * 1000))
         ) {
-          metadata.duration = Math.floor(data.format.duration * 1000);
+          metadata.duration = Math.floor(parseFloat(data.format.duration) * 1000);
         }
 
         // Prefer bitrate from container header (includes video and audio)
         if (
           data.format.bit_rate !== undefined &&
-          Utils.isInt32(data.format.bit_rate)
+          Utils.isInt32(parseInt(data.format.bit_rate, 10))
         ) {
-          metadata.bitRate = data.format.bit_rate;
+          metadata.bitRate = parseInt(data.format.bit_rate, 10);
         }
 
         if (
           data.format.tags !== undefined &&
-          typeof data.format.tags.creation_time === 'string'
+          typeof data.format.tags['creation_time'] === 'string'
         ) {
           metadata.creationDate =
-            Date.parse(data.format.tags.creation_time) ||
+            Date.parse(data.format.tags['creation_time']) ||
             metadata.creationDate;
         }
 
         // Extract Apple Live Photo Content Identifier from MOV companion videos
         if (
           data.format.tags !== undefined &&
-          typeof (data.format.tags as any)['com.apple.quicktime.content.identifier'] === 'string'
+          typeof data.format.tags['com.apple.quicktime.content.identifier'] === 'string'
         ) {
-          metadata.contentIdentifier = (data.format.tags as any)['com.apple.quicktime.content.identifier'];
+          metadata.contentIdentifier = data.format.tags['com.apple.quicktime.content.identifier'];
         }
 
-        // eslint-disable-next-line no-empty
       } catch (err) {
         Logger.silly(LOG_TAG, 'Error loading metadata for : ' + fullPath);
         Logger.silly(err);
@@ -160,7 +202,7 @@ export class MetadataLoader {
 
         for (const sidecarPath of sidecarPaths) {
           if (fs.existsSync(sidecarPath)) {
-            const sidecarData: any = await exifr.sidecar(sidecarPath);
+            const sidecarData: ExifData = await exifr.sidecar(sidecarPath);
             if (sidecarData !== undefined) {
               // sidecar should not change the video dimension
               MetadataLoader.mapMetadata(metadata, sidecarData, false);
@@ -173,8 +215,8 @@ export class MetadataLoader {
       }
 
     } catch (err) {
-      Logger.silly(LOG_TAG, 'Error loading metadata for : ' + fullPath);
-      Logger.silly(err);
+      // e.g. a recording that was cut off (no moov atom): the video is kept, but it won't play
+      Logger.warn(LOG_TAG, 'Cannot read video, indexing it without metadata: ' + fullPath + ', reason: ' + String(err));
     }
 
     return metadata;
@@ -187,7 +229,7 @@ export class MetadataLoader {
       creationDate: 0,
       fileSize: 0,
     };
-    const exifrOptions: {[key: string]: boolean} = {
+    const exifrOptions: Record<string, boolean> = {
       tiff: true,
       xmp: true,
       icc: false,
@@ -206,14 +248,14 @@ export class MetadataLoader {
         const stat = fs.statSync(fullPath);
         metadata.fileSize = stat.size;
         metadata.creationDate = stat.mtime.getTime();
-      } catch (err) {
+      } catch {
         // ignoring errors
       }
       try {
         //read the actual image size, don't rely on tags for this
         const info = await imageSizeFromFile(fullPath);
         metadata.size = {width: info.width, height: info.height};
-      } catch (e) {
+      } catch {
         //in case of failure, set dimensions to 0 so they may be read via tags
         metadata.size = {width: 0, height: 0};
       } finally {
@@ -227,7 +269,18 @@ export class MetadataLoader {
 
       try {
         try {
-          const exif = await exifr.parse(fullPath, exifrOptions);
+          let exif = await MetadataLoader.parseExif(fullPath, exifrOptions);
+          if (MetadataLoader.isOnlyErrors(exif)) {
+            // exifr reads files in chunks and fails on segments that start right before the end of the first chunk,
+            // losing all metadata (https://github.com/MikeKovarik/exifr/issues/141). Reading the whole file works.
+            // (options.chunked is documented, but missing from exifr's typings)
+            const wholeFile: Record<string, boolean> = {...exifrOptions, chunked: false};
+            exif = await MetadataLoader.parseExif(fullPath, wholeFile);
+            if (MetadataLoader.isOnlyErrors(exif)) {
+              // let the sharp fallback below try it
+              throw new Error('exifr could not parse ' + fullPath);
+            }
+          }
           MetadataLoader.mapMetadata(metadata, exif, true);
           if (exif?.makerNote) {
             const contentId = MetadataLoader.parseAppleMakerNoteContentId(exif.makerNote);
@@ -235,11 +288,13 @@ export class MetadataLoader {
               metadata.contentIdentifier = contentId;
             }
           }
-        } catch (err) {
+        } catch {
           try {
             const m = await sharp(fullPath, {failOnError: false}).metadata();
-            MetadataLoader.mapMetadata(metadata, this.mapExifReader(exifReader(m.exif)), true);
-          } catch (e) {
+            if (m.exif) {
+              MetadataLoader.mapMetadata(metadata, this.mapExifReader(exifReader(m.exif)), true);
+            }
+          } catch {
             // ignoring errors
           }
         }
@@ -256,7 +311,7 @@ export class MetadataLoader {
 
           for (const sidecarPath of sidecarPaths) {
             if (fs.existsSync(sidecarPath)) {
-              const sidecarData: any = await exifr.sidecar(sidecarPath, exifrOptions);
+              const sidecarData: ExifData = await exifr.sidecar(sidecarPath, exifrOptions);
               if (sidecarData !== undefined) {
                 //note that since side cars are loaded last, data loaded here overwrites embedded metadata (in Pigallery2, not in the actual files)
                 // sidecar should not change the image dimension
@@ -273,6 +328,10 @@ export class MetadataLoader {
           // creationDate can be negative, when it was created before epoch (1970)
           metadata.creationDate = 0;
         }
+        if (!metadata.size.width || !metadata.size.height) {
+          // neither the image nor its tags tell the size: the photo is most likely broken, but it is kept
+          Logger.warn(LOG_TAG, 'Cannot read photo, indexing it without size: ' + fullPath);
+        }
       } catch (err) {
         Logger.error(LOG_TAG, 'Error during reading photo: ' + fullPath);
         console.error(err);
@@ -286,7 +345,7 @@ export class MetadataLoader {
     return metadata;
   }
 
-  private static mapMetadata(metadata: PhotoMetadata | VideoMetadata, exif: any, mapDimension = true) {
+  private static mapMetadata(metadata: PhotoMetadata | VideoMetadata, exif: ExifData, mapDimension = true) {
     //replace adobe xap-section with xmp to reuse parsing
     if (Object.hasOwn(exif, 'xap')) {
       exif['xmp'] = exif['xap'];
@@ -309,18 +368,18 @@ export class MetadataLoader {
     }
   }
 
-  private static getOrientation(exif: any): number {
+  private static getOrientation(exif: ExifData): number {
     let orientation = 1; //Orientation 1 is normal
     if (exif.ifd0?.Orientation != undefined) {
-      orientation = parseInt(exif.ifd0.Orientation as any, 10) as number;
+      orientation = parseInt(String(exif.ifd0.Orientation), 10);
     } else if (exif.tiff?.Orientation != undefined) {
       // Fallback to tiff.Orientation for XMP sidecars
-      orientation = parseInt(exif.tiff.Orientation as any, 10) as number;
+      orientation = parseInt(String(exif.tiff.Orientation), 10);
     }
     return orientation;
   }
 
-  private static mapImageDimensions(metadata: PhotoMetadata, exif: any, orientation: number) {
+  private static mapImageDimensions(metadata: PhotoMetadata, exif: ExifData, orientation: number) {
     if (metadata.size.width <= 0) {
       metadata.size.width = exif.ifd0?.ImageWidth || exif.exif?.ExifImageWidth || metadata.size.width;
     }
@@ -340,7 +399,7 @@ export class MetadataLoader {
     }
   }
 
-  private static mapKeywords(metadata: PhotoMetadata, exif: any) {
+  private static mapKeywords(metadata: PhotoMetadata, exif: ExifData) {
     if (exif.dc &&
       exif.dc.subject &&
       exif.dc.subject.length > 0) {
@@ -370,17 +429,18 @@ export class MetadataLoader {
     }
   }
 
-  private static mapTitle(metadata: PhotoMetadata, exif: any) {
+  private static mapTitle(metadata: PhotoMetadata, exif: ExifData) {
     metadata.title = exif.dc?.title?.value || Utils.asciiToUTF8(exif.iptc?.ObjectName) || metadata.title || exif.photoshop?.Headline || exif.acdsee?.caption; //acdsee caption holds the title when data is saved by digikam. Used as last resort if iptc and dc do not contain the data
   }
 
-  private static mapCaption(metadata: PhotoMetadata, exif: any) {
+  private static mapCaption(metadata: PhotoMetadata, exif: ExifData) {
     metadata.caption = exif.dc?.description?.value || Utils.asciiToUTF8(exif.iptc?.Caption) || metadata.caption || exif.ifd0?.ImageDescription || exif.exif?.UserComment?.value || exif.Iptc4xmpCore?.ExtDescrAccessibility?.value || exif.acdsee?.notes;
   }
 
-  private static mapTimestampAndOffset(metadata: PhotoMetadata, exif: any) {
+  private static mapTimestampAndOffset(metadata: PhotoMetadata, exif: ExifData) {
     //This method looks for date tags matching the priorized list 'DateTags' of 'MetadataCreationDate'
-    let ts: string, offset: string;
+    let ts: string | undefined = undefined;
+    let offset: string | undefined = undefined;
     for (let i = 0; i < DateTags.length; i++) {
       const [mainpath, extrapath, extratype] = DateTags[i];
       [ts, offset] = extractTSAndOffset(mainpath, extrapath, extratype);
@@ -390,10 +450,12 @@ export class MetadataLoader {
           offset = exif.exif?.OffsetTimeOriginal || exif.exif?.OffsetTimeDigitized || exif.exif?.OffsetTime || Utils.getTimeOffsetByGPSStamp(ts, exif.exif?.GPSTimeStamp, exif.gps);
         }
         if (!offset) { //still no offset? let's look for a timestamp with offset in the rest of the DateTags list
-          const [tsonly, tsoffset] = Utils.splitTimestampAndOffset(ts);
+          const [tsonly] = Utils.splitTimestampAndOffset(ts);
           for (let j = i + 1; j < DateTags.length; j++) {
             const [exts, exOffset] = extractTSAndOffset(DateTags[j][0], DateTags[j][1], DateTags[j][2]);
-            if (exts && exOffset && Math.abs(Utils.timestampToMS(tsonly, null) - Utils.timestampToMS(exts, null)) < 30000) {
+            const tsonlyMS = Utils.timestampToMS(tsonly);
+            const extsMS = Utils.timestampToMS(exts);
+            if (exts && exOffset && tsonlyMS !== undefined && extsMS !== undefined && Math.abs(tsonlyMS - extsMS) < 30000) {
               //if there is an offset and the found timestamp is within 30 seconds of the extra timestamp, we will use the offset from the found timestamp
               offset = exOffset;
               break;
@@ -408,9 +470,12 @@ export class MetadataLoader {
     //---- End of mapTimestampAndOffset logic ----
 
     //---- Helper functions for mapTimestampAndOffset ----
-    function getValue(exif: any, path: string): any {
+    function getValue(exif: ExifData, path: string | undefined): ExifData {
+      if (!path) {
+        return undefined;
+      }
       const pathElements = path.split('.');
-      let currentObject: any = exif;
+      let currentObject: ExifData = exif;
       for (const pathElm of pathElements) {
         const tmp = currentObject[pathElm];
         if (tmp === undefined) {
@@ -421,12 +486,11 @@ export class MetadataLoader {
       return currentObject;
     }
 
-    function extractTSAndOffset(mainpath: string, extrapath: string, extratype: string) {
-      let ts: string | undefined = undefined;
+    function extractTSAndOffset(mainpath: string, extrapath: string | undefined, extratype: string | undefined): [string | undefined, string | undefined] {
       let offset: string | undefined = undefined;
       //line below is programmatic way of finding a timestamp in the exif object. For example "xmp.CreateDate", from the DateTags list
       //ts = exif.xmp?.CreateDate
-      ts = getValue(exif, mainpath);
+      let ts: string | undefined = getValue(exif, mainpath);
       if (ts) {
         if (!extratype || extratype == 'O') { //offset can be in the timestamp itself
           [ts, offset] = Utils.splitTimestampAndOffset(ts);
@@ -434,8 +498,7 @@ export class MetadataLoader {
             offset = getValue(exif, extrapath);
           }
         } else if (extratype == 'T') { //date only in main tag, time in the extra tag
-          ts = Utils.toIsoTimestampString(ts, getValue(exif, extrapath));
-          [ts, offset] = Utils.splitTimestampAndOffset(ts);
+          [ts, offset] = Utils.splitTimestampAndOffset(Utils.toIsoTimestampString(ts, getValue(exif, extrapath)));
         }
       }
       return [ts, offset];
@@ -444,7 +507,7 @@ export class MetadataLoader {
 
   }
 
-  private static mapCameraData(metadata: PhotoMetadata, exif: any) {
+  private static mapCameraData(metadata: PhotoMetadata, exif: ExifData) {
     metadata.cameraData = metadata.cameraData || {};
     metadata.cameraData.make = exif.ifd0?.Make || exif.tiff?.Make || metadata.cameraData.make;
 
@@ -478,7 +541,7 @@ export class MetadataLoader {
     }
   }
 
-  private static mapGPS(metadata: PhotoMetadata, exif: any) {
+  private static mapGPS(metadata: PhotoMetadata, exif: ExifData) {
     try {
       if (exif.gps || (exif.exif && exif.exif.GPSLatitude && exif.exif.GPSLongitude)) {
         metadata.positionData = metadata.positionData || {};
@@ -490,11 +553,11 @@ export class MetadataLoader {
         // malformed EXIF can produce NaN or out-of-range values; those would break the DB save
         const lon = metadata.positionData.GPSData.longitude;
         const lat = metadata.positionData.GPSData.latitude;
-        metadata.positionData.GPSData.longitude = Number.isFinite(lon) && Math.abs(lon) <= 180 ? parseFloat(lon.toFixed(6)) : undefined;
-        metadata.positionData.GPSData.latitude = Number.isFinite(lat) && Math.abs(lat) <= 90 ? parseFloat(lat.toFixed(6)) : undefined;
+        metadata.positionData.GPSData.longitude = lon !== undefined && Number.isFinite(lon) && Math.abs(lon) <= 180 ? parseFloat(lon.toFixed(6)) : undefined;
+        metadata.positionData.GPSData.latitude = lat !== undefined && Number.isFinite(lat) && Math.abs(lat) <= 90 ? parseFloat(lat.toFixed(6)) : undefined;
       }
     } catch (err) {
-      Logger.error(LOG_TAG, 'Error during reading of GPS data: ' + err);
+      Logger.error(LOG_TAG, 'Error during reading of GPS data: ' + String(err));
     } finally {
       if (metadata.positionData) {
         Utils.removeNullOrEmptyObj(metadata.positionData);
@@ -505,7 +568,7 @@ export class MetadataLoader {
     }
   }
 
-  private static mapToponyms(metadata: PhotoMetadata, exif: any) {
+  private static mapToponyms(metadata: PhotoMetadata, exif: ExifData) {
     //Function to convert html code for special characters into their corresponding character (used in exif.photoshop-section)
 
     metadata.positionData = metadata.positionData || {};
@@ -520,7 +583,7 @@ export class MetadataLoader {
     }
   }
 
-  private static mapRating(metadata: PhotoMetadata, exif: any) {
+  private static mapRating(metadata: PhotoMetadata, exif: ExifData) {
     if (exif.xmp &&
       exif.xmp.Rating !== undefined) {
       const rting = Math.round(exif.xmp.Rating);
@@ -536,7 +599,7 @@ export class MetadataLoader {
     }
   }
 
-  private static mapFaces(metadata: PhotoMetadata, exif: any, orientation: number) {
+  private static mapFaces(metadata: PhotoMetadata, exif: ExifData, orientation: number) {
     //xmp."mwg-rs" section
     if (exif['mwg-rs'] &&
       exif['mwg-rs'].Regions) {
@@ -618,7 +681,7 @@ export class MetadataLoader {
             );
           }
 
-          if (type !== 'Face' || !name) {
+          if (type !== 'Face' || !name || !box) {
             continue;
           }
 
@@ -633,12 +696,13 @@ export class MetadataLoader {
       }
       if (faces.length > 0) {
         metadata.faces = faces; // save faces
-        if (Config.Faces.keywordsToPersons) {
+        const keywords = metadata.keywords;
+        if (Config.Faces.keywordsToPersons && keywords) {
           // remove faces from keywords
           metadata.faces.forEach((f) => {
-            const index = metadata.keywords.indexOf(f.name);
+            const index = keywords.indexOf(f.name);
             if (index !== -1) {
-              metadata.keywords.splice(index, 1);
+              keywords.splice(index, 1);
             }
           });
         }
@@ -646,12 +710,12 @@ export class MetadataLoader {
     }
   }
 
-  private static mapExifReader(exif: exifReader.Exif): any {
+  private static mapExifReader(exif: exifReader.Exif): ExifData {
     if (!exif) {
       return {};
     }
 
-    const result: any = {};
+    const result: ExifData = {};
 
     // Map Image tags to ifd0 (this is where exifr puts TIFF/IFD0 data)
     if (exif.Image) {
@@ -740,7 +804,7 @@ export class MetadataLoader {
    * Tag reference: ExifTool Apple.pm by Phil Harvey
    * (https://github.com/exiftool/exiftool)
    */
-  static parseAppleMakerNoteContentId(makerNote: any): string | undefined {
+  static parseAppleMakerNoteContentId(makerNote: unknown): string | undefined {
     try {
       let buf: Buffer;
       if (Buffer.isBuffer(makerNote)) {
@@ -807,7 +871,7 @@ export class MetadataLoader {
         return str.trim() || undefined;
       }
     } catch (err) {
-      Logger.silly(LOG_TAG, 'Error parsing Apple MakerNote: ' + err);
+      Logger.silly(LOG_TAG, 'Error parsing Apple MakerNote: ' + String(err));
     }
     return undefined;
   }

@@ -1,5 +1,4 @@
 import {AuthenticationMWs} from '../middlewares/user/AuthenticationMWs';
-import {UserRoles} from '../../common/entities/UserDTO';
 import {RenderingMWs} from '../middlewares/RenderingMWs';
 import * as express from 'express';
 import {ServerTimingMWs} from '../middlewares/ServerTimingMWs';
@@ -14,10 +13,11 @@ export class UploadRouter {
 
   private static addUpload(app: express.Express): void {
     app.post(
-      [Config.Server.apiPath + '/upload/:directory(*)', Config.Server.apiPath + '/upload/', Config.Server.apiPath + '/upload//'],
+      [Config.Server.apiPath + '/upload/{*directory}', Config.Server.apiPath + '/upload/'],
       AuthenticationMWs.authenticate,
       AuthenticationMWs.authorise(Config.Upload.minimumRole),
       AuthenticationMWs.normalizePathParam('directory'),
+      AuthenticationMWs.authoriseDirectory('directory'),
       VersionMWs.injectGalleryVersion,
 
       UploadMWs.upload,

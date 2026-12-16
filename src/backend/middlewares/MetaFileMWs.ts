@@ -1,5 +1,5 @@
 import {NextFunction, Request, Response} from 'express';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 import {Config} from '../../common/config/private/Config';
 import {GPXProcessing} from '../model/fileaccess/fileprocessing/GPXProcessing';
 import {Logger} from '../Logger';
@@ -35,7 +35,7 @@ export class MetaFileMWs {
         req.resultPipe = await GPXProcessing.compressGPX(fullPath);
         return next();
       }
-    } catch (err) {
+    } catch {
       // Graceful degradation if compression fails
       Logger.warn(LOG_TAG, 'Error during compressingGPX, using original file: ' + fullPath);
       return res.redirect(req.originalUrl.slice(0, -1 * '\\bestFit'.length));

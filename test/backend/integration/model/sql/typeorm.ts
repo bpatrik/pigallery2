@@ -1,5 +1,6 @@
+import {DatabaseType} from '../../../../../src/common/config/Enums';
 import {expect} from 'chai';
-import * as fs from 'fs';
+import * as fs from 'node:fs';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {UserEntity} from '../../../../../src/backend/model/database/enitites/UserEntity';
@@ -14,7 +15,6 @@ import {
   PositionMetaDataEntity
 } from '../../../../../src/backend/model/database/enitites/MediaEntity';
 import {VersionEntity} from '../../../../../src/backend/model/database/enitites/VersionEntity';
-import {DatabaseType} from '../../../../../src/common/config/private/PrivateConfig';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {TestHelper} from '../../../../TestHelper';
 
@@ -51,7 +51,7 @@ describe('Typeorm integration', () => {
     d.path = '.';
     d.lastModified = Date.now();
     d.lastScanned = null;
-    d.parent = null;
+    d.parent = null!;
     d.media = [];
     d.directories = [];
     return d;
@@ -89,7 +89,7 @@ describe('Typeorm integration', () => {
 
     const d = new PhotoEntity();
     d.name = 'test media.jpg';
-    d.directory = null;
+    d.directory = null!;
     d.metadata = m;
     return d;
   };
@@ -115,21 +115,30 @@ describe('Typeorm integration', () => {
 
   it('should open and close connection', async () => {
     const conn = await SQLConnection.getConnection();
-    expect(conn.isConnected).to.equal(true);
+    expect(conn.isInitialized).to.equal(true);
     await SQLConnection.close();
-    expect(conn.isConnected).to.equal(false);
+    expect(conn.isInitialized).to.equal(false);
   });
 
   it('should open and close connection twice', async () => {
     let conn = await SQLConnection.getConnection();
-    expect(conn.isConnected).to.equal(true);
+    expect(conn.isInitialized).to.equal(true);
     await SQLConnection.close();
-    expect(conn.isConnected).to.equal(false);
+    expect(conn.isInitialized).to.equal(false);
 
     conn = await SQLConnection.getConnection();
-    expect(conn.isConnected).to.equal(true);
+    expect(conn.isInitialized).to.equal(true);
     await SQLConnection.close();
-    expect(conn.isConnected).to.equal(false);
+    expect(conn.isInitialized).to.equal(false);
+  });
+
+  it('should try a connection twice, also while the app is connected', async () => {
+    const conn = await SQLConnection.getConnection();
+    expect(await SQLConnection.tryConnection(Config.Database)).to.equal(true);
+    expect(await SQLConnection.tryConnection(Config.Database)).to.equal(true);
+    // the tried connection is a separate one
+    expect(conn.isInitialized).to.equal(true);
+    expect((await conn.getRepository(VersionEntity).find()).length).to.equal(1);
   });
 
   it('should add a user', async () => {
@@ -189,7 +198,7 @@ describe('Typeorm integration', () => {
     const photo = getPhoto();
     photo.directory = dir;
     const city = photo.metadata.positionData.city;
-    photo.metadata.positionData = null;
+    photo.metadata.positionData = null!;
     await pr.save(photo);
     const photos = await pr
       .createQueryBuilder('media')
@@ -212,12 +221,12 @@ describe('Typeorm integration', () => {
     photo.directory = dir2;
     await await conn.getRepository(PhotoEntity).save(photo);
     await SQLConnection.close();
-    expect(conn.isConnected).to.equal(false);
+    expect(conn.isInitialized).to.equal(false);
 
     conn = await SQLConnection.getConnection();
-    expect(conn.isConnected).to.equal(true);
+    expect(conn.isInitialized).to.equal(true);
     await SQLConnection.close();
-    expect(conn.isConnected).to.equal(false);
+    expect(conn.isInitialized).to.equal(false);
   });
 
 });

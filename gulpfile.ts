@@ -1,28 +1,26 @@
 import * as gulp from 'gulp';
-import * as fs from 'fs';
-import {promises as fsp} from 'fs';
-import * as path from 'path';
-import * as util from 'util';
-import * as zip from 'gulp-zip';
-import * as ts from 'gulp-typescript';
-import * as sourcemaps from 'gulp-sourcemaps';
+import * as fs from 'node:fs';
+import * as crypto from 'node:crypto';
+import {promises as fsp} from 'node:fs';
+import * as path from 'node:path';
+import * as util from 'node:util';
+import zip from 'gulp-zip';
 import * as xml2js from 'xml2js';
-import * as child_process from 'child_process';
+import * as child_process from 'node:child_process';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore
-import * as jeditor from 'gulp-json-editor';
+import jeditor from 'gulp-json-editor';
 import {XLIFF} from 'xlf-google-translate';
 import {PrivateConfigClass} from './src/common/config/private/PrivateConfigClass';
-import {ConfigClassBuilder} from 'typeconfig/src/decorators/builders/ConfigClassBuilder';
+import {ConfigClassBuilder} from 'typeconfig/node';
 import {PG2ConfMap, ServerPG2ConfMap} from './src/common/PG2ConfMap';
 
 const execPr = util.promisify(child_process.exec);
 
 const translationFolder = 'translate';
-const tsBackendProject = ts.createProject('tsconfig.json');
 declare const process: NodeJS.Process;
 
-const getSwitch = (name: string, def: string = null): string => {
+const getSwitch = (name: string, def: string | null = null): string | null => {
   name = '--' + name;
   for (let i = 0; i < process.argv.length; i++) {
     if (process.argv[i].startsWith(name + '=')) {
@@ -38,16 +36,14 @@ const getSwitch = (name: string, def: string = null): string => {
   return def;
 };
 
-gulp.task('build-backend', (): any =>
-  gulp
-    .src(['src/common/**/*.ts', 'src/backend/**/*.ts', 'benchmark/**/*.ts'], {
-      base: '.'
-    })
-    .pipe(sourcemaps.init())
-    .pipe(tsBackendProject())
-    .pipe(sourcemaps.write('.', {includeContent: false}))
-    .pipe(gulp.dest('./release'))
-);
+gulp.task('build-backend', async (): Promise<void> => {
+  try {
+    await execPr('tsc -p tsconfig.release.json');
+  } catch (e) {
+    console.error((e as {stdout?: string}).stdout); // tsc prints its errors to stdout
+    throw e;
+  }
+});
 
 const createDynamicTranslationFile = async (
   language: string
@@ -66,9 +62,9 @@ const createDynamicTranslationFile = async (
       (c: any): boolean =>
         c.$['context-type'] === 'sourcefile' && c._.endsWith('.ts')
     ) !== -1;
-  const translations = translationXml.xliff.file[0].body[0]['trans-unit'];
+  const translations = translationXml.xliff.file[0].body[0]['trans-unit'] ?? [];
   const filtered = translations.filter(
-    (tr): boolean => tr['context-group'].findIndex(hasTsTranslation) !== -1
+    (tr): boolean => tr['context-group']!.findIndex(hasTsTranslation) !== -1
   );
   filtered.forEach((tr): boolean => delete tr['context-group']);
   translationXml.xliff.file[0].body[0]['trans-unit'] = filtered;
@@ -108,6 +104,14 @@ const resetAppModule = async (language: string): Promise<void> => {
   await fsp.writeFile(file, data);
 };
 
+const getCommitHash = (): string => {
+  try {
+    return child_process.execSync('git rev-parse HEAD').toString().trim();
+  } catch (e) {
+    return '';
+  }
+};
+
 const createFrontendTask = (
   type: string,
   script: string
@@ -119,7 +123,7 @@ const createFrontendTask = (
       console.error(stderr);
     } catch (e) {
       console.error(e);
-      cb(e);
+      cb(e as Error);
     }
   });
 };
@@ -134,10 +138,8 @@ const getLanguages = (): any[] | string[] => {
   });
 
   // get languages to filter
-  let languageFilter: string[] = null;
-  if (getSwitch('languages')) {
-    languageFilter = getSwitch('languages').split(',');
-  }
+  const languageSwitch = getSwitch('languages');
+  const languageFilter = languageSwitch ? languageSwitch.split(',') : null;
 
   let languages = files.map((f: string): string => {
     return f.split('.')[1];
@@ -157,7 +159,7 @@ gulp.task(
     const tasks = [];
     createFrontendTask(
       'build-frontend-release default',
-      'ng build --configuration production  --no-progress  --output-path=./release/dist'
+      'ng build --configuration production,release --no-progress'
     );
     tasks.push('build-frontend-release default');
     return gulp.series(...tasks);
@@ -181,7 +183,8 @@ gulp.task('copy-static-text', (): any =>
     .src(
       [
         'README.md',
-        //  'package-lock.json', should not add, it keeps optional packages optional even with --force-opt-packages.
+        // the admins see it in the app (see BuildInfo.loadReleaseNotes)
+        'RELEASE_NOTES.md',
         'LICENSE',
       ],
       {base: '.'}
@@ -212,11 +215,12 @@ gulp.task('copy-package', (): any =>
           buildTime: string;
           buildCommitHash: string;
         } => {
-          delete json.devDependencies;
+          delete (json as {devDependencies?: unknown}).devDependencies;
           json.scripts = {start: 'node ./src/backend/index.js'};
 
-          if (getSwitch('skip-opt-packages')) {
-            const skipPackages = getSwitch('skip-opt-packages')
+          const skipOptPackages = getSwitch('skip-opt-packages');
+          if (skipOptPackages) {
+            const skipPackages = skipOptPackages
               .replace(new RegExp(' ', 'g'), ',')
               .split(',');
             for (const pkg of skipPackages) {
@@ -232,19 +236,10 @@ gulp.task('copy-package', (): any =>
             for (const key of Object.keys(json.optionalDependencies)) {
               json.dependencies[key] = json.optionalDependencies[key];
             }
-            delete json.optionalDependencies;
+            delete (json as {optionalDependencies?: unknown}).optionalDependencies;
           }
           json.buildTime = new Date().toISOString();
-
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-var-requires
-            json.buildCommitHash = require('child_process')
-              .execSync('git rev-parse HEAD')
-              .toString()
-              .trim();
-            // eslint-disable-next-line no-empty
-          } catch (e) {
-          }
+          json.buildCommitHash = getCommitHash();
 
           return json;
         }
@@ -252,6 +247,14 @@ gulp.task('copy-package', (): any =>
     )
     .pipe(gulp.dest('./release'))
 );
+
+// The repo lock does not match the trimmed release package.json (no devDependencies, skipped or forced optional packages),
+// so let npm reconcile it: same versions as CI tested, only for what the release installs.
+// All platforms stay in the lock (sharp's per-platform packages), so it works on every architecture.
+gulp.task('create-package-lock', async (): Promise<void> => {
+  await fsp.copyFile('package-lock.json', 'release/package-lock.json');
+  await execPr('npm install --package-lock-only --ignore-scripts --no-audit --no-fund', {cwd: 'release'});
+});
 
 gulp.task('zip-release', (): any =>
   gulp
@@ -286,7 +289,7 @@ gulp.task('extract-locale', async (cb): Promise<any> => {
     cb();
   } catch (e) {
     console.error(e);
-    return cb(e);
+    return cb(e as Error);
   }
 });
 
@@ -311,7 +314,7 @@ const translate = async (
     cb();
   } catch (e) {
     console.error(e);
-    return cb(e);
+    return cb(e as Error);
   }
 };
 const merge = async (list: any[], cb: (err?: any) => void): Promise<void> => {
@@ -335,7 +338,7 @@ const merge = async (list: any[], cb: (err?: any) => void): Promise<void> => {
     cb();
   } catch (e) {
     console.error(e);
-    return cb(e);
+    return cb(e as Error);
   }
 };
 
@@ -448,39 +451,59 @@ gulp.task('generate-man', async (cb): Promise<void> => {
 });
 
 // this is a workaround for bundle hash is not considering localization
-// so all the js files would have the same name and caching would not be possible to use
-// prefixing main.js with localization to force reload
+// so all the js files would have the same name in every locale. All locales are served from the same urls,
+// so the browser cache would mix the languages.
+// Prefixing every js file (lazy chunks and polyfills too) with the locale to keep them apart.
+// The hash in the name is also computed before the translations are inlined, so a release that only changes
+// the translations would keep the names, and browsers would keep the old files (they are cached as immutable).
+// Mixing the translation file and the angular version (locale data) into the hash fixes this.
 // see: https://github.com/angular/angular-cli/issues/17416
 gulp.task('localize-bundles', async (cb): Promise<void> => {
-  const bundlesToUpdate = ['main'];
+  const i18n = JSON.parse(fs.readFileSync('./angular.json', 'utf8')).projects.pigallery2.i18n;
+  const angularVersion = JSON.parse(fs.readFileSync('./node_modules/@angular/common/package.json', 'utf8')).version;
+  const getLocaleFingerprint = (locale: string): string => {
+    const hash = crypto.createHash('sha256').update(angularVersion);
+    const translation = i18n.locales[locale]?.translation;
+    if (translation) {
+      hash.update(fs.readFileSync(translation));
+    }
+    return hash.digest('hex');
+  };
   const foldersToCheck = ['./dist', './release/dist'];
-  for (let f = 0; f < foldersToCheck.length; ++f) {
-    const folder = foldersToCheck[f];
+  for (const folder of foldersToCheck) {
     if (!fs.existsSync(folder)) {
       continue;
     }
-    const builds = fs.readdirSync(folder);
-
-    for (let i = 0; i < builds.length; ++i) {
-      const dir = path.join(folder, builds[i]);
-      const indexhtmlPath = path.join(dir, 'index.html');
-
-      let indexhtml = fs.readFileSync(indexhtmlPath, 'utf8');
-
-      for (let j = 0; j < bundlesToUpdate.length; ++j) {
-
-        const rgx = new RegExp('<script src="' + bundlesToUpdate[j], 'g');
-        indexhtml = indexhtml.replace(rgx, '<script src="' + builds[i] + '.' + bundlesToUpdate[j]);
-        fs.readdirSync(folder);
-
-        const fileToRename = fs.readdirSync(dir)
-          .find(fl => fl.startsWith(bundlesToUpdate[j]) && fl.endsWith('js'));
-        if (!fileToRename) {
-          continue;
-        }
-        fs.renameSync(path.join(dir, fileToRename), path.join(dir, builds[i] + '.' + fileToRename));
+    for (const locale of fs.readdirSync(folder)) {
+      const dir = path.join(folder, locale);
+      // the builder also writes files (e.g. prerendered-routes.json) next to the locale folders
+      if (!fs.statSync(dir).isDirectory()) {
+        continue;
       }
-      fs.writeFileSync(indexhtmlPath, indexhtml, 'utf8');
+      const bundles = fs.readdirSync(dir)
+        .filter(fl => fl.endsWith('.js') && !fl.startsWith(locale + '.'));
+      if (bundles.length === 0) {
+        continue;
+      }
+      const fingerprint = getLocaleFingerprint(locale);
+      // e.g. main-PCUX7IQM.js -> hu.main-1A2B3C4D.js
+      const newNames = new Map(bundles.map(b => [b, locale + '.' + b.replace(/-([A-Z0-9]{8})\.js$/, (m, hash: string) =>
+        '-' + crypto.createHash('sha256').update(fingerprint + hash).digest('hex').substring(0, 8).toUpperCase() + '.js')]));
+      // the bundles are referenced after a quote (index.html) or after './' (imports between the bundles)
+      const rgx = new RegExp('(["\'/])(' + bundles.map(b => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g');
+      const filesToUpdate = fs.readdirSync(dir)
+        .filter(fl => fl.endsWith('.js') || fl === 'index.html');
+      for (const file of filesToUpdate) {
+        const filePath = path.join(dir, file);
+        const content = fs.readFileSync(filePath, 'utf8');
+        const updated = content.replace(rgx, (m, before: string, bundle: string) => before + newNames.get(bundle));
+        if (updated !== content) {
+          fs.writeFileSync(filePath, updated, 'utf8');
+        }
+      }
+      for (const bundle of bundles) {
+        fs.renameSync(path.join(dir, bundle), path.join(dir, newNames.get(bundle)!));
+      }
     }
   }
   cb();
@@ -502,6 +525,7 @@ gulp.task(
     'build-backend',
     'copy-static',
     'copy-package',
+    'create-package-lock',
     'zip-release'
   )
 );

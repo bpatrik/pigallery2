@@ -1,13 +1,14 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
+import {DatabaseType} from '../../../../../src/common/config/Enums';
 import {expect} from 'chai';
 import {MetadataLoader} from '../../../../../src/backend/model/fileaccess/MetadataLoader';
 import {Utils} from '../../../../../src/common/Utils';
-import * as path from 'path';
-import * as fs from 'fs';
+import * as path from 'node:path';
+import * as fs from 'node:fs';
 import {PhotoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/PhotoProcessing';
 import {VideoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/VideoProcessing';
 import {Config} from '../../../../../src/common/config/private/Config';
-import {DatabaseType} from '../../../../../src/common/config/private/PrivateConfig';
+import {TestHelper} from '../../../../TestHelper';
+import {Logger} from '../../../../../src/backend/Logger';
 
 declare const before: any;
 
@@ -24,10 +25,10 @@ function getFileModificationTime(filename: string): Promise<Date | null> {
 }
 
 describe('MetadataLoader', () => {
+  before(TestHelper.resetConfig);
   // loading default settings (this might have been changed by other tests)
 
   before(() => {
-    Config.loadSync();
     Config.Database.type = DatabaseType.sqlite;
     Config.Faces.enabled = true;
     Config.Faces.keywordsToPersons = true;
@@ -126,6 +127,13 @@ describe('MetadataLoader', () => {
     const expected = require(path.join(__dirname, '/../../../assets/timestamps/big_ben.json'));
     expect(Utils.clone(data)).to.be.deep.equal(expected);
   });
+  it('should load jpg whose XMP segment starts right before the end of exifr\'s first chunk', async () => {
+    // big_ben.jpg with its XMP segment moved to byte 65508 (by an APP4 filler):
+    // exifr's chunked reader returns only errors for it (https://github.com/MikeKovarik/exifr/issues/141)
+    const data = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/timestamps/big_ben_xmp_at_64k.jpg'));
+    const expected = require(path.join(__dirname, '/../../../assets/timestamps/big_ben_xmp_at_64k.json'));
+    expect(Utils.clone(data)).to.be.deep.equal(expected);
+  });
   it('should load jpg with timestamps and gps (UTC) and calculate offset +1', async () => {
     const data = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/timestamps/big_ben_no_tsoffset_but_gps_utc.jpg'));
     const expected = require(path.join(__dirname, '/../../../assets/timestamps/big_ben_no_tsoffset_but_gps_utc.json'));
@@ -145,6 +153,104 @@ describe('MetadataLoader', () => {
     const data = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/timestamps/big_ben_only_time.jpg'));
     const expected = require(path.join(__dirname, '/../../../assets/timestamps/big_ben_only_time.json'));
     expect(Utils.clone(data)).to.be.deep.equal(expected);
+  });
+
+  describe('file handles', () => {
+    // A FileHandle that is left for the garbage collector crashes the app on Node 26 (#1408)
+    const dir = path.join(TestHelper.TMP_DIR, 'metadata_file_handles');
+    const originalOpen = fs.promises.open;
+    let handles: fs.promises.FileHandle[];
+
+    beforeEach(() => {
+      fs.mkdirSync(dir, {recursive: true});
+      handles = [];
+      fs.promises.open = async (...args: Parameters<typeof originalOpen>): Promise<fs.promises.FileHandle> => {
+        const handle = await originalOpen(...args);
+        handles.push(handle);
+        return handle;
+      };
+    });
+
+    afterEach(() => {
+      fs.promises.open = originalOpen;
+      fs.rmSync(dir, {recursive: true, force: true});
+    });
+
+    const expectAllClosed = (): void => {
+      expect(handles.length).to.be.greaterThan(0);
+      expect(handles.map(h => h.fd)).to.deep.equal(handles.map(() => -1));
+    };
+
+    it('should close the file of an empty photo', async () => {
+      const file = path.join(dir, 'empty.jpg');
+      fs.writeFileSync(file, '');
+      await MetadataLoader.loadPhotoMetadata(file);
+      expectAllClosed();
+    });
+
+    it('should close the file of a one byte photo', async () => {
+      const file = path.join(dir, 'one_byte.jpg');
+      fs.writeFileSync(file, 'x');
+      await MetadataLoader.loadPhotoMetadata(file);
+      expectAllClosed();
+    });
+
+    it('should close the file of a photo', async () => {
+      await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/test image öüóőúéáű-.,.jpg'));
+      expectAllClosed();
+    });
+  });
+
+  describe('unreadable media', () => {
+    const dir = path.join(TestHelper.TMP_DIR, 'metadata_unreadable_media');
+    const originalWarn = Logger.warn;
+    let warnings: string[];
+
+    beforeEach(() => {
+      fs.mkdirSync(dir, {recursive: true});
+      warnings = [];
+      Logger.warn = (...args: unknown[]): void => {
+        warnings.push(args.join(' '));
+      };
+    });
+
+    afterEach(() => {
+      Logger.warn = originalWarn;
+      fs.rmSync(dir, {recursive: true, force: true});
+    });
+
+    it('should warn about a video that was cut off while recording (no moov) #1426', async () => {
+      // drop the moov box (it follows ftyp in the test video), like a recording that never finished
+      const video = fs.readFileSync(path.join(__dirname, '/../../../assets/video.mp4'));
+      const ftypSize = video.readUInt32BE(0);
+      const moovSize = video.readUInt32BE(ftypSize);
+      const file = path.join(dir, 'cut_off.mp4');
+      fs.writeFileSync(file, Buffer.concat([video.subarray(0, ftypSize), video.subarray(ftypSize + moovSize)]));
+
+      const metadata = await MetadataLoader.loadVideoMetadata(file);
+
+      expect(metadata.fileSize).to.equal(fs.statSync(file).size);
+      expect(warnings.length).to.equal(1);
+      expect(warnings[0]).to.contain(file);
+      expect(warnings[0]).to.contain('moov atom not found');
+    });
+
+    it('should warn about a broken photo, but keep it', async () => {
+      const file = path.join(dir, 'broken.jpg');
+      fs.writeFileSync(file, 'not a photo');
+
+      const metadata = await MetadataLoader.loadPhotoMetadata(file);
+
+      expect(metadata.fileSize).to.equal(fs.statSync(file).size);
+      expect(warnings.length).to.equal(1);
+      expect(warnings[0]).to.contain(file);
+    });
+
+    it('should not warn about a readable video or photo', async () => {
+      await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/video.mp4'));
+      await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/test_png.png'));
+      expect(warnings).to.deep.equal([]);
+    });
   });
 
   describe('sidecar', () => {
@@ -214,10 +320,10 @@ describe('MetadataLoader', () => {
       for (const i of [3, 6, 8]) {
         const embedded = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, `/../../../assets/sidecar/orientation/photo.${i}.embedded.jpg`));
         const sidecar = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, `/../../../assets/sidecar/orientation/photo.${i}.embedded_sidecar.jpg`));
-        delete embedded.fileSize;
-        delete sidecar.fileSize;
-        delete embedded.creationDate;
-        delete sidecar.creationDate;
+        delete (embedded as {fileSize?: unknown}).fileSize;
+        delete (sidecar as {fileSize?: unknown}).fileSize;
+        delete (embedded as {creationDate?: unknown}).creationDate;
+        delete (sidecar as {creationDate?: unknown}).creationDate;
         expect(Utils.clone(embedded)).to.be.deep.equal(Utils.clone(sidecar), `processing: photo.${i}.embedded.jpg`);
       }
     });
@@ -313,16 +419,16 @@ describe('MetadataLoader', () => {
       it('Landscape ' + i, async () => {
         const data = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/orientation/Landscape_' + i + '.jpg'));
         const expected = require(path.join(__dirname, '/../../../assets/orientation/Landscape.json'));
-        delete data.fileSize;
-        delete data.creationDate;
+        delete (data as {fileSize?: unknown}).fileSize;
+        delete (data as {creationDate?: unknown}).creationDate;
         delete data.creationDateOffset;
         expect(Utils.clone(data)).to.be.deep.equal(expected);
       });
       it('Portrait ' + i, async () => {
         const data = await MetadataLoader.loadPhotoMetadata(path.join(__dirname, '/../../../assets/orientation/Portrait_' + i + '.jpg'));
         const expected = require(path.join(__dirname, '/../../../assets/orientation/Portrait.json'));
-        delete data.fileSize;
-        delete data.creationDate;
+        delete (data as {fileSize?: unknown}).fileSize;
+        delete (data as {creationDate?: unknown}).creationDate;
         delete data.creationDateOffset;
         expect(Utils.clone(data)).to.be.deep.equal(expected);
       });
@@ -352,7 +458,7 @@ describe('MetadataLoader', () => {
   it('should respect mp4 rotate transformation', async () => {
     const data = await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/video_rotate.mp4'));
     const expected = require(path.join(__dirname, '/../../../assets/video_rotate.json'));
-    delete data.duration;
+    delete (data as {duration?: unknown}).duration;
     delete expected.duration;
     expect(Utils.clone(data)).to.be.deep.equal(expected);
   });
@@ -389,7 +495,7 @@ describe('MetadataLoader', () => {
   describe('Live Photo', () => {
     const livePhotoDir = path.join(__dirname, '/../../../assets/live_photo');
 
-    before(function () {
+    before(function (this: Mocha.Context) {
       if (!fs.existsSync(livePhotoDir)) {
         this.skip();
       }

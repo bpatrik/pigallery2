@@ -1,43 +1,71 @@
-<div #gridContainer [style.min-height]="containerMinHeight+'px'"
-     [style.width]="renderDelayTimer ? containerWidth+'px' : ''">
-  <ng-container *ngIf="mediaToRender?.length > 0">
-    <ng-container *ngFor="let group of mediaToRender">
-      <div class="d-inline-block media-group">
-        <ng-container *ngIf="group.name">
-          <ng-container [ngSwitch]="sortingService.grouping.value.method">
-            <div *ngSwitchCase="GroupByTypes.Rating" class="mt-4 mb-3">
-              <h6 class="ms-2">
-                <ng-icon *ngFor="let i of [0,1,2,3,4]"
-                         [name]="(i < (group.name | parseInt)) ? 'ionStar' : 'ionStarOutline'"></ng-icon>
-              </h6>
+<!-- only the lines on and near the screen are rendered, the paddings stand for the others: the page has its full height -->
+<div #gridContainer class="grid-container"
+  [style.width.px]="pinnedWidth()"
+  [style.padding-top.px]="padding().top"
+  [style.padding-bottom.px]="padding().bottom">
+  <div #linesContainer>
+    @for (line of renderedLines(); track line.key) {
+      <div class="grid-line">
+        @for (segment of line.segments; track segment.key) {
+          <!-- a group with a blog is alone on its line: the blog is as wide as the grid, not only as its photos -->
+          <div class="media-group" [class.d-inline-block]="!segment.blog" [class.d-block]="segment.blog">
+            @if (segment.header) {
+              @switch (sortingService.grouping().method) {
+                @case (GroupByTypes.Rating) {
+                  <div class="group-header">
+                    <h6 class="ms-2">
+                      @for (i of [0,1,2,3,4]; track i) {
+                        <ng-icon [name]="(i < (segment.group.name | parseInt)) ? 'ionStar' : 'ionStarOutline'" />
+                      }
+                    </h6>
+                  </div>
+                }
+                @case (GroupByTypes.PersonCount) {
+                  <div class="group-header">
+                    <h6 class="ms-2">{{ segment.group.name }}
+                      <ng-icon class="ms-1" name="ionPeopleOutline" />
+                    </h6>
+                  </div>
+                }
+                @case (GroupByTypes.Directory) {
+                  <!-- the path does not widen the group, its start is cut instead: hover shows the whole, a tap on a phone too -->
+                  <div class="group-header directory-header">
+                    <h6 class="ms-2 d-flex align-items-center">
+                      <ng-icon class="me-1 flex-shrink-0" name="ionFolderOutline" />
+                      <a class="directory-link trim-start"
+                        [class.expanded]="expandedDirectory() === segment.group.directoryPath"
+                        [title]="segment.group.name"
+                        [routerLink]="(!touchOnly || expandedDirectory() === segment.group.directoryPath) ? ['/gallery', segment.group.directoryPath] : null"
+                        [queryParams]="queryService.params()"
+                        (click)="onDirectoryHeaderClick($event, segment.group.directoryPath)"><bdi>{{ segment.group.name }}</bdi></a>
+                    </h6>
+                  </div>
+                }
+                @default {
+                  <div class="group-header"><h6 class="ms-2">{{ segment.group.name }}</h6></div>
+                }
+              }
+            }
+            @if (segment.header && segment.group.date) {
+              <app-gallery-blog [date]="segment.group.date"
+                [open]="segment.blogOpen"
+                (openChange)="onBlogOpenChange(segment.group.date, $event)" />
+            }
+            <div class="media-grid">
+              @for (tile of segment.tiles; track tile.gridMedia) {
+                <app-gallery-grid-photo
+                  [gridMedia]="tile.gridMedia"
+                  [shownBefore]="tile.shownBefore"
+                  [style.width.px]="tile.gridMedia.renderWidth"
+                  [style.height.px]="tile.gridMedia.renderHeight"
+                  [style.margin.px]="IMAGE_MARGIN()" />
+              }
             </div>
-            <div *ngSwitchCase="GroupByTypes.PersonCount" class="mt-4 mb-3">
-              <h6 class="ms-2">{{ group.name }}
-                <ng-icon class="ms-1" name="ionPeopleOutline"></ng-icon>
-              </h6>
-            </div>
-            <div *ngSwitchDefault class="mt-4 mb-3"><h6 class="ms-2">{{ group.name }}</h6></div>
-          </ng-container>
-        </ng-container>
-
-        <ng-container *ngIf="group.date && (blogService.getMarkDowns(group.date) | async)?.length > 0">
-          <app-gallery-blog
-            [date]="group.date"
-            [open]="blogOpen">
-          </app-gallery-blog>
-        </ng-container>
-        <div class="media-grid">
-          <app-gallery-grid-photo
-            *ngFor="let gridPhoto of group.media"
-            (click)="photoClicked(gridPhoto.media)"
-            [gridMedia]="gridPhoto"
-            [style.width.px]="gridPhoto.renderWidth"
-            [style.height.px]="gridPhoto.renderHeight"
-            [style.margin.px]="IMAGE_MARGIN">
-          </app-gallery-grid-photo>
-        </div>
+          </div>
+        }
       </div>
-    </ng-container>
-  </ng-container>
-
+    }
+  </div>
 </div>
+
+<app-gallery-grid-scroll-label [layout]="layout()" [scroller]="scroller" (dragChange)="onScrollHandleDrag($event)" />

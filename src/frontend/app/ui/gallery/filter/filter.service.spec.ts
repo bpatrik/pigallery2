@@ -1,15 +1,23 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { FilterService } from './filter.service';
 import { PhotoDTO, FaceRegion, PhotoMetadata } from '../../../../../common/entities/PhotoDTO';
-import { DirectoryContent } from '../contentLoader.service';
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { ContentLoaderService, DirectoryContent } from '../contentLoader.service';
 
 describe('FilterService', () => {
   let service: FilterService;
+  let originalContent: ReturnType<typeof signal<DirectoryContent | null>>;
+
+  const getFacesFilter = () => service.filteredContent().filters.selectedFilters
+    .find(f => f.filter.name === $localize`Faces`)!;
 
   beforeEach(() => {
+    originalContent = signal<DirectoryContent | null>(null);
     TestBed.configureTestingModule({
-      providers: [FilterService]
+      providers: [
+        FilterService,
+        {provide: ContentLoaderService, useValue: {originalContent}}
+      ]
     });
     service = TestBed.inject(FilterService);
   });
@@ -18,8 +26,20 @@ describe('FilterService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('should show the year only where it starts in the monthly statistic', () => {
+    const photoOf = (year: number, month: number): PhotoDTO => {
+      const photo = createPhotoWithFaces([]);
+      photo.metadata.creationDate = new Date(year, month, 15).getTime();
+      return photo;
+    };
+    originalContent.set({directories: [], media: [photoOf(2025, 10), photoOf(2026, 1)], metaFile: []});
+
+    expect(service.statistic().map(s => [s.date.getMonth(), s.dateStr, s.showYear, s.count]))
+      .toEqual([[10, 'MMM', true, 1], [11, 'MMM', false, 0], [0, 'MMM', true, 0], [1, 'MMM', false, 1]]);
+  });
+
   describe('Face filtering', () => {
-    it('should keep photos that contain selected face even if photo has multiple faces', async () => {
+    it('should keep photos that contain selected face even if photo has multiple faces', () => {
       // Create test photos with various face combinations
       const testPhotos: PhotoDTO[] = [
         createPhotoWithFaces(['John']),
@@ -31,30 +51,17 @@ describe('FilterService', () => {
         createPhotoWithFaces([]),
       ];
 
-      const testContent: DirectoryContent = {
+      originalContent.set({
         directories: [],
         media: testPhotos,
         metaFile: []
-      };
-
-      const content$ = new BehaviorSubject<DirectoryContent>(testContent);
-
-      // Make filters visible and apply initial filters to populate options
-      service.setShowingFilters(true);
-      const filtered$ = service.applyFilters(content$);
-
-      // Subscribe once to avoid multiple resets
-      let latestResult: DirectoryContent;
-      const subscription = filtered$.subscribe(result => {
-        latestResult = result;
       });
 
-      // Wait for initial population
-      await new Promise(resolve => setTimeout(resolve, 0));
+      // Make filters visible; filtering populates the options
+      service.setShowingFilters(true);
 
       // Get the faces filter and verify initial state
-      const activeFacesFilter = service.activeFilters.value.selectedFilters
-        .find(f => f.filter.name === $localize`Faces`);
+      const activeFacesFilter = getFacesFilter();
       expect(activeFacesFilter).toBeTruthy();
       expect(activeFacesFilter.options.length).toBe(3); // John, Kate, Bob
 
@@ -72,16 +79,54 @@ describe('FilterService', () => {
       // Trigger filter change to apply the selection
       service.onFilterChange();
 
-      // Wait for changes to propagate
-      await new Promise(resolve => setTimeout(resolve, 0));
-
       // Should keep all photos containing Kate (3 photos: Kate alone, Kate+John, John+Kate, Kate+Bob)
-      expect(latestResult.media.length).toBe(4);
-      expect(latestResult.media.every(photo =>
+      const result = service.filteredContent().content!;
+      expect(result.media.length).toBe(4);
+      expect(result.media.every(photo =>
         (photo.metadata as PhotoMetadata).faces?.some((face: FaceRegion) => face.name === 'Kate')
-      )).toBeTrue();
+      )).toBe(true);
+      expect(service.filteredContent().filters.areFiltersActive).toBe(true);
+    });
 
-      subscription.unsubscribe();
+    it('should filter by the number of faces', () => {
+      const noFaces = createPhotoWithFaces([]);
+      noFaces.metadata.faces = undefined;
+      originalContent.set({
+        directories: [],
+        media: [noFaces, createPhotoWithFaces(['Bob']), createPhotoWithFaces(['Kate']), createPhotoWithFaces(['Bob', 'Kate'])],
+        metaFile: []
+      });
+      const selected = service.activeFilters().selectedFilters[0];
+      selected.filter = service.AVAILABLE_FILTERS.find(f => f.name === $localize`Number of faces`)!;
+      service.setShowingFilters(true);
+      // filtering populates the options
+      expect(service.filteredContent().content!.media.length).toBe(4);
+      expect(selected.options.map(o => [o.name, o.count])).toEqual([[1, 2], [0, 1], [2, 1]]);
+
+      selected.options.forEach(o => o.selected = o.name === 2);
+      service.onFilterChange();
+
+      expect(service.filteredContent().content!.media.map(m => m.name)).toEqual(['photo_Bob_Kate.jpg']);
+    });
+
+    it('should show the keywords, faces, country and rating by default', () => {
+      expect(service.activeFilters().selectedFilters.map(f => f.filter.name))
+        .toEqual([$localize`Keywords`, $localize`Faces`, $localize`Country`, $localize`Rating`]);
+    });
+
+    it('should reset the selected options for new content', () => {
+      originalContent.set({directories: [], media: [createPhotoWithFaces(['Kovács Éva']), createPhotoWithFaces(['Bob'])], metaFile: []});
+      service.setShowingFilters(true);
+      getFacesFilter().options.find(opt => opt.name === 'Bob')!.selected = false;
+      service.onFilterChange();
+      expect(service.filteredContent().content!.media.length).toBe(1);
+
+      originalContent.set({directories: [], media: [createPhotoWithFaces(['Bob']), createPhotoWithFaces(['Bob'])], metaFile: []});
+
+      expect(service.filteredContent().content!.media.length).toBe(2);
+      expect(getFacesFilter().options.map(opt => [opt.name, opt.selected])).toEqual([['Bob', true]]);
+      // the filter panel stays open
+      expect(service.filteredContent().filters.filtersVisible).toBe(true);
     });
   });
 });

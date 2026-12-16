@@ -1,48 +1,47 @@
-import { Component, ViewChild } from '@angular/core';
+import { Component, inject, viewChild, signal } from '@angular/core';
 import { ExtensionInstallerService } from './extension-installer.service';
 import { ExtensionListItem } from '../../../../../common/entities/extension/ExtensionListItem';
 import { NotificationService } from '../../../model/notification.service';
 import { ModalDirective } from 'ngx-bootstrap/modal';
 import {SettingsService} from '../settings.service';
 import { NgIconComponent } from '@ng-icons/core';
-import { NgIf, NgFor } from '@angular/common';
+import {errorMessage} from '../../../../../common/entities/Error';
+
 
 @Component({
     selector: 'app-extension-installer',
     templateUrl: './extension-installer.component.html',
-    styleUrls: ['./extension-installer.component.css'],
-    imports: [NgIconComponent, ModalDirective, NgIf, NgFor]
+    styleUrl: './extension-installer.component.css',
+    imports: [NgIconComponent, ModalDirective]
 })
 export class ExtensionInstallerComponent {
-  @ViewChild('extensionsModal', { static: false }) public extensionsModal: ModalDirective;
+  settingsService = inject(SettingsService);
+  private extensionService = inject(ExtensionInstallerService);
+  private notificationService = inject(NotificationService);
 
-  public extensions: ExtensionListItem[] = [];
-  public loading = false;
-  public error: string | null = null;
+  public readonly extensionsModal = viewChild<ModalDirective>('extensionsModal');
 
-  constructor(
-    public settingsService: SettingsService,
-    private extensionService: ExtensionInstallerService,
-    private notificationService: NotificationService
-  ) {}
+  public readonly extensions = signal<ExtensionListItem[]>([]);
+  public readonly loading = signal(false);
+  public readonly error = signal<string | null>(null);
 
   public openExtensionsModal(): void {
-    this.extensionsModal.show();
+    this.extensionsModal()?.show();
     this.loadExtensions();
   }
 
   public loadExtensions(): void {
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
 
     this.extensionService.getExtensions()
       .then(extensions => {
-        this.extensions = extensions;
-        this.loading = false;
+        this.extensions.set(extensions);
+        this.loading.set(false);
       })
       .catch(err => {
-        this.error = 'Failed to load extensions: ' + (err.message || err);
-        this.loading = false;
+        this.error.set('Failed to load extensions: ' + (err.message || err));
+        this.loading.set(false);
         this.notificationService.error('Failed to load extensions', err);
       });
   }
@@ -52,17 +51,22 @@ export class ExtensionInstallerComponent {
       return;
     }
 
-    this.loading = true;
+    this.loading.set(true);
     try {
-      await this.extensionService.installExtension(extension.id);
+      const result = await this.extensionService.installExtension(extension.id);
       extension.installed = true;
       await this.settingsService.getSettings();
-      this.notificationService.success(`Extension "${extension.name}" installed successfully`);
+      const mismatch = result?.appVersionMismatch;
+      if (mismatch) {
+        this.notificationService.warning($localize`Extension "${extension.name}:NAME:" is installed, but not loaded: it supports the app versions ${mismatch.range}:RANGE:, this is ${mismatch.appVersion}:VERSION:. You can load it anyway in its settings.`);
+      } else {
+        this.notificationService.success(`Extension "${extension.name}" installed successfully`);
+      }
     }catch(err) {
-      this.notificationService.error(`Failed to install extension "${extension.name}"`, err);
+      this.notificationService.error(`Failed to install extension "${extension.name}"`, errorMessage(err));
     }finally {
 
-      this.loading = false;
+      this.loading.set(false);
     }
   }
 }

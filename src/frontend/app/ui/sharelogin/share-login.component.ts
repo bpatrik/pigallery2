@@ -1,39 +1,37 @@
-import {Component, OnInit} from '@angular/core';
+import {Component, ElementRef, OnInit, inject, signal, viewChild} from '@angular/core';
 import {AuthenticationService} from '../../model/network/authentication.service';
-import {ErrorCodes} from '../../../../common/entities/Error';
+import {ErrorCodes, isErrorDTO} from '../../../../common/entities/Error';
 import {Config} from '../../../../common/config/public/Config';
 import {NavigationService} from '../../model/navigation.service';
 import {ShareService} from '../gallery/share.service';
 import { LanguageComponent } from '../language/language.component';
 import { IconComponent } from '../../icon.component';
-import { NgIf, AsyncPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgIconComponent } from '@ng-icons/core';
 
 @Component({
     selector: 'app-share-login',
     templateUrl: './share-login.component.html',
-    styleUrls: ['./share-login.component.css'],
+    styleUrl: './share-login.component.css',
     imports: [
-        LanguageComponent,
-        IconComponent,
-        NgIf,
-        FormsModule,
-        NgIconComponent,
-        AsyncPipe,
-    ]
+    LanguageComponent,
+    IconComponent,
+    FormsModule,
+    NgIconComponent
+]
 })
 export class ShareLoginComponent implements OnInit {
-  password: string;
-  loginError = false;
-  inProgress = false;
+  shareService = inject(ShareService);
+  private authService = inject(AuthenticationService);
+  private navigation = inject(NavigationService);
+
+  password = '';
+  readonly loginError = signal(false);
+  private readonly passwordInput = viewChild<ElementRef<HTMLInputElement>>('passwordInput');
+  readonly inProgress = signal(false);
   title: string;
 
-  constructor(
-      public shareService: ShareService,
-      private authService: AuthenticationService,
-      private navigation: NavigationService
-  ) {
+  constructor() {
     this.title = Config.Server.applicationTitle;
   }
 
@@ -44,21 +42,24 @@ export class ShareLoginComponent implements OnInit {
   }
 
   async onLogin(): Promise<void> {
-    this.loginError = false;
+    this.loginError.set(false);
 
-    this.inProgress = true;
+    this.inProgress.set(true);
     try {
       await this.authService.shareLogin(this.password);
     } catch (error) {
       if (
-          (error && error.code === ErrorCodes.CREDENTIAL_NOT_FOUND) ||
+          (isErrorDTO(error) && error.code === ErrorCodes.CREDENTIAL_NOT_FOUND) ||
           error === 'Unauthorized'
       ) {
-        this.loginError = true;
+        this.loginError.set(true);
+        // a fresh start for the next try
+        this.password = '';
+        this.passwordInput()?.nativeElement.focus();
       }
     }
 
-    this.inProgress = false;
+    this.inProgress.set(false);
   }
 }
 

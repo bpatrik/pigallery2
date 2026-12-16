@@ -1,5 +1,6 @@
+import {DatabaseType, SQLLogLevel} from '../../../common/config/Enums';
 import 'reflect-metadata';
-import {Connection, createConnection, DataSourceOptions, getConnection, LoggerOptions,} from 'typeorm';
+import {DataSource, DataSourceOptions, LoggerOptions} from 'typeorm';
 import {UserEntity} from './enitites/UserEntity';
 import {UserRoles} from '../../../common/entities/UserDTO';
 import {PhotoEntity} from './enitites/PhotoEntity';
@@ -16,8 +17,8 @@ import {DataStructureVersion} from '../../../common/DataStructureVersion';
 import {FileEntity} from './enitites/FileEntity';
 import {PersonEntry} from './enitites/person/PersonEntry';
 import {Utils} from '../../../common/Utils';
-import * as path from 'path';
-import {DatabaseType, ServerDataBaseConfig, SQLLogLevel,} from '../../../common/config/private/PrivateConfig';
+import * as path from 'node:path';
+import {MySQLConfig, ServerDataBaseConfig, SQLiteConfig} from '../../../common/config/private/PrivateConfig';
 import {AlbumBaseEntity} from './enitites/album/AlbumBaseEntity';
 import {SavedSearchEntity} from './enitites/album/SavedSearchEntity';
 import {NotificationManager} from '../NotifocationManager';
@@ -26,13 +27,18 @@ import {MDFileEntity} from './enitites/MDFileEntity';
 import {ProjectedDirectoryCacheEntity} from './enitites/ProjectedDirectoryCacheEntity';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
 import {ProjectedAlbumCacheEntity} from './enitites/album/ProjectedAlbumCacheEntity';
+import {foldText} from './enitites/EntityUtils';
 
 const LOG_TAG = '[SQLConnection]';
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] };
+// the part of better-sqlite3's Database that is used here
+interface BetterSqlite3Db {
+  function(name: string, options: { deterministic: boolean }, fn: (text: string | null) => string | null): void;
+}
 
 export class SQLConnection {
-  // eslint-disable-next-line @typescript-eslint/ban-types
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   private static entries: Function[] = [
     UserEntity,
     FileEntity,
@@ -52,17 +58,17 @@ export class SQLConnection {
     ProjectedPersonCacheEntity,
     ProjectedAlbumCacheEntity
   ];
-  private static connection: Connection = null;
+  private static connection: DataSource | null = null;
   private static FIXED_SQL_TABLE = [
     'sqlite_sequence'
   ];
 
-  // eslint-disable-next-line @typescript-eslint/ban-types
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   public static getEntries(): Function[] {
     return this.entries;
   }
 
-  // eslint-disable-next-line @typescript-eslint/ban-types
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
   public static async addEntries(tables: Function[]) {
     if (!tables?.length) {
       return;
@@ -72,7 +78,19 @@ export class SQLConnection {
     await (await this.getConnection()).synchronize();
   }
 
-  public static async getConnection(): Promise<Connection> {
+  /**
+   * Forgets the entity classes (e.g. of an extension that was cleaned up). Their tables stay; the open connection
+   * keeps them until it is closed or entries are added.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  public static removeEntries(tables: Function[]): void {
+    if (!tables?.length) {
+      return;
+    }
+    this.entries = this.entries.filter(e => !tables.includes(e));
+  }
+
+  public static async getConnection(): Promise<DataSource> {
     if (this.connection == null) {
       const options = this.getDriver(Config.Database);
 
@@ -91,16 +109,12 @@ export class SQLConnection {
   public static async tryConnection(
     config: ServerDataBaseConfig
   ): Promise<boolean> {
+    const conn = await this.createConnection(this.getDriver(config));
     try {
-      await getConnection('test').destroy();
-      // eslint-disable-next-line no-empty
-    } catch (err) {
+      await SQLConnection.schemeSync(conn);
+    } finally {
+      await conn.destroy();
     }
-    const options = this.getDriver(config);
-    options.name = 'test';
-    const conn = await this.createConnection(options);
-    await SQLConnection.schemeSync(conn);
-    await conn.destroy();
     return true;
   }
 
@@ -123,6 +137,10 @@ export class SQLConnection {
           Logger.info(LOG_TAG, 'Saving enforced user: ' + uc.name);
           const a = new UserEntity();
           a.name = uc.name;
+          if (!uc.encryptedPassword) {
+            // the config loader encrypts the password of every enforced user
+            throw new Error('Enforced user has no password: ' + uc.name);
+          }
           a.password = uc.encryptedPassword;
           a.role = uc.role;
           await userRepository.save(a);
@@ -131,6 +149,7 @@ export class SQLConnection {
     }
 
     // Add dummy Admin to the db
+    let createdDefAdmin = false;
     const admins = await userRepository.findBy({role: UserRoles.Admin});
     const devs = await userRepository.findBy({role: UserRoles.Developer});
     if (admins.length === 0 && devs.length === 0) {
@@ -139,6 +158,9 @@ export class SQLConnection {
       a.password = PasswordHelper.cryptPassword('admin');
       a.role = UserRoles.Admin;
       await userRepository.save(a);
+      Logger.warn(LOG_TAG, 'There is no admin in the DB (fresh install or the DB got rebuilt), ' +
+        'created the default admin. Log in with user: "admin", password: "admin" and change the password.');
+      createdDefAdmin = true;
     }
 
     const defAdmin = await userRepository.findOneBy({
@@ -150,6 +172,10 @@ export class SQLConnection {
       PasswordHelper.comparePassword('admin', defAdmin.password)
     ) {
       if (!Config.Users.suppressDefUserWarn) {
+        if (!createdDefAdmin) {
+          Logger.warn(LOG_TAG, 'The default admin is in use (user: "admin", password: "admin"). ' +
+            'That is a security issue: change its password or remove it.');
+        }
         NotificationManager.error(
           'Using default admin user!',
           'You are using the default user: "admin", password: "admin". The is a security issue. Please change the password or remove the user.'
@@ -179,13 +205,14 @@ export class SQLConnection {
     let currentTables: string[];
 
     if (Config.Database.type === DatabaseType.sqlite) {
-      currentTables = (await conn.query('SELECT name FROM sqlite_master  WHERE type=\'table\''))
-        .map((r: { name: string }) => r.name);
+      currentTables = (await conn.query<{ name: string }[]>('SELECT name FROM sqlite_master  WHERE type=\'table\''))
+        .map((r) => r.name);
     } else {
-      currentTables = (await conn.query(`SELECT table_name
+      // aliased: MySQL 8 names the column TABLE_NAME in the result, MariaDB table_name
+      currentTables = (await conn.query<{ table_name: string }[]>(`SELECT table_name AS table_name
                                          FROM information_schema.tables ` +
-        `WHERE table_schema = '${Config.Database.mysql.database}'`))
-        .map((r: { table_name: string }) => r.table_name);
+        `WHERE table_schema = '${SQLConnection.getMySQLConfig(Config.Database).database}'`))
+        .map((r) => r.table_name);
     }
 
     const tableToDrop = currentTables.filter(ct => !validTableNames.includes(ct));
@@ -195,49 +222,51 @@ export class SQLConnection {
   }
 
   public static getSQLiteDB(config: ServerDataBaseConfig): string {
-    return path.join(ProjectPath.getAbsolutePath(config.dbFolder), Config.Database.sqlite.DBFileName);
+    return path.join(ProjectPath.getAbsolutePath(config.dbFolder), SQLConnection.getSQLiteConfig(Config.Database).DBFileName);
   }
 
   private static async createConnection(
     options: DataSourceOptions
-  ): Promise<Connection> {
-    if (options.type === 'sqlite' || options.type === 'better-sqlite3') {
-      return await createConnection(options);
+  ): Promise<DataSource> {
+    const initialize = (o: DataSourceOptions): Promise<DataSource> => new DataSource(o).initialize();
+    if (options.type === 'better-sqlite3') {
+      return await initialize(options);
     }
     try {
-      return await createConnection(options);
+      return await initialize(options);
     } catch (e) {
-      if (e.sqlMessage === 'Unknown database \'' + options.database + '\'') {
-        Logger.debug(LOG_TAG, 'creating database: ' + options.database);
+      if (e instanceof Error && 'sqlMessage' in e && e.sqlMessage === 'Unknown database \'' + String(options.database) + '\'') {
+        Logger.debug(LOG_TAG, 'creating database: ' + String(options.database));
         const tmpOption = Utils.clone(options);
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-ignore
         delete tmpOption.database;
-        const tmpConn = await createConnection(tmpOption);
+          const tmpConn = await initialize(tmpOption);
         await tmpConn.query(
-          'CREATE DATABASE IF NOT EXISTS ' + options.database
+          'CREATE DATABASE IF NOT EXISTS ' + String(options.database)
         );
         await tmpConn.destroy();
-        return await createConnection(options);
+          return await initialize(options);
       }
       throw e;
     }
   }
 
-  private static async schemeSync(connection: Connection): Promise<void> {
+  private static async schemeSync(connection: DataSource): Promise<void> {
     let version = null;
     try {
       version = (await connection.getRepository(VersionEntity).find())[0];
       // eslint-disable-next-line no-empty
-    } catch (ex) {
+    } catch {
     }
     if (version && version.version === DataStructureVersion) {
       return;
     }
-    Logger.info(LOG_TAG, 'Updating database scheme');
+    const isUpgrade = !!version;
     if (!version) {
       version = new VersionEntity();
     }
+    const oldVersion = version.version;
     version.version = DataStructureVersion;
 
     let users: UserEntity[] = [];
@@ -256,36 +285,58 @@ export class SQLConnection {
           .map(c => 'user.' + c.propertyName))
         .getMany();
       // eslint-disable-next-line no-empty
-    } catch (ex) {
+    } catch {
     }
     await connection.dropDatabase();
     await connection.synchronize();
     await connection.getRepository(VersionEntity).save(version);
     try {
       await connection.getRepository(UserEntity).save(users);
+      if (isUpgrade) {
+        Logger.warn(LOG_TAG, 'The DB scheme changed (version ' + oldVersion + ' -> ' + DataStructureVersion + '), rebuilt the DB and kept ' +
+          users.length + ' users. Photos and videos get indexed again, that takes a while.');
+      } else {
+        Logger.info(LOG_TAG, 'Created the DB scheme');
+      }
     } catch (e) {
       await connection.dropDatabase();
       await connection.synchronize();
       await connection.getRepository(VersionEntity).save(version);
-      Logger.warn(
+      Logger.error(
         LOG_TAG,
-        'Could not move users to the new db scheme, deleting them. Details:' +
-        e.toString()
+        'The DB scheme changed, but could not keep the users, deleted them. ' +
+        'Log in with the default admin (user: "admin", password: "admin") and add them again. Details: ' +
+        String(e)
       );
     }
   }
 
 
+  private static getMySQLConfig(config: ServerDataBaseConfig): MySQLConfig {
+    if (!config.mysql) {
+      throw new Error('MySQL is selected, but its config is missing');
+    }
+    return config.mysql;
+  }
+
+  private static getSQLiteConfig(config: ServerDataBaseConfig): SQLiteConfig {
+    if (!config.sqlite) {
+      throw new Error('SQLite is selected, but its config is missing');
+    }
+    return config.sqlite;
+  }
+
   private static getDriver(config: ServerDataBaseConfig): Writeable<DataSourceOptions> {
     let driver: Writeable<DataSourceOptions>;
     if (config.type === DatabaseType.mysql) {
+      const mysql = SQLConnection.getMySQLConfig(config);
       driver = {
         type: 'mysql',
-        host: config.mysql.host,
-        port: config.mysql.port,
-        username: config.mysql.username,
-        password: config.mysql.password,
-        database: config.mysql.database,
+        host: mysql.host,
+        port: mysql.port,
+        username: mysql.username,
+        password: mysql.password,
+        database: mysql.database,
         charset: 'utf8mb4',
       };
     } else if (config.type === DatabaseType.sqlite) {
@@ -293,9 +344,15 @@ export class SQLConnection {
         type: 'better-sqlite3',
         database: path.join(
           ProjectPath.getAbsolutePath(config.dbFolder),
-          config.sqlite.DBFileName
+          SQLConnection.getSQLiteConfig(config).DBFileName
         ),
+        // for the accent- and case-insensitive search (#1309)
+        prepareDatabase: (db: BetterSqlite3Db): void => {
+          db.function('fold', {deterministic: true}, foldText);
+        },
       };
+    } else {
+      throw new Error('Unsupported database type: ' + String(config.type));
     }
     driver.entities = this.entries;
     driver.synchronize = false;

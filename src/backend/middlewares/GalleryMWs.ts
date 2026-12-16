@@ -1,12 +1,12 @@
-import * as path from 'path';
-import {promises as fsp} from 'fs';
-import * as archiver from 'archiver';
+import * as path from 'node:path';
+import {promises as fsp} from 'node:fs';
+import {ZipArchive} from 'archiver';
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {ParentDirectoryDTO,} from '../../common/entities/DirectoryDTO';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {DirectoryAccessTypes} from '../model/DirectoryAccess';
-import {AuthenticationMWs} from './user/AuthenticationMWs';
+import {ListingStats} from '../model/database/GalleryManager';
 import {ContentWrapper, ContentWrapperUtils} from '../../common/entities/ContentWrapper';
 import {ProjectPath} from '../ProjectPath';
 import {Config} from '../../common/config/private/Config';
@@ -14,10 +14,14 @@ import {MediaDTO, MediaDTOUtils} from '../../common/entities/MediaDTO';
 import {VideoDTO} from '../../common/entities/VideoDTO';
 import {QueryParams} from '../../common/QueryParams';
 import {VideoProcessing} from '../model/fileaccess/fileprocessing/VideoProcessing';
-import {SearchQueryDTO, SearchQueryTypes,} from '../../common/entities/SearchQueryDTO';
+import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,} from '../../common/entities/SearchQueryDTO';
+import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 import {LocationLookupException} from '../exceptions/LocationLookupException';
-import {ServerTime} from './ServerTimingMWs';
+import {SearchQueryTooLargeException} from '../exceptions/SearchQueryTooLargeException';
+import {ServerTime, ServerTimingMWs} from './ServerTimingMWs';
 import {SortByTypes} from '../../common/entities/SortingMethods';
+import {RequestParams} from './RequestParams';
+import {RequestSession} from './RequestSession';
 
 export class GalleryMWs {
   /**
@@ -30,24 +34,13 @@ export class GalleryMWs {
     next: NextFunction
   ): void {
     try {
-      if (!req.params['searchQueryDTO']) {
+      const rawQueryParam = RequestParams.get(req, 'searchQueryDTO');
+      if (!rawQueryParam) {
         return next();
       }
 
-      let rawQueryParam = req.params['searchQueryDTO'] as string;
-
-      let query: SearchQueryDTO;
-      try {
-        query = JSON.parse(rawQueryParam);
-      } catch (parseError) {
-        return next(
-          new ErrorDTO(
-            ErrorCodes.INPUT_ERROR,
-            'Invalid search query JSON: ' + parseError.message,
-            parseError
-          )
-        );
-      }
+      // the shortened query of the search page urls (e.g. the random link of the gallery) or the full JSON
+      const query = SearchQueryUtils.parseURLifiedQuery(rawQueryParam);
 
       // Store the parsed query for use by subsequent middlewares
       req.resultPipe = query;
@@ -65,25 +58,26 @@ export class GalleryMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    const directoryName = req.params['directory'] || '/';
-    const absoluteDirectoryName = path.join(
-      ProjectPath.ImageFolder,
-      directoryName
-    );
+    const directoryName = RequestParams.get(req, 'directory') || '/';
+    const absoluteDirectoryName = ProjectPath.resolveInImageFolder(directoryName);
     // set by AuthenticationMWs.authoriseDirectory
     const access = req.directoryAccess ?? DirectoryAccessTypes.available;
+    let isDirectory = false;
     try {
-      if ((await fsp.stat(absoluteDirectoryName)).isDirectory() === false) {
-        return AuthenticationMWs.directoryNotFound(res, next);
-      }
-    } catch (e) {
-      return AuthenticationMWs.directoryNotFound(res, next);
+      isDirectory = !!absoluteDirectoryName && (await fsp.stat(absoluteDirectoryName)).isDirectory();
+    } catch {
+      // not existing
+    }
+    if (!isDirectory) {
+      // the same answer as AuthenticationMWs.authoriseDirectory gives for not available directories
+      return next(new ErrorDTO(ErrorCodes.DIRECTORY_NOT_FOUND, 'Directory not found'));
     }
 
     try {
+      const stats: ListingStats = {};
       const directory =
         await ObjectManagers.getInstance().GalleryManager.listDirectory(
-          req.session.context,
+          RequestSession.getContext(req),
           directoryName,
           parseInt(
             req.query[QueryParams.gallery.knownLastModified] as string,
@@ -95,17 +89,24 @@ export class GalleryMWs {
           ),
           {
             // sharing without directory query only sees already indexed directories with visible photos
-            allowIndexing: !req.session.context.directoryAccess.byPhotos,
+            allowIndexing: !RequestSession.getContext(req).directoryAccess.byPhotos,
             // parents only show the way to the available directories
-            withMetaFiles: access === DirectoryAccessTypes.available
+            withMetaFiles: access === DirectoryAccessTypes.available,
+            stats
           }
         );
+      if (stats.indexingMs !== undefined) {
+        ServerTimingMWs.addDuration(req, '1.db.index', 'indexing', stats.indexingMs);
+      }
+      if (stats.coversMs !== undefined) {
+        ServerTimingMWs.addDuration(req, '1.db.covers', `calculate ${stats.covers} covers`, stats.coversMs);
+      }
 
       if (directory == null) {
         req.resultPipe = ContentWrapperUtils.build(null, null, true);
         return next();
       }
-      directory.availableParents = req.session.context.directoryAccess.getAvailableParents(directoryName);
+      directory.availableParents = RequestSession.getContext(req).directoryAccess.getAvailableParents(directoryName);
       req.resultPipe = ContentWrapperUtils.build(directory, null);
       return next();
     } catch (err) {
@@ -133,22 +134,27 @@ export class GalleryMWs {
       return next();
     }
 
+    if (RequestSession.getContext(req).user.preventDownload) {
+      return next(new ErrorDTO(ErrorCodes.NOT_AUTHORISED, 'Downloading is disabled for this sharing'));
+    }
+
     // Handle search-query-based zip
     try {
-      const query: SearchQueryDTO = req.resultPipe as any;
+      const query = req.resultPipe as SearchQueryDTO;
 
       // Get all media items from search
       const searchResult = await ObjectManagers.getInstance().SearchManager.search(
-        req.session.context, query);
+        RequestSession.getContext(req), query);
 
       if (!searchResult.media || searchResult.media.length === 0) {
         return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'No media found for zip'));
       }
 
       res.set('Content-Type', 'application/zip');
-      res.set('Content-Disposition', 'attachment; filename=SearchResults.zip');
+      // sets filename* too, so non-ASCII names survive
+      res.attachment(GalleryMWs.zipName(query));
 
-      const archive = archiver('zip', {
+      const archive = new ZipArchive({
         store: true, // disable compression
       });
 
@@ -181,8 +187,9 @@ export class GalleryMWs {
 
         // Check if this name was used before
         let uniqueName = media.name;
-        if (usedNames.has(lowerName)) {
-          const count = usedNames.get(lowerName) + 1;
+        const usedCount = usedNames.get(lowerName);
+        if (usedCount !== undefined) {
+          const count = usedCount + 1;
           usedNames.set(lowerName, count);
           uniqueName = baseName + '_' + count + ext;
         } else {
@@ -199,6 +206,19 @@ export class GalleryMWs {
         new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error creating search results zip', err)
       );
     }
+  }
+
+  /**
+   * The zip of a folder (the navbar's exact directory query) is named after the folder, other searches are SearchResults.zip.
+   */
+  private static zipName(query: SearchQueryDTO): string {
+    const dirQuery = query as TextSearch;
+    if (query.type !== SearchQueryTypes.directory || dirQuery.matchType !== TextSearchQueryMatchTypes.exact_match || dirQuery.negate) {
+      return 'SearchResults.zip';
+    }
+    // './a/b', 'a/b' or '.' (the root)
+    const folder = dirQuery.value.split('/').filter(p => p !== '' && p !== '.').pop();
+    return (folder ?? Config.Server.applicationTitle) + '.zip';
   }
 
   @ServerTime('3.pack', 'pack result')
@@ -315,6 +335,7 @@ export class GalleryMWs {
       stripContentId(cw.searchResult.media);
     }
 
+    ServerTimingMWs.addInfo(req, '5.media', `${(cw.directory ?? cw.searchResult)?.media?.length ?? 0} media`);
     req.resultPipe = ContentWrapperUtils.pack(cw);
 
     return next();
@@ -325,24 +346,25 @@ export class GalleryMWs {
     res: Response,
     next: NextFunction
   ): Promise<void> {
-    if (!req.params['mediaPath']) {
+    const mediaPath = RequestParams.get(req, 'mediaPath');
+    if (!mediaPath) {
       return next();
     }
-    const fullMediaPath = path.join(
-      ProjectPath.ImageFolder,
-      req.params['mediaPath']
-    );
+    const fullMediaPath = ProjectPath.resolveInImageFolder(mediaPath);
 
     // check if file exist
     try {
+      if (!fullMediaPath) {
+        throw new Error('Path is outside of the image folder');
+      }
       if ((await fsp.stat(fullMediaPath)).isDirectory()) {
         return next();
       }
-    } catch (e) {
+    } catch {
       return next(
         new ErrorDTO(
           ErrorCodes.PATH_ERROR,
-          'no such file:' + req.params['mediaPath'],
+          'no such file:' + RequestParams.get(req, 'mediaPath'),
           'can\'t find file: ' + fullMediaPath
         )
       );
@@ -370,7 +392,7 @@ export class GalleryMWs {
       await fsp.access(convertedVideo);
       req.resultPipe = convertedVideo;
       // eslint-disable-next-line no-empty
-    } catch (e) {
+    } catch {
     }
 
     return next();
@@ -390,9 +412,9 @@ export class GalleryMWs {
         return next();
       }
 
-      const query: SearchQueryDTO = req.resultPipe as any;
+      const query = req.resultPipe as SearchQueryDTO;
       const result = await ObjectManagers.getInstance().SearchManager.search(
-        req.session.context,
+        RequestSession.getContext(req),
         query
       );
 
@@ -411,6 +433,9 @@ export class GalleryMWs {
           )
         );
       }
+      if (err instanceof SearchQueryTooLargeException) {
+        return next(new ErrorDTO(ErrorCodes.SEARCH_QUERY_TOO_LARGE, err.message, err.dbError));
+      }
       return next(
         new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error during searching', err)
       );
@@ -427,7 +452,8 @@ export class GalleryMWs {
       if (Config.Search.AutoComplete.enabled === false) {
         return next();
       }
-      if (!req.params['value']) {
+      const value = RequestParams.get(req, 'value');
+      if (!value) {
         return next();
       }
 
@@ -437,8 +463,8 @@ export class GalleryMWs {
       }
       req.resultPipe =
         await ObjectManagers.getInstance().SearchManager.autocomplete(
-          req.session.context,
-          req.params['value'],
+          RequestSession.getContext(req),
+          value,
           type
         );
       return next();
@@ -462,14 +488,16 @@ export class GalleryMWs {
         return next();
       }
 
-      const query: SearchQueryDTO = req.resultPipe as any;
+      const query = req.resultPipe as SearchQueryDTO;
 
       const photos =
         await ObjectManagers.getInstance().SearchManager.getNMedia(
-          req.session.context,
+          RequestSession.getContext(req),
           query, [{method: SortByTypes.Random, ascending: null}], 1, true);
       if (!photos || photos.length !== 1) {
-        return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'No photo found'));
+        // the link opens in a browser, a photo frame or an <img> (#1313): a plain text, not a JSON error
+        res.status(404).type('text/plain').send('No photos match this random link.');
+        return;
       }
 
       req.params['mediaPath'] = path.join(
@@ -482,7 +510,8 @@ export class GalleryMWs {
       return next(
         new ErrorDTO(
           ErrorCodes.GENERAL_ERROR,
-          'Can\'t get random photo: ' + e.toString()
+          'Can\'t get random photo',
+          e
         )
       );
     }
@@ -495,18 +524,19 @@ export class GalleryMWs {
   ): Promise<void> {
     try {
 
-      if (!req.params['mediaPath']) {
+      const mediaPath = RequestParams.get(req, 'mediaPath');
+      if (!mediaPath) {
         return next();
       }
-      const mediaPath = req.params['mediaPath'];
 
-      req.resultPipe = await ObjectManagers.getInstance().GalleryManager.getMedia(req.session.context, mediaPath);
+      req.resultPipe = await ObjectManagers.getInstance().GalleryManager.getMedia(RequestSession.getContext(req), mediaPath);
       return next();
     } catch (e) {
       return next(
         new ErrorDTO(
           ErrorCodes.GENERAL_ERROR,
-          'Can\'t get random photo: ' + e.toString()
+          'Can\'t get random photo',
+          e
         )
       );
     }
