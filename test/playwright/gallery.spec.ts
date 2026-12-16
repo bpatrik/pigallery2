@@ -41,6 +41,13 @@ const expectGalleryLooksRight = async (page: Page, navbar: NavbarExpectation): P
   await expectVisiblePhotosLoaded(page);
   // the blog of the folder (index.md) shows its first lines
   await expect.soft(page.locator('app-gallery-blog .blog .text-preview').first(), 'blog preview').toContainText('You can use this feature');
+  // the e2e extension's section above the folders: the grid scrolls with it (scrollUntilAttached below)
+  await expect.soft(page.locator('[data-extension-section="e2e-ui/folder-info"]'), 'section of an extension').toBeVisible();
+  // its badge on the tiles of the photos: only on the rendered tiles (a click on a photo below goes through it)
+  const badges = page.locator('app-gallery-grid e2e-ui-tile-badge');
+  await expect.soft(badges.first(), 'badge of an extension on the tiles').toBeVisible();
+  expect.soft(await badges.count(), 'badges only on the rendered tiles')
+    .toBeLessThanOrEqual(await page.locator('app-gallery-grid app-gallery-grid-photo').count());
   await expectNoHorizontalScroll(page, 'gallery');
 
   // the lightbox shows the photo with its title and faces
@@ -52,9 +59,14 @@ const expectGalleryLooksRight = async (page: Page, navbar: NavbarExpectation): P
     .filter({hasText: 'Alvin the Squirrel'}), 'faces link to their search').toBeAttached();
   await expectLightboxPhoto(page, 'IMG_5910.jpg');
   await expectNoHorizontalScroll(page, 'lightbox');
+  // no buttons of extensions on a photo that didn't ask for them (the e2e extension's are on its own photo only)
+  await expect.soft(page.locator('app-lightbox-controls .extension-action'), 'no extension buttons').toHaveCount(0);
+  // a photo the browser shows: no extension takes its place (the e2e extension's player is only for a broken video)
+  await expect.soft(page.locator('app-gallery-lightbox-media app-extension-media-content'), 'the app shows the photo').toHaveCount(0);
   // the info panel links its keywords to a search
   await page.keyboard.press('i');
   await expect.soft(page.locator('app-info-panel .keywords a').filter({hasText: 'Berkley'})).toBeVisible();
+  await expect.soft(page.locator('app-info-panel .extension-actions'), 'no extension buttons in the info panel').toHaveCount(0);
   await page.locator('app-info-panel .btn-close').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('app-gallery-lightbox-media img')).toHaveCount(0);
@@ -76,15 +88,64 @@ test.describe('Gallery sanity', () => {
   test.use(desktopViewport({width: 1400, height: 800}));
 
   test('Gallery should look right for an admin', {tag: '@sanity'}, async ({page}) => {
-    await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces'], search: true, share: true, admin: true});
+    await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces', 'E2E timeline'], search: true, share: true, admin: true});
   });
 
   test.describe('normal user', () => {
     test.use(asNormalUser);
 
     test('Gallery should look right for a normal user', {tag: '@sanity'}, async ({page}) => {
-      await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces'], search: true, share: true, admin: false});
+      await expectGalleryLooksRight(page, {tabs: ['Gallery', 'Albums', 'Faces', 'E2E timeline'], search: true, share: true, admin: false});
     });
+  });
+});
+
+test.describe('Gallery filters sanity', () => {
+  test('Filters should look right', {tag: '@sanity'}, async ({page, isMobile}) => {
+    const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
+    await page.goto('/gallery/');
+    await content;
+    const filterButton = page.locator('app-gallery-navbar button', {has: page.locator('ng-icon[name="ionFunnelOutline"]')});
+    await expect.soft(filterButton, 'not highlighted while closed').not.toHaveClass(/(^| )btn-secondary/);
+    await filterButton.click();
+    await expect.soft(filterButton, 'highlighted while open').toHaveClass(/(^| )btn-secondary/);
+
+    const panel = page.locator('app-gallery-filter');
+    await expect.soft(panel.locator('.date-filter-wrapper .thumb').first(), 'date slider').toBeVisible();
+    await expect.soft(panel.locator('.date-frequency'), 'number of photos over time is hidden by default').toHaveCount(0);
+    await panel.locator('.date-toggle').click();
+    await expect.soft(panel.locator('.date-frequency-bar').first(), 'number of photos over time').toBeVisible();
+    // the popover of a bar does not block the button that hides them
+    await panel.locator('.date-frequency-plot').first().hover();
+    await expect.soft(page.locator('popover-container'), 'popover of a bar').toBeVisible();
+    await panel.locator('.date-toggle').click();
+    await expect.soft(panel.locator('.date-frequency'), 'hidden again').toHaveCount(0);
+    await expectNoHorizontalScroll(page, 'filters');
+
+    // select only the photos with one face, also without a mouse
+    await page.locator('#gallery-filter-0').selectOption('Number of faces');
+    const options = panel.locator('#gallery-filter-0 ~ .filter-column li');
+    const oneFace = options.filter({hasText: /^\s*1\s/});
+    if (!isMobile) {
+      await oneFace.hover();
+    }
+    await oneFace.locator('ng-icon[name="ionFlagOutline"]').click();
+    await expect.soft(panel.locator('#gallery-filter-0 ~ .filter-column li[aria-checked="true"]'), 'only one is selected').toHaveCount(1);
+    await expect.soft(oneFace).toHaveAttribute('aria-checked', 'true');
+
+    await expect.soft(panel.locator('.filter-result'), 'result').toHaveText(new RegExp('^' + await oneFace.locator('.badge').innerText() + ' of \\d+ items shown$'));
+
+    // the last filter is reachable: on a phone by swiping
+    const last = page.locator('#gallery-filter-3');
+    await last.scrollIntoViewIfNeeded();
+    await expect.soft(last, 'last filter').toBeInViewport({ratio: 0.9});
+
+    await panel.getByRole('button', {name: 'Reset'}).click();
+    await expect.soft(options.and(page.locator('[aria-checked="false"]')), 'everything is selected again').toHaveCount(0);
+
+    await filterButton.click();
+    await expect.soft(panel).toHaveCount(0);
+    await expect.soft(filterButton, 'not highlighted after closing').not.toHaveClass(/(^| )btn-secondary/);
   });
 });
 
@@ -93,6 +154,9 @@ test.describe('Gallery', () => {
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
     await page.goto('/gallery/');
     await content;
+    // the e2e extension's section shows above the folders once its module loaded, and moves the page down:
+    // wait for it, so the page doesn't move under the mouse
+    await expect(page.locator('[data-extension-section="e2e-ui/folder-info"]')).toBeVisible();
   });
 
   test('Gallery should filter', async ({page}) => {

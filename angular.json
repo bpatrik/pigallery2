@@ -30,6 +30,10 @@
             "baseHref": "",
             "translation": "src/frontend/translate/messages.cn.xlf"
           },
+          "cs": {
+            "translation": "src/frontend/translate/messages.cs.xlf",
+            "baseHref": ""
+          },
           "de": {
             "baseHref": "",
             "translation": "src/frontend/translate/messages.de.xlf"
@@ -216,7 +220,8 @@
             "lintFilePatterns": [
               "src/**/*.ts",
               "src/**/*.html",
-              "test/**/*.ts"
+              "test/**/*.ts",
+              "test/**/*.mts"
             ]
           }
         }

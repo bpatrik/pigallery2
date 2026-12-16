@@ -78,6 +78,18 @@ export class SQLConnection {
     await (await this.getConnection()).synchronize();
   }
 
+  /**
+   * Forgets the entity classes (e.g. of an extension that was cleaned up). Their tables stay; the open connection
+   * keeps them until it is closed or entries are added.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+  public static removeEntries(tables: Function[]): void {
+    if (!tables?.length) {
+      return;
+    }
+    this.entries = this.entries.filter(e => !tables.includes(e));
+  }
+
   public static async getConnection(): Promise<DataSource> {
     if (this.connection == null) {
       const options = this.getDriver(Config.Database);
@@ -196,7 +208,8 @@ export class SQLConnection {
       currentTables = (await conn.query<{ name: string }[]>('SELECT name FROM sqlite_master  WHERE type=\'table\''))
         .map((r) => r.name);
     } else {
-      currentTables = (await conn.query<{ table_name: string }[]>(`SELECT table_name
+      // aliased: MySQL 8 names the column TABLE_NAME in the result, MariaDB table_name
+      currentTables = (await conn.query<{ table_name: string }[]>(`SELECT table_name AS table_name
                                          FROM information_schema.tables ` +
         `WHERE table_schema = '${SQLConnection.getMySQLConfig(Config.Database).database}'`))
         .map((r) => r.table_name);

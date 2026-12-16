@@ -14,6 +14,7 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  MediaPathsSearch,
   NegatableSearchQuery,
   OrientationSearch,
   ORSearchQuery,
@@ -28,12 +29,15 @@ import {
 } from '../../../common/entities/SearchQueryDTO';
 import {ObjectManagers} from '../ObjectManagers';
 import {Utils} from '../../../common/Utils';
+import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {FileEntity} from './enitites/FileEntity';
 import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
 import {SessionContext} from '../SessionContext';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 import * as path from 'node:path';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
+import {GalleryManager} from './GalleryManager';
 
 export class SearchManager {
   private DIRECTORY_SELECT = [
@@ -426,7 +430,8 @@ export class SearchManager {
     return SearchManager.autoCompleteItemsUnique(result);
   }
 
-  async search(session: SessionContext, queryIN: SearchQueryDTO): Promise<SearchResultDTO> {
+  @ExtensionDecorator(e => e.gallery.SearchManager.search)
+  public async search(session: SessionContext, queryIN: SearchQueryDTO): Promise<SearchResultDTO> {
     const query = await this.prepareQuery(queryIN);
     const connection = await SQLConnection.getConnection();
 
@@ -503,9 +508,7 @@ export class SearchManager {
 
         // setting covers
         if (result.directories) {
-          for (const item of result.directories) {
-            await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDir(connection, session, item);
-          }
+          await ObjectManagers.getInstance().GalleryManager.fillCacheForSubDirs(connection, session, result.directories);
         }
         // do not show empty directories in search results
         result.directories = result.directories.filter(d => session.directoryAccess.isListedInSearch(d.cache));
@@ -572,11 +575,20 @@ export class SearchManager {
   }
 
   public async prepareQuery(queryIN: SearchQueryDTO): Promise<SearchQueryDTO> {
-    let query: SearchQueryDTO = this.expandDirectoryGlobs(Utils.clone(queryIN));
+    let query: SearchQueryDTO = await this.replaceExtensionTerms(Utils.clone(queryIN));
+    query = this.expandDirectoryGlobs(query);
     query = this.assignQueryIDs(query); // assign local ids before flattening SOME_OF queries
     query = this.flattenSameOfQueries(query);
     query = await this.getGPSData(query);
     query = this.convertMatchTypeToGlob(query);
+    return query;
+  }
+
+  /**
+   * Does nothing on its own: extensions replace their own search terms here. It gets a copy that they can change.
+   */
+  @ExtensionDecorator(e => e.gallery.SearchManager.prepareQuery)
+  private async replaceExtensionTerms(query: SearchQueryDTO): Promise<SearchQueryDTO> {
     return query;
   }
 
@@ -977,6 +989,12 @@ export class SearchManager {
 
       case SearchQueryTypes.SOME_OF:
         throw new Error('Some of not supported');
+
+      case SearchQueryTypes.media_paths:
+        if (directoryOnly) {
+          throw new Error('not supported in directoryOnly mode');
+        }
+        return this.buildMediaPathsQuery(query as MediaPathsSearch, queryId, aliases);
     }
 
 
@@ -1058,17 +1076,7 @@ export class SearchManager {
       const textParam: Record<string, unknown> = {};
       textParam['text' + queryId] = likeValue(createMatchString(textValue));
 
-      // A nullable column needs its NULL rows put back when the expression is
-      // negated. `NULL NOT LIKE 'x'` is NULL rather than TRUE, so a negated
-      // clause silently drops every row where the column was never set — and
-      // since negation chains the per-field clauses with AND (whereFN above),
-      // a single such column empties the entire result.
-      //
-      // `media.name` and `directory.path` are NOT NULL and do not need this.
-      // `metadata.caption`, `metadata.title` and the three
-      // `metadata.positionData` columns are all nullable and all do.
-      //
-      // On the positive side the Brackets wrap one term and nothing changes.
+      // NULL NOT LIKE 'x' is NULL, so a negated search needs to add the rows without a value back
       const matchNullableField = (fieldName: string): void => {
         q[whereFN](
           new Brackets((qbr): void => {
@@ -1098,6 +1106,19 @@ export class SearchManager {
           // '\' is the LIKE escape character in both DBs (see getLikeExpr), so it needs to be escaped
           return likeStr.replace(/\//g, '\\\\');
         };
+        // './' is the root of the gallery: the pattern has to match the full path, like SearchQueryUtils.matchDirectorySearch.
+        // Without it, 'trip' finds the directories with that name at any depth.
+        if (query.type === SearchQueryTypes.directory && dirPathStr.startsWith('./')) {
+          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(SearchQueryUtils.normalizeDirectoryPath(dirPathStr))));
+          textParam['rootPath' + queryId] = path.join('.', path.sep);
+          const pathAndName = Config.Database.type === DatabaseType.mysql ?
+            `CONCAT(${alias}.path, ${alias}.name)` : `${alias}.path || ${alias}.name`;
+          q[whereFN](
+            getLikeExpr(`(CASE WHEN ${alias}.name = '.' THEN '' WHEN ${alias}.path = :rootPath${queryId} THEN ${alias}.name ELSE ${pathAndName} END)`, 'fullPath'),
+            textParam
+          );
+          return q;
+        }
         const fullDirPath = path.posix.normalize(path.posix.join('./', dirPathStr));
         textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(fullDirPath)));
         q[whereFN](
@@ -1227,6 +1248,28 @@ export class SearchManager {
       }
       return q;
     });
+  }
+
+  /**
+   * The list goes to the DB as one JSON value, so its length is not limited by the number of SQL params.
+   */
+  private buildMediaPathsQuery(query: MediaPathsSearch, queryId: string, aliases: Record<string, string>): Brackets {
+    if (!Array.isArray(query.paths) || !query.paths.every(p => typeof p === 'string')) {
+      throw new Error('Invalid search query: media_paths needs a list of paths');
+    }
+    const param = 'mediaPaths' + queryId;
+    const directory = aliases['directory'] ?? 'directory';
+    const rows = query.paths.map(p => {
+      const {directoryParent, directoryName, fileName} = GalleryManager.splitMediaPath(p);
+      return [directoryParent, directoryName, fileName];
+    });
+    // utf8mb4_bin: the collation of the columns (columnCharsetCS)
+    const list = Config.Database.type === DatabaseType.mysql
+      ? `SELECT jt.dp COLLATE utf8mb4_bin, jt.dn COLLATE utf8mb4_bin, jt.n COLLATE utf8mb4_bin FROM JSON_TABLE(:${param}, '$[*]' COLUMNS(` +
+      `dp VARCHAR(1024) PATH '$[0]', dn VARCHAR(1024) PATH '$[1]', n VARCHAR(1024) PATH '$[2]')) AS jt`
+      : `SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(:${param})`;
+    return new Brackets((q): unknown =>
+      q.where(`(${directory}.path, ${directory}.name, media.name) ${query.negate ? 'NOT IN' : 'IN'} (${list})`, {[param]: JSON.stringify(rows)}));
   }
 
   public hasDirectoryQuery(query: SearchQueryDTO): boolean {

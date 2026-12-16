@@ -11,6 +11,7 @@ import {
   DatePatternSearch,
   DateSearch,
   DistanceSearch,
+  MediaPathsSearch,
   OrientationSearch,
   ORSearchQuery,
   PersonCountSearch,
@@ -1441,12 +1442,7 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
         } as SearchResultDTO), JSON.stringify(query));
 
         query = ({value: 'Boba', negate: true, type: SearchQueryTypes.any_text} as TextSearch);
-        // `v` belongs here: swVideo.mp4 does not contain 'Boba' anywhere, so a
-        // search for everything that is NOT 'Boba' must return it. It used to be
-        // missing because getVideoEntry() leaves caption null and sets no
-        // positionData at all, and the negated caption/country/state/city clauses
-        // had no `IS NULL` guard — `NULL NOT LIKE '%Boba%'` is NULL, not TRUE, so
-        // the row fell out of the AND-chain that negation builds.
+        // also the video, that has no caption, title and position (NULL in the DB)
         expect(removeDir(await sm.search(DBTestHelper.defaultSession, query)))
           .to.deep.equalInAnyOrder(removeDir({
           searchQuery: query,
@@ -1457,9 +1453,7 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
         } as SearchResultDTO), JSON.stringify(query));
 
         query = ({value: 'Boba', negate: true, type: SearchQueryTypes.any_text} as TextSearch);
-        // all PHOTOS should have faces. pFaceLess has none by construction, and
-        // v is a video, which carries no face regions at all — it is in this
-        // result set now that the negated NULL handling is correct.
+        // all should have faces, except pFaceLess and the video
         const sRet = await sm.search(DBTestHelper.defaultSession, query);
         for (const item of sRet.media) {
           if (item.id === pFaceLess.id || item.id === v.id) {
@@ -2579,6 +2573,53 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     it('should find a backslash at the end of the text', async () => {
       // not escaped, it would escape the wildcard that a "like" search adds after it
       expect(await names('photos\\')).to.deep.equal(['backslash']);
+    });
+  });
+
+  describe('media paths (what extensions replace their search term with)', () => {
+    const ACCENTED = 'Árvíztűrő "tükör" (1).jpg';
+    const names = async (query: SearchQueryDTO): Promise<string[]> =>
+      (await new SearchManager().search(DBTestHelper.defaultSession, query)).media.map(m => m.name).sort();
+    const paths = (list: string[], negate?: boolean): MediaPathsSearch => ({type: SearchQueryTypes.media_paths, paths: list, ...(negate && {negate})});
+
+    before(async () => {
+      await sqlHelper.initDB();
+      const root = TestHelper.getDirectoryEntry(null, '.');
+      const sub = TestHelper.getDirectoryEntry(root, 'trip');
+      const add = (d: DirectoryBaseDTO, name: string, rating: 1 | 5): void => {
+        const photo = TestHelper.getRandomizedPhotoEntry(d, name);
+        photo.name = name;
+        photo.metadata.rating = rating;
+      };
+      add(root, 'a.jpg', 5);
+      add(root, ACCENTED, 1);
+      add(sub, 'a.jpg', 1);
+      add(sub, 'b.jpg', 5);
+      await DBTestHelper.persistTestDir(root);
+    });
+
+    after(async () => {
+      // restore the default gallery of this spec
+      await setUpSqlDB();
+    });
+
+    it('should find the media by path, not only by name', async () => {
+      expect(await names(paths(['trip/a.jpg']))).to.deep.equal(['a.jpg']);
+      expect(await names(paths(['a.jpg', ACCENTED, 'trip/missing.jpg', 'b.jpg']))).to.deep.equal(['a.jpg', ACCENTED]);
+      expect(await names(paths(['A.jpg']))).to.deep.equal([]);
+      expect(await names(paths([]))).to.deep.equal([]);
+    });
+
+    it('should negate the list and combine it with other searches', async () => {
+      expect(await names(paths(['a.jpg', ACCENTED], true))).to.deep.equal(['a.jpg', 'b.jpg']);
+      expect(await names(paths([], true))).to.have.length(4);
+      const rating = {type: SearchQueryTypes.rating, min: 5, max: 5} as RatingSearch;
+      expect(await names({type: SearchQueryTypes.AND, list: [paths(['trip/a.jpg', 'trip/b.jpg']), rating]} as ANDSearchQuery)).to.deep.equal(['b.jpg']);
+      expect(await names({type: SearchQueryTypes.OR, list: [paths(['trip/a.jpg']), rating]} as ORSearchQuery)).to.deep.equal(['a.jpg', 'a.jpg', 'b.jpg']);
+    });
+
+    it('should take more paths than the number of SQL params', async () => {
+      expect(await names(paths(['trip/b.jpg', ...Array.from({length: 40000}, (_, i) => 'trip/missing ' + i + '.jpg')]))).to.deep.equal(['b.jpg']);
     });
   });
 });

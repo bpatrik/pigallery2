@@ -42,6 +42,16 @@ export const sqlFoldsText = (): boolean =>
 export const sqlIgnoresAccents = (): boolean =>
   Config.Database.type === DatabaseType.mysql || sqlFoldsText();
 
+/**
+ * Condition for the directories at any level below a directory.
+ * @param path the path of its direct children (DiskManager.pathFromParent)
+ */
+export const sqlBelowDirectory = (path: string): { sql: string, params: { belowPath: string } } =>
+  Config.Database.type === DatabaseType.mysql
+    ? {sql: 'directory.path LIKE :belowPath', params: {belowPath: path.replace(/[\\%_]/g, '\\$&') + '%'}}
+    // GLOB can use an index and is case-sensitive, LIKE is not. Escaping: https://github.com/bpatrik/pigallery2/issues/621
+    : {sql: 'directory.path GLOB :belowPath', params: {belowPath: path.replace(/[[*?]/g, '[$&]') + '*'}};
+
 // fold() runs for every row of a search: folding char by char from a table is faster than normalizing every text
 const NON_ASCII = /\P{ASCII}/u;
 const NON_ASCII_ALL = /\P{ASCII}/gu;

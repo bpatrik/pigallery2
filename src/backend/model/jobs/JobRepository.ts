@@ -33,8 +33,8 @@ export class JobRepository {
     this.availableJobs[job.Name] = job;
   }
 
-  exists(name: string) {
-    return !!this.availableJobs[name];
+  remove(job: IJob): void {
+    delete this.availableJobs[job.Name];
   }
 }
 

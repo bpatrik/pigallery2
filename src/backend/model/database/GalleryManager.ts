@@ -16,8 +16,18 @@ import {DuplicatesDTO} from '../../../common/entities/DuplicatesDTO';
 import {DiskManager} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
 import {FileEntity} from './enitites/FileEntity';
+import {Utils} from '../../../common/Utils';
 
 const LOG_TAG = '[GalleryManager]';
+
+/**
+ * The slow, occasional parts of listing a directory, for the server timing. Only set if they happened.
+ */
+export interface ListingStats {
+  indexingMs?: number; // the listing had to wait for the (re)indexing
+  covers?: number; // number of directories whose cover (and the rest of their cache) was not ready
+  coversMs?: number;
+}
 
 export class GalleryManager {
   public static parseRelativeDirPath(relativeDirectoryName: string): {
@@ -40,7 +50,8 @@ export class GalleryManager {
     knownLastScanned?: number,
     options: {
       allowIndexing?: boolean, // if false, only the DB is used, the directory is never (re)indexed
-      withMetaFiles?: boolean // if false, metafiles are not listed (the directory content is not available)
+      withMetaFiles?: boolean, // if false, metafiles are not listed (the directory content is not available)
+      stats?: ListingStats // filled during the listing
     } = {}
   ): Promise<ParentDirectoryDTO | null> {
     const directoryPath = GalleryManager.parseRelativeDirPath(
@@ -50,7 +61,14 @@ export class GalleryManager {
 
     const connection = await SQLConnection.getConnection();
     const dir = await this.getDirIdAndTime(connection, directoryPath.name, directoryPath.parent);
-    const getDir = (id: number) => this.getParentDirFromId(connection, session, id, withMetaFiles);
+    const stats = options.stats ?? {};
+    const getDir = (id: number) => this.getParentDirFromId(connection, session, id, withMetaFiles, stats);
+    const indexDir = async (waitForSave?: boolean): Promise<ParentDirectoryDTO> => {
+      const start = performance.now();
+      const indexed = await ObjectManagers.getInstance().IndexingManager.indexDirectory(relativeDirectoryName, waitForSave);
+      stats.indexingMs = performance.now() - start;
+      return indexed;
+    };
 
     if (options.allowIndexing === false) {
       if (!dir) {
@@ -104,7 +122,7 @@ export class GalleryManager {
       if (dir.lastModified !== lastModified) {
         Logger.silly(LOG_TAG, 'Reindexing reason: lastModified mismatch: known: ' + dir.lastModified + ', current:' + lastModified);
         // Need to wait for save, then return a DB-based result with projection
-        await ObjectManagers.getInstance().IndexingManager.indexDirectory(relativeDirectoryName, true);
+        await indexDir(true);
         return await getDir(dir.id);
 
       }
@@ -129,10 +147,7 @@ export class GalleryManager {
     Logger.silly(LOG_TAG, 'Reindexing reason: never scanned');
     if (session?.projectionQuery) {
       // Save must be completed to query with projection
-      await ObjectManagers.getInstance().IndexingManager.indexDirectory(
-        relativeDirectoryName,
-        true
-      );
+      await indexDir(true);
       const connection = await SQLConnection.getConnection();
       const dir = await this.getDirIdAndTime(connection, directoryPath.name, directoryPath.parent);
       if (!dir) {
@@ -140,7 +155,7 @@ export class GalleryManager {
       }
       return await getDir(dir.id);
     }
-    const indexed = await ObjectManagers.getInstance().IndexingManager.indexDirectory(relativeDirectoryName);
+    const indexed = await indexDir();
     if (indexed && !withMetaFiles) {
       indexed.metaFile = [];
     }
@@ -313,27 +328,55 @@ export class GalleryManager {
   }
 
   /**
-   * Sets cover for the directory and caches it in the DB
+   * Sets cover for the directories and caches them in the DB
    */
-  public async fillCacheForSubDir(
+  public async fillCacheForSubDirs(
     connection: DataSource,
     session: SessionContext,
-    dir: SubDirectoryDTO
+    dirs: SubDirectoryDTO[],
+    stats: ListingStats = {}
   ): Promise<void> {
-    if (!dir.cache?.valid) {
-      dir.cache = await ObjectManagers.getInstance().ProjectedCacheManager.setAndGetCacheForDirectory(connection, session, dir);
+    await this.fillMissingCache(connection, session, dirs, stats);
+    for (const dir of dirs) {
+      dir.media = [];
+      dir.isPartial = true;
     }
+  }
 
-    dir.media = [];
-    dir.isPartial = true;
+  private async fillMissingCache(
+    connection: DataSource,
+    session: SessionContext,
+    dirs: (SubDirectoryDTO | DirectoryEntity)[],
+    stats: ListingStats
+  ): Promise<void> {
+    const missing = dirs.filter(d => !d.cache?.valid);
+    if (missing.length === 0) {
+      return;
+    }
+    const start = performance.now();
+    const caches = await ObjectManagers.getInstance().ProjectedCacheManager.setAndGetCacheForDirectories(connection, session, missing);
+    missing.forEach((dir, i) => {
+      dir.cache = caches[i];
+    });
+    stats.covers = (stats.covers ?? 0) + missing.length;
+    stats.coversMs = (stats.coversMs ?? 0) + performance.now() - start;
+  }
+
+  /**
+   * Splits a media path (relative to the media folder) into the columns it is stored in.
+   */
+  public static splitMediaPath(mediaPath: string): { fileName: string, directoryName: string, directoryParent: string } {
+    const dirRelPath = path.dirname(mediaPath);
+    return {
+      fileName: path.basename(mediaPath),
+      directoryName: path.basename(dirRelPath),
+      directoryParent: path.join(path.dirname(dirRelPath), path.sep)
+    };
   }
 
   async getMedia(session: SessionContext, mediaPath: string): Promise<MediaEntity | null> {
     // Validate media is available under projectionQuery
-    const fileName = path.basename(mediaPath);
-    const dirRelPath = path.dirname(mediaPath);
-    const directoryName = path.basename(dirRelPath);
-    const directoryParent = path.join(path.dirname(dirRelPath), path.sep);
+    const {fileName, directoryName, directoryParent} = GalleryManager.splitMediaPath(mediaPath);
 
     const connection = await SQLConnection.getConnection();
     const qb = connection
@@ -348,6 +391,53 @@ export class GalleryManager {
     return await qb.getOne();
   }
 
+  /**
+   * The media of the paths (normalised, relative to the media folder), in the same order, with the projection of the session.
+   * Null for a path that does not exist or is hidden by the projection.
+   * Batched: one query for the directories and one for the media per chunk, no tuple IN (not portable).
+   */
+  async getMediaList(session: SessionContext, mediaPaths: string[]): Promise<(MediaEntity | null)[]> {
+    // SQLite allows 32766 bound values (999 before 3.32); the projection adds its own, so a chunk stays well below
+    const chunkSize = 250;
+    const wanted = mediaPaths.map(p => GalleryManager.splitMediaPath(p));
+    const dirKey = (name: string, parent: string): string => parent + '\0' + name;
+    const connection = await SQLConnection.getConnection();
+
+    const dirIds = new Map<string, number>();
+    const dirs = [...new Map(wanted.map(w => [dirKey(w.directoryName, w.directoryParent), w])).values()];
+    for (const chunk of Utils.chunkArrays(dirs, chunkSize)) {
+      const qb = connection.getRepository(DirectoryEntity).createQueryBuilder('directory')
+        .select(['directory.id', 'directory.name', 'directory.path']);
+      chunk.forEach((d, i) => qb.orWhere(`(directory.name = :dname${i} AND directory.path = :dpath${i})`,
+        {['dname' + i]: d.directoryName, ['dpath' + i]: d.directoryParent}));
+      for (const d of await qb.getMany()) {
+        dirIds.set(dirKey(d.name, d.path), d.id);
+      }
+    }
+
+    const found = new Map<string, MediaEntity>();
+    const mediaKey = (dirId: number, name: string): string => dirId + '/' + name;
+    const existing = wanted.filter(w => dirIds.has(dirKey(w.directoryName, w.directoryParent)));
+    for (const chunk of Utils.chunkArrays(existing, chunkSize)) {
+      const qb = connection.getRepository(MediaEntity).createQueryBuilder('media')
+        .innerJoinAndSelect('media.directory', 'directory')
+        .where('directory.id IN (:...dirIds)', {dirIds: [...new Set(chunk.map(w => dirIds.get(dirKey(w.directoryName, w.directoryParent))))]})
+        .andWhere('media.name IN (:...names)', {names: [...new Set(chunk.map(w => w.fileName))]});
+      if (session.projectionQuery) {
+        qb.andWhere(session.projectionQuery);
+      }
+      // the IN lists may match other (directory, name) pairs too; only the wanted ones are looked up below
+      for (const m of await qb.getMany()) {
+        found.set(mediaKey(m.directory.id, m.name), m);
+      }
+    }
+
+    return wanted.map(w => {
+      const dirId = dirIds.get(dirKey(w.directoryName, w.directoryParent));
+      return dirId === undefined ? null : found.get(mediaKey(dirId, w.fileName)) ?? null;
+    });
+  }
+
   async authoriseMedia(session: SessionContext, mediaPath: string) {
     // If no projection set for session, proceed
     if (!session?.projectionQuery) {
@@ -355,10 +445,7 @@ export class GalleryManager {
     }
 
     // Validate media is available under projectionQuery
-    const fileName = path.basename(mediaPath);
-    const dirRelPath = path.dirname(mediaPath);
-    const directoryName = path.basename(dirRelPath);
-    const directoryParent = path.join(path.dirname(dirRelPath), path.sep);
+    const {fileName, directoryName, directoryParent} = GalleryManager.splitMediaPath(mediaPath);
 
     const connection = await SQLConnection.getConnection();
     const qb = connection
@@ -404,7 +491,8 @@ export class GalleryManager {
     connection: DataSource,
     session: SessionContext,
     partialDirId: number,
-    withMetaFiles = true
+    withMetaFiles = true,
+    stats: ListingStats = {}
   ): Promise<ParentDirectoryDTO> {
 
     const query = connection
@@ -422,9 +510,7 @@ export class GalleryManager {
         throw new Error('Directory not found: ' + partialDirId);
       }
 
-      if (!dir.cache?.valid) {
-        dir.cache = await ObjectManagers.getInstance().ProjectedCacheManager.setAndGetCacheForDirectory(connection, session, dir);
-      }
+      await this.fillMissingCache(connection, session, [dir], stats);
 
       const dirQuery = connection
         .getRepository(DirectoryEntity)
@@ -447,9 +533,7 @@ export class GalleryManager {
       dir.directories = await dirQuery.getMany();
 
       if (dir.directories) {
-        for (const item of dir.directories) {
-          await this.fillCacheForSubDir(connection, session, item);
-        }
+        await this.fillCacheForSubDirs(connection, session, dir.directories, stats);
       }
       // directory allow/block list, needs the cache to be filled
       dir.directories = await session.directoryAccess.filterSubDirectories(dir, dir.directories);

@@ -6,6 +6,7 @@ import {ErrorCodes, ErrorDTO} from '../../common/entities/Error';
 import {ParentDirectoryDTO,} from '../../common/entities/DirectoryDTO';
 import {ObjectManagers} from '../model/ObjectManagers';
 import {DirectoryAccessTypes} from '../model/DirectoryAccess';
+import {ListingStats} from '../model/database/GalleryManager';
 import {ContentWrapper, ContentWrapperUtils} from '../../common/entities/ContentWrapper';
 import {ProjectPath} from '../ProjectPath';
 import {Config} from '../../common/config/private/Config';
@@ -17,7 +18,7 @@ import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,
 import {SearchQueryUtils} from '../../common/SearchQueryUtils';
 import {LocationLookupException} from '../exceptions/LocationLookupException';
 import {SearchQueryTooLargeException} from '../exceptions/SearchQueryTooLargeException';
-import {ServerTime} from './ServerTimingMWs';
+import {ServerTime, ServerTimingMWs} from './ServerTimingMWs';
 import {SortByTypes} from '../../common/entities/SortingMethods';
 import {RequestParams} from './RequestParams';
 import {RequestSession} from './RequestSession';
@@ -73,6 +74,7 @@ export class GalleryMWs {
     }
 
     try {
+      const stats: ListingStats = {};
       const directory =
         await ObjectManagers.getInstance().GalleryManager.listDirectory(
           RequestSession.getContext(req),
@@ -89,9 +91,16 @@ export class GalleryMWs {
             // sharing without directory query only sees already indexed directories with visible photos
             allowIndexing: !RequestSession.getContext(req).directoryAccess.byPhotos,
             // parents only show the way to the available directories
-            withMetaFiles: access === DirectoryAccessTypes.available
+            withMetaFiles: access === DirectoryAccessTypes.available,
+            stats
           }
         );
+      if (stats.indexingMs !== undefined) {
+        ServerTimingMWs.addDuration(req, '1.db.index', 'indexing', stats.indexingMs);
+      }
+      if (stats.coversMs !== undefined) {
+        ServerTimingMWs.addDuration(req, '1.db.covers', `calculate ${stats.covers} covers`, stats.coversMs);
+      }
 
       if (directory == null) {
         req.resultPipe = ContentWrapperUtils.build(null, null, true);
@@ -326,6 +335,7 @@ export class GalleryMWs {
       stripContentId(cw.searchResult.media);
     }
 
+    ServerTimingMWs.addInfo(req, '5.media', `${(cw.directory ?? cw.searchResult)?.media?.length ?? 0} media`);
     req.resultPipe = ContentWrapperUtils.pack(cw);
 
     return next();

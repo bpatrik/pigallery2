@@ -24,7 +24,7 @@ Extensions add features to the server (and a bit of UI). The list of available e
 [extension repository](https://github.com/bpatrik/pigallery2/blob/master/extension/REPOSITORY.md);
 the app reads the same list, so you can install them from the settings page.
 
-Want to build your own? See [Extension Development](development/extensions.md).
+Want to build your own? See [Extension Development](development/extensions/index.md).
 
 ### Native Android app
 

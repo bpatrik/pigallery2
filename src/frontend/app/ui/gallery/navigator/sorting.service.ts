@@ -1,9 +1,9 @@
 import {ScrollLabelModes} from '../../../../../common/config/Enums';
-import { Injectable, LOCALE_ID, inject, linkedSignal } from '@angular/core';
-import {formatDate} from '@angular/common';
+import { Injectable, LOCALE_ID, computed, inject, linkedSignal } from '@angular/core';
+import {formatDate, formatPercent} from '@angular/common';
 import {GalleryCacheService} from '../cache.gallery.service';
 import {Config} from '../../../../../common/config/public/Config';
-import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByTypes, SortingMethod} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByResultTypes, SortByTypes, SortingMethod} from '../../../../../common/entities/SortingMethods';
 import {PG2ConfMap} from '../../../../../common/PG2ConfMap';
 import {PhotoDTO} from '../../../../../common/entities/PhotoDTO';
 import {SeededRandomService} from '../../../model/seededRandom.service';
@@ -21,24 +21,43 @@ export class GallerySortingService {
   private rndService = inject(SeededRandomService);
   private locale = inject(LOCALE_ID);
 
+  // an extension set the relevance of the search result, so it can be sorted and grouped by it
+  public readonly hasRelevance = computed((): boolean => GallerySortingService.isRanked(this.galleryService.content()));
+
   // the sorting and grouping saved for the content (or its default), until the user changes them
   public readonly sorting = linkedSignal<SortingMethod>(() => {
     const c = this.galleryService.content();
-    return this.galleryCacheService.getSorting(c) ?? this.getDefaultSorting(c);
+    const saved = this.galleryCacheService.getSorting(c);
+    return saved && this.isAvailable(saved) ? saved : this.getDefaultSorting(c);
   });
   public readonly grouping = linkedSignal<GroupingMethod>(() => {
     const c = this.galleryService.content();
-    return this.galleryCacheService.getGrouping(c) ?? this.getDefaultGrouping(c);
+    const saved = this.galleryCacheService.getGrouping(c);
+    return saved && this.isAvailable(saved) ? saved : this.getDefaultGrouping(c);
   });
   private collator = new Intl.Collator(undefined, {numeric: true});
 
+  private static isRanked(cw: ContentWrapper): boolean {
+    return cw?.searchResult?.media?.some(m => typeof m.relevance === 'number') ?? false;
+  }
+
+  /** From 0 to 1. Media without it count as 0, also if an extension sent something else than a number. */
+  private static relevance(m: MediaDTO): number {
+    return typeof m.relevance === 'number' ? Math.min(1, Math.max(0, m.relevance)) : 0;
+  }
+
+  /** The same search may have no relevance any more (e.g. the extension is switched off). */
+  private isAvailable(saved: SortingMethod | GroupingMethod): boolean {
+    return saved.method !== SortByResultTypes.Relevance || this.hasRelevance();
+  }
+
+  private static isSame(a: SortingMethod | GroupingMethod, b: SortingMethod | GroupingMethod): boolean {
+    return a.method === b.method && a.ascending === b.ascending;
+  }
+
   isDefaultSortingAndGrouping(cw: ContentWrapper): boolean {
-    const defS = this.getDefaultSorting(cw);
-    const defG = this.getDefaultGrouping(cw);
-    const s = this.sorting();
-    const g = this.grouping();
-    return s.method === defS.method && s.ascending === defS.ascending &&
-      g.method === defG.method && g.ascending === defG.ascending;
+    return GallerySortingService.isSame(this.sorting(), this.getDefaultSorting(cw)) &&
+      GallerySortingService.isSame(this.grouping(), this.getDefaultGrouping(cw));
   }
 
   getDefaultSorting(cw: ContentWrapper): SortingMethod {
@@ -49,6 +68,9 @@ export class GallerySortingService {
         }
       }
     }
+    if (GallerySortingService.isRanked(cw)) {
+      return {method: SortByResultTypes.Relevance, ascending: false};
+    }
     if (cw?.searchResult) {
       return Config.Gallery.NavBar.SortingGrouping.defaultSearchSortingMethod;
     }
@@ -58,7 +80,10 @@ export class GallerySortingService {
 
   getDefaultGrouping(cw: ContentWrapper): GroupingMethod {
     if (cw?.searchResult) {
-      return Config.Gallery.NavBar.SortingGrouping.defaultSearchGroupingMethod;
+      const def = Config.Gallery.NavBar.SortingGrouping.defaultSearchGroupingMethod;
+      // other groups (e.g. the days) would tear the best matches apart
+      return GallerySortingService.isRanked(cw) && def.method !== GroupByTypes.NoGrouping ?
+        {method: SortByResultTypes.Relevance, ascending: false} : def;
     }
     return Config.Gallery.NavBar.SortingGrouping.defaultPhotoGroupingMethod;
   }
@@ -67,8 +92,7 @@ export class GallerySortingService {
     this.sorting.set(sorting);
     if (this.galleryService.content()) {
       if (
-        sorting !==
-        this.getDefaultSorting(this.galleryService.content())
+        !GallerySortingService.isSame(sorting, this.getDefaultSorting(this.galleryService.content()))
       ) {
         this.galleryCacheService.setSorting(
           this.galleryService.content(),
@@ -86,8 +110,7 @@ export class GallerySortingService {
     this.grouping.set(grouping);
     if (this.galleryService.content()) {
       if (
-        grouping !==
-        this.getDefaultGrouping(this.galleryService.content())
+        !GallerySortingService.isSame(grouping, this.getDefaultGrouping(this.galleryService.content()))
       ) {
         this.galleryCacheService.setGrouping(
           this.galleryService.content(),
@@ -182,6 +205,11 @@ export class GallerySortingService {
             (a.metadata?.fileSize || 0) - (b.metadata?.fileSize || 0)
         );
         break;
+      case SortByResultTypes.Relevance:
+        // by date among equals, e.g. the exact matches
+        media.sort((a, b) => (GallerySortingService.relevance(a) - GallerySortingService.relevance(b)) ||
+          (a.metadata.creationDate - b.metadata.creationDate));
+        break;
       case SortByTypes.Random:
         this.rndService.setSeed(media.length);
         for (let i = media.length - 1; i > 0; i--) {
@@ -194,6 +222,12 @@ export class GallerySortingService {
       media.reverse();
     }
     return;
+  }
+
+  /** The month of the media as year * 12 + month (0-11), in the same time zone as formatMediaDate(). */
+  private static mediaMonth(m: MediaDTO): number {
+    const d = new Date(Utils.getTimeMS(m.metadata.creationDate, m.metadata.creationDateOffset, Config.Gallery.ignoreTimestampOffset === true));
+    return d.getUTCFullYear() * 12 + d.getUTCMonth();
   }
 
   private formatMediaDate(m: MediaDTO, format: string): string {
@@ -237,6 +271,13 @@ export class GallerySortingService {
       case SortByTypes.PersonCount:
         return (m: MediaDTO) => ((m as PhotoDTO).metadata.faces || []).length.toString();
 
+      case SortByResultTypes.Relevance:
+        // in steps of 10%, 100% is in the 90% - 100% group
+        return (m: MediaDTO) => {
+          const step = Math.min(9, Math.floor(GallerySortingService.relevance(m) * 10));
+          return formatPercent(step / 10, this.locale) + ' - ' + formatPercent((step + 1) / 10, this.locale);
+        };
+
     }
     return () => '';
   }
@@ -255,13 +296,18 @@ export class GallerySortingService {
     switch (method) {
       case SortByTypes.Date:
         // coarser than the day of the group headers, but with the same time zone handling
-        return {order: method, label: (m: MediaDTO) => m.metadata?.creationDate ? this.formatMediaDate(m, 'MMMM y') : ''};
+        return {
+          order: method,
+          label: (m: MediaDTO) => m.metadata?.creationDate ? this.formatMediaDate(m, 'MMMM y') : '',
+          month: (m: MediaDTO) => m.metadata?.creationDate ? GallerySortingService.mediaMonth(m) : null
+        };
       case SortByTypes.Directory:
         return {order: method, label: (m: MediaDTO) => this.directoryName(this.directoryPath(m))};
       case SortByTypes.Name:
       case SortByTypes.Rating:
       case SortByTypes.FileSize:
       case SortByTypes.PersonCount:
+      case SortByResultTypes.Relevance:
         return {order: method, label: this.getGroupByNameFn({method, ascending: true})};
     }
     return null;
@@ -302,6 +348,11 @@ export class GallerySortingService {
           }
           c.directories.sort((a, b) =>
             this.collator.compare(a.name, b.name)
+          );
+          break;
+        case SortByResultTypes.Relevance: // directories do not have relevance: by name, whatever the direction is
+          c.directories.sort((a, b) =>
+            (sorting.ascending ? 1 : -1) * this.collator.compare(a.name, b.name)
           );
           break;
         case SortByTypes.Random:
@@ -363,8 +414,10 @@ export class GallerySortingService {
 
 // the order the scroll indicator shows (to show the label like the group headers do) and the label of a media in it
 export interface ScrollLabelFn {
-  order: SortByDirectionalTypes;
+  order: SortByDirectionalTypes | SortByResultTypes;
   label: (m: MediaDTO) => string;
+  // the month of the media (year * 12 + month), for the timeline next to the scrollbar; only when the order is by date
+  month?: (m: MediaDTO) => number | null;
 }
 
 export interface MediaGroup {

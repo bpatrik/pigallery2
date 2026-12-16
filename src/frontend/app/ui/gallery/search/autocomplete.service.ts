@@ -6,6 +6,8 @@ import {SearchQueryParserService} from './search-query-parser.service';
 import {SearchQueryTypes, TextSearchQueryTypes,} from '../../../../../common/entities/SearchQueryDTO';
 import {QueryParams} from '../../../../../common/QueryParams';
 import {defaultQueryKeywords, SearchQueryParser} from '../../../../../common/SearchQueryParser';
+import {ExtensionAutoCompleteItem} from '../../../../../common/entities/extension/IClientUIConfig';
+import {ExtensionDecorator} from '../../extension/extension-client-events';
 
 @Injectable({providedIn: 'root'})
 export class AutoCompleteService {
@@ -112,12 +114,12 @@ export class AutoCompleteService {
       = SearchQueryTypes.resolution;
   }
 
-  public autoComplete(text: {
+  public async autoComplete(text: {
     current: string;
     prev: string;
-  }): AutoCompleteResult {
+  }): Promise<AutoCompleteResult> {
     const items: RenderableAutoCompleteItem[] =
-      this.sortResults(text.current, this.getQueryKeywords(text));
+      this.sortResults(text.current, await this.getQueryKeywords(text));
 
     const prefixType = this.getTypeFromPrefix(text.current);
     const searchText = this.getPrefixLessSearchText(text.current);
@@ -126,6 +128,14 @@ export class AutoCompleteService {
     }
 
     return this.typedAutoComplete(searchText, text.current, prefixType.type, items);
+  }
+
+  /**
+   * The values of one type for a text row of the query builder, without the query keywords.
+   * @param type null: any type (any text)
+   */
+  public autoCompleteValues(text: string, type: SearchQueryTypes | null): AutoCompleteResult {
+    return this.typedAutoComplete(text, text, type, []);
   }
 
   public getPrefixLessSearchText(text: string): string {
@@ -288,10 +298,11 @@ export class AutoCompleteService {
     });
   }
 
-  private getQueryKeywords(text: {
+  @ExtensionDecorator(e => e.search.autoComplete)
+  private async getQueryKeywords(text: {
     current: string;
     prev: string;
-  }): RenderableAutoCompleteItem[] {
+  }): Promise<RenderableAutoCompleteItem[]> {
     // if empty, recommend "and"
     if (text.current === '') {
       if (text.prev !== defaultQueryKeywords.and) {
@@ -390,7 +401,4 @@ export interface AutoCompleteResult {
   more: Promise<RenderableAutoCompleteItem[]> | null;
 }
 
-export interface RenderableAutoCompleteItem extends IAutoCompleteItem {
-  queryHint: string;
-  notSearchable?: boolean; // prevent triggering search if it is not a full search term
-}
+export type RenderableAutoCompleteItem = ExtensionAutoCompleteItem;

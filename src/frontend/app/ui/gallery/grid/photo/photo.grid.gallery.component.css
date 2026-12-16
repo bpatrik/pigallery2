@@ -182,13 +182,12 @@ a {
 }
 
 .media-button-icon {
-  width: 18px;
-  height: 18px;
-  fill: var(--overlay-color);
+  font-size: 18px;
   color: var(--overlay-color);
 }
 
-.photo-container:hover .media-button {
+.photo-container:hover .media-button,
+.photo-container:focus-within .media-button {
   opacity: 1;
 }
 

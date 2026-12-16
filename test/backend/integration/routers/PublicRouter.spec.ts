@@ -371,6 +371,17 @@ describe('PublicRouter', () => {
       }
     });
 
+    it('should escape every < of the injected JSON, so a value can not end the script tag', async () => {
+      const title = Config.Server.applicationTitle;
+      Config.Server.applicationTitle = 'Gallery </script><script>alert(1)</script>';
+      const res = await (request.execute(server.Server) as SuperAgentStatic).get('/');
+      Config.Server.applicationTitle = title;
+      const line = res.text.split('\n').find(l => l.includes('var ServerInject'))!;
+      expect(line).to.not.contain('</script>');
+      const config = res.text.substring(res.text.indexOf('ConfigInject: ') + 'ConfigInject: '.length, res.text.indexOf(', UIExtensionConfigs'));
+      expect(JSON.parse(config).Server.applicationTitle).to.equal('Gallery </script><script>alert(1)</script>');
+    });
+
     // #1305: the app shows "Page not found"
     it('should answer an unknown page with the app and 404', async () => {
       for (const url of ['/foo', '/foo/bar', '/' + encodeURIComponent('Árvíztűrő tükörfúrógép'), '/foo?p=x.jpg']) {
@@ -378,6 +389,15 @@ describe('PublicRouter', () => {
         expect(res.status, url).to.equal(404);
         expect(res.text, url).to.contain('<!-- locale:en -->');
         expect(res.text, url).to.not.contain('<%');
+      }
+    });
+
+    // the app knows which pages the user has; a folder name can have a '.' and the name of a language
+    it('should open the urls of extension pages with the app', async () => {
+      for (const url of ['/ext/my-ext/timeline', '/ext/my.ext/page?year=2024', '/ext/hu/page', '/ext/' + encodeURIComponent('Árvíz #1') + '%20%28y%29/page']) {
+        const res = await (request.execute(server.Server) as SuperAgentStatic).get(url).redirects(0);
+        expect(res.status, url).to.equal(200);
+        expect(res.text, url).to.contain('<!-- locale:en -->');
       }
     });
 

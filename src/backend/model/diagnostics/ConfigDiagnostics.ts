@@ -11,7 +11,6 @@ import {ClientAlbumConfig, ClientFacesConfig, ClientMapConfig, ClientMetaFileCon
 import {ServerAlbumCoverConfig, ServerDataBaseConfig, ServerJobConfig, ServerPhotoConfig, ServerVideoConfig} from '../../../common/config/private/PrivateConfig';
 import {SearchQueryTypes, TextSearch,} from '../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
-import {JobRepository} from '../jobs/JobRepository';
 import {ConfigClassBuilder} from 'typeconfig/node';
 import {Config} from '../../../common/config/private/Config';
 import {SupportedFormats} from '../../../common/SupportedFormats';
@@ -58,18 +57,6 @@ export class ConfigDiagnostics {
           'Cannot read or write sqlite storage file: ' +
           SQLConnection.getSQLiteDB(databaseConfig)
         );
-      }
-    }
-  }
-
-  static testJobsConfig(
-    jobsConfig: ServerJobConfig
-  ): void {
-    Logger.debug(LOG_TAG, 'Testing jobs config');
-    for (let i = 0; i < jobsConfig.scheduled.length; ++i) {
-      const j = jobsConfig.scheduled[i];
-      if (!JobRepository.Instance.exists(j.name)) {
-        throw new Error(`Unknown Job: "${j.name}". The app does not support this job. Please remove it from the config.`);
       }
     }
   }
@@ -305,6 +292,10 @@ export class ConfigDiagnostics {
     if (link.type === NavigationLinkTypes.url && (!link.url || link.url.trim().length === 0)) {
       throw new Error(`${what} is an url link without an url`);
     }
+    // a page that is missing now is fine: the extension may be off, or not loaded yet (on start)
+    if (link.type === NavigationLinkTypes.extensionPage && (!link.extensionId || !link.extensionPageId)) {
+      throw new Error(`${what} is an extension page link without a page`);
+    }
   }
 
   static testNavBarConfig(navBar: NavBarConfig): void {
@@ -409,7 +400,6 @@ export class ConfigDiagnostics {
     ConfigDiagnostics.testUsersConfig(config);
     ConfigDiagnostics.testRandomPhotoConfig(config.Sharing, config);
     ConfigDiagnostics.testMapConfig(config.Map);
-    ConfigDiagnostics.testJobsConfig(config.Jobs);
   }
 
 
@@ -651,24 +641,6 @@ export class ConfigDiagnostics {
       Config.Map.mapProvider = MapProviders.OpenStreetMap;
     }
 
-
-    try {
-      ConfigDiagnostics.testJobsConfig(
-        Config.Jobs,
-      );
-    } catch (ex) {
-      const err = String(ex);
-      const errorText = 'Jobs error. Resetting config to default for now to let the app start up. ' + ConfigDiagnostics.adjustConfigWarn;
-      NotificationManager.warning(errorText,
-        err
-      );
-      Logger.warn(
-        LOG_TAG, errorText,
-        err
-      );
-      const pc = ConfigClassBuilder.attachPrivateInterface(new PrivateConfigClass());
-      Config.Jobs.scheduled = pc.Jobs.scheduled;
-    }
 
     await this.removeUnsupportedPhotoExtensions(Config.Media.Photo);
 

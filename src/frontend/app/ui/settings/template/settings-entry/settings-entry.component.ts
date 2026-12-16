@@ -24,6 +24,7 @@ import {DirectorySearch, SearchQueryDTO} from '../../../../../../common/entities
 import {errorMessage} from '../../../../../../common/entities/Error';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
+import {PageLinkSelectComponent} from '../../../extension/page-link-select/page-link-select.component';
 
 interface OptionView {
   key: number | string;
@@ -54,7 +55,8 @@ interface OptionView {
     WorkflowComponent,
     PopoverDirective,
     SafeHtmlPipe,
-    DirectorySearchListSettingsComponent
+    DirectorySearchListSettingsComponent,
+    PageLinkSelectComponent
 ]
 })
 export class SettingsEntryComponent
@@ -279,6 +281,11 @@ export class SettingsEntryComponent
       return false;
     }
     return uiDisabled(this.st.rootConfig, this.settingsService.settings());
+  }
+
+  // A disabled switch shows off, as its setting has no effect. Its value stays as it is.
+  get BooleanValue(): boolean {
+    return !this.Disabled && !!this.st.value;
   }
 
   // Derives the editor from this.state(), which is set by writeValue, not by an input.

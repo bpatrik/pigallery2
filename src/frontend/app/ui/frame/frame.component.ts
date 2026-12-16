@@ -24,6 +24,9 @@ import {GalleryService} from '../gallery/gallery.service';
 import {UploaderService} from '../gallery/uploader/uploader.service';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {NavigationService} from '../../model/navigation.service';
+import {ExtensionService} from '../extension/extension.service';
+import {ActionIconComponent} from '../extension/action-icon/action-icon.component';
+import {IClientSVGIconConfig} from '../../../../common/entities/extension/IClientUIConfig';
 
 // a navbar link with its state
 export interface NavbarLinkItem {
@@ -31,6 +34,8 @@ export interface NavbarLinkItem {
   active: boolean;
   // the /search route parameter of a search link
   searchUrl?: string;
+  // the tab of an extension page, if the user may open it
+  extensionPage?: { name: string, route: string[], svgIcon?: IClientSVGIconConfig };
 }
 
 @Component({
@@ -53,7 +58,8 @@ export interface NavbarLinkItem {
     BsDropdownDirective,
     BsDropdownToggleDirective,
     BsDropdownMenuDirective,
-    FormsModule
+    FormsModule,
+    ActionIconComponent
 ],
 })
 export class FrameComponent {
@@ -61,6 +67,7 @@ export class FrameComponent {
   notificationService = inject(NotificationService);
   queryService = inject(QueryService);
   private navigationService = inject(NavigationService);
+  private extensionService = inject(ExtensionService);
   themeService = inject(ThemeService);
   galleryService = inject(GalleryService);
   uploadService = inject(UploaderService);
@@ -130,6 +137,14 @@ export class FrameComponent {
             active: !!link.SearchQuery && FrameComponent.isSearchActive(url, link.SearchQuery),
             searchUrl: link.SearchQuery ? SearchQueryUtils.urlify(link.SearchQuery) : undefined
           };
+        case NavigationLinkTypes.extensionPage: {
+          const page = this.extensionService.findPage(link.extensionId, link.extensionPageId);
+          return page ? {
+            link,
+            active: decodeURIComponent(url.split(/[?#]/)[0]) === '/ext/' + page.key,
+            extensionPage: {name: link.name || page.name || page.id, route: ['/ext', page.extensionId, page.id], svgIcon: page.navLink?.svgIcon}
+          } : {link, active: false};
+        }
         default:
           return {link, active: false};
       }

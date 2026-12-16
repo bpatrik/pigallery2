@@ -160,6 +160,14 @@ export class GridScroller {
     if (this.grid.height() <= 0 || gridY <= 0) {
       return this.scrollY();
     }
+    return this.bigJumpPageY(gridY);
+  }
+
+  /** Where bigJumpTo() has to go (in the page) to have y (in the grid) at the top of the screen. */
+  bigJumpPageY(gridY: number): number {
+    if (this.grid.height() <= 0 || gridY <= 0) {
+      return this.grid.top() + gridY;
+    }
     return this.grid.top() + this.scrollWindow.bigJumpPageY(this.grid.height(), gridY, window.innerHeight);
   }
 

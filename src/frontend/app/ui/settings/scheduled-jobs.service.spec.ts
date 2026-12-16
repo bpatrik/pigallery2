@@ -27,7 +27,9 @@ describe('ScheduledJobsService', () => {
     const availableJobs: JobDTO[] = [{
       Name: 'Indexing',
       ConfigTemplate: [{id: 'indexChangesOnly', defaultValue: true}]
-    } as JobDTO];
+    } as JobDTO, {
+      Name: 'Árvíztűrő / #1', Description: 'Finds similar photos', ConfigTemplate: []
+    }];
     const networkService = {
       getJson: vi.fn().mockImplementation((url: string) =>
         Promise.resolve(url === '/admin/jobs/available' ? availableJobs : serverProgress)),
@@ -38,7 +40,7 @@ describe('ScheduledJobsService', () => {
       providers: [
         {provide: NetworkService, useValue: networkService},
         {provide: NotificationService, useValue: notification},
-        {provide: BackendtextService, useValue: {getJobName: (n: string) => n}},
+        {provide: BackendtextService, useValue: {getJobName: (n: string) => n, getJobDescription: (n: string) => n === 'Indexing' ? 'Scans the gallery' : null}},
       ]
     });
     const service = TestBed.inject(ScheduledJobsService);
@@ -52,6 +54,24 @@ describe('ScheduledJobsService', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('should use the description of the app, or the one the extension gave its job', async () => {
+    const {service} = setUp();
+    service.subscribeToProgress();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.getJobDescription('Indexing')).toBe('Scans the gallery');
+    expect(service.getJobDescription('Árvíztűrő / #1')).toBe('Finds similar photos');
+    expect(service.getJobDescription('Missing')).toBeNull();
+    service.unsubscribeFromProgress();
+  });
+
+  it('should start and stop a job with any name', async () => {
+    const {service, networkService} = setUp();
+    await service.start('Árvíztűrő / #1');
+    await service.stop('Árvíztűrő / #1');
+    const path = '/admin/jobs/scheduled/' + encodeURIComponent('Árvíztűrő / #1');
+    expect(networkService.postJson.mock.calls.map(([url]) => url)).toEqual([path + '/start', path + '/stop']);
   });
 
   it('should load the progress into the signal and notify when a job finishes', async () => {

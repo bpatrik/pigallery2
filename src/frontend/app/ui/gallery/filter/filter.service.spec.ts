@@ -26,6 +26,18 @@ describe('FilterService', () => {
     expect(service).toBeTruthy();
   });
 
+  it('should show the year only where it starts in the monthly statistic', () => {
+    const photoOf = (year: number, month: number): PhotoDTO => {
+      const photo = createPhotoWithFaces([]);
+      photo.metadata.creationDate = new Date(year, month, 15).getTime();
+      return photo;
+    };
+    originalContent.set({directories: [], media: [photoOf(2025, 10), photoOf(2026, 1)], metaFile: []});
+
+    expect(service.statistic().map(s => [s.date.getMonth(), s.dateStr, s.showYear, s.count]))
+      .toEqual([[10, 'MMM', true, 1], [11, 'MMM', false, 0], [0, 'MMM', true, 0], [1, 'MMM', false, 1]]);
+  });
+
   describe('Face filtering', () => {
     it('should keep photos that contain selected face even if photo has multiple faces', () => {
       // Create test photos with various face combinations
@@ -74,6 +86,32 @@ describe('FilterService', () => {
         (photo.metadata as PhotoMetadata).faces?.some((face: FaceRegion) => face.name === 'Kate')
       )).toBe(true);
       expect(service.filteredContent().filters.areFiltersActive).toBe(true);
+    });
+
+    it('should filter by the number of faces', () => {
+      const noFaces = createPhotoWithFaces([]);
+      noFaces.metadata.faces = undefined;
+      originalContent.set({
+        directories: [],
+        media: [noFaces, createPhotoWithFaces(['Bob']), createPhotoWithFaces(['Kate']), createPhotoWithFaces(['Bob', 'Kate'])],
+        metaFile: []
+      });
+      const selected = service.activeFilters().selectedFilters[0];
+      selected.filter = service.AVAILABLE_FILTERS.find(f => f.name === $localize`Number of faces`)!;
+      service.setShowingFilters(true);
+      // filtering populates the options
+      expect(service.filteredContent().content!.media.length).toBe(4);
+      expect(selected.options.map(o => [o.name, o.count])).toEqual([[1, 2], [0, 1], [2, 1]]);
+
+      selected.options.forEach(o => o.selected = o.name === 2);
+      service.onFilterChange();
+
+      expect(service.filteredContent().content!.media.map(m => m.name)).toEqual(['photo_Bob_Kate.jpg']);
+    });
+
+    it('should show the keywords, faces, country and rating by default', () => {
+      expect(service.activeFilters().selectedFilters.map(f => f.filter.name))
+        .toEqual([$localize`Keywords`, $localize`Faces`, $localize`Country`, $localize`Rating`]);
     });
 
     it('should reset the selected options for new content', () => {

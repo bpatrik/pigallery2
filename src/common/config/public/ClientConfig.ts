@@ -216,7 +216,7 @@ export class ClientSearchConfig {
       },
     description: $localize`Maximum number of photos and videos that are listed in one search result.`
   })
-  maxMediaResult: number = 10000;
+  maxMediaResult: number = 25000;
   @ConfigProperty({
     type: 'unsignedInt', tags:
       {
@@ -655,7 +655,7 @@ export class ClientMapConfig {
       name: $localize`Bend long path trigger`,
       priority: ConfigPriority.underTheHood
     },
-    description: $localize`Map will bend the path if two points are this far apart on latitude axes. This intended to bend flight if only the end and the start points are given.`,
+    description: $localize`Map will bend the path if two points are this far apart (in degrees). This is intended to bend flights if only the start and the end points are given.`,
   })
   bendLongPathsTrigger: number = 0.5;
 }
@@ -697,15 +697,38 @@ export class NavigationLinkConfig {
     }
   })
   url?: string;
-
+  // an extensionPage link: the page may be missing (e.g. the extension is off), the link stays valid
+  @ConfigProperty({
+    type: 'string',
+    tags: {
+      name: $localize`Extension`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+      relevant: (c: NavigationLinkConfig) => c.type === NavigationLinkTypes.extensionPage
+    }
+  })
+  extensionId?: string;
+  @ConfigProperty({
+    type: 'string',
+    tags: {
+      name: $localize`Page`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+      relevant: (c: NavigationLinkConfig) => c.type === NavigationLinkTypes.extensionPage
+    }
+  })
+  extensionPageId?: string;
 
   constructor(type: NavigationLinkTypes = NavigationLinkTypes.gallery,
-              name?: string, SearchQuery?: SearchQueryDTO, url?: string) {
+              name?: string, SearchQuery?: SearchQueryDTO, url?: string,
+              extensionId?: string, extensionPageId?: string) {
 
     this.type = type;
     this.name = name;
     this.SearchQuery = SearchQuery;
     this.url = url;
+    this.extensionId = extensionId;
+    this.extensionPageId = extensionPageId;
   }
 }
 
@@ -1112,7 +1135,7 @@ export class ClientLightboxConfig {
       name: $localize`Loop Slideshow`,
       priority: ConfigPriority.underTheHood,
     },
-    description: $localize`If enabled, lightbox will start from the first photo when it reached the last one.`
+    description: $localize`If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.`
   })
   loopSlideshow: boolean = true;
 
@@ -1542,7 +1565,7 @@ export class ClientPhotoConfig {
    */
   generateThumbnailMap(): Record<number, number> {
     const m: Record<number, number> = {};
-    [this.iconSize, ...this.thumbnailSizes.sort()].forEach((v, i) => {
+    [this.iconSize, ...[...this.thumbnailSizes].sort()].forEach((v, i) => {
       m[v] = Math.pow(2, i + 1);
     });
     return m;

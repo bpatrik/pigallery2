@@ -1,7 +1,27 @@
 @if (scrollLabel(); as label) {
-  <div class="scroll-label shadow" aria-hidden="true"
-    [class.directory-label]="label.order === GroupByTypes.Directory"
+  @if (label.rail; as rail) {
+    <!-- the timeline: a dot where a group (e.g. a year and its months) starts, as big as how many photos it has -->
+    <div class="scroll-rail" aria-hidden="true" [class.touch]="label.handle" [class.hidden]="!railShown()">
+      <div class="rail-line" [style.top.px]="rail.top" [style.height.px]="rail.bottom - rail.top"></div>
+      @for (tick of rail.ticks; track $index) {
+        <div class="rail-dot" [class.main]="tick.main" [style.top.px]="tick.y" [style.--r.px]="tick.r"></div>
+        @if (tick.label) {
+          <div class="rail-label" [class.sub]="!tick.main" [style.top.px]="tick.y">
+            <span class="trim">{{ tick.label }}</span>
+            @if (label.order === GroupByTypes.Rating) {
+              <ng-icon class="ms-1 flex-shrink-0" name="ionStar" />
+            } @else if (label.order === GroupByTypes.PersonCount) {
+              <ng-icon class="ms-1 flex-shrink-0" name="ionPeopleOutline" />
+            }
+          </div>
+        }
+      }
+    </div>
+  }
+  <!-- two badges side by side: the label of the first visible photo, and on a touch screen the handle at the edge -->
+  <div class="scroll-label" aria-hidden="true"
     [class.handle]="label.handle"
+    [class.hidden]="!shown()"
     [class.dragging]="dragging()"
     [style.--thumb-center.px]="label.thumbCenter"
     [style.top.px]="dragTop()"
@@ -10,28 +30,32 @@
     (pointermove)="onHandlePointerMove($event)"
     (pointerup)="onHandlePointerUp($event)"
     (pointercancel)="onHandlePointerUp($event)">
-    @if (label.handle) {
-      <ng-icon class="handle-icon flex-shrink-0" name="ionChevronExpandOutline" />
-    }
     <!-- like the group headers of the grid -->
     @if (label.text) {
-      @switch (label.order) {
-        @case (GroupByTypes.Rating) {
-          @for (filled of label.stars; track $index) {
-            <ng-icon [name]="filled ? 'ionStar' : 'ionStarOutline'" />
+      <div class="scroll-badge shadow" [class.directory-label]="label.order === GroupByTypes.Directory">
+        @switch (label.order) {
+          @case (GroupByTypes.Rating) {
+            @for (filled of label.stars; track $index) {
+              <ng-icon [name]="filled ? 'ionStar' : 'ionStarOutline'" />
+            }
+          }
+          @case (GroupByTypes.PersonCount) {
+            {{ label.text }}
+            <ng-icon class="ms-1" name="ionPeopleOutline" />
+          }
+          @case (GroupByTypes.Directory) {
+            <ng-icon class="me-1 flex-shrink-0" name="ionFolderOutline" /><span class="trim-start"><bdi>{{ label.text }}</bdi></span>
+          }
+          @default {
+            {{ label.text }}
           }
         }
-        @case (GroupByTypes.PersonCount) {
-          {{ label.text }}
-          <ng-icon class="ms-1" name="ionPeopleOutline" />
-        }
-        @case (GroupByTypes.Directory) {
-          <ng-icon class="me-1 flex-shrink-0" name="ionFolderOutline" /><span class="trim-start"><bdi>{{ label.text }}</bdi></span>
-        }
-        @default {
-          {{ label.text }}
-        }
-      }
+      </div>
+    }
+    @if (label.handle) {
+      <div class="scroll-handle shadow">
+        <ng-icon name="ionChevronExpandOutline" />
+      </div>
     }
   </div>
 }
