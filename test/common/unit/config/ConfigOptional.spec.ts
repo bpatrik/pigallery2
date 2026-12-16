@@ -5,7 +5,7 @@ import {ServerConfig} from '../../../../src/common/config/private/PrivateConfig'
 // and disables the save button of the whole card while one is missing.
 describe('Config optional settings', () => {
   // there is nothing to set up in the Messaging card without an SMTP server
-  const intentionallyRequired = ['Messaging.Email.smtp.host', 'Messaging.Email.smtp.user', 'Messaging.Email.smtp.password'];
+  const intentionallyRequired = ['Messaging.Email.smtp.host'];
 
   it('should mark the settings that are shown and empty by default as uiOptional', () => {
     const missing: string[] = [];
