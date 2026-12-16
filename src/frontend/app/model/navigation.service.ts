@@ -1,10 +1,12 @@
 import {NavigationLinkTypes} from '../../../common/config/Enums';
-import {Injectable, computed, inject} from '@angular/core';
+import {Injectable, Injector, computed, inject} from '@angular/core';
 import {IsActiveMatchOptions, Router} from '@angular/router';
 import {ShareService} from '../ui/gallery/share.service';
 import {Config} from '../../../common/config/public/Config';
 
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
+import {NavigationLinkConfig} from '../../../common/config/public/ClientConfig';
+import {ExtensionService} from '../ui/extension/extension.service';
 
 @Injectable({providedIn: 'root'})
 export class NavigationService {
@@ -13,6 +15,7 @@ export class NavigationService {
   public static readonly INVALID_SHARING_URL = '/invalidSharing';
   private router = inject(Router);
   private shareService = inject(ShareService);
+  private injector = inject(Injector);
   // the url of the last successful navigation (the same as router.url once the navigation finished)
   public readonly url = computed((): string => {
     const navigation = this.router.lastSuccessfulNavigation();
@@ -20,6 +23,11 @@ export class NavigationService {
   });
   // whether the app has shown a page yet (the first navigation can still be on its way, e.g. waiting for a guard)
   public readonly hasNavigated = computed((): boolean => this.router.lastSuccessfulNavigation() !== null);
+
+  /** Loads the page again from the server. */
+  public reloadPage(): void {
+    window.location.reload();
+  }
 
   public isLoginPage(): boolean {
     return (
@@ -89,8 +97,11 @@ export class NavigationService {
     if (this.shareService.isSharing()) {
       return this.router.navigate(['/share', this.shareService.getSharingKey()]);
     } else {
-      if (Config.Gallery.NavBar.links && Config.Gallery.NavBar.links.length > 0) {
-        switch (Config.Gallery.NavBar.links[0].type) {
+      const link = await this.getStartLink();
+      if (link) {
+        switch (link.type) {
+          case NavigationLinkTypes.extensionPage:
+            return this.router.navigate(['/ext', link.extensionId, link.extensionPageId]);
           case NavigationLinkTypes.gallery:
             return this.router.navigate(['gallery', '']);
           case NavigationLinkTypes.albums:
@@ -99,8 +110,8 @@ export class NavigationService {
             return this.router.navigate(['faces']);
           case NavigationLinkTypes.search:
             // a search link without a query has nowhere to go, fall back to the gallery
-            if (Config.Gallery.NavBar.links[0].SearchQuery) {
-              return this.router.navigate(['search', SearchQueryUtils.urlify(Config.Gallery.NavBar.links[0].SearchQuery)]);
+            if (link.SearchQuery) {
+              return this.router.navigate(['search', SearchQueryUtils.urlify(link.SearchQuery)]);
             }
             console.error('First navbar link is a search without a query, falling back to the gallery.');
             break;
@@ -111,6 +122,18 @@ export class NavigationService {
 
       return this.router.navigate(['gallery', '']);
     }
+  }
+
+  /** The first link of the navbar, without the extension pages that the user can't open. */
+  private async getStartLink(): Promise<NavigationLinkConfig | undefined> {
+    const links = Config.Gallery.NavBar.links ?? [];
+    if (links[0]?.type !== NavigationLinkTypes.extensionPage) {
+      return links[0];
+    }
+    const extensionService = this.injector.get(ExtensionService);
+    // right after a login, the pages of the user are still on their way
+    await extensionService.whenReady();
+    return links.find(l => l.type !== NavigationLinkTypes.extensionPage || extensionService.findPage(l.extensionId, l.extensionPageId));
   }
 
   public async toGallery(): Promise<boolean> {

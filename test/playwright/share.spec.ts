@@ -1,4 +1,5 @@
 import {APIRequestContext, expect, Page, test} from '@playwright/test';
+import {ContentWrapperUtils} from '../../src/common/entities/ContentWrapper';
 import {
   ADMIN_SESSION,
   ACCENTED_DIR,
@@ -20,6 +21,7 @@ import {
 
 // The e2e server serves the test/playwright/media folder.
 // timestamps has big_ben.jpg, dupl is an other directory next to it (without big_ben.jpg).
+// 4MinsAroundTheWorld/timestamps has the same name as timestamps, with nested_photo.jpg in it.
 const SEARCH_FILE_NAME = 103; // SearchQueryTypes.file_name
 const EXACT_MATCH = 1; // TextSearchQueryMatchTypes.exact_match
 
@@ -230,6 +232,32 @@ test.describe('Share', () => {
       await expectVisiblePhotosLoaded(page);
     });
 
+    for (const recursive of [false, true]) {
+      test(`Sharing ${recursive ? 'with' : 'without'} subfolders should not show an other folder with the same name`, async ({page}) => {
+        const search = async (value: string): Promise<string[]> => {
+          const query = {type: SEARCH_FILE_NAME, value, matchType: EXACT_MATCH};
+          const res = await page.request.get('/pgapi/search/' + encodeURIComponent(JSON.stringify(query)));
+          await expectApiOk(res, 'search');
+          return (ContentWrapperUtils.unpack((await res.json()).result).searchResult?.media ?? []).map(m => m.name);
+        };
+        const nestedPhoto = '/pgapi/gallery/content/4MinsAroundTheWorld/timestamps/nested_photo.jpg';
+        // the admin sees it, so the checks below can't pass because the photo is missing
+        expect((await page.request.get(nestedPhoto)).status()).toBe(200);
+        expect(await search('nested_photo.jpg')).toEqual(['nested_photo.jpg']);
+
+        await openDirectory(page, 'timestamps');
+        const link = await createSharing(page, {recursive});
+        await openSharingAsGuest(page, link, contentUrl);
+
+        await expect(page.locator('.photo-link > img[alt="big_ben.jpg"]')).toBeVisible();
+        expect(await search('big_ben.jpg')).toEqual(['big_ben.jpg']);
+        expect(await search('nested_photo.jpg')).toEqual([]);
+        expect((await page.request.get('/pgapi/gallery/content/timestamps/big_ben.jpg')).status()).toBe(200);
+        expect((await page.request.get(nestedPhoto)).status()).toBe(404);
+        expect((await page.request.get('/pgapi/gallery/content/4MinsAroundTheWorld/timestamps')).status()).toBe(404);
+      });
+    }
+
     test('Sharing of a folder with accents in its name should open it and its subfolder', async ({page}) => {
       await openDirectory(page, encodeURIComponent(ACCENTED_DIR));
       const link = await createSharing(page, {recursive: true});
@@ -391,6 +419,7 @@ test.describe('Share', () => {
       await expect.soft(page.locator('app-share-login h1'), 'title').toBeVisible();
       await expect.soft(page.locator('input#password'), 'password').toBeVisible();
       await expect.soft(page.locator('input#password'), 'password is masked').toHaveAttribute('type', 'password');
+      await expect.soft(page.locator('input#password'), 'password autofill token').toHaveAttribute('autocomplete', 'current-password');
       await expect.soft(page.locator('button#button-share-login'), 'enter is disabled while empty').toBeDisabled();
       await expect.soft(page.locator('app-share-login app-language'), 'language switch').toBeVisible();
       await expect.soft(page.locator('.error-message'), 'no error').toBeHidden();

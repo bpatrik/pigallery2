@@ -7,6 +7,7 @@ import {Config} from '../../../../common/config/private/Config';
 import {MediaRendererInput, PhotoWorker, SvgRendererInput, ThumbnailSourceType,} from '../PhotoWorker';
 import {ITaskExecuter, TaskExecuter} from '../TaskExecuter';
 import {FaceRegion, PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {MediaDTO, MediaDTOUtils} from '../../../../common/entities/MediaDTO';
 import {SupportedFormats} from '../../../../common/SupportedFormats';
 import {PersonEntry} from '../../database/enitites/person/PersonEntry';
 import {SVGIconConfig} from '../../../../common/config/public/ClientConfig';
@@ -127,16 +128,28 @@ export class PhotoProcessing {
   }
 
   public static generateConvertedPath(mediaPath: string, size: number): string {
-    const file = path.basename(mediaPath);
-    const animated = Config.Media.Photo.animateGif && path.extname(mediaPath).toLowerCase() == '.gif';
     return path.join(
-      ProjectPath.TranscodedFolder,
-      ProjectPath.getRelativePathToImages(path.dirname(mediaPath)),
-      file + '_' + size + 'q' + Config.Media.Photo.quality +
+      PhotoProcessing.generateConvertedFolder(path.dirname(mediaPath)),
+      PhotoProcessing.generateConvertedName(path.basename(mediaPath), size)
+    );
+  }
+
+  /**
+   * The folder of the converted files of a media folder
+   */
+  public static generateConvertedFolder(mediaFolder: string): string {
+    return path.join(ProjectPath.TranscodedFolder, ProjectPath.getRelativePathToImages(mediaFolder));
+  }
+
+  /**
+   * The name of the converted file in its folder
+   */
+  public static generateConvertedName(mediaName: string, size: number): string {
+    const animated = Config.Media.Photo.animateGif && path.extname(mediaName).toLowerCase() == '.gif';
+    return mediaName + '_' + size + 'q' + Config.Media.Photo.quality +
       (animated ? 'anim' : '') +
       (Config.Media.Photo.smartSubsample ? 'cs' : '') +
-      PhotoProcessing.CONVERTED_EXTENSION
-    );
+      PhotoProcessing.CONVERTED_EXTENSION;
   }
 
   public static generatePersonThumbnailPath(
@@ -274,6 +287,18 @@ export class PhotoProcessing {
     return false;
   }
 
+
+  /**
+   * The thumbnail of a photo or video of the gallery, generated if it is missing. Returns its absolute path.
+   */
+  public static async generateMediaThumbnail(media: MediaDTO, size: number): Promise<string> {
+    return await PhotoProcessing.generateThumbnail(
+      path.join(ProjectPath.ImageFolder, media.directory.path, media.directory.name, media.name),
+      size,
+      MediaDTOUtils.isPhoto(media) ? ThumbnailSourceType.Photo : ThumbnailSourceType.Video,
+      false
+    );
+  }
 
   public static async generateThumbnail(
     mediaPath: string,

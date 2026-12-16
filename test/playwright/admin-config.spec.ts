@@ -1,7 +1,7 @@
 // The admin journeys that change the server config or run jobs (#1315).
 // They change the server for every test, so they run in the `admin-config` project, after the others (see playwright.config.ts),
 // one after the other (all in one serial describe), and restore what they change.
-import {APIRequestContext, expect, Page, test} from '@playwright/test';
+import {APIRequestContext, expect, Locator, Page, test} from '@playwright/test';
 import {ADMIN_SESSION, expectApiOk} from './helpers';
 import {JobProgressStates} from '../../src/common/entities/job/JobProgressDTO';
 
@@ -144,6 +144,36 @@ test.describe('Admin config', () => {
     // the gallery keeps working
     await page.goto('/gallery/');
     await expect(page.locator('app-gallery-grid .photo-container').first()).toBeVisible();
+  });
+
+  test('The admin should add and run the job of an extension', async ({page}) => {
+    const JOB = 'E2E wild photos / #1';
+    const cards = (): Locator => page.locator('form#Jobs app-settings-workflow .card');
+    const card = (name: string): Locator => cards().filter({has: page.locator('.card-header', {hasText: name})});
+
+    await openAdmin(page);
+    await switchMode(page, 'Under the hood');
+    for (const _ of [1, 2]) {
+      await page.locator('form#Jobs button', {hasText: 'Add Job'}).first().click();
+      await page.locator('#jobModal select').selectOption({label: JOB});
+      await page.locator('#jobModal .modal-footer button', {hasText: 'Add Job'}).click();
+      await expect(page.locator('#jobModal')).toBeHidden();
+    }
+    // a second schedule of the same job can be saved too
+    await expect(card(JOB + ' 2')).toHaveCount(1);
+    const saved = page.waitForResponse(isSettingsSave);
+    await page.locator('form#Jobs button.btn-success', {hasText: 'Save'}).click();
+    await expectApiOk(await saved, 'saving the jobs');
+
+    const second = card(JOB + ' 2');
+    await second.locator('.card-header [role="button"]').click();
+    await expect(second).toContainText('Remembers the names of the wild photos.');
+    const started = page.waitForResponse(res => new URL(res.url()).pathname.endsWith('/start'));
+    await second.locator('.card-header app-settings-job-button button').click();
+    await expectApiOk(await started, 'starting the job');
+    await expect.poll(async () => ((await (await admin.get('/pgapi/extension/e2e-ui/job-runs')).json()).result as string[]).sort())
+      .toEqual(['wild-1.jpg', 'wild-2.jpg', 'wild-3.jpg']);
+    await expect(second.locator('app-settings-job-progress')).toContainText('finished', {timeout: 20000});
   });
 
   // CUJ 38 (#1315): the admin sets when a job runs

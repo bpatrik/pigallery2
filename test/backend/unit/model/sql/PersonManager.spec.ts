@@ -13,6 +13,7 @@ import {ProjectedPersonCacheEntity} from '../../../../../src/backend/model/datab
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../../src/common/entities/SearchQueryDTO';
 import {SessionContext} from '../../../../../src/backend/model/SessionContext';
+import {MediaEntity} from '../../../../../src/backend/model/database/enitites/MediaEntity';
 
 
 // to help WebStorm to handle the test cases
@@ -390,7 +391,7 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
       expect(validCacheCount).to.equal(0);
     });
 
-    it('should invalidate cache for specific directory', async () => {
+    it('should invalidate every cache entry on the change of a directory', async () => {
       const pm = new PersonManager();
       const connection = await SQLConnection.getConnection();
 
@@ -404,10 +405,9 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
       // Trigger cache invalidation for the directory
       await pm.onNewDataVersion(dir);
 
-      // Some cache entries should be invalidated
       const validCacheCountAfter = await connection.getRepository(ProjectedPersonCacheEntity)
         .count({where: {valid: true}});
-      expect(validCacheCountAfter).to.be.lessThan(validCacheCount);
+      expect(validCacheCountAfter).to.equal(0);
     });
 
     it('should handle cache invalidation for non-existent directory', async () => {
@@ -498,6 +498,52 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
 
       const faceCount = await pm.countFaces();
       expect(faceCount).to.equal(0);
+    });
+
+  });
+
+  describe('Sample face', () => {
+
+    before(setUpSqlDB);
+
+    it('should pick the face on the best rated visible photo', async () => {
+      const pm = new PersonManager();
+      // Anakin Skywalker is on the first photo (rating 1) and on the second one (rating 2)
+      const person = await pm.get(DBTestHelper.defaultSession, 'Anakin Skywalker');
+      expect(person!.cache.count).to.equal(2);
+      expect(person!.cache.sampleRegion!.media.name).to.equal(p2.name);
+
+      const projectionSession = await createProjectionSession({
+        type: SearchQueryTypes.file_name,
+        value: p.name,
+        matchType: TextSearchQueryMatchTypes.exact_match
+      } as TextSearch);
+      const projected = await pm.get(projectionSession, 'Anakin Skywalker');
+      expect(projected!.cache.count).to.equal(1);
+      expect(projected!.cache.sampleRegion!.media.name).to.equal(p.name);
+      // a person with no visible face is not listed
+      expect(await pm.get(projectionSession, 'Padmé Amidala')).to.equal(undefined);
+    });
+
+  });
+
+  describe('Data change', () => {
+
+    before(setUpSqlDB);
+
+    it('should drop a person whose last face was removed from the changed directory', async () => {
+      const pm = new PersonManager();
+      const connection = await SQLConnection.getConnection();
+      // only the first photo has Boba Fett
+      expect((await pm.get(DBTestHelper.defaultSession, 'Boba Fett'))!.cache.count).to.equal(1);
+      expect((await pm.get(DBTestHelper.defaultSession, 'Anakin Skywalker'))!.cache.count).to.equal(2);
+
+      // e.g. an extension deletes the photo from the DB, then reports the change of its directory (with its id)
+      await connection.getRepository(MediaEntity).delete(p.id);
+      await pm.onNewDataVersion(dir);
+
+      expect(await pm.get(DBTestHelper.defaultSession, 'Boba Fett')).to.equal(undefined);
+      expect((await pm.get(DBTestHelper.defaultSession, 'Anakin Skywalker'))!.cache.count).to.equal(1);
     });
 
   });

@@ -8,14 +8,27 @@ import {Logger} from '../Logger';
 import {ResponseSharingDTO} from '../../common/entities/SharingDTO';
 import {Utils} from '../../common/Utils';
 import {LoggerRouter} from '../routes/LoggerRouter';
-import {ExtensionConfigWrapper} from '../model/extension/ExtensionConfigWrapper';
+import {ExtensionConfigWrapper} from '../model/extension/config/ExtensionConfigWrapper';
 import {SharingEntity} from '../model/database/enitites/SharingEntity';
 import {UserEntity} from '../model/database/enitites/UserEntity';
 import {Config} from '../../common/config/private/Config';
+import {ServerTimeEntry, ServerTimingMWs} from './ServerTimingMWs';
 
 const forcedDebug = process.env['NODE_ENV'] === 'debug';
 
 export class RenderingMWs {
+  /**
+   * Cache-Control of the served files. private: they are behind authentication, so shared caches (proxies, CDNs) must not store them.
+   */
+  public static readonly CACHE_CONTROL = {
+    /** Media that rarely changes under the same URL; for a day only, as a photo can be replaced in the folder. */
+    cached: 'private, max-age=86400',
+    /** Files that can change under the same URL: the browser revalidates them with the ETag. */
+    revalidate: 'private, no-cache',
+    /** Responses that differ on every request. */
+    noStore: 'no-store'
+  } as const;
+
   public static renderResult(
     req: Request,
     res: Response,
@@ -25,7 +38,20 @@ export class RenderingMWs {
       return next();
     }
 
-    return RenderingMWs.renderMessage(res, req.resultPipe);
+    if (!ServerTimingMWs.isEnabled()) {
+      return RenderingMWs.renderMessage(res, req.resultPipe);
+    }
+
+    // the same as res.json(), but measures how long it takes to create the JSON
+    const entry = new ServerTimeEntry('create JSON');
+    entry.start();
+    const body = JSON.stringify(new Message<unknown>(null, req.resultPipe));
+    entry.end();
+    entry.name += ` (${Math.round(Buffer.byteLength(body) / 1000)} kB)`; // before compression
+    req.timing = {...req.timing, '4.json': entry};
+    ServerTimingMWs.setHeader(req, res);
+    res.set('Content-Type', 'application/json'); // not res.type(): CodeQL does not see that it is not HTML
+    res.send(body);
   }
 
   public static renderSessionUser(
@@ -94,7 +120,7 @@ export class RenderingMWs {
     res: Response,
     next: NextFunction
   ): void {
-    return RenderingMWs.sendFile(req, res, next, 'private, max-age=86400');
+    return RenderingMWs.sendFile(req, res, next, RenderingMWs.CACHE_CONTROL.cached);
   }
 
   /**
@@ -106,7 +132,7 @@ export class RenderingMWs {
     res: Response,
     next: NextFunction
   ): void {
-    return RenderingMWs.sendFile(req, res, next, 'private, no-cache');
+    return RenderingMWs.sendFile(req, res, next, RenderingMWs.CACHE_CONTROL.revalidate);
   }
 
   /**
@@ -117,7 +143,7 @@ export class RenderingMWs {
     res: Response,
     next: NextFunction
   ): void {
-    return RenderingMWs.sendFile(req, res, next, 'no-store');
+    return RenderingMWs.sendFile(req, res, next, RenderingMWs.CACHE_CONTROL.noStore);
   }
 
   private static sendFile(
@@ -247,6 +273,7 @@ export class RenderingMWs {
       case ErrorCodes.ALREADY_AUTHENTICATED:
       case ErrorCodes.USER_CREATION_ERROR:
       case ErrorCodes.INPUT_ERROR:
+      case ErrorCodes.SEARCH_QUERY_TOO_LARGE:
       case ErrorCodes.SETTINGS_ERROR:
       case ErrorCodes.ALBUM_ERROR:
       case ErrorCodes.UPLOAD_ERROR:

@@ -46,6 +46,7 @@ export interface QueryKeywords {
   keyword: string;
   person: string;
   position: string;
+  title: string;
 }
 
 export const defaultQueryKeywords: QueryKeywords = {
@@ -82,6 +83,7 @@ export const defaultQueryKeywords: QueryKeywords = {
   file_name: 'file-name',
   person: 'person',
   position: 'position',
+  title: 'title',
   someOf: 'some-of',
 };
 
@@ -184,7 +186,29 @@ export class SearchQueryParser {
       }
       return parseInt(numSTR[0], 10);
     };
-    if (str.charAt(0) === '(' && str.charAt(str.length - 1) === ')') {
+    // only trim brackets that wrap the whole query, not the ones of
+    // `(a or b) and (c or d)`, which belong to two different groups
+    const isWrappedInBrackets = (): boolean => {
+      if (str.charAt(0) !== '(' || str.charAt(str.length - 1) !== ')') {
+        return false;
+      }
+      let depth = 0;
+      let quotationMark = false;
+      for (let i = 0; i < str.length - 1; ++i) {
+        if (str.charAt(i) === '"') {
+          quotationMark = !quotationMark;
+        } else if (!quotationMark && str.charAt(i) === '(') {
+          depth++;
+        } else if (!quotationMark && str.charAt(i) === ')') {
+          depth--;
+        }
+        if (depth === 0) {
+          return false; // the first bracket closed before the end
+        }
+      }
+      return true;
+    };
+    if (isWrappedInBrackets()) {
       str = str.slice(1, str.length - 1);
     }
     const fistSpace = (start = 0) => {
@@ -218,13 +242,16 @@ export class SearchQueryParser {
     // tokenize
     const tokenEnd = fistSpace();
 
-    // case-insensitive variant of str.startsWith(search, pos) so that
-    // boolean keywords (e.g. `or` vs `OR`) are matched regardless of casing
-    const startsWithI = (search: string, pos: number): boolean =>
-      str.slice(pos, pos + search.length).toLowerCase() === search.toLowerCase();
+    // The boolean keyword (in any case, e.g. `or` and `OR`) comes after the space at tokenEnd.
+    // Only as a whole word: `orange` is not `or`. A bracket or a quotation mark also ends it.
+    const isBooleanKeyword = (keyword: string): boolean => {
+      const end = tokenEnd + 1 + keyword.length;
+      return str.slice(tokenEnd + 1, end).toLowerCase() === keyword.toLowerCase() &&
+        (end === str.length || [' ', '(', '"'].includes(str.charAt(end)));
+    };
 
     if (tokenEnd !== str.length - 1) {
-      if (startsWithI(' ' + this.keywords.and, tokenEnd)) {
+      if (isBooleanKeyword(this.keywords.and)) {
         const rest = this.parse(
           str.slice(tokenEnd + (' ' + this.keywords.and).length),
           implicitAND
@@ -238,7 +265,7 @@ export class SearchQueryParser {
               : [rest]),
           ],
         } as ANDSearchQuery;
-      } else if (startsWithI(' ' + this.keywords.or, tokenEnd)) {
+      } else if (isBooleanKeyword(this.keywords.or)) {
         const rest = this.parse(
           str.slice(tokenEnd + (' ' + this.keywords.or).length),
           implicitAND
@@ -547,6 +574,22 @@ export class SearchQueryParser {
     return ret;
   }
 
+  /**
+   * True for the search term of an extension with more words, e.g. `similar:(red car)` or `similar:"red car"`. The app reads it as one text
+   * with an unknown keyword, so it can be written as it is, without `any-text:(…)` around it.
+   */
+  private isExtensionTerm(value: string): boolean {
+    if (!/^\p{L}[\p{L}\p{N}_-]*:(\([^()"]*\)|"[^"]*")$/u.test(value)) {
+      return false;
+    }
+    try {
+      const parsed = this.parse(value) as TextSearch;
+      return parsed.type === SearchQueryTypes.any_text && parsed.value === value;
+    } catch {
+      return false; // a keyword of the app with a wrong value
+    }
+  }
+
   private stringifyOneEntry(query: SearchQueryDTO | null | undefined): string {
     if (!query || !query.type) {
       return '';
@@ -724,6 +767,10 @@ export class SearchQueryParser {
         return strBuilder;
       }
       case SearchQueryTypes.any_text:
+        if (!isGlob && !negateSign && (query as TextSearch).matchType !== TextSearchQueryMatchTypes.exact_match &&
+          this.isExtensionTerm((query as TextSearch).value)) {
+          return (query as TextSearch).value;
+        }
         if (!(query as TextSearch).negate &&
           (typeof (query as TextSearch).matchType === 'undefined' ||
             (query as TextSearch).matchType === TextSearchQueryMatchTypes.like) &&
@@ -749,6 +796,7 @@ export class SearchQueryParser {
       case SearchQueryTypes.caption:
       case SearchQueryTypes.file_name:
       case SearchQueryTypes.directory:
+      case SearchQueryTypes.title:
         if (!(query as TextSearch).value) {
           return '';
         }

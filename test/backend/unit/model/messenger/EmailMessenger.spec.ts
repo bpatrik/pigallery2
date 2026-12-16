@@ -152,4 +152,19 @@ describe('EmailMessenger', () => {
     const base64 = msg.data.replace(/\r\n/g, '');
     expect(base64).to.contain(fs.readFileSync(photoPath).toString('base64'));
   });
+
+  it('should send the mail without logging in when there is no SMTP user', async () => {
+    Config.Messaging.Email.smtp!.user = '';
+    Config.Messaging.Email.smtp!.password = '';
+
+    const messenger = new EmailMessenger();
+    await (messenger as any).sendMedia({
+      emailTo: 'user@example.com',
+      emailSubject: 'Latest photos',
+      emailText: 'Photos for you:'
+    }, []);
+
+    expect(sink.messages).to.have.length(1);
+    expect(sink.messages[0].to).to.deep.equal(['<user@example.com>']);
+  });
 });

@@ -42,8 +42,7 @@ export class PhotoConvertingJob extends FileJob<{
 
   override start(
     config: { sizes?: number[]; indexedOnly?: boolean },
-    soloRun = false,
-    allowParallelRun = false
+    soloRun = false
   ): Promise<void> {
     if (!config || !config.sizes || !Array.isArray(config.sizes) || config.sizes.length === 0) {
       config = config || {};
@@ -67,7 +66,7 @@ export class PhotoConvertingJob extends FileJob<{
         : Config.Media.Photo.concurrentThumbnailGenerations
     );
 
-    return super.start(config, soloRun, allowParallelRun);
+    return super.start(config, soloRun);
   }
 
   protected override async filterMediaFiles(files: FileDTO[]): Promise<FileDTO[]> {

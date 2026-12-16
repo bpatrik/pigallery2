@@ -133,6 +133,7 @@ describe('RenderingMWs', () => {
         case ErrorCodes.ALREADY_AUTHENTICATED:
         case ErrorCodes.USER_CREATION_ERROR:
         case ErrorCodes.INPUT_ERROR:
+        case ErrorCodes.SEARCH_QUERY_TOO_LARGE:
         case ErrorCodes.SETTINGS_ERROR:
         case ErrorCodes.ALBUM_ERROR:
         case ErrorCodes.UPLOAD_ERROR:

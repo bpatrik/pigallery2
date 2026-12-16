@@ -23,9 +23,42 @@ export class ServerExtensionsEntryConfig {
     tags: {
       name: $localize`Enabled`,
       priority: ConfigPriority.advanced,
+      // shown off while the extension isn't loaded because of the app version
+      uiDisabled: (sc: ServerExtensionsEntryConfig) => !sc.appVersionMatches && !sc.ignoreAppVersion,
     },
   })
   enabled: boolean = true;
+
+  @ConfigProperty({
+    type: 'boolean',
+    tags: {
+      name: $localize`Load on any app version`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+    },
+    description: $localize`An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.`,
+  })
+  ignoreAppVersion: boolean = false;
+
+  /**
+   * The app versions the extension supports (engines.pigallery2 of its package.json), '' if it declares none.
+   * Set by the ExtensionConfigTemplateLoader on every config load, never saved.
+   */
+  @ConfigProperty({type: 'string', volatile: true})
+  appVersionRange: string = '';
+
+  /**
+   * Whether the app version is in appVersionRange (also true without a range). Set like appVersionRange.
+   */
+  @ConfigProperty({type: 'boolean', volatile: true})
+  appVersionMatches: boolean = true;
+
+  /**
+   * The ids of the extension's pages that already got a tab in the navbar, so a tab the admin removed doesn't come back.
+   * secret: the settings page never gets it, so saving the settings can't change it.
+   */
+  @ConfigProperty({type: 'array', arrayType: 'string', tags: {secret: true}})
+  linkedPages: string[] = [];
 
   @ConfigProperty({
     type: 'string',

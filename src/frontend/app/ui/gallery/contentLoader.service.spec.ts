@@ -12,6 +12,7 @@ import {ErrorCodes} from '../../../../common/entities/Error';
 import {ResponseSharingDTO} from '../../../../common/entities/SharingDTO';
 import {QueryParams} from '../../../../common/QueryParams';
 import {ToastService} from '../toast/toast.service';
+import {SearchQueryDTO, SearchQueryTypes} from '../../../../common/entities/SearchQueryDTO';
 
 class MockNetworkService {
   getJson = vi.fn().mockRejectedValue({code: ErrorCodes.DIRECTORY_NOT_FOUND});
@@ -48,7 +49,10 @@ describe('ContentLoaderService', () => {
       providers: [
         ContentLoaderService,
         {provide: NetworkService, useClass: MockNetworkService},
-        {provide: GalleryCacheService, useValue: {getDirectory: (): null => null, setDirectory: (): void => undefined}},
+        {provide: GalleryCacheService, useValue: {
+          getDirectory: (): null => null, setDirectory: (): void => undefined,
+          getSearch: (): null => null, setSearch: (): void => undefined
+        }},
         {provide: ShareService, useClass: MockShareService},
         {provide: GalleryService, useValue: {autoPollIntervalS: signal(0)}},
         {provide: Router, useValue: router},
@@ -134,5 +138,15 @@ describe('ContentLoaderService', () => {
     service.showBrokenSearchLink();
     expect(service.content().error).toBe('This search link is broken');
     expect(service.canRetry()).toBe(false);
+  });
+
+  it('should tell why a too large search failed', async () => {
+    const network = TestBed.inject(NetworkService) as unknown as MockNetworkService;
+    network.getJson.mockRejectedValueOnce({code: ErrorCodes.SEARCH_QUERY_TOO_LARGE, message: 'too large'});
+
+    await service.search({type: SearchQueryTypes.SOME_OF, min: 4, list: []} as SearchQueryDTO);
+
+    expect(service.content().error).toBe('This search is too large for the database. ' +
+      'Use fewer items or a lower minimum in its "some of" parts.');
   });
 });

@@ -1,5 +1,12 @@
 import {defineConfig, devices} from '@playwright/test';
 import {ADMIN_SESSION} from './test/playwright/helpers';
+import {buildE2eExtensions} from './test/playwright/fixtures/extensions/build';
+
+// The e2e extension is TypeScript, like a real one: type-check and transpile it before the server loads it.
+// Only in the runner: the workers load this config too.
+if (!process.env.TEST_WORKER_INDEX) {
+  buildE2eExtensions();
+}
 
 // E2E_PORT: run several e2e servers side by side (e.g.: one per git worktree)
 const port = Number(process.env['E2E_PORT'] ?? 8080);
@@ -39,9 +46,10 @@ export default defineConfig({
     {name: 'admin-config', use: {...devices['Desktop Chrome']}, testMatch: /admin-config\.spec\.ts/, dependencies: ['chromium', 'mobile', 'mobile-sanity']},
   ],
 
-  // Starts the e2e server with an empty DB (test/e2e is reset) on the test/playwright/media folder.
+  // Starts the e2e server with an empty DB (test/e2e is reset) on the test/playwright/media folder,
+  // with the e2e extension of test/playwright/fixtures/extensions.
   webServer: {
-    command: (process.env.DOCS_SCREENSHOTS ? 'npm run start-docs-e2e-server -- ' : 'npm run e2e-server -- --Media-folder=test/playwright/media ') +
+    command: (process.env.DOCS_SCREENSHOTS ? 'npm run start-docs-e2e-server -- ' : 'npm run e2e-server -- --Media-folder=test/playwright/media --Extensions-folder=test/playwright/fixtures/extensions ') +
       '--Server-port=' + port,
     url: 'http://localhost:' + port,
     reuseExistingServer: !process.env.CI,

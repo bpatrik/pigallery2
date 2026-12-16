@@ -20,8 +20,8 @@ import {BlogService, GroupedMarkdown} from '../blog/blog.service';
 import {provideIcons} from '@ng-icons/core';
 import {appIcons} from '../../../icons';
 import {ThumbnailManagerService} from '../thumbnailManager.service';
-import {ExtensionService} from '../../../model/extension.service';
-import {MediaButtonModalService} from './photo/media-button-modal/media-button-modal.service';
+import {ExtensionService} from '../../extension/extension.service';
+import {ExtensionActionService} from '../../extension/extension-action.service';
 import {AuthenticationService} from '../../../model/network/authentication.service';
 import {PageHelper} from '../../../model/page.helper';
 import {ScrollRestorationService} from '../../../model/scroll-restoration.service';
@@ -125,9 +125,9 @@ describe('GalleryGridComponent', () => {
         {provide: GalleryNavigatorService, useClass: MockGalleryNavigatorService},
         // for the tiles
         {provide: ThumbnailManagerService, useValue: {getThumbnail: () => ({Available: true, Error: false, loading: false, Src: '', destroy: (): void => undefined})}},
-        {provide: ExtensionService, useValue: {UIExtensionConfig: []}},
-        {provide: MediaButtonModalService, useValue: {}},
-        {provide: AuthenticationService, useValue: {canSearch: () => false}},
+        {provide: ExtensionService, useValue: {mediaTileActions: signal([]), mediaTileSections: signal([]), mediaTileContentSections: signal([])}},
+        {provide: ExtensionActionService, useValue: {}},
+        {provide: AuthenticationService, useValue: {canSearch: () => false, user: signal(null)}},
         {
           provide: ActivatedRoute,
           useValue: {
@@ -391,7 +391,7 @@ describe('GalleryGridComponent', () => {
       });
 
       it('should come back to the same place of the grid on a browser back', async () => {
-        // saved in the whole grid, see ScrollRestorationService.setScrollOffset()
+        // saved in the whole grid, see ScrollRestorationService.setScrollPosition()
         const target = Math.round(layout().totalHeight * 0.8);
         vi.spyOn(TestBed.inject(ScrollRestorationService), 'restoreTarget').mockReturnValue(target);
 

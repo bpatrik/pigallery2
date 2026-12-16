@@ -1,0 +1,19 @@
+/* Not encapsulated: the extension's element (its own tag) is created outside Angular, so every rule starts with this tag. */
+
+/* in the place of the media: as big as the photo or video in the lightbox, as the thumbnail on a tile */
+app-extension-media-content {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* the grid has no font size (no gaps between the tiles): the elements get the page's, so their em sizes work */
+  font-size: 1rem;
+}
+
+/* the element, its container and the extension's element: as big as the media */
+app-extension-media-content .extension-media-content,
+app-extension-media-content .extension-media-content > div,
+app-extension-media-content .extension-media-content > div > * {
+  position: absolute;
+  inset: 0;
+}

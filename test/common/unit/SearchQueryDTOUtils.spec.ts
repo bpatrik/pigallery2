@@ -10,6 +10,7 @@ import {
   SomeOfSearchQuery,
   TextSearch,
   TextSearchQueryMatchTypes,
+  TextSearchQueryTypes,
 } from '../../../src/common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../src/common/SearchQueryUtils';
 
@@ -349,9 +350,19 @@ describe('SearchQueryDTOUtils.directoryListToQuery', () => {
       type: SearchQueryTypes.OR,
       list: [
         {type: SearchQueryTypes.directory, value: '/photos'} as TextSearch,
-        {type: SearchQueryTypes.directory, value: '/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
+        {type: SearchQueryTypes.directory, value: './/photos/*', matchType: TextSearchQueryMatchTypes.globMatch, negate: true} as TextSearch
       ]
     } as ORSearchQuery);
+  });
+
+  it('should mark exact and glob searches as full paths', () => {
+    const {exact_match, globMatch, like} = TextSearchQueryMatchTypes;
+    const convert = (value: string, matchType: TextSearchQueryMatchTypes) =>
+      (SearchQueryUtils.directoryListToQuery([{type: SearchQueryTypes.directory, value, matchType}]) as TextSearch).value;
+    expect(convert('trip', exact_match)).to.equal('./trip');
+    expect(convert('trip/*', globMatch)).to.equal('./trip/*');
+    // like matches anywhere in the path
+    expect(convert('trip', like)).to.equal('trip');
   });
 
   it('should throw on invalid list', () => {
@@ -566,6 +577,7 @@ describe('SearchQueryDTOUtils.isKnownQuery', () => {
 
   it('should reject a query with an unknown type, also nested', () => {
     expect(SearchQueryUtils.isKnownQuery({type: 999} as unknown as SearchQueryDTO)).to.equal(false);
+    expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.media_paths, paths: []} as SearchQueryDTO), 'only inside the server').to.equal(false);
     expect(SearchQueryUtils.isKnownQuery({type: SearchQueryTypes.UNKNOWN_RELATION} as SearchQueryDTO)).to.equal(false);
     expect(SearchQueryUtils.isKnownQuery({} as SearchQueryDTO)).to.equal(false);
     expect(SearchQueryUtils.isKnownQuery({
@@ -576,6 +588,13 @@ describe('SearchQueryDTOUtils.isKnownQuery', () => {
 });
 
 describe('SearchQueryDTOUtils.negate', () => {
+  it('should negate every text search (e.g. in a block list)', () => {
+    for (const type of TextSearchQueryTypes) {
+      const q = {type, value: 'x'} as TextSearch;
+      expect(SearchQueryUtils.negate(q), SearchQueryTypes[type]).to.deep.equal({...q, negate: true});
+    }
+  });
+
   it('should negate a date pattern (e.g. in a block list)', () => {
     const q: DatePatternSearch = {type: SearchQueryTypes.date_pattern, daysLength: 0, frequency: DatePatternFrequency.every_year};
     expect(SearchQueryUtils.negate(q)).to.deep.equal({...q, negate: true});

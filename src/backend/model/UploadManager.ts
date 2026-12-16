@@ -2,6 +2,7 @@ import {ProjectPath} from '../ProjectPath';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import {UploadUtils} from '../../common/UploadUtils';
+import {Utils} from '../../common/Utils';
 import {FileAlreadyExists} from '../exceptions/FileAlreadyExists';
 import {ObjectManagers} from './ObjectManagers';
 import {DiskManager} from './fileaccess/DiskManager';
@@ -68,8 +69,7 @@ export class UploadManager {
 
     const filename = file.originalname;
     // the filename must be a plain name, no path components
-    if (!filename || filename === '.' || filename === '..' ||
-      /[/\\\0]/.test(filename) || path.basename(filename) !== filename) {
+    if (!Utils.isPlainPathSegment(filename) || path.basename(filename) !== filename) {
       throw new Error('Invalid filename: ' + filename);
     }
 

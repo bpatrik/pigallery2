@@ -24,6 +24,10 @@ export interface MediaDTO extends FileDTO {
   missingThumbnails?: number;
   liveVideoPath?: string;
   liveVideoInfo?: LiveVideoInfo;
+  /**
+   * How well the media matches the search, from 0 to 1 (the best match). Only extensions set it (SearchManager.search event).
+   */
+  relevance?: number;
 }
 
 export type RatingTypes = 0 | 1 | 2 | 3 | 4 | 5;

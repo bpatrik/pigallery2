@@ -34,7 +34,7 @@ export class JobButtonComponent {
   private modalRef: BsModalRef | null = null;
   private defaultConfig: Record<string, unknown> | undefined;
   readonly JobName = computed<string | null>(() => this.backendTextService.getJobName(this.jobName()));
-  readonly JobDescription = computed<string | null>(() => this.backendTextService.getJobDescription(this.jobName()));
+  readonly JobDescription = computed<string | null>(() => this.jobsService.getJobDescription(this.jobName()));
 
   /**
    * The config input, or the job's default config if the input is not set.

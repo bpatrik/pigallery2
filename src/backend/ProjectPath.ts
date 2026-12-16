@@ -23,6 +23,18 @@ export class ProjectPathClass {
     return path.join(pathStr, path.sep);
   }
 
+  /**
+   * Normalises a path from a request, relative to ImageFolder. Null if it would point outside of it.
+   */
+  public normalizeRequestPath(pathStr: string | undefined): string | null {
+    const p = path.normalize(pathStr || path.sep);
+    // normalize() resolves inner '..' segments, only a leading one can escape the base folder
+    if (p === '..' || p.startsWith('..' + path.sep)) {
+      return null;
+    }
+    return p;
+  }
+
   public getAbsolutePath(pathStr: string): string {
     return path.isAbsolute(pathStr) ? pathStr : path.join(this.Root, pathStr);
   }
@@ -47,12 +59,21 @@ export class ProjectPathClass {
    * so it also holds for callers that skip AuthenticationMWs.normalizePathParam (and CodeQL can see it).
    */
   public resolveInImageFolder(relativePath: string): string | null {
-    const root = path.resolve(this.ImageFolder);
-    const absolute = path.resolve(path.join(root, relativePath || ''));
-    if (absolute === root) {
-      return root;
+    return this.resolveInside(this.ImageFolder, relativePath);
+  }
+
+  /**
+   * Resolves `relativePath` (e.g. from a request; a leading '/' is still relative) inside `root` to an absolute path.
+   * Returns null if it would point outside of `root` (e.g. with '..'). `root` itself is inside.
+   * Pure string check, no disk access: a symlink inside `root` may still point elsewhere.
+   */
+  public resolveInside(root: string, relativePath: string): string | null {
+    const absoluteRoot = path.resolve(root);
+    const absolute = path.resolve(path.join(absoluteRoot, relativePath || ''));
+    if (absolute === absoluteRoot) {
+      return absoluteRoot;
     }
-    if (!absolute.startsWith(root.endsWith(path.sep) ? root : root + path.sep)) {
+    if (!absolute.startsWith(absoluteRoot.endsWith(path.sep) ? absoluteRoot : absoluteRoot + path.sep)) {
       return null;
     }
     return absolute;

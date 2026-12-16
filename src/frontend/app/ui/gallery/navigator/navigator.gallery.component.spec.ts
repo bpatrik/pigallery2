@@ -12,7 +12,7 @@ import {ContentWrapperWithError} from '../../../../../common/entities/ContentWra
 import {UserDTO, UserRoles} from '../../../../../common/entities/UserDTO';
 import {SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
-import {GroupByTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, SortByResultTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
 
 describe('GalleryNavigatorComponent', () => {
   let component: GalleryNavigatorComponent;
@@ -20,6 +20,10 @@ describe('GalleryNavigatorComponent', () => {
   let user: ReturnType<typeof signal<UserDTO>>;
   let router: { navigate: ReturnType<typeof vi.fn> };
   let params: ReturnType<typeof signal<Record<string, string>>>;
+  let sortingService: {
+    hasRelevance: ReturnType<typeof signal<boolean>>; sorting: () => object; grouping: () => object;
+    setSorting: ReturnType<typeof vi.fn>; setGrouping: ReturnType<typeof vi.fn>
+  };
 
   // the folder name has accents on purpose: the routes and the queries must keep them
   const folder = (path: string, name: string, availableParents?: boolean[]): ContentWrapperWithError =>
@@ -30,13 +34,19 @@ describe('GalleryNavigatorComponent', () => {
     user = signal<UserDTO>({name: 'admin', role: UserRoles.Admin} as UserDTO);
     router = {navigate: vi.fn().mockResolvedValue(true)};
     params = signal<Record<string, string>>({});
+    sortingService = {
+      hasRelevance: signal(false),
+      sorting: () => ({method: SortByTypes.Date, ascending: false}),
+      grouping: () => ({method: GroupByTypes.Date, ascending: false}),
+      setSorting: vi.fn(), setGrouping: vi.fn()
+    };
     TestBed.configureTestingModule({
       providers: [
         {provide: ContentLoaderService, useValue: {content}},
         {provide: AuthenticationService, useValue: {user}},
         {provide: QueryService, useValue: {getParams: (): Record<string, string> => ({}), params}},
         {provide: FilterService, useValue: {}},
-        {provide: GallerySortingService, useValue: {}},
+        {provide: GallerySortingService, useValue: sortingService},
         {provide: GalleryNavigatorService, useValue: {}},
         {provide: Router, useValue: router}
       ]
@@ -158,6 +168,31 @@ describe('GalleryNavigatorComponent', () => {
         }
       } as unknown as ContentWrapperWithError);
       expect(offered()).toEqual([true, true]);
+    });
+  });
+
+  describe('sorting and grouping by relevance', () => {
+    const byRelevance = {method: SortByResultTypes.Relevance, ascending: false};
+    const offered = (): boolean[] => [component.visibleSortingByTypes(), component.visibleGroupingByTypes()]
+      .map((types) => types.some((t) => t.key === SortByResultTypes.Relevance));
+
+    it('should only be offered if the result has a relevance', () => {
+      expect(offered()).toEqual([false, false]);
+      sortingService.hasRelevance.set(true);
+      expect(offered()).toEqual([true, true]);
+    });
+
+    it('should start with the best match, whatever the direction was before', () => {
+      sortingService.sorting = () => ({method: SortByTypes.Date, ascending: true});
+      sortingService.grouping = () => ({method: GroupByTypes.Date, ascending: true});
+      component.setSortingBy(SortByResultTypes.Relevance);
+      expect(sortingService.setSorting).toHaveBeenCalledWith(byRelevance);
+      // the grouping follows the sorting
+      expect(sortingService.setGrouping).toHaveBeenCalledWith(byRelevance);
+
+      sortingService.setGrouping.mockClear();
+      component.setGroupingBy(SortByResultTypes.Relevance);
+      expect(sortingService.setGrouping).toHaveBeenCalledWith(byRelevance);
     });
   });
 

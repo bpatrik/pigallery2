@@ -85,6 +85,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'ext/:extensionId/:pageId',
+    loadComponent: () => import('./ui/extension/page/page.component').then(m => m.PageComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'error',
     component: ErrorComponent,
   },

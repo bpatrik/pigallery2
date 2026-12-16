@@ -13,7 +13,7 @@ import {
   SearchQueryTypes
 } from '../../../../../../common/entities/SearchQueryDTO';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {LatLng, latLng, LatLngLiteral, MapOptions, marker, Marker, TileLayer, tileLayer} from 'leaflet';
+import {LatLng, latLng, LatLngLiteral, MapOptions, marker, Marker, TileLayer} from 'leaflet';
 import {ThemeService} from '../../../../model/theme.service';
 import {ContentLoaderService} from '../../contentLoader.service';
 import { DatePipe } from '@angular/common';
@@ -23,6 +23,10 @@ import {LeafletModule} from '@bluehalo/ngx-leaflet';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {FileSizePipe} from '../../../../pipes/FileSizePipe';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
+import type {ClientExtensionAction} from '../../../extension/extension.service';
+import {InfoPanelPlaceComponent} from '../../../extension/info-panel-place/info-panel-place.component';
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
+import {UIInfoPanelRow} from '../../../../../../common/entities/extension/IClientUIConfig';
 
 @Component({
   selector: 'app-info-panel',
@@ -34,7 +38,8 @@ import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
     LeafletModule,
     DatePipe,
     DurationPipe,
-    FileSizePipe
+    FileSizePipe,
+    InfoPanelPlaceComponent
 ]
 })
 export class InfoPanelLightboxComponent {
@@ -46,6 +51,8 @@ export class InfoPanelLightboxComponent {
 
   readonly media = input.required<MediaDTO>();
   readonly closed = output();
+  /** A click on the button of an extension's action. */
+  readonly extensionAction = output<ClientExtensionAction>();
 
   public readonly mapEnabled: boolean;
   public readonly searchEnabled: boolean;
@@ -74,15 +81,10 @@ export class InfoPanelLightboxComponent {
   constructor() {
     this.mapEnabled = Config.Map.enabled;
     this.searchEnabled = this.authService.canSearch();
-    if (this.themeService.darkMode()) {
-      this.baseLayer = tileLayer(this.mapService.DarkMapLayer.url, {
-        attribution: this.mapService.ShortAttributions,
-      });
-    } else {
-      this.baseLayer = tileLayer(this.mapService.MapLayer.url, {
-        attribution: this.mapService.ShortAttributions,
-      });
-    }
+    this.baseLayer = this.mapService.createTileLayer(
+      this.themeService.darkMode() ? this.mapService.DarkMapLayer : this.mapService.MapLayer,
+      this.mapService.ShortAttributions
+    );
     this.mapOptions = {layers: [this.baseLayer], zoomControl: false};
   }
 
@@ -252,6 +254,26 @@ export class InfoPanelLightboxComponent {
       min: startOfDay.getTime(),
       max: endOfDay.getTime()
     } as DateSearch);
+  });
+
+  // the rows the media has data for, in their order (ExtensionActionUtils.infoPanelRows: extensions refer to them);
+  // `file` and `map` (the space of the map, also without one) always show
+  public readonly rows = computed((): UIInfoPanelRow[] => {
+    const metadata = this.media().metadata;
+    const shown: Record<UIInfoPanelRow, boolean> = {
+      title: !!(metadata.caption || metadata.title),
+      folder: this.contentLoaderService.isSearchResult(),
+      file: true,
+      livePhoto: this.isLivePhoto(),
+      date: !!metadata.creationDate,
+      video: !!this.videoInfo(),
+      camera: !!this.cameraData(),
+      rating: !!this.rating(),
+      keywords: !!this.keywords(),
+      location: this.hasTextPositionData() || this.hasGPS(),
+      map: true
+    };
+    return ExtensionActionUtils.infoPanelRows.filter(row => shown[row]);
   });
 
   close(): void {

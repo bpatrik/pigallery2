@@ -5,20 +5,26 @@
 
   <!-- a link to the lightbox: Tab reaches the photo and Enter opens it, also in a new tab -->
   <a class="photo-link" [routerLink]="[]" [queryParams]="lightboxLink().queryParams" [state]="lightboxLink().state">
-    @if (thumbnail.Available) {
+    <!-- an extension shows the media: always, or if the thumbnail can't be made -->
+    @if (extensionContent.shows()) {
+      <app-extension-media-content [content]="extensionContent" [gridMedia]="gridMedia()" />
+    } @else if (thumbnail.Available) {
       <img alt="{{gridMedia().media.name}}" #img [src]="thumbnail.Src"
         (load)="loaded=true"
         [class.loading]="!loaded"
         [class.fade-in]="fadeIn"
         >
-    }
-
-    @if (!thumbnail.Available) {
+    } @else {
       <app-gallery-grid-photo-loading [error]="thumbnail.Error"
         [animate]="thumbnail.Loading"
          />
     }
   </a>
+
+  <!-- the sections of extensions: a layer over the photo, below the rest of the tile -->
+  @if (extensionTileSections().length > 0) {
+    <app-extension-tile-sections [gridMedia]="gridMedia()" [hovered]="infoBarVisible()" />
+  }
 
 
   @if (isVideo()) {
@@ -34,23 +40,28 @@
     </div>
   }
 
-  <!-- Media buttons -->
-  @if (mediaButtons.length > 0) {
+  <!-- the actions of extensions -->
+  @if (extensionActions().length > 0) {
     <div class="media-buttons">
-      @for (button of mediaButtons; track button) {
-        <button type="button"
-          class="media-button"
-          [class.always-visible]="button.alwaysVisible"
-          [class.no-click]="!button.apiPath"
-          [title]="button.name"
-          (click)="onMediaButtonClick(button, $event)">
-          <svg xmlns="http://www.w3.org/2000/svg"
-            class="media-button-icon"
-            fill="currentcolor"
-            [attr.viewBox]="button.svgIcon.viewBox || '0 0 512 512'"
-            [innerHtml]="button.svgIcon.items | safeHtml">
-          </svg>
-        </button>
+      @for (row of extensionActions(); track row.key) {
+        @if (row.clickable) {
+          <button type="button"
+            class="media-button"
+            [class.always-visible]="row.pinned"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label"
+            (click)="onExtensionActionClick(row.action, $event)">
+            <app-extension-action-icon class="media-button-icon" [svgIcon]="row.action.svgIcon" />
+          </button>
+        } @else {
+          <!-- an indicator: not clickable -->
+          <span class="media-button no-click" role="img"
+            [class.always-visible]="row.pinned"
+            [title]="row.action.label"
+            [attr.aria-label]="row.action.label">
+            <app-extension-action-icon class="media-button-icon" [svgIcon]="row.action.svgIcon" />
+          </span>
+        }
       }
     </div>
   }

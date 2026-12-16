@@ -213,11 +213,12 @@ export class GalleryGridComponent
   private readonly shownTiles = new Set<string>();
   private shownTilesPath: string | null = null;
   private dragRenderTimer: number | null = null;
-  private readonly scrollOffset = (): number => this.scroller.offset();
+  // where the screen is in the grid: what a browser back comes back to, see restoreScroll()
+  private readonly scrollPosition = (): number => this.scroller.screenTop();
 
   constructor() {
-    // a browser back comes back to the same place of a huge grid
-    this.scrollRestoration.setScrollOffset(this.scrollOffset);
+    // a browser back comes back to the same place of the grid, also of a huge one
+    this.scrollRestoration.setScrollPosition(this.scrollPosition);
     // a new grid size keeps the first photo of the screen on the screen
     effect(() => {
       const size = this.navigatorService.girdSize();
@@ -282,7 +283,7 @@ export class GalleryGridComponent
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    this.scrollRestoration.clearScrollOffset(this.scrollOffset);
+    this.scrollRestoration.clearScrollPosition(this.scrollPosition);
     this.scroller.destroy();
     this.pendingRenders.forEach(resolve => resolve());
     this.pendingRenders.clear();
@@ -540,7 +541,8 @@ export class GalleryGridComponent
   }
 
   /**
-   * Browser back or forward to this page: scrolls to its last scroll position.
+   * Browser back or forward to this page: scrolls to its last position in the grid, so it shows the same photos
+   * also if the content above the grid changed its height (e.g. a section of an extension that renders later).
    * The grid has the height of all its lines from the start, so it can scroll there right away.
    * Runs after every render until the user scrolls: the first one may still show the previous content (e.g. the search).
    */
@@ -549,19 +551,18 @@ export class GalleryGridComponent
       return;
     }
     afterNextRender(() => {
-      const y = this.scrollRestoration.restoreTarget();
-      if (y === null || this.destroyed) {
+      // in the whole grid (see ScrollRestorationService.setScrollPosition()): a huge grid shows that part first
+      const gridY = this.scrollRestoration.restoreTarget();
+      if (gridY === null || this.destroyed) {
         return;
       }
-      // y is in the whole grid (see ScrollRestorationService.setScrollOffset()): a huge grid shows that part first
       const layout = this.layout();
-      const gridY = y - this.getGridTop();
       if (layout && gridY > 0 && this.scroller.isWindowed()) {
         const line = layout.lineAt(gridY);
         this.scrollToLineAfterRender(layout, line, gridY - layout.top(line));
         return;
       }
-      this.scroller.scrollTo(y);
+      this.scroller.scrollTo(this.getGridTop() + gridY - this.scroller.offset());
     }, {injector: this.injector});
   }
 

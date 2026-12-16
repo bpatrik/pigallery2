@@ -28,6 +28,26 @@
   transition: transform 0.3s ease-in-out;
 }
 
+/* the right side takes the room the tabs leave; with many tabs, those with a custom name get shorter */
+.navbar-collapse, .navbar-tabs, .navbar-tabs .nav-item:has(.custom-name) {
+  min-width: 0;
+}
+
+.navbar-right {
+  flex: 1 1 0;
+}
+
+.custom-name {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.dropdown-item.custom-name {
+  max-width: 80vw;
+}
+
 .divider-vertical:first-child {
   display: none;
 }
@@ -57,8 +77,14 @@ a.dropdown-item, button.dropdown-item, div.dropdown-item {
   margin-right: -1rem;
 }
 
-a.dropdown-item ng-icon, button.dropdown-item ng-icon, div.dropdown-item ng-icon {
+a.dropdown-item ng-icon, button.dropdown-item ng-icon, div.dropdown-item ng-icon, a.dropdown-item app-extension-action-icon {
   margin-right: 0.5rem;
+}
+
+/* the same size and place as an ng-icon */
+a.dropdown-item app-extension-action-icon {
+  font-size: 1.15em;
+  vertical-align: text-top;
 }
 
 ng-icon {

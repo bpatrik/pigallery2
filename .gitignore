@@ -63,3 +63,9 @@ test2.*
 /playwright/.cache/
 /test/playwright/.auth/
 /test/playwright/screenshots/
+# Playwright runs the .ts specs; compiled copies (e.g. from the IDE) would run the tests twice
+test/playwright/**/*.js
+test/playwright/**/*.js.map
+# the e2e extensions are TypeScript: test/playwright/fixtures/extensions/build.ts transpiles them
+test/playwright/fixtures/extensions/**/*.js
+test/playwright/fixtures/extensions/**/*.mjs

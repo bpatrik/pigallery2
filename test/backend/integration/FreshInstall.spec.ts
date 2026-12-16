@@ -94,6 +94,13 @@ describe('Fresh install', (sqlHelper: DBTestHelper) => {
     }
   };
 
+  // A client (a reverse proxy, a browser) reuses an idle connection: if the server closes it at that moment, the request fails
+  // (ECONNRESET, or a 502 of the proxy). Node closes them after 5 s; reverse proxies keep theirs for 60 s by default (e.g. nginx).
+  it('should keep idle connections open longer than a reverse proxy does', async () => {
+    await startServer();
+    expect(server.Server.keepAliveTimeout).to.be.greaterThan(60 * 1000);
+  });
+
   it('should log in with the default admin, list the folder and search it', async () => {
     await startServer();
     // nothing indexed yet

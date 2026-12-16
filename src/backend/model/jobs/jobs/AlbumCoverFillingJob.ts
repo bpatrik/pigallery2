@@ -30,7 +30,9 @@ export class AlbumCoverFillingJob extends Job {
   protected async step(): Promise<boolean> {
     if (!this.directoryToSetCover) {
       this.Progress.log('Loading Directories to process.');
-      this.availableSessions = await ObjectManagers.getInstance().SessionManager.getAvailableUserSessions();
+      const sessions = await ObjectManagers.getInstance().SessionManager.getAvailableUserSessions();
+      // the caches are per projection: users with the same projection key share them
+      this.availableSessions = Array.from(new Map(sessions.map(s => [s.user.projectionKey, s])).values());
       this.directoryToSetCover =
         await ObjectManagers.getInstance().CoverManager.getPartialDirsWithoutCovers(this.availableSessions.map(s => s.user.projectionKey));
       this.Progress.log(`Loaded ${this.directoryToSetCover.length} directories to create cover for.`);

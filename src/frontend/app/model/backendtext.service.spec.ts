@@ -34,9 +34,18 @@ describe('BackendTextService', () => {
       const allJobs = Utils.enumToArray(DefaultsJobs);
 
       for (const job of allJobs) {
-        expect(backendTextService.getJobName(job.value), 'Cant find job name: ' + job.value).not.toEqual(null);
+        // by its key: an unknown name is returned as it is
+        expect(backendTextService.getJobName(job.key), 'Cant find job name: ' + job.value).not.toEqual(null);
         expect(backendTextService.getJobDescription(job.value), 'Cant find job name: ' + job.value).not.toEqual(null);
       }
+    }
+  ));
+
+  it('should show the job of an extension by its own name', inject(
+    [BackendtextService],
+    (backendTextService: BackendtextService) => {
+      expect(backendTextService.getJobName('Árvíztűrő job')).toBe('Árvíztűrő job');
+      expect(backendTextService.getJobDescription('Árvíztűrő job')).toBeNull();
     }
   ));
 });

@@ -1,0 +1,19 @@
+@if (page(); as page) {
+  <app-frame>
+    <div body class="container-fluid">
+      <app-extension-element [extensionId]="page.extensionId" [module]="page.element" [environment]="environment()" [data]="data()" />
+    </div>
+  </app-frame>
+} @else if (ready() && !loadFailed()) {
+  <app-not-found />
+} @else {
+  <app-frame>
+    <div body class="container-fluid">
+      @if (loadFailed()) {
+        <div class="alert alert-danger" role="alert" i18n>The page could not be loaded. Please reload the app.</div>
+      } @else {
+        <app-spinner />
+      }
+    </div>
+  </app-frame>
+}
