@@ -66,12 +66,13 @@ export class OIDCAuthService {
     const claims = await this.getClaims(configuration, tokens, [usernameClaim, emailClaim]);
     const preferredUserName = claimStr(claims[usernameClaim]);
     const email = claimStr(claims[emailClaim]);
+    const emailVerified = claims['email_verified'] === true;
 
     let emailName = '';
     if (email) {
       if (!strict) {
         emailName = email.split('@')[0];
-      } else if (claims['email_verified'] === true) {
+      } else if (emailVerified) {
         emailName = email;
       }
     }
@@ -82,6 +83,10 @@ export class OIDCAuthService {
 
     // domain allow-list if configured
     if (Config.Users.oidc.allowedDomains && Config.Users.oidc.allowedDomains.length > 0) {
+      // strict mode does not trust everyone at the provider, so the email has to be verified
+      if (strict && !emailVerified) {
+        throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'OIDC: email is not verified');
+      }
       const domain = email.split('@')[1] || '';
       const allowed = Config.Users.oidc.allowedDomains.some(d => d.toLowerCase() === domain.toLowerCase());
       if (!allowed) {
@@ -90,7 +95,7 @@ export class OIDCAuthService {
     }
 
     const user = strict ?
-      await this.findStrictUser(claims, matchedName) :
+      await this.findStrictUser(claims, matchedName, emailName) :
       await this.findUser(matchedName);
 
     // cleanup
@@ -111,9 +116,12 @@ export class OIDCAuthService {
 
   /**
    * Strict security: the app user is bound to the provider account (issuer + subject).
-   * Name matching is only used to link a not yet linked user with a limited role.
+   * A not yet linked user with a limited role is linked only by the verified full email (verifiedEmail).
+   * The username claim is not verified (users can often choose it at the provider),
+   * so it only names a newly created user and never links an existing one.
    */
-  private static async findStrictUser(claims: Record<string, unknown>, name: string): Promise<UserDTO> {
+  private static async findStrictUser(claims: Record<string, unknown>, name: string,
+                                      verifiedEmail: string): Promise<UserDTO> {
     const iss = claims['iss'];
     const sub = claims['sub'];
     // the spec requires both to be strings; anything else must not map to a shared subject
@@ -123,27 +131,31 @@ export class OIDCAuthService {
     const subject = iss + '|' + sub;
     const userManager = ObjectManagers.getInstance().UserManager;
 
-    let user: UserDTO | null = await userManager.findOne({oidcSubject: subject});
+    const linked: UserDTO | null = await userManager.findOne({oidcSubject: subject});
+    if (linked) {
+      return linked;
+    }
+    const user: UserDTO | null = verifiedEmail ? await userManager.findOne({name: verifiedEmail}) : null;
     if (user) {
-      return user;
-    }
-    user = await userManager.findOne({name});
-    if (!user) {
-      if (!Config.Users.oidc.autoCreateUser) {
-        throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User not found');
+      if (user.oidcSubject) {
+        Logger.warn(LOG_TAG, `User "${verifiedEmail}" is linked to a different OIDC account, refusing login`);
+        throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User is linked to a different OIDC account');
       }
-      return this.createUser(name, subject);
+      if (user.role > Config.Users.oidc.strictLinkMaxRole) {
+        Logger.warn(LOG_TAG, `User "${verifiedEmail}" has a higher role than "Max role for linking", refusing to link`);
+        throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User role is too high for OIDC linking');
+      }
+      Logger.info(LOG_TAG, `Linking user "${verifiedEmail}" to OIDC account`);
+      return userManager.setOidcSubject(user.id, subject);
     }
-    if (user.oidcSubject) {
-      Logger.warn(LOG_TAG, `User "${name}" is linked to a different OIDC account, refusing login`);
-      throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User is linked to a different OIDC account');
+    if (!Config.Users.oidc.autoCreateUser) {
+      throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User not found');
     }
-    if (user.role > Config.Users.oidc.strictLinkMaxRole) {
-      Logger.warn(LOG_TAG, `User "${name}" has a higher role than "Max role for linking", refusing to link`);
-      throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User role is too high for OIDC linking');
+    if (await userManager.findOne({name})) {
+      Logger.warn(LOG_TAG, `Not creating user "${name}": a user with this name exists and is not linked to this OIDC account`);
+      throw new ErrorDTO(ErrorCodes.CREDENTIAL_NOT_FOUND, 'User is not linked to this OIDC account');
     }
-    Logger.info(LOG_TAG, `Linking user "${name}" to OIDC account`);
-    return userManager.setOidcSubject(user.id, subject);
+    return this.createUser(name, subject);
   }
 
   private static createUser(name: string, oidcSubject?: string): Promise<UserDTO> {

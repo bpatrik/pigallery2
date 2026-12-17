@@ -407,6 +407,9 @@ describe('OIDCAuthService', () => {
   describe('strict security', () => {
     beforeEach(() => {
       Config.Users.oidc.strictSecurity = true;
+      users.push({id: 5, name: 'carol', role: UserRoles.User} as UserDTO);
+      users.push({id: 6, name: 'carol@example.com', role: UserRoles.User} as UserDTO);
+      users.push({id: 7, name: 'boss@example.com', role: UserRoles.Admin} as UserDTO);
     });
 
     const expectStrictLoginError = async (claims: Record<string, unknown>): Promise<void> => {
@@ -414,14 +417,35 @@ describe('OIDCAuthService', () => {
       expect(error.code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
     };
 
-    it('should link an unlinked user on first login and use the link later', async () => {
-      const {user} = await login({sub: 'alice-sub', preferred_username: 'alice'});
-      expect(user.id).to.equal(2);
-      expect(users[1].oidcSubject).to.equal(ISS + '|alice-sub');
+    it('should link an unlinked user by verified email on first login and use the link later', async () => {
+      const {user} = await login({sub: 'carol-sub', preferred_username: 'carol', email: 'carol@example.com', email_verified: true});
+      expect(user.id).to.equal(6);
+      expect(users[5].oidcSubject).to.equal(ISS + '|carol-sub');
 
       // renamed at the provider, still the same account
-      const {user: user2} = await login({sub: 'alice-sub', preferred_username: 'alice2'});
-      expect(user2.id).to.equal(2);
+      const {user: user2} = await login({sub: 'carol-sub', preferred_username: 'carol2'});
+      expect(user2.id).to.equal(6);
+    });
+
+    it('should not link an existing user by the username claim (GHSA-j9w3-5xf6-3vxw)', async () => {
+      await expectStrictLoginError({sub: 'mallory', preferred_username: 'alice'});
+      expect(users[1].oidcSubject).to.be.undefined;
+    });
+
+    it('should not auto-create a user with the name of an existing user', async () => {
+      Config.Users.oidc.autoCreateUser = true;
+      const count = users.length;
+
+      await expectStrictLoginError({sub: 'mallory', preferred_username: 'alice'});
+
+      expect(users[1].oidcSubject).to.be.undefined;
+      expect(users).to.have.length(count);
+    });
+
+    it('should reject a different account with the verified email of a linked user', async () => {
+      users[5].oidcSubject = ISS + '|carol-sub';
+      await expectStrictLoginError({sub: 'mallory', email: 'carol@example.com', email_verified: true});
+      expect(users[5].oidcSubject).to.equal(ISS + '|carol-sub');
     });
 
     it('should reject a different account with the name of a linked user', async () => {
@@ -430,34 +454,43 @@ describe('OIDCAuthService', () => {
     });
 
     it('should not link a user above the max link role', async () => {
-      await expectStrictLoginError({sub: 'mallory', preferred_username: 'admin'});
-      expect(users[0].oidcSubject).to.be.undefined;
+      await expectStrictLoginError({sub: 'mallory', email: 'boss@example.com', email_verified: true});
+      expect(users[6].oidcSubject).to.be.undefined;
     });
 
     it('should link an admin if the max link role allows it', async () => {
       Config.Users.oidc.strictLinkMaxRole = UserRoles.Admin;
-      const {user} = await login({sub: 'admin-sub', preferred_username: 'admin'});
-      expect(user.id).to.equal(1);
-      expect(users[0].oidcSubject).to.equal(ISS + '|admin-sub');
+      const {user} = await login({sub: 'boss-sub', email: 'boss@example.com', email_verified: true});
+      expect(user.id).to.equal(7);
+      expect(users[6].oidcSubject).to.equal(ISS + '|boss-sub');
     });
 
     it('should reject a token without subject', async () => {
-      await expectLoginError({preferred_username: 'alice'});
-      expect(users[1].oidcSubject).to.be.undefined;
+      await expectLoginError({email: 'carol@example.com', email_verified: true});
+      expect(users[5].oidcSubject).to.be.undefined;
     });
 
     it('should reject a subject that is not a string', async () => {
-      for (const sub of [true, {}, ['alice-sub'], 42]) {
-        await expectLoginError({sub, preferred_username: 'alice'});
-        expect(users[1].oidcSubject).to.be.undefined;
+      for (const sub of [true, {}, ['carol-sub'], 42]) {
+        await expectLoginError({sub, email: 'carol@example.com', email_verified: true});
+        expect(users[5].oidcSubject).to.be.undefined;
       }
     });
 
     it('should use the full email as fallback name only if verified', async () => {
-      users.push({id: 5, name: 'carol', role: UserRoles.User} as UserDTO);
-      users.push({id: 6, name: 'carol@example.com', role: UserRoles.User} as UserDTO);
-
       await expectStrictLoginError({sub: 'c', email: 'carol@example.com'});
+
+      const {user} = await login({sub: 'c', email: 'carol@example.com', email_verified: true});
+      expect(user.id).to.equal(6);
+    });
+
+    it('should check the allowed domains only on a verified email', async () => {
+      Config.Users.oidc.allowedDomains = ['example.com'];
+      Config.Users.oidc.autoCreateUser = true;
+      const count = users.length;
+
+      await expectStrictLoginError({sub: 'c', preferred_username: 'dave', email: 'dave@example.com'});
+      expect(users).to.have.length(count);
 
       const {user} = await login({sub: 'c', email: 'carol@example.com', email_verified: true});
       expect(user.id).to.equal(6);

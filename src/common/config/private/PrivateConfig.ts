@@ -388,7 +388,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced
     },
-    description: $localize`Enable if not everyone at your OIDC provider is trusted. Users get linked to their provider account on first login and later only that account can log in as them. Only users up to "Max role for linking" can be linked. The email fallback requires a verified, full email. Unlink users in the user list, e.g. after reinstalling the provider.`
+    description: $localize`Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked. Unlink users in the user list, e.g. after reinstalling the provider.`
   })
   strictSecurity: boolean = false;
 
