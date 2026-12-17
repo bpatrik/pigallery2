@@ -4,6 +4,7 @@ import {
   DatePatternSearch,
   DistanceSearch,
   NegatableSearchQuery,
+  MediaTypeSearch,
   OrientationSearch,
   ORSearchQuery,
   RangeSearch,
@@ -30,6 +31,9 @@ export interface QueryKeywords {
   portrait: string;
   landscape: string;
   orientation: string;
+  mediaType: string;
+  photo: string;
+  video: string;
   kmFrom: string;
   resolution: string;
   rating: string;
@@ -64,6 +68,9 @@ export const defaultQueryKeywords: QueryKeywords = {
   orientation: 'orientation',
   landscape: 'landscape',
   portrait: 'portrait',
+  mediaType: 'type',
+  photo: 'photo',
+  video: 'video',
 
 
   years_ago: '%d-years-ago',
@@ -465,13 +472,21 @@ export class SearchQueryParser {
       } as DistanceSearch;
     }
 
-    if (str.startsWith(this.keywords.orientation + ':')) {
-      return {
-        type: SearchQueryTypes.orientation,
-        landscape:
-          str.slice((this.keywords.orientation + ':').length) ===
-          this.keywords.landscape,
-      } as OrientationSearch;
+    // A keyword with two possible values (e.g. type:photo): negating one means the other.
+    // Null for any other value, so a typo is searched as text instead of meaning one of them.
+    const isFirstOfTwo = (keyword: string, first: string, second: string): boolean | null => {
+      const m = new RegExp(`^${keyword}(!?):(${first}|${second})$`, 'i').exec(str);
+      return m && (m[2].toLowerCase() === first) !== (m[1] === '!');
+    };
+
+    const landscape = isFirstOfTwo(this.keywords.orientation, this.keywords.landscape, this.keywords.portrait);
+    if (landscape !== null) {
+      return {type: SearchQueryTypes.orientation, landscape} as OrientationSearch;
+    }
+
+    const photo = isFirstOfTwo(this.keywords.mediaType, this.keywords.photo, this.keywords.video);
+    if (photo !== null) {
+      return {type: SearchQueryTypes.media_type, mediaType: photo ? 'photo' : 'video'} as MediaTypeSearch;
     }
 
 
@@ -728,6 +743,8 @@ export class SearchQueryParser {
             ? this.keywords.landscape
             : this.keywords.portrait)
         );
+      case SearchQueryTypes.media_type:
+        return this.keywords.mediaType + ':' + this.keywords[(query as MediaTypeSearch).mediaType];
       case SearchQueryTypes.date_pattern: {
         const q = (query as DatePatternSearch);
         q.daysLength = q.daysLength || 0;

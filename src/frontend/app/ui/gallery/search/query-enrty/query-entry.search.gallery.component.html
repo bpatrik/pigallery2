@@ -255,6 +255,19 @@
               <option [ngValue]="false" i18n>Portrait</option>
             </select>
           }
+          @case (SearchQueryTypes.media_type) {
+            <select [id]="'media-type-select'+id()"
+              [name]="'media-type-select'+id()"
+              class="form-select rounded-2"
+              [(ngModel)]="AsMediaTypeQuery.mediaType" [ngModelOptions]="{standalone: true}"
+              (ngModelChange)="onChange()"
+              title="Type"
+              i18n-title
+              required>
+              <option ngValue="photo" i18n>Photo</option>
+              <option ngValue="video" i18n>Video</option>
+            </select>
+          }
           @case (SearchQueryTypes.date_pattern) {
             <div class="input-group">
               <span class="input-group-text" i18n>Last</span>

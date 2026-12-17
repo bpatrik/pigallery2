@@ -51,6 +51,9 @@ rating<=3
 orientation:portrait
 orientation:landscape
 
+type:photo
+type:video
+
 keyword:"house"
 caption:"caption"
 title:"title"

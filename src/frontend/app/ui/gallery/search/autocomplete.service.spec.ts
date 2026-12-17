@@ -62,6 +62,18 @@ describe('AutoCompleteService', () => {
     expect(values(items)).not.toContain('keyword:');
   });
 
+  it('should suggest the keywords with two values together with their values', async () => {
+    const suggest = async (current: string): Promise<string[]> => values((await service.autoComplete({current, prev: ''})).items);
+    expect(await suggest('type:')).toEqual(['type:photo', 'type:video']);
+    expect(await suggest('type:v')).toEqual(['type:video']);
+    expect(await suggest('orientation:')).toEqual(['orientation:landscape', 'orientation:portrait']);
+    expect(getJson).not.toHaveBeenCalled();
+    // the values are not keywords
+    for (const value of ['photo', 'video', 'landscape', 'portrait']) {
+      expect(await suggest(value)).not.toContain(value + ':');
+    }
+  });
+
   it('should suggest the rating values without asking the server', async () => {
     const result = await service.autoComplete({current: 'rating:', prev: ''});
     expect(values(result.items)).toEqual(expect.arrayContaining(['rating:1', 'rating:5', 'rating:1..5']));

@@ -9,6 +9,7 @@ import {appIcons} from '../../../../icons';
 import {AutoCompleteResult, AutoCompleteService, RenderableAutoCompleteItem} from '../autocomplete.service';
 import {
   ANDSearchQuery,
+  MediaTypeSearch,
   OrientationSearch,
   RatingSearch,
   SearchQueryDTO,
@@ -103,6 +104,24 @@ describe('GallerySearchQueryEntryComponent', () => {
     fixture.componentInstance.queryEntry()!.type = SearchQueryTypes.rating;
     fixture.componentInstance.onChangeType();
     expect(fixture.componentInstance.queryEntry()).toEqual({type: SearchQueryTypes.rating, negate: true});
+  });
+
+  it('offers no negation for media type, as it has none', async () => {
+    const fixture = await create({type: SearchQueryTypes.media_type, mediaType: 'video'} as MediaTypeSearch);
+    expect(fixture.componentInstance.MatchingTypes.map(m => m.value)).toEqual(['=']);
+    expect(selectedText(relationSelect(fixture))).toBe('=');
+    const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>('select[id^="media-type-select"]')!;
+    expect(selectedText(select)).toBe('Video');
+    select.selectedIndex = 0;
+    select.dispatchEvent(new Event('change'));
+    expect(fixture.componentInstance.queryEntry()).toEqual({type: SearchQueryTypes.media_type, mediaType: 'photo'});
+  });
+
+  it('starts a new media type search with photos and drops the fields of the previous type', async () => {
+    const fixture = await create({type: SearchQueryTypes.keyword, value: 'a', negate: true} as TextSearch);
+    fixture.componentInstance.queryEntry()!.type = SearchQueryTypes.media_type;
+    fixture.componentInstance.onChangeType();
+    expect(fixture.componentInstance.queryEntry()).toEqual({type: SearchQueryTypes.media_type, mediaType: 'photo'});
   });
 
   it('offers no negation for orientation, as it has none', async () => {

@@ -12,6 +12,7 @@ import {
   DateSearch,
   DistanceSearch,
   MediaPathsSearch,
+  MediaTypeSearch,
   OrientationSearch,
   ORSearchQuery,
   PersonCountSearch,
@@ -1115,6 +1116,37 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
       } as SearchResultDTO));
 
 
+    });
+
+    it('should search media type', async () => {
+      // the manager that builds the projection of the session too: the parameter names are unique per manager
+      const sm = ObjectManagers.getInstance().SearchManager;
+      const search = async (query: SearchQueryDTO, session = DBTestHelper.defaultSession): Promise<string[]> =>
+        (await sm.search(session, query)).media.map(m => m.name).sort();
+      const photo = {type: SearchQueryTypes.media_type, mediaType: 'photo'} as MediaTypeSearch;
+      const video = {type: SearchQueryTypes.media_type, mediaType: 'video'} as MediaTypeSearch;
+      const photos = [p, p2, pFaceLess, p4].map(m => m.name).sort();
+
+      expect(await search(photo)).to.deep.equal(photos);
+      expect(await search(video)).to.deep.equal([v.name]);
+      // combined with a text search that matches photos too, only the video stays
+      const swVideos = {type: SearchQueryTypes.AND, list: [video, {type: SearchQueryTypes.any_text, value: 'sw'} as TextSearch]} as ANDSearchQuery;
+      expect(await search(swVideos)).to.deep.equal([v.name]);
+
+      // a user whose videos are blocked
+      const session = await ObjectManagers.getInstance().SessionManager.buildContext({
+        overrideAllowBlockList: true, blockQuery: video
+      } as any);
+      expect(await search({type: SearchQueryTypes.any_text, value: ''} as TextSearch, session)).to.not.include(v.name);
+      expect(await search(photo, session)).to.deep.equal(photos);
+      expect(await search(video, session)).to.deep.equal([]);
+    });
+
+    it('should refuse an unknown media type', async () => {
+      const query = {type: SearchQueryTypes.media_type, mediaType: 'audio'} as unknown as SearchQueryDTO;
+      let error: Error | undefined;
+      await new SearchManager().search(DBTestHelper.defaultSession, query).catch((e: Error) => error = e);
+      expect(error?.message).to.contain('unknown media type');
     });
 
     it('should search distance', async () => {

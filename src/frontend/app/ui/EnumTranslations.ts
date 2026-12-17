@@ -111,6 +111,7 @@ EnumTranslations[SearchQueryTypes[SearchQueryTypes.file_name]] = $localize`File 
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.caption]] = $localize`Caption`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.title]] = $localize`Title`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.orientation]] = $localize`Orientation`;
+EnumTranslations[SearchQueryTypes[SearchQueryTypes.media_type]] = $localize`Type`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.date_pattern]] = $localize`Date pattern`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.position]] = $localize`Position`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.person]] = $localize`Person`;

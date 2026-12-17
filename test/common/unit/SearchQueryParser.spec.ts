@@ -5,6 +5,7 @@ import {
   DatePatternSearch,
   DateSearch,
   DistanceSearch,
+  MediaTypeSearch,
   OrientationSearch,
   ORSearchQuery,
   PersonCountSearch,
@@ -448,6 +449,26 @@ describe('SearchQueryParser', () => {
     it('OrientationSearch search', () => {
       check({type: SearchQueryTypes.orientation, landscape: true} as OrientationSearch);
       check({type: SearchQueryTypes.orientation, landscape: false} as OrientationSearch);
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      expect(parser.parse('orientation:Landscape')).to.deep.equals({type: SearchQueryTypes.orientation, landscape: true});
+      expect(parser.parse('orientation!:landscape')).to.deep.equals({type: SearchQueryTypes.orientation, landscape: false});
+      // a typo does not mean portrait
+      expect(parser.parse('orientation:landscap')).to.deep.equals({type: SearchQueryTypes.any_text, value: 'orientation:landscap'});
+    });
+    it('MediaTypeSearch search', () => {
+      const photo: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'photo'};
+      const video: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'video'};
+      check(photo);
+      check(video);
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      expect(parser.stringify(video)).to.equals('type:video');
+      expect(parser.parse('type:photo')).to.deep.equals(photo);
+      expect(parser.parse('type:Video')).to.deep.equals(video);
+      expect(parser.parse('type!:video')).to.deep.equals(photo);
+      expect(parser.parse('type!:photo')).to.deep.equals(video);
+      // a typo does not mean one of them
+      expect(parser.parse('type:videos')).to.deep.equals({type: SearchQueryTypes.any_text, value: 'type:videos'});
+      expect(parser.parse('type:')).to.deep.equals({type: SearchQueryTypes.any_text, value: 'type:'});
     });
     it('Date patter search', () => {
       for (let i = 0; i <= 10; ++i) {

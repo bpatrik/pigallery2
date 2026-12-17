@@ -62,6 +62,32 @@ test.describe('Search', () => {
     await expect(autocomplete).toHaveCount(0);
   });
 
+  test('Search should find only the videos or only the photos', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    await searchBar.pressSequentially('type:');
+    const options = page.locator('app-gallery-search .autocomplete-list').getByRole('option');
+    await expect(options).toHaveText([/type:photo/, /type:video/]);
+    await options.filter({hasText: 'type:video'}).click();
+    await expect(searchBar).toHaveValue('type:video');
+    await searchBar.press('Enter');
+    await expect(page).toHaveURL(/\/search\//);
+    const media = page.locator('.photo-link > img');
+    await expect(page.locator('.photo-link > img[alt="bunny.mp4"]')).toBeVisible();
+    await expect(page.locator('.photo-link > img[alt$=".jpg"]')).toHaveCount(0);
+
+    // switch to the photos in the query builder
+    await page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]').click();
+    const type = page.locator('app-gallery-search-query-builder select[title="Type"]');
+    await expect(type.locator('option:checked')).toHaveText('Video');
+    await type.selectOption('Photo');
+    await expect(page.locator('app-gallery-search-query-builder input.search-text').first()).toHaveValue('type:photo');
+    await page.locator('modal-container .btn-close').click();
+    await searchBar.press('Enter');
+    await expect(page.locator('.photo-link > img[alt="bunny.mp4"]')).toHaveCount(0);
+    await expect(media.first()).toBeVisible();
+  });
+
   // some phone keyboards (e.g. Samsung's) only send input events, or their keyup comes before the text changes
   test('Search should suggest while a keyboard types without key events', async ({page}) => {
     await page.goto('/gallery/');

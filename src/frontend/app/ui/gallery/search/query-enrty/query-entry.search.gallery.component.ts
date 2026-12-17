@@ -5,6 +5,7 @@ import {
   DistanceSearch,
   ListSearchQueryTypes,
   NegatableSearchQuery,
+  MediaTypeSearch,
   OrientationSearch,
   RangeSearch,
   RangeSearchQueryTypes,
@@ -230,6 +231,10 @@ export class GallerySearchQueryEntryComponent
     return this.queryEntry() as OrientationSearch;
   }
 
+  get AsMediaTypeQuery(): MediaTypeSearch {
+    return this.queryEntry() as MediaTypeSearch;
+  }
+
   get AsDatePatternQuery(): DatePatternSearch {
     return this.queryEntry() as DatePatternSearch;
   }
@@ -251,7 +256,7 @@ export class GallerySearchQueryEntryComponent
     .map(value => ({value, description: TextSearchMatchingTypes.getDescription(value, true)}));
   private readonly negatableMatchingTypes = ['=', '!='] //normal negatable query
     .map(value => ({value, description: TextSearchMatchingTypes.getDescription(value, false)}));
-  // orientation has no negation: its opposite is the other orientation
+  // orientation and media type have no negation: the opposite is their other value
   private readonly notNegatableMatchingTypes = this.negatableMatchingTypes.slice(0, 1);
 
   get MatchingTypes(): { value: string; description: string | undefined }[] {
@@ -261,7 +266,7 @@ export class GallerySearchQueryEntryComponent
     if (this.IsTextQuery) {
       return this.textMatchingTypes;
     }
-    if (this.queryEntry()?.type === SearchQueryTypes.orientation) {
+    if (this.queryEntry()?.type === SearchQueryTypes.orientation || this.queryEntry()?.type === SearchQueryTypes.media_type) {
       return this.notNegatableMatchingTypes;
     }
     return this.negatableMatchingTypes;
@@ -324,7 +329,7 @@ export class GallerySearchQueryEntryComponent
       deleteField('value');
       deleteField('matchType');
     }
-    if (this.IsListQuery || entry.type === SearchQueryTypes.orientation) {
+    if (this.IsListQuery || entry.type === SearchQueryTypes.orientation || entry.type === SearchQueryTypes.media_type) {
       deleteField('negate');
     }
     if (entry.type === SearchQueryTypes.distance) {
@@ -354,6 +359,12 @@ export class GallerySearchQueryEntryComponent
       this.AsOrientationQuery.landscape = true;
     } else {
       deleteField('landscape');
+    }
+
+    if (entry.type === SearchQueryTypes.media_type) {
+      this.AsMediaTypeQuery.mediaType = 'photo';
+    } else {
+      deleteField('mediaType');
     }
 
 
