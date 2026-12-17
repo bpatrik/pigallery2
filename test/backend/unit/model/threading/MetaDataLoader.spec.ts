@@ -581,6 +581,37 @@ describe('MetadataLoader', () => {
     }
   });
 
+  describe('video timezone offset', () => {
+    const root = path.join(__dirname, '/../../../assets/video_timezone');
+    const load = (file: string) => MetadataLoader.loadVideoMetadata(path.join(root, file));
+
+    it('should prefer com.apple.quicktime.creationdate over a different creation_time', async () => {
+      // exported or copied videos get a new creation_time, creationdate keeps the capture time
+      const data = await load('creationdate_differs.mov');
+      expect(data.creationDate).to.equal(Date.parse('2026-03-23T15:57:19+01:00'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+
+    it('should prefer the XMP sidecar over com.apple.quicktime.creationdate', async () => {
+      const data = await load('creationdate_sidecar.mp4');
+      expect(data.creationDate).to.equal(Date.parse('2020-01-02T03:04:05+01:00'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+
+    it('should read a sidecar date without offset as local time of the video', async () => {
+      const data = await load('utc_offset_sidecar.mp4');
+      // the video is from +01:00, the sidecar says 2025-08-15T09:30:00
+      expect(data.creationDate).to.equal(Date.parse('2025-08-15T09:30:00+01:00'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+
+    it('should use the offset of com.samsung.android.utc_offset', async () => {
+      const data = await load('utc_offset.mp4');
+      expect(data.creationDate).to.equal(Date.parse('2026-01-15T09:00:00Z'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+  });
+
   describe('Live Photo', () => {
     const livePhotoDir = path.join(__dirname, '/../../../assets/live_photo');
 

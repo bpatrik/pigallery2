@@ -46,7 +46,8 @@ export class SettingsMWs {
         skipTags: {secret: true}
       });
       SettingsMWs.checkGrantedRoles(Config, transformer, settingsPath, RequestSession.getContext(req).user.role);
-      const original = await ExtensionConfigWrapper.original();
+      // a config.json that can't be read fully has the defaults after the bad value: saving would write them over the real values
+      const original = await ExtensionConfigWrapper.original(false, true);
       // only updating explicitly set config (not saving config set by the diagnostics)
       sections(original)[settingsPath] = settings;
       // the built-in themes can't be deleted or changed

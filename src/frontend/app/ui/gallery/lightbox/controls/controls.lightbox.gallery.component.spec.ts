@@ -23,7 +23,9 @@ import {AuthenticationService} from '../../../../model/network/authentication.se
 import {GridMedia} from '../../grid/GridMedia';
 import {PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 import {ExtensionService} from '../../../extension/extension.service';
-import type {ClientExtensionAction} from '../../../extension/extension.service';
+import type {ClientExtensionAction, ClientExtensionSection} from '../../../extension/extension.service';
+import {ExtensionModuleService} from '../../../extension/extension-module.service';
+import {SlotComponent} from '../../../extension/slot/slot.component';
 import {ExtensionActionService} from '../../../extension/extension-action.service';
 import {UserRoles} from '../../../../../../common/entities/UserDTO';
 
@@ -78,6 +80,7 @@ class MockExtensionService {
   readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
   readonly lightboxActions = signal<ClientExtensionAction[]>([]);
   readonly infoPanelActions = signal<ClientExtensionAction[]>([]);
+  readonly lightboxSections = signal<ClientExtensionSection[]>([]);
 }
 
 class MockExtensionActionService {
@@ -180,7 +183,7 @@ describe('ControlsLightboxComponent', () => {
     previous = vi.fn<() => void>();
     component.nextPhoto.subscribe(next);
     component.previousPhoto.subscribe(previous);
-    fixture.componentRef.setInput('mediaElement', {playPause: vi.fn(), paused: () => true} as unknown as GalleryLightboxMediaComponent);
+    fixture.componentRef.setInput('mediaElement', {playPause: vi.fn(), paused: () => true, replacedByExtension: () => false} as unknown as GalleryLightboxMediaComponent);
     fixture.componentRef.setInput('activePhoto', photo());
     // the screen is wider than the photo (16:9)
     fixture.componentRef.setInput('photoFrameDim', {width: 1600, height: 900, aspect: 16 / 9});
@@ -220,6 +223,8 @@ describe('ControlsLightboxComponent', () => {
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
         {provide: ExtensionActionService, useClass: MockExtensionActionService},
+        // the elements of sections never load: the slot's own spec shows them
+        {provide: ExtensionModuleService, useValue: {getElement: () => new Promise(() => undefined)}},
         {provide: NotificationService, useClass: MockNotificationService},
         provideRouter([]),
       ],
@@ -267,6 +272,29 @@ describe('ControlsLightboxComponent', () => {
       component.wheel({deltaX: 10, deltaY: 0});
       expect(previous).not.toHaveBeenCalled();
       expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    // e.g. a text field of an extension's section in the info panel: its element puts it into a Shadow DOM,
+    // so the lightbox only sees the element as the event's target
+    it('should leave the keys typed into a text field to it, also inside the Shadow DOM of an extension', () => {
+      setNavigation({hasPrev: true, hasNext: true});
+      const host = document.createElement('div');
+      const input = document.createElement('input');
+      host.attachShadow({mode: 'open'}).append(input);
+      document.body.append(host);
+      try {
+        for (const k of ['ArrowRight', 'ArrowLeft', 'f', 'i']) {
+          input.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, composed: true}));
+        }
+        fixture.detectChanges();
+        expect(next).not.toHaveBeenCalled();
+        expect(previous).not.toHaveBeenCalled();
+        // the same keys outside of it still page
+        key('ArrowRight');
+        expect(next).toHaveBeenCalledTimes(1);
+      } finally {
+        host.remove();
+      }
     });
 
     it('should close with Escape', () => {
@@ -342,6 +370,16 @@ describe('ControlsLightboxComponent', () => {
       component.doubleTap();
       expect(component.zoom()).toBe(5);
       component.doubleTap();
+      expect(component.zoom()).toBe(1);
+    });
+
+    it('should not zoom a photo that an extension shows', () => {
+      fixture.componentRef.setInput('mediaElement',
+        {playPause: vi.fn(), paused: () => true, replacedByExtension: () => true} as unknown as GalleryLightboxMediaComponent);
+      key('+');
+      component.doubleTap();
+      component.wheel({deltaX: 0, deltaY: -1});
+      component.pinch({scale: 3, isFinal: true});
       expect(component.zoom()).toBe(1);
     });
   });
@@ -689,7 +727,7 @@ describe('ControlsLightboxComponent', () => {
         metadata: {size: {width: 1920, height: 1080}, creationDate: 0, fileSize: 1, duration: 1, bitRate: 1, fps: 30}} as never, 300, 200, 0);
       const playPause = vi.fn();
       fixture.componentRef.setInput('mediaElement', {
-        playPause, paused: () => true, muted: () => false, videoProgress: () => 0, videoVolume: () => 1
+        playPause, paused: () => true, muted: () => false, videoProgress: () => 0, videoVolume: () => 1, replacedByExtension: () => false
       } as unknown as GalleryLightboxMediaComponent);
       fixture.componentRef.setInput('activePhoto', video);
       fixture.detectChanges();
@@ -699,6 +737,47 @@ describe('ControlsLightboxComponent', () => {
 
       key(' ');
       expect(playPause).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('sections of extensions', () => {
+    const section = (id: string, extra: Partial<ClientExtensionSection> = {}): ClientExtensionSection => ({
+      extensionId: 'ext', id, key: 'ext/' + id, element: 'client/' + id + '.mjs', placements: {lightbox: {}}, ...extra
+    });
+    const slot = (): SlotComponent | null => fixture.debugElement.query(By.directive(SlotComponent))?.componentInstance ?? null;
+
+    beforeEach(() => {
+      (TestBed.inject(ExtensionService) as unknown as MockExtensionService).lightboxSections.set([
+        section('taken'),
+        section('videos-only', {when: {media: 'video'}}),
+        section('for-admins', {when: {minRole: UserRoles.Admin}})
+      ]);
+    });
+
+    it('should show the matching ones in the caption box, under its text, with the media', () => {
+      lightboxService.bottomLeftTitle.set([LightBoxTitleTexts.caption]);
+      create();
+      const box = query('.controls-bottom-left-title')!;
+      expect([...box.children].map(e => e.className.split(' ')[0])).toEqual(['controls-title-text', 'caption-extension-sections']);
+      expect(slot()!.sections().map(s => s.id)).toEqual(['taken', 'for-admins']);
+      expect((slot()!.data() as { media: PhotoDTO }).media.name).toBe('autumn hike.jpg');
+      fixture.componentRef.setInput('activePhoto', photo('lake.jpg'));
+      fixture.detectChanges();
+      expect((slot()!.data() as { media: PhotoDTO }).media.name).toBe('lake.jpg');
+    });
+
+    it('should show the caption box for them also without a caption text', () => {
+      create();
+      expect(query('.controls-bottom-left-title .controls-title-text')).toBeNull();
+      expect(query('.controls-bottom-left-title .caption-extension-sections')).not.toBeNull();
+    });
+
+    it('should show no caption box when no section matches and there is no caption text', () => {
+      (TestBed.inject(AuthenticationService) as unknown as MockAuthenticationService).user.set({role: UserRoles.User});
+      (TestBed.inject(ExtensionService) as unknown as MockExtensionService).lightboxSections.set([section('videos-only', {when: {media: 'video'}})]);
+      create();
+      expect(query('.controls-bottom-left-title')).toBeNull();
+      expect(slot()).toBeNull();
     });
   });
 

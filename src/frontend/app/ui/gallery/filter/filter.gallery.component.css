@@ -1,13 +1,55 @@
-@media (min-width: 768px) {
-  .col-md-1-half {
-    flex: 0 0 12.5%;
-    max-width: 12.5%;
-  }
+/* On a phone the filters are in one row to swipe, the edge of the next one shows that there are more */
+.filter-columns {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0 -1rem;
+  padding: 0 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 1rem;
+  scrollbar-width: none;
+}
+
+/* One border around the dropdown, its options and their scrollbar */
+.filter-box {
+  flex: 0 0 85%;
+  min-width: 0;
+  align-self: flex-start;
+  scroll-snap-align: start;
+  overflow: hidden;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background-color: var(--bs-body-bg);
+}
+
+.filter-box > .form-select {
+  border-width: 0 0 1px 0;
+  border-radius: 0;
+}
+
+.filter-box > .form-select:focus {
+  box-shadow: none;
 }
 
 .filter-column {
   max-height: 12em;
   overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+@media (min-width: 768px) {
+  .filter-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1.5rem;
+    overflow-x: visible;
+  }
+}
+
+@media (min-width: 992px) {
+  .filter-columns {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .filter-option {
@@ -40,6 +82,19 @@
 }
 
 
+/* A touch screen has no hover: the icon is always there, with a bigger area to tap */
+@media (hover: none) {
+  .filter-option .pin.filter-pin,
+  .filter-option .pin.filter-only-selected {
+    box-sizing: content-box;
+    height: auto;
+    font-size: 1rem;
+    padding: 0.75rem;
+    margin: -0.75rem -0.25rem -0.75rem -1rem;
+    vertical-align: middle;
+  }
+}
+
 .filter-container {
   margin-top: -0.5rem;
 }
@@ -55,14 +110,54 @@
   background-color: var(--bs-body-bg)
 }
 
+/* On a phone the dates are above the slider, so it can use the whole width */
+.date-filter {
+  display: grid;
+  grid-template: "from toggle to" "frequency frequency frequency" "slider slider slider" / 1fr auto 1fr;
+  align-items: center;
+}
+
+.date-from {
+  grid-area: from;
+}
+
+.date-to {
+  grid-area: to;
+  text-align: end;
+}
+
+.date-toggle {
+  grid-area: toggle;
+  justify-self: center;
+  padding: 0 1rem;
+  line-height: 1;
+}
+
+.date-frequency {
+  grid-area: frequency;
+}
+
 .date-filter-wrapper {
-  padding: 0;
+  grid-area: slider;
+}
+
+@media (min-width: 768px) {
+  .date-filter {
+    grid-template: ". frequency ." ". toggle ." "from slider to" / 12.5% 1fr 12.5%;
+  }
+
+  .date-from,
+  .date-to {
+    /* in line with the slider, that has a smaller margin above than below */
+    margin-bottom: 0.7em;
+    text-align: center;
+  }
 }
 
 .date-filter-wrapper {
   position: relative;
   height: 7px;
-  margin: 1.3em 0 1.3em 0;
+  margin: 0.6em 0 1.3em 0;
 }
 
 .date-filter-wrapper > div {
@@ -178,10 +273,62 @@ div.date-filter-wrapper > input[type=range]::-ms-tooltip {
   display: none;
 }
 
-.date-frequency .date-frequency-column div {
-  box-sizing: content-box;
+/* in line with the slider below it */
+.date-frequency {
+  display: flex;
+  gap: 1px;
+  margin: 0.25rem 15px 0 17px;
+  line-height: 20px;
+  text-align: center;
+  white-space: nowrap;
 }
 
-.date-frequency > div {
+.date-frequency-column {
+  flex: 1 1 0;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+/* The number is in the bar if that is at least half as high as the plot, otherwise above it */
+.date-frequency-plot {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
   height: 40px;
+}
+
+.date-frequency-bar {
+  flex-shrink: 0;
+  min-height: 1px;
+}
+
+.date-frequency-count,
+.date-frequency-label {
+  display: none;
+  font-size: 0.875rem;
+}
+
+/* Only if they fit, the popover always has them */
+@container (min-width: 1.5rem) {
+  .date-frequency-count {
+    display: block;
+  }
+}
+
+@container (min-width: 2.25rem) {
+  .date-frequency-label {
+    display: block;
+    overflow: hidden;
+  }
+}
+
+/* The year is below the month, or next to it if both fit in one line */
+.date-frequency-year {
+  display: block;
+}
+
+@container (min-width: 5.5rem) {
+  .date-frequency-year {
+    display: inline;
+  }
 }

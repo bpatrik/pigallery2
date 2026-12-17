@@ -1,5 +1,5 @@
 import {IExtensionEvents} from '../IExtension';
-import {ExtensionEvent} from './ExtensionEvent';
+import {ExtensionEvent} from '../../../../common/ExtensionEvent';
 
 /**
  * The hook points of the core managers (see ExtensionDecorator), one set for the whole life of the app.
@@ -14,6 +14,10 @@ export const extensionEvents: IExtensionEvents = {
       loadPhotoMetadata: new ExtensionEvent(),
       loadVideoMetadata: new ExtensionEvent()
     },
+    SearchManager: {
+      search: new ExtensionEvent(),
+      prepareQuery: new ExtensionEvent()
+    },
     CoverManager: {
       getCoverForDirectory: new ExtensionEvent(),
       getCoverForAlbum: new ExtensionEvent(),
@@ -21,6 +25,9 @@ export const extensionEvents: IExtensionEvents = {
     ProjectedCacheManager: {
       invalidateDirectoryCache: new ExtensionEvent(),
       getCacheForDirectory: new ExtensionEvent()
+    },
+    IndexingManager: {
+      directoryIndexed: new ExtensionEvent()
     },
     DiskManager: {
       excludeDir: new ExtensionEvent(),

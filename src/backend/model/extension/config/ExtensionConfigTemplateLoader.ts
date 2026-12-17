@@ -12,6 +12,12 @@ import {ExtensionAppVersion} from '../install/ExtensionAppVersion';
 const LOG_TAG = '[ExtensionConfigTemplateLoader]';
 
 
+/** The settings class that an extension's config.js sets (none without a config.js). */
+export interface ExtensionTemplate {
+  folder: string;
+  template?: new() => unknown;
+}
+
 /**
  * This class decouples the extension management and the config.
  * It helps to solve the "chicken and the egg" which should load first:
@@ -22,7 +28,7 @@ export class ExtensionConfigTemplateLoader {
   private static instance: ExtensionConfigTemplateLoader;
 
   private extensionList: string[] = [];
-  private extensionTemplates: { folder: string, template?: new() => unknown }[] = [];
+  private extensionTemplates: ExtensionTemplate[] = [];
 
   public static get Instance() {
     if (!this.instance) {
@@ -33,33 +39,40 @@ export class ExtensionConfigTemplateLoader {
   }
 
   /**
-   * Loads a single extension template and adds it to the config
-   * @param extFolder The folder name of the extension
-   * @param config The config object to add the extension template to
+   * Drops the modules of the extension folder (incl. its config.js and node_modules) from the require cache,
+   * so the next require reads the files again. Native addons stay: Node can't load them twice.
    */
-  public loadSingleExtension(extFolder: string, config: PrivateConfigClass) {
-    if (!ProjectPath.ExtensionFolder) {
-      throw new Error('Unknown extensions folder.');
-    }
-
-    const extPath = path.join(ProjectPath.ExtensionFolder, extFolder);
-    if (!fs.existsSync(extPath) || !fs.statSync(extPath).isDirectory()) {
-      throw new Error(`Extension folder ${extFolder} does not exist.`);
-    }
-
-    const template = this.loadSingleExtensionTemplate(extFolder);
-    if (template) {
-      // Check if the extension is already loaded
-      const existingIndex = this.extensionTemplates.findIndex(et => et.folder === extFolder);
-      if (existingIndex >= 0) {
-        // Replace the existing template
-        this.extensionTemplates[existingIndex] = template;
-      } else {
-        // Add the new template
-        this.extensionTemplates.push(template);
+  public static clearRequireCache(extPath: string): void {
+    const prefix = path.resolve(extPath) + path.sep;
+    for (const key of Object.keys(require.cache)) {
+      if (key.startsWith(prefix) && !key.endsWith('.node')) {
+        delete require.cache[key];
       }
+    }
+  }
 
-      this.setTemplatesToConfig(config);
+  /**
+   * Reads the config.js of the extension (through the require cache, see clearRequireCache()).
+   * Nothing uses it until setTemplate(). Throws if config.js throws.
+   * @param extFolder - the folder name of the extension; its server.js must exist
+   */
+  public loadTemplate(extFolder: string): ExtensionTemplate {
+    return this.loadSingleExtensionTemplate(extFolder, true) ?? {folder: extFolder};
+  }
+
+  public getTemplate(extFolder: string): ExtensionTemplate | undefined {
+    return this.extensionTemplates.find(et => et.folder === extFolder);
+  }
+
+  /**
+   * The configs created from now on get this template for the extension, e.g. after a reload (↻).
+   */
+  public setTemplate(template: ExtensionTemplate): void {
+    const i = this.extensionTemplates.findIndex(et => et.folder === template.folder);
+    if (i >= 0) {
+      this.extensionTemplates[i] = template;
+    } else {
+      this.extensionTemplates.push(template);
     }
   }
 
@@ -95,9 +108,10 @@ export class ExtensionConfigTemplateLoader {
   /**
    * Loads a single extension template
    * @param extFolder The folder name of the extension
+   * @param throwOnError - throw if config.js throws; otherwise it is logged and the extension gets no settings
    * @returns The extension template object if the extension is valid, null otherwise
    */
-  private loadSingleExtensionTemplate(extFolder: string): { folder: string, template?: new() => unknown } | null {
+  private loadSingleExtensionTemplate(extFolder: string, throwOnError = false): ExtensionTemplate | null {
     if (!ProjectPath.ExtensionFolder) {
       throw new Error('Unknown extensions folder.');
     }
@@ -111,7 +125,7 @@ export class ExtensionConfigTemplateLoader {
       return null;
     }
 
-    let template: { folder: string, template?: new() => unknown } = {folder: extFolder};
+    let template: ExtensionTemplate = {folder: extFolder};
 
     if (fs.existsSync(configExtPath)) {
       // an extension (e.g. one for another app version) must not break loading the config of the app
@@ -125,6 +139,9 @@ export class ExtensionConfigTemplateLoader {
           });
         }
       } catch (e) {
+        if (throwOnError) {
+          throw new Error(`The config.js of extension "${extFolder}" fails: ${String(e)}`, {cause: e});
+        }
         console.error(LOG_TAG, `Can't load the config template of extension "${extFolder}", using none:`, e);
         template = {folder: extFolder};
       }
@@ -181,7 +198,7 @@ export class ExtensionConfigTemplateLoader {
   /**
    * Read on every config load, so an update of the app or the extension shows right away.
    */
-  private static setAppVersion(c: ServerExtensionsEntryConfig, extFolder: string, config: PrivateConfigClass): void {
+  public static setAppVersion(c: ServerExtensionsEntryConfig, extFolder: string, config: PrivateConfigClass): void {
     const check = ExtensionAppVersion.check(path.join(ProjectPath.ExtensionFolder, extFolder), config.Environment.appVersion);
     c.appVersionRange = check.range ?? '';
     c.appVersionMatches = check.matches;

@@ -78,8 +78,10 @@
         Too many results to show. Refine your search.
       </div>
         }
+        <app-extension-gallery-sections position="aboveFolders" />
         <app-gallery-directories class="directories"
         [directories]="directoryContent()?.directories || []" />
+        <app-extension-gallery-sections position="belowFolders" />
         @if (ShowMarkDown || ShowMap) {
           <div class="blog-map-row">
             @if (ShowMarkDown) {
@@ -101,6 +103,7 @@
             }
           </div>
         }
+        <app-extension-gallery-sections position="abovePhotos" />
         <app-gallery-grid [mediaGroups]="directoryContent()?.mediaGroups ?? []" />
       }
     </div>

@@ -46,6 +46,7 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.position:
       case SearchQueryTypes.keyword:
       case SearchQueryTypes.caption:
+      case SearchQueryTypes.title:
       case SearchQueryTypes.file_name:
       case SearchQueryTypes.directory:
         (query as NegatableSearchQuery).negate = !(query as NegatableSearchQuery).negate;
@@ -141,6 +142,7 @@ export const SearchQueryUtils = {
    */
   isKnownQuery: (query: SearchQueryDTO): boolean => {
     if (!query || typeof query !== 'object' || query.type === SearchQueryTypes.UNKNOWN_RELATION ||
+      query.type === SearchQueryTypes.media_paths || // only inside the server
       !Object.values(SearchQueryTypes).includes(query.type)) {
       return false;
     }
@@ -361,7 +363,9 @@ export const SearchQueryUtils = {
     }
     // plain copies, so config objects do not end up in the query
     const queries = list.map(d => {
-      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: d.value};
+      // these are full paths (see matchDirectorySearch): './' tells it to the SQL search, or 'trip' would also match 'other/trip'
+      const isFullPath = d.matchType === TextSearchQueryMatchTypes.exact_match || d.matchType === TextSearchQueryMatchTypes.globMatch;
+      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: (isFullPath ? './' : '') + d.value};
       if (typeof d.matchType !== 'undefined' && d.matchType !== null) {
         q.matchType = d.matchType;
       }

@@ -147,6 +147,26 @@ describe('CoverManager', (sqlHelper: DBTestHelper) => {
     expect(await pm.getPartialDirsWithoutCovers()).to.deep.equalInAnyOrder([dir, subDir, subDir2].map(d => partialDir(d)));
   });
 
+  it('should list directories that miss the cover of any of the projections', async () => {
+    const pm = new CoverManager();
+    const repo = (await SQLConnection.getConnection()).getRepository(ProjectedDirectoryCacheEntity);
+    const names = async (keys: string[]) => (await pm.getPartialDirsWithoutCovers(keys)).map(d => d.name).sort();
+    const all = [dir, subDir, subDir2].map(d => d.name).sort();
+
+    await repo.createQueryBuilder().delete().execute();
+    // freshly indexed, nobody opened the directories yet
+    expect(await names(['key1'])).to.deep.equal(all);
+
+    await repo.insert([dir, subDir, subDir2].map(d => ({directory: {id: d.id}, projectionKey: 'key1', valid: true})));
+    expect(await names(['key1'])).to.deep.equal([]);
+    expect(await names(['key1', 'key1'])).to.deep.equal([]);
+    expect(await names(['key1', 'key2'])).to.deep.equal(all);
+    expect(await names([])).to.deep.equal([]);
+
+    await repo.update({directory: {id: subDir.id}}, {valid: false});
+    expect(await names(['key1'])).to.deep.equal([subDir.name]);
+  });
+
 
   it('should get cover for saved search', async () => {
     const pm = new CoverManager();

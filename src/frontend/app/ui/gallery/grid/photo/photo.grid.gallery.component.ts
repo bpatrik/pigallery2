@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, computed, inject, viewChild, input, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, computed, effect, inject, viewChild, input, signal, untracked } from '@angular/core';
 import {type Dimension, IRenderable} from '../../../../model/IRenderable';
 import {GridMedia} from '../GridMedia';
 import {RouterLink} from '@angular/router';
@@ -16,7 +16,10 @@ import {NgIconComponent} from '@ng-icons/core';
 import {DurationPipe} from '../../../../pipes/DurationPipe';
 import {ExtensionActionHelper, ExtensionActionRow} from '../../../extension/extension-action.helper';
 import {ActionIconComponent} from '../../../extension/action-icon/action-icon.component';
+import {TileSectionsComponent} from '../../../extension/tile-sections/tile-sections.component';
 import type {ClientExtensionAction} from '../../../extension/extension.service';
+import {ExtensionMediaContentService} from '../../../extension/media-content/extension-media-content.service';
+import {MediaContentComponent} from '../../../extension/media-content/media-content.component';
 import {SearchQueryUtils} from '../../../../../../common/SearchQueryUtils';
 import {QueryService} from '../../../../model/query.service';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
@@ -30,7 +33,9 @@ import {ScrollRestorationService} from '../../../../model/scroll-restoration.ser
     NgIconComponent,
     RouterLink,
     DurationPipe,
-    ActionIconComponent
+    ActionIconComponent,
+    TileSectionsComponent,
+    MediaContentComponent
 ]
 })
 export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
@@ -135,12 +140,29 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
     return [...rows.filter(r => r.pinned), ...rows.filter(r => !r.pinned)];
   });
 
+  // the sections of extensions on the tiles; without them a tile has no layer for them
+  readonly extensionTileSections = this.extensionService.mediaTileSections;
+
+  // the thumbnail as a signal, for what depends on it failing
+  private readonly thumbnailRef = signal<Thumbnail | null>(null);
+  // an element of an extension may show the media in the place of the thumbnail: always, or if it can't be made
+  readonly extensionContent = inject(ExtensionMediaContentService).create('mediaTileContent',
+    computed(() => this.gridMedia().media), computed((): boolean => this.thumbnailRef()?.Error ?? false));
+  // an always element shows the media: the thumbnail loads only once it gave up
+  private thumbnailDeferred = false;
+
   // the hover-only buttons exist only while the tile is hovered (or focused)
   readonly extensionActions = computed(() =>
     this.infoBarVisible() ? this.matchingExtensionActions() : this.matchingExtensionActions().filter(r => r.pinned));
 
   constructor() {
     this.searchEnabled = this.authService.canSearch();
+    effect(() => {
+      if (!this.extensionContent.replacesApp() && this.thumbnailDeferred) {
+        this.thumbnailDeferred = false;
+        untracked(() => this.thumbnail.load());
+      }
+    });
   }
 
   get ScrollListener(): boolean {
@@ -148,7 +170,11 @@ export class GalleryPhotoComponent implements IRenderable, OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.thumbnail = this.thumbnailService.getThumbnail(this.gridMedia());
+    // no request for a thumbnail that an extension's element replaces
+    this.thumbnailDeferred = this.extensionContent.replacesApp();
+    this.thumbnail = this.thumbnailDeferred ?
+      this.thumbnailService.getLazyThumbnail(this.gridMedia()) : this.thumbnailService.getThumbnail(this.gridMedia());
+    this.thumbnailRef.set(this.thumbnail);
     this.fadeIn = this.scrollRestoration.restoreTarget() === null && !this.shownBefore();
   }
 

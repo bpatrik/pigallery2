@@ -39,6 +39,7 @@ import {SpinnerComponent} from '../utils/spinner/spinner.component';
 import {LightboxService} from './lightbox/lightbox.service';
 import {EmptyStateComponent} from '../utils/empty-state/empty-state.component';
 import {SearchQueryParserService} from './search/search-query-parser.service';
+import {GallerySectionsComponent} from '../extension/gallery-sections/gallery-sections.component';
 
 @Component({
   selector: 'app-gallery',
@@ -68,7 +69,8 @@ import {SearchQueryParserService} from './search/search-query-parser.service';
     UploaderComponent,
     EmptyStateComponent,
     NgIconComponent,
-    SpinnerComponent
+    SpinnerComponent,
+    GallerySectionsComponent
 ]
 })
 export class GalleryComponent implements OnInit, OnDestroy {

@@ -1,8 +1,13 @@
 import {UserRoles} from './entities/UserDTO';
 import {MediaDTO, MediaDTOUtils} from './entities/MediaDTO';
-import {IMetadataFilter, UIWhen} from './entities/extension/IClientUIConfig';
+import {IMetadataFilter, UIInfoPanelRow, UIWhen} from './entities/extension/IClientUIConfig';
 
 export const ExtensionActionUtils = {
+
+  /**
+   * The rows of the lightbox's info panel, in the order it shows them.
+   */
+  infoPanelRows: ['title', 'folder', 'file', 'livePhoto', 'date', 'video', 'camera', 'rating', 'keywords', 'location', 'map'] as readonly UIInfoPanelRow[],
 
   /**
    * The role an action needs if its `when.minRole` is not set: a clickable action is not for sharing links by default.
@@ -15,6 +20,12 @@ export const ExtensionActionUtils = {
    */
   extensionPath: (extensionId: string): string =>
     '/extension/' + encodeURIComponent(extensionId),
+
+  /**
+   * The url of an extension's page in the app, without the app's base url. Also encodes '(' and ')': Angular's router can't parse them in a path.
+   */
+  pagePath: (extensionId: string, pageId: string): string =>
+    '/ext/' + encodeURIComponent(extensionId).replace(/\(/g, '%28').replace(/\)/g, '%29') + '/' + pageId,
 
   /**
    * The route that runs an action, relative to the api path.
@@ -30,19 +41,36 @@ export const ExtensionActionUtils = {
     ExtensionActionUtils.extensionPath(extensionId) + '/ui/files/' + relativePath.split('/').map(encodeURIComponent).join('/'),
 
   /**
+   * True if the role reaches `when.minRole` (or it is not set).
+   */
+  matchesRole: (when: UIWhen | undefined, role: UserRoles | undefined): boolean =>
+    when?.minRole === undefined || (role !== undefined && role >= when.minRole),
+
+  /**
+   * True if the file name ends with one of the extensions (without the dot), in any case: 'a.tar.gz' matches 'gz' and 'tar.gz'.
+   */
+  matchesFileExtension: (fileExtensions: string[], name: string): boolean => {
+    const lower = name.toLocaleLowerCase('en');
+    return fileExtensions.some(e => lower.endsWith('.' + e.toLocaleLowerCase('en')));
+  },
+
+  /**
    * True if every given part of `when` matches the media and the role.
    */
   matchesWhen: (when: UIWhen | undefined, media: MediaDTO, role: UserRoles | undefined): boolean => {
     if (!when) {
       return true;
     }
-    if (when.minRole !== undefined && (role === undefined || role < when.minRole)) {
+    if (!ExtensionActionUtils.matchesRole(when, role)) {
       return false;
     }
     if (when.media === 'photo' && !MediaDTOUtils.isPhoto(media)) {
       return false;
     }
     if (when.media === 'video' && !MediaDTOUtils.isVideo(media)) {
+      return false;
+    }
+    if (when.fileExtensions && !ExtensionActionUtils.matchesFileExtension(when.fileExtensions, media.name)) {
       return false;
     }
     return !when.metadata?.length || ExtensionActionUtils.matchesMetadata(when.metadata, media.metadata);

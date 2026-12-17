@@ -61,6 +61,7 @@ export class EmailSMTPMessagingConfig {
     tags: {
       name: $localize`User`,
       priority: ConfigPriority.advanced,
+      uiOptional: true,
     },
     description: $localize`User to connect to the SMTP server.`
   })
@@ -71,6 +72,7 @@ export class EmailSMTPMessagingConfig {
     tags: {
       name: $localize`Password`,
       priority: ConfigPriority.advanced,
+      uiOptional: true,
     },
     type: 'password',
     description: $localize`Password to connect to the SMTP server.`

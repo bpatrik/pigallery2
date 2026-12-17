@@ -125,7 +125,7 @@ describe('GalleryGridComponent', () => {
         {provide: GalleryNavigatorService, useClass: MockGalleryNavigatorService},
         // for the tiles
         {provide: ThumbnailManagerService, useValue: {getThumbnail: () => ({Available: true, Error: false, loading: false, Src: '', destroy: (): void => undefined})}},
-        {provide: ExtensionService, useValue: {mediaTileActions: signal([])}},
+        {provide: ExtensionService, useValue: {mediaTileActions: signal([]), mediaTileSections: signal([]), mediaTileContentSections: signal([])}},
         {provide: ExtensionActionService, useValue: {}},
         {provide: AuthenticationService, useValue: {canSearch: () => false, user: signal(null)}},
         {
@@ -391,7 +391,7 @@ describe('GalleryGridComponent', () => {
       });
 
       it('should come back to the same place of the grid on a browser back', async () => {
-        // saved in the whole grid, see ScrollRestorationService.setScrollOffset()
+        // saved in the whole grid, see ScrollRestorationService.setScrollPosition()
         const target = Math.round(layout().totalHeight * 0.8);
         vi.spyOn(TestBed.inject(ScrollRestorationService), 'restoreTarget').mockReturnValue(target);
 

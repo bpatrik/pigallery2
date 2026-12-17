@@ -10,8 +10,18 @@ import {TestHelper} from '../../../TestHelper';
 import {ProjectPath} from '../../../../src/backend/ProjectPath';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
-import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {
+  DirectorySearch,
+  MediaPathsSearch,
+  SearchListQuery,
+  SearchQueryDTO,
+  SearchQueryTypes,
+  TextSearch,
+  TextSearchQueryMatchTypes
+} from '../../../../src/common/entities/SearchQueryDTO';
 import {Utils} from '../../../../src/common/Utils';
+import {Logger} from '../../../../src/backend/Logger';
+import {ContentWrapperUtils} from '../../../../src/common/entities/ContentWrapper';
 import {QueryParams} from '../../../../src/common/QueryParams';
 import {IExtensionObject} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionError} from '../../../../src/common/entities/extension/ExtensionError';
@@ -20,8 +30,8 @@ import {SQLConnection} from '../../../../src/backend/model/database/SQLConnectio
 import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
 import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
-import {UIActionDTO, UIExtensionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
-import {ClientElementRef, UIAction} from '../../../../src/backend/model/extension/IExtension';
+import {UIActionDTO, UIExtensionDTO, UIPageDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
+import {ClientElementRef, UIAction, UIPage, UISection} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
 import AdmZip from 'adm-zip';
 import {ConfigClassBuilder} from 'typeconfig/node';
@@ -115,7 +125,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     }));
     ext.ui.addAction(action('for-admins', {
       // a later version's placement is dropped, the others stay
-      placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {}} as UIAction['placements'],
+      placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {after: 'camera'}} as UIAction['placements'],
       when: {minRole: UserRoles.Admin},
       action: {handler: ({media}) => actionCalls.push(media.name)}
     }));
@@ -584,7 +594,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
     it('should send the lightbox and info panel placements, and drop the unknown ones with a warning', async () => {
       const forAdmins = (await uiConfig(agents[admin.name])).find(c => c.extensionId === 'route-test')!.actions.find(a => a.id === 'for-admins')!;
-      expect(forAdmins.placements).to.deep.equal({mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, infoPanel: {}});
+      expect(forAdmins.placements).to.deep.equal({mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, infoPanel: {after: 'camera'}});
       expect(extWarnings.filter(w => w.includes('for-admins'))).to.deep.equal(
         ['Action for-admins: skipping the placements this version doesn\'t know: folder']);
       // one route for every placement
@@ -617,6 +627,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         [action('bad-show', {placements: {mediaTile: {show: 'never' as 'always'}}}), 'placements.mediaTile.show'],
         [action('bad-small-screen', {placements: {lightbox: {smallScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.smallScreen'],
         [action('bad-big-screen', {placements: {lightbox: {bigScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.bigScreen'],
+        [action('bad-row', {placements: {infoPanel: {after: 'lens' as 'camera'}}}), 'placements.infoPanel.after must be one of title, folder'],
         [action('old-visible', {alwaysVisible: true} as Partial<UIAction>), 'alwaysVisible was replaced'],
         [action('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
         [action('bad-media', {when: {media: 'image' as 'photo'}}), 'when.media'],
@@ -782,6 +793,200 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       expect(extErrors[0]).to.contain('can\'t be used together');
       expect((await moduleUrls(agents[admin.name]))).to.have.lengthOf(4);
     });
+
+    describe('sections', () => {
+      let popup: ClientElementRef;
+      let adminsOnly: ClientElementRef;
+      const section = (id: string, extra: Partial<UISection> = {}): UISection => ({
+        id, element: popup, placements: {gallery: {}}, ...extra
+      });
+      const sections = async (agent: ReturnType<typeof request.agent>): Promise<UISectionDTO[]> =>
+        ((await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[])
+          .find(c => c.extensionId === 'route-test')?.sections ?? [];
+
+      before(() => {
+        // the elements of the client modules' before(): added again, they are only logged as duplicates
+        popup = {path: 'client/popup.js'};
+        adminsOnly = {path: ACCENTED_MODULE};
+        fs.writeFileSync(path.join(ProjectPath.ExtensionFolder, 'route-test', 'client/guest-section.mjs'), 'export const section = 1;');
+        const forGuests = ext.ui.addClientElement('client/guest-section.mjs', {minRole: UserRoles.LimitedGuest});
+        extErrors.length = 0;
+        extWarnings.length = 0;
+        ext.ui.addSection(section('about', {placements: {gallery: {position: 'belowFolders', views: ['root', 'search']}}}));
+        // a later version's placement is dropped, the gallery stays
+        ext.ui.addSection(section('for-admins', {
+          element: adminsOnly, when: {minRole: UserRoles.Admin},
+          placements: {gallery: {}, tile: {}} as UISection['placements']
+        }));
+        ext.ui.addSection(section('for-guests', {element: forGuests, when: {minRole: UserRoles.LimitedGuest, media: 'photo'}}));
+        // the info panel shows one media: its media filter applies, no warning
+        ext.ui.addSection(section('lens-info', {placements: {infoPanel: {after: 'camera'}}, when: {media: 'photo'}}));
+        // the lightbox shows one media too
+        ext.ui.addSection(section('taken', {placements: {lightbox: {position: 'caption'}}, when: {media: 'video'}}));
+        // so does a tile; one element on the tiles and in the info panel, with an option of a later version
+        ext.ui.addSection(section('rating', {
+          placements: {mediaTile: {show: 'always', position: 'cover', size: 'big'} as UISection['placements']['mediaTile'], infoPanel: {}},
+          when: {metadata: [{field: 'rating', comparator: '>=', value: 1}]}
+        }));
+        // shows the media itself: in the lightbox after an error, on the tiles always
+        ext.ui.addSection(section('player', {
+          placements: {lightboxContent: {on: 'error'}, mediaTileContent: {on: 'always', size: 'big'} as UISection['placements']['mediaTileContent']},
+          when: {media: 'video', fileExtensions: ['MKV', 'tar.gz', 'Árvíztűrő']}
+        }));
+        expect(extErrors).to.deep.equal([]);
+      });
+
+      it('should send each user only the sections of their role, none to a sharing link by default', async () => {
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating', 'player']);
+        expect((await sections(agents[restricted.name])).map(s => s.id)).to.deep.equal(['about', 'for-guests', 'lens-info', 'taken', 'rating', 'player']);
+        expect((await sections(agents[sharingGuest.name])).map(s => s.id)).to.deep.equal(['for-guests']);
+        expect(await sections(request.agent(server.Server))).to.deep.equal([]);
+      });
+
+      it('should send only the fields the browser needs, without the unknown placements', async () => {
+        expect((await sections(agents[admin.name])).slice(0, 2)).to.deep.equal([
+          {id: 'about', element: 'client/popup.js', placements: {gallery: {position: 'belowFolders', views: ['root', 'search']}},
+            when: {minRole: UserRoles.User}},
+          {id: 'for-admins', element: ACCENTED_MODULE, placements: {gallery: {}}, when: {minRole: UserRoles.Admin}}
+        ] as UISectionDTO[]);
+        expect((await sections(agents[admin.name])).find(s => s.id === 'lens-info')).to.deep.equal(
+          {id: 'lens-info', element: 'client/popup.js', placements: {infoPanel: {after: 'camera'}}, when: {minRole: UserRoles.User, media: 'photo'}} as UISectionDTO);
+        expect((await sections(agents[admin.name])).find(s => s.id === 'taken')).to.deep.equal(
+          {id: 'taken', element: 'client/popup.js', placements: {lightbox: {position: 'caption'}}, when: {minRole: UserRoles.User, media: 'video'}} as UISectionDTO);
+        // without the unknown option
+        expect((await sections(agents[admin.name])).find(s => s.id === 'rating')).to.deep.equal(
+          {id: 'rating', element: 'client/popup.js', placements: {mediaTile: {show: 'always', position: 'cover'}, infoPanel: {}},
+            when: {minRole: UserRoles.User, metadata: [{field: 'rating', comparator: '>=', value: 1}]}} as UISectionDTO);
+        expect((await sections(agents[admin.name])).find(s => s.id === 'player')).to.deep.equal(
+          {id: 'player', element: 'client/popup.js', placements: {lightboxContent: {on: 'error'}, mediaTileContent: {on: 'always'}},
+            when: {minRole: UserRoles.User, media: 'video', fileExtensions: ['MKV', 'tar.gz', 'Árvíztűrő']}} as UISectionDTO);
+      });
+
+      it('should warn about unknown placements and a media filter that never applies', () => {
+        expect(extWarnings).to.deep.equal([
+          'Section for-admins: skipping the placements this version doesn\'t know: tile',
+          'Section for-guests: when.media, when.metadata and when.fileExtensions don\'t apply in the gallery, only when.minRole'
+        ]);
+      });
+
+      it('should log and skip invalid sections', async () => {
+        const skipped = ext.ui.addClientElement('client/missing.js');
+        const invalid: [unknown, string][] = [
+          [null, 'not an object'],
+          [section('bad id'), 'id must be'],
+          [section('about'), 'already exists'],
+          [section('no-placements', {placements: {}}), 'placements must be an object with at least one of gallery, infoPanel, lightbox, mediaTile, lightboxContent, mediaTileContent'],
+          [section('only-unknown', {placements: {tile: {}} as UISection['placements']}), 'placements'],
+          [section('bad-gallery', {placements: {gallery: true as unknown as object}}), 'placements.gallery must be an object'],
+          [section('bad-position', {placements: {gallery: {position: 'top' as 'aboveFolders'}}}), 'placements.gallery.position'],
+          [section('bad-views', {placements: {gallery: {views: ['home' as 'root']}}}), 'placements.gallery.views'],
+          [section('no-views', {placements: {gallery: {views: []}}}), 'placements.gallery.views'],
+          [section('bad-row', {placements: {infoPanel: {after: 'lens' as 'camera'}}}), 'placements.infoPanel.after must be one of'],
+          [section('bad-caption', {placements: {lightbox: {position: 'top' as 'caption'}}}), 'placements.lightbox.position must be one of caption'],
+          [section('bad-tile', {placements: {mediaTile: true as unknown as object}}), 'placements.mediaTile must be an object'],
+          [section('bad-show', {placements: {mediaTile: {show: 'never' as 'hover'}}}), 'placements.mediaTile.show must be \'hover\' or \'always\''],
+          [section('bad-tile-position', {placements: {mediaTile: {position: 'corner' as 'cover'}}}), 'placements.mediaTile.position must be one of cover'],
+          [section('no-trigger', {placements: {lightboxContent: {} as {on: 'error'}}}), 'placements.lightboxContent.on must be \'always\' or \'error\''],
+          [section('bad-trigger', {placements: {mediaTileContent: {on: 'hover' as 'always'}}}), 'placements.mediaTileContent.on must be'],
+          [section('bad-content', {placements: {lightboxContent: true as unknown as {on: 'error'}}}), 'placements.lightboxContent must be an object'],
+          [section('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
+          [section('dot-extension', {when: {fileExtensions: ['.mkv']}}), 'when.fileExtensions must be a non-empty list of file extensions without the dot'],
+          [section('path-extension', {when: {fileExtensions: ['mkv/../x']}}), 'when.fileExtensions must be'],
+          [section('no-extensions', {when: {fileExtensions: []}}), 'when.fileExtensions must be'],
+          [section('text-extensions', {when: {fileExtensions: 'mkv' as unknown as string[]}}), 'when.fileExtensions must be'],
+          [section('no-element', {element: undefined as unknown as ClientElementRef}), 'section.element must be what extension.ui.addClientElement() returned'],
+          [section('module', {element: {path: 'client/guests.mjs'}}), 'section.element must be what'],
+          [section('skipped-element', {element: skipped}), 'section.element must be what'],
+          // users of the section could not load the element
+          [section('low-role', {element: adminsOnly}), 'lower than the minRole of its element']
+        ];
+        for (const [s, message] of invalid) {
+          extErrors.length = 0;
+          ext.ui.addSection(s as UISection);
+          expect(extErrors, message).to.have.lengthOf(1);
+          expect(extErrors[0], message).to.contain('Skipping section').and.to.contain(message);
+        }
+        expect((await sections(agents[admin.name])).map(s => s.id)).to.deep.equal(['about', 'for-admins', 'for-guests', 'lens-info', 'taken', 'rating', 'player']);
+      });
+
+      it('should skip a section in the gallery and about one media at once, which the types reject', async () => {
+        extErrors.length = 0;
+        // a plain JS extension can still send it
+        // @ts-expect-error -- the gallery and the media places give their elements other data
+        ext.ui.addSection(section('mixed', {placements: {gallery: {}, infoPanel: {}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined with infoPanel, lightbox, mediaTile, lightboxContent or mediaTileContent');
+        extErrors.length = 0;
+        // @ts-expect-error -- also not with the tiles
+        ext.ui.addSection(section('mixed-tile', {placements: {gallery: {}, mediaTile: {}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined');
+        extErrors.length = 0;
+        // @ts-expect-error -- nor with an element that shows the media itself
+        ext.ui.addSection(section('mixed-content', {placements: {gallery: {}, lightboxContent: {on: 'always'}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.gallery can\'t be combined');
+        extErrors.length = 0;
+        // @ts-expect-error -- an element in the place of the media gets another environment than one next to it
+        ext.ui.addSection(section('content-and-caption', {placements: {lightboxContent: {on: 'error'}, lightbox: {}}}));
+        expect(extErrors).to.have.lengthOf(1);
+        expect(extErrors[0]).to.contain('placements.lightboxContent and mediaTileContent can\'t be combined with infoPanel, lightbox or mediaTile');
+        const ids = (await sections(agents[admin.name])).map(s => s.id);
+        expect(ids).to.not.include('mixed');
+        expect(ids).to.not.include('mixed-tile');
+        expect(ids).to.not.include('mixed-content');
+        expect(ids).to.not.include('content-and-caption');
+      });
+    });
+
+    describe('pages', () => {
+      const popup: ClientElementRef = {path: 'client/popup.js'};
+      const adminsOnly: ClientElementRef = {path: ACCENTED_MODULE};
+      const pages = async (agent: ReturnType<typeof request.agent>): Promise<UIPageDTO[]> =>
+        ((await agent.get(Config.Server.apiPath + '/extensions/ui-config')).body.result as UIExtensionDTO[])
+          .find(c => c.extensionId === 'route-test')?.pages ?? [];
+
+      it('should send each user only the pages of their role, none to a sharing link by default', async () => {
+        extErrors.length = 0;
+        // anything else on the page stays on the server
+        ext.ui.addPage({id: 'timeline', element: popup, navLink: {name: {en: 'Timeline', hu: 'Idővonal'}, svgIcon: {...icon, secret: 1}}, secret: 1} as UIPage);
+        ext.ui.addPage({id: 'for-admins', element: adminsOnly, when: {minRole: UserRoles.Admin}});
+        expect(extErrors).to.deep.equal([]);
+
+        const timeline = {id: 'timeline', element: 'client/popup.js', navLink: {name: {en: 'Timeline', hu: 'Idővonal'}, svgIcon: icon}, when: {minRole: UserRoles.User}};
+        expect(await pages(agents[admin.name])).to.deep.equal([
+          timeline, {id: 'for-admins', element: ACCENTED_MODULE, when: {minRole: UserRoles.Admin}}
+        ]);
+        expect(await pages(agents[restricted.name])).to.deep.equal([timeline]);
+        expect(await pages(agents[sharingGuest.name])).to.deep.equal([]);
+        expect(await pages(request.agent(server.Server))).to.deep.equal([]);
+      });
+
+      it('should log and skip invalid pages', async () => {
+        const invalid: [unknown, string][] = [
+          [null, 'not an object'],
+          [{id: 'a/b', element: popup}, 'id must be'],
+          [{element: popup}, 'id must be'],
+          [{id: 'timeline', element: popup}, 'already exists'],
+          [{id: 'x'}, 'page.element must be'],
+          [{id: 'x', element: {path: 'client/missing.js'}}, 'page.element must be'],
+          [{id: 'x', element: adminsOnly}, 'lower than the minRole of its element'],
+          [{id: 'x', element: popup, when: {minRole: 'Admin'}}, 'when.minRole'],
+          [{id: 'x', element: popup, navLink: {}}, 'navLink.name'],
+          [{id: 'x', element: popup, navLink: {name: ' '}}, 'navLink.name'],
+          [{id: 'x', element: popup, navLink: {name: {en: 1}}}, 'navLink.name'],
+          [{id: 'x', element: popup, navLink: {name: 'x', svgIcon: {}}}, 'navLink.svgIcon must be'],
+          [{id: 'x', element: popup, navLink: {name: 'x', svgIcon: null}}, 'navLink.svgIcon must be'],
+        ];
+        for (const [p, message] of invalid) {
+          extErrors.length = 0;
+          ext.ui.addPage(p as UIPage);
+          expect(extErrors, message).to.have.lengthOf(1);
+          expect(extErrors[0], message).to.contain('Skipping page').and.to.contain(message);
+        }
+        expect((await pages(agents[admin.name])).map(p => p.id)).to.deep.equal(['timeline', 'for-admins']);
+      });
+    });
   });
 
   describe('album events', () => {
@@ -909,6 +1114,195 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     });
   });
 
+  describe('indexing event', () => {
+    // the folders that the handler got, with their media and whether the DB has them already
+    const indexed: string[] = [];
+    let fail = false;
+
+    before(() => {
+      ext.events.gallery.IndexingManager.directoryIndexed.after(async ({input}) => {
+        const [dir] = input;
+        const paths = dir.media.map(m => path.join(dir.path, dir.name, m.name));
+        const saved = await ext.gallery.getMediaList(ext.gallery.systemSession(), paths);
+        indexed.push(dir.name + ': ' + saved.map(m => m.name).sort().join(', '));
+        if (fail) {
+          throw new Error('boom while handling the folder');
+        }
+      });
+    });
+
+    beforeEach(() => {
+      indexed.length = 0;
+    });
+
+    it('should tell the extension which folder was saved, with media it can find in the DB', async () => {
+      await ObjectManagers.getInstance().IndexingManager.indexDirectory(SHARED_DIR, true);
+      expect(indexed).to.deep.equal([SHARED_DIR + ': shared.jpg']);
+    });
+
+    it('should go on with the other folders when the extension fails, one after the other', async () => {
+      const origError = Logger.error;
+      const errors: string[] = [];
+      Logger.error = (...args: unknown[]): void => {
+        errors.push(args.map(a => a instanceof Error ? a.message : String(a)).join(' '));
+      };
+      fail = true;
+      try {
+        const im = ObjectManagers.getInstance().IndexingManager;
+        await Promise.all([im.indexDirectory(SHARED_DIR, true), im.indexDirectory(HIDDEN_DIR, true)]);
+      } finally {
+        fail = false;
+        Logger.error = origError;
+      }
+      // each of them once
+      expect([...indexed].sort()).to.deep.equal([HIDDEN_DIR + ': Portrait.jpg', SHARED_DIR + ': shared.jpg']);
+      expect(errors).to.have.lengthOf(2);
+      expect(errors[0]).to.contain('boom while handling the folder');
+    });
+  });
+
+  describe('search event', () => {
+    // the app gives the searched name to the extension, which adds every photo the user may see, or fails
+    const ADD_ALL = 'add all photos';
+
+    before(() => {
+      ext.events.gallery.SearchManager.search.after(async ({input, output}) => {
+        const [context, query] = input;
+        if ((query as TextSearch).value === ADD_ALL) {
+          const found = new Set(output.media.map(m => m.id));
+          output.media.push(...(await ext.gallery.getMediaRepository(ext.gallery.getSession(context)).find()).filter(m => !found.has(m.id)));
+        }
+        return output;
+      });
+    });
+
+    const search = async (user: TestUser, value: string): Promise<string[]> => {
+      const query: TextSearch = {type: SearchQueryTypes.any_text, value};
+      const res = await agents[user.name].get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)));
+      expect(res.body.error).to.equal(null);
+      return (ContentWrapperUtils.unpack(res.body.result).searchResult!.media ?? []).map(m => m.name).sort();
+    };
+
+    it('should send the media that the extension adds, only those the user may see', async () => {
+      expect(await search(admin, ADD_ALL)).to.include.members(['visible.jpg', ACCENTED, 'secret.jpg', 'Portrait.jpg', 'shared.jpg']);
+      const forRestricted = await search(restricted, ADD_ALL);
+      expect(forRestricted).to.include.members(['visible.jpg', ACCENTED, 'shared.jpg']);
+      expect(forRestricted).to.not.include.members(['secret.jpg']);
+      expect(forRestricted).to.not.include.members(['Portrait.jpg']);
+      expect(await search(sharingGuest, ADD_ALL)).to.deep.equal(['shared.jpg']);
+    });
+
+    it('should leave the other searches as they are', async () => {
+      expect(await search(admin, 'visible.jpg')).to.deep.equal(['visible.jpg']);
+    });
+
+    it('should give the extension a session with the projection of the user', async () => {
+      const context = await ObjectManagers.getInstance().SessionManager.buildContext(
+        (await ObjectManagers.getInstance().UserManager.findOne({name: restricted.name}))!);
+      const session = ext.gallery.getSession(context);
+      expect(session.user.name).to.equal(restricted.name);
+      expect(session.projectionKey).to.equal((await agents[restricted.name].get(url('/session'))).body.result.projectionKey);
+    });
+  });
+
+  describe('query event: an own search term', () => {
+    const TERM = 'similar:(red car)';
+    const term: TextSearch = {type: SearchQueryTypes.any_text, value: TERM};
+    const and = (...list: SearchQueryDTO[]): SearchListQuery => ({type: SearchQueryTypes.AND, list});
+    let found: string[] = [];
+    let fail = false;
+    let off = false;
+    let guest: ReturnType<typeof request.agent>;
+
+    const replaceTerm = (query: SearchQueryDTO): SearchQueryDTO => {
+      if ((query as SearchListQuery).list) {
+        (query as SearchListQuery).list = (query as SearchListQuery).list.map(replaceTerm);
+        return query;
+      }
+      const {type, value, negate} = query as TextSearch;
+      if (off || type !== SearchQueryTypes.any_text || value !== TERM) {
+        return query;
+      }
+      if (fail) {
+        throw new Error('no index');
+      }
+      return {type: SearchQueryTypes.media_paths, paths: found, negate} as MediaPathsSearch;
+    };
+
+    const searchWith = (agent: ReturnType<typeof request.agent>, query: SearchQueryDTO) =>
+      agent.get(Config.Server.apiPath + '/search/' + encodeURIComponent(JSON.stringify(query)));
+    const names = async (agent: ReturnType<typeof request.agent>, query: SearchQueryDTO): Promise<string[]> => {
+      const res = await searchWith(agent, query);
+      expect(res.body.error).to.equal(null);
+      return (ContentWrapperUtils.unpack(res.body.result).searchResult!.media ?? []).map(m => m.name).sort();
+    };
+    const everything: TextSearch = {type: SearchQueryTypes.file_name, value: '.jpg'};
+
+    before(async () => {
+      ext.events.gallery.SearchManager.prepareQuery.after(async ({output}) => replaceTerm(output));
+      const sharing = await agents[admin.name].post(Config.Server.apiPath + '/share/')
+        .send({createSharing: {valid: 60 * 60 * 1000, password: sharingGuest.password, searchQuery: term}});
+      expect(sharing.body.error, 'creating the sharing').to.equal(null);
+      guest = request.agent(server.Server);
+      const login = await guest.post(Config.Server.apiPath + '/share/login?' + QueryParams.gallery.sharingKey_query + '=' +
+        sharing.body.result.sharingKey).send({password: sharingGuest.password});
+      expect(login.body.error, 'guest login').to.equal(null);
+      agents['term guest'] = guest; // closed with the others
+    });
+
+    after(() => {
+      off = true; // the handler stays until the extension is unloaded
+    });
+
+    beforeEach(() => {
+      found = ['visible.jpg', 'secret.jpg', SHARED_DIR + '/shared.jpg'];
+      fail = false;
+      off = false;
+    });
+
+    it('should find the media of the extension, only those the user may see', async () => {
+      expect(await names(agents[admin.name], term)).to.deep.equal(['secret.jpg', 'shared.jpg', 'visible.jpg']);
+      expect(await names(agents[restricted.name], term)).to.deep.equal(['shared.jpg', 'visible.jpg']);
+      expect(await names(agents[admin.name], and(term, {type: SearchQueryTypes.file_name, value: 'visible'} as TextSearch))).to.deep.equal(['visible.jpg']);
+    });
+
+    it('should count the album of the term and keep its query', async () => {
+      const om = ObjectManagers.getInstance();
+      await om.AlbumManager.addSavedSearch('Red cars', term);
+      try {
+        const res = await agents[admin.name].get(Config.Server.apiPath + '/albums');
+        const album = res.body.result.find((a: { name: string }) => a.name === 'Red cars');
+        expect(album.cache.itemCount).to.equal(3);
+        expect(album.searchQuery).to.deep.equal(term);
+      } finally {
+        const connection = await SQLConnection.getConnection();
+        await connection.getRepository(SavedSearchEntity).delete({name: 'Red cars'});
+      }
+    });
+
+    it('should limit the guest of a sharing to what the extension finds now', async () => {
+      expect(await names(guest, term)).to.deep.equal(['secret.jpg', 'shared.jpg', 'visible.jpg']);
+      const content = (media: string) => guest.get(Config.Server.apiPath + '/gallery/content/' + mediaUrl(media));
+      expect((await content('visible.jpg')).status).to.equal(200);
+      expect((await content(HIDDEN_DIR + '/Portrait.jpg')).status).to.not.equal(200);
+      expect(await names(guest, everything)).to.deep.equal(['secret.jpg', 'shared.jpg', 'visible.jpg']);
+
+      found = ['visible.jpg'];
+      expect(await names(guest, everything)).to.deep.equal(['visible.jpg']);
+      expect((await content('secret.jpg')).status).to.not.equal(200);
+    });
+
+    it('should show nothing to the guest when the extension fails or is off', async () => {
+      fail = true;
+      expect((await searchWith(guest, everything)).body.error).to.not.equal(null);
+      expect((await searchWith(agents[admin.name], term)).body.error).to.not.equal(null);
+      expect(await names(agents[admin.name], everything), 'other searches').to.include('visible.jpg');
+      fail = false;
+      off = true;
+      expect(await names(guest, everything)).to.deep.equal([]);
+    });
+  });
+
   describe('session', () => {
 
     it('should give the callback the session of the request', async () => {
@@ -957,6 +1351,51 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
     it('should take at most 1000 paths', async () => {
       expect((await post(admin, '/list', {paths: new Array(1000).fill('visible.jpg')})).body.result).to.have.lengthOf(1000);
       expect((await post(admin, '/list', {paths: new Array(1001).fill('visible.jpg')})).status).to.equal(400);
+    });
+  });
+
+  describe('gallery.getThumbnail', () => {
+    let sizes: number[];
+
+    before(() => {
+      sizes = Config.Media.Photo.thumbnailSizes;
+    });
+
+    afterEach(() => {
+      Config.Media.Photo.thumbnailSizes = sizes;
+    });
+
+    it('should generate the thumbnail if it is missing, and return its path', async () => {
+      const system = ext.gallery.systemSession();
+      const file = await ext.gallery.getThumbnail(system, ACCENTED);
+      expect(path.isAbsolute(file)).to.be.true;
+      expect(ProjectPath.resolveInside(ProjectPath.TranscodedFolder, path.relative(ProjectPath.TranscodedFolder, file))).to.equal(file);
+      const mtime = fs.statSync(file).mtimeMs;
+      // the second time it is only looked up
+      expect(await ext.gallery.getThumbnail(system, ACCENTED)).to.equal(file);
+      expect(fs.statSync(file).mtimeMs).to.equal(mtime);
+    });
+
+    it('should use the smallest size that is big enough, also if the sizes are not in order', async () => {
+      Config.Media.Photo.thumbnailSizes = [100, 60, 80];
+      const size = async (minSize?: number): Promise<number> => {
+        const file = await ext.gallery.getThumbnail(ext.gallery.systemSession(), 'visible.jpg', minSize);
+        return parseInt(/_(\d+)q\d+[a-z]*\.webp$/.exec(file)![1], 10);
+      };
+      expect(await size()).to.equal(60);
+      expect(await size(61)).to.equal(80);
+      expect(await size(80)).to.equal(80);
+      expect(await size(5000)).to.equal(100);
+    });
+
+    it('should answer 404 for a media that is missing, hidden from the user or outside the media folder', async () => {
+      const context = await ObjectManagers.getInstance().SessionManager.buildContext(
+        (await ObjectManagers.getInstance().UserManager.findOne({name: restricted.name}))!);
+      const session = ext.gallery.getSession(context);
+      for (const p of ['missing.jpg', 'secret.jpg', HIDDEN_DIR + '/Portrait.jpg', '../visible.jpg']) {
+        const error = await ext.gallery.getThumbnail(session, p).then(() => null, (e: ExtensionError) => e);
+        expect(error?.status, p).to.equal(404);
+      }
     });
   });
 

@@ -8,8 +8,9 @@
         [src]="thumbnailSrc()"/>
     }
 
-    @if (isPhoto() && photoSrc()) {
+    @if (isPhoto() && photoSrc() && !extensionContent.replacesApp()) {
       <img
+        [class.d-none]="replacedByExtension()"
         [style.width.%]="imageSize().width"
         [style.height.%]="imageSize().height"
         [style.transform]="imageTransform()"
@@ -20,7 +21,7 @@
         #image/>
     }
 
-    @if (isLivePhoto() && loadMedia() && liveVideoSrc()) {
+    @if (isLivePhoto() && loadMedia() && liveVideoSrc() && !liveVideoFailed() && !replacedByExtension()) {
       <div
         class="live-photo-container"
         [class.playing]="liveVideoPlaying()">
@@ -30,9 +31,9 @@
           [loop]="true"
           [muted]="true"
           playsinline
-          (error)="onImageError()"
+          (error)="onLiveVideoError()"
           #liveVideo>
-          <source [src]="liveVideoSrc()" (error)="onSourceError()">
+          <source [src]="liveVideoSrc()" (error)="onLiveVideoError()">
         </video>
         <button type="button" class="live-photo-badge"
           [class.active]="liveVideoPlaying()"
@@ -47,22 +48,29 @@
       </div>
     }
 
-    @if (isVideo() && loadMedia()) {
+    @if (isVideo() && loadMedia() && !extensionContent.replacesApp()) {
       <video
+        [class.d-none]="replacedByExtension()"
         [style.width.%]="imageSize().width"
         [style.height.%]="imageSize().height"
         (loadstart)="onImageLoad()"
         [loop]="lightboxService.loopVideos()"
         autoplay
-        (error)="onImageError()"
+        (error)="onVideoError()"
         (timeupdate)="onVideoProgress()"
         (play)="onVideoStateChange()"
         (pause)="onVideoStateChange()"
         (volumechange)="onVideoStateChange()"
         #video>
-        <source [src]="bestFitVideoPath()" (error)="onSourceError()">
+        <source [src]="bestFitVideoPath()" (error)="onVideoError()">
         Something went wrong.
       </video>
+    }
+
+    <!-- an element of an extension shows the media: always, or if the browser can't -->
+    @if (extensionContent.shows() && loadMedia() && gridMedia(); as media) {
+      <app-extension-media-content [content]="extensionContent" [gridMedia]="media" [loop]="lightboxService.loopVideos()"
+        (playerStateChange)="onVideoStateChange()" (playerProgress)="onVideoProgress()" (gaveUp)="reportVideoError()" />
     }
   }
 </div>

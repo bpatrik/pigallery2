@@ -286,6 +286,18 @@ describe('GalleryMWs', () => {
       (fsp as any).stat = origStat;
     });
 
+    it('adds the calculated covers and the indexing to the server timing', async () => {
+      ObjectManagers.getInstance().GalleryManager = {
+        listDirectory: async (...args: any[]) => {
+          Object.assign(args[4].stats, {covers: 25, coversMs: 12.5, indexingMs: 3});
+          return {name: 'sub', path: 'public/', directories: [], media: [], metaFile: []} as any;
+        }
+      } as unknown as GalleryManager;
+      const {req} = await callListDirectory('public/sub', sessionContext({}));
+      expect(req.timing['1.db.covers']).to.deep.include({name: 'calculate 25 covers', endTime: 12.5});
+      expect(req.timing['1.db.index']).to.deep.include({name: 'indexing', endTime: 3});
+    });
+
     it('answers not existing directories the same way as not available ones', async () => {
       (fsp as any).stat = async () => {
         throw new Error('ENOENT');

@@ -4,7 +4,7 @@ import {NgIconComponent} from '@ng-icons/core';
 import {GridLayout} from '../GridLayout';
 import {GridScroller} from '../GridScroller';
 import {GallerySortingService, ScrollLabelFn} from '../../navigator/sorting.service';
-import {GroupByTypes, SortByDirectionalTypes} from '../../../../../../common/entities/SortingMethods';
+import {GroupByTypes} from '../../../../../../common/entities/SortingMethods';
 import {PageHelper} from '../../../../model/page.helper';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
 import {RailTick, ScrollTimeline, TimelineGroup} from './ScrollTimeline';
@@ -314,7 +314,7 @@ interface ScrollRail {
 
 interface ScrollLabel {
   text: string;
-  order: SortByDirectionalTypes | null;
+  order: ScrollLabelFn['order'] | null;
   handle: boolean; // it can be dragged
   stars: boolean[]; // filled or not, for the rating order
   thumbCenter: number; // px from the top of the screen, the middle of the scrollbar thumb

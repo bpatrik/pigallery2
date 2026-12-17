@@ -392,6 +392,15 @@ describe('PublicRouter', () => {
       }
     });
 
+    // the app knows which pages the user has; a folder name can have a '.' and the name of a language
+    it('should open the urls of extension pages with the app', async () => {
+      for (const url of ['/ext/my-ext/timeline', '/ext/my.ext/page?year=2024', '/ext/hu/page', '/ext/' + encodeURIComponent('Árvíz #1') + '%20%28y%29/page']) {
+        const res = await (request.execute(server.Server) as SuperAgentStatic).get(url).redirects(0);
+        expect(res.status, url).to.equal(200);
+        expect(res.text, url).to.contain('<!-- locale:en -->');
+      }
+    });
+
     it('should answer an unknown file with a plain 404', async () => {
       for (const url of ['/foo.js', '/foo/bar.png', '/assets/missing.png', '/' + encodeURIComponent('tükörfúrógép.jpg')]) {
         const res = await (request.execute(server.Server) as SuperAgentStatic).get(url);

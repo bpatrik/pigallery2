@@ -1,12 +1,15 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {ExtensionObject} from '../ExtensionObject';
-import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO, UIPageDTO, UISectionDTO} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
-import {ClientElementRef, IUIExtension, UIAction} from '../../IExtension';
+import {ClientElementRef, IUIExtension, UIAction, UIPage, UISection} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {UIRoutes} from './UIRoutes';
-import {isClientPath, isOptional, isString, isUserRole, normalizeClientPath, UIActionValidation} from './UIActionValidation';
+import {UIActionValidation} from './UIActionValidation';
+import {UIPageValidation} from './UIPageValidation';
+import {UISectionValidation} from './UISectionValidation';
+import {isClientPath, isOptional, isString, isUserRole, normalizeClientPath, UIValidation} from './UIValidation';
 import {ProjectPath} from '../../../../ProjectPath';
 
 const MODULE_FILE = /\.m?js$/;
@@ -27,6 +30,10 @@ const isCode = (kind: ClientFiles['kind']): boolean => kind !== 'assets';
 export class UIExtension<C> implements IUIExtension<C> {
   /** The valid actions, in the order they were added. */
   public readonly actions: UIAction<unknown>[] = [];
+  /** The valid sections, in the order they were added. */
+  public readonly sections: UISection[] = [];
+  /** The valid pages, in the order they were added. */
+  public readonly pages: UIPage[] = [];
   /** The valid client modules and assets folders, in the order they were added. */
   private readonly clientFiles: ClientFiles[] = [];
   private readonly routes: UIRoutes;
@@ -41,19 +48,23 @@ export class UIExtension<C> implements IUIExtension<C> {
    * Only the fields the browser needs: no handler, nor anything else the extension put on the object.
    */
   private static toDTO(action: UIAction<unknown>): UIActionDTO {
-    const when = action.when;
     return {
       id: action.id,
       label: action.label,
-      svgIcon: {viewBox: action.svgIcon.viewBox, items: action.svgIcon.items},
+      svgIcon: UIValidation.toIconDTO(action.svgIcon),
       target: action.target,
       placements: UIActionValidation.knownPlacements(action.placements),
-      when: {
-        minRole: UIActionValidation.minRole(action),
-        media: when?.media,
-        metadata: when?.metadata?.map(f => ({field: f.field, comparator: f.comparator, value: f.value}))
-      },
+      when: UIValidation.toWhenDTO(action.when, UIActionValidation.minRole(action)),
       action: action.action ? UIExtension.toRunDTO(action.action) : undefined
+    };
+  }
+
+  private static toSectionDTO(section: UISection): UISectionDTO {
+    return {
+      id: section.id,
+      element: section.element.path,
+      placements: UISectionValidation.knownPlacements(section.placements),
+      when: UIValidation.toWhenDTO(section.when, UISectionValidation.minRole(section))
     };
   }
 
@@ -79,7 +90,8 @@ export class UIExtension<C> implements IUIExtension<C> {
 
   public addAction<D>(action: UIAction<D>): void {
     const a = action as UIAction<unknown>;
-    const error = UIActionValidation.validate(a, this.actions) ?? this.validateElement(a);
+    const error = UIActionValidation.validate(a, this.actions) ??
+      (a.action?.element === undefined ? null : this.validateElement(a.action.element, UIActionValidation.minRole(a), 'action'));
     if (error) {
       this.extensionObject.Logger.error(`Skipping action ${isString(a?.id) ? a.id : ''}: ${error}`);
       return;
@@ -93,6 +105,34 @@ export class UIExtension<C> implements IUIExtension<C> {
     if (a.action) {
       this.routes.action(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
     }
+  }
+
+  public addSection(section: UISection): void {
+    const error = UISectionValidation.validate(section, this.sections) ??
+      this.validateElement(section.element, UISectionValidation.minRole(section), 'section');
+    if (error) {
+      this.extensionObject.Logger.error(`Skipping section ${isString(section?.id) ? section.id : ''}: ${error}`);
+      return;
+    }
+    const unknown = UISectionValidation.unknownPlacements(section);
+    if (unknown.length > 0) {
+      this.extensionObject.Logger.warn(`Section ${section.id}: skipping the placements this version doesn't know: ${unknown.join(', ')}`);
+    }
+    if (UISectionValidation.ignoresMediaFilter(section)) {
+      this.extensionObject.Logger.warn(`Section ${section.id}: when.media, when.metadata and when.fileExtensions don't apply in the gallery, only when.minRole`);
+    }
+    // toSectionDTO() sends only the known placements
+    this.sections.push(section);
+  }
+
+  public addPage(page: UIPage): void {
+    const error = UIPageValidation.validate(page, this.pages) ??
+      this.validateElement(page.element, UIPageValidation.minRole(page), 'page');
+    if (error) {
+      this.extensionObject.Logger.error(`Skipping page ${isString(page?.id) ? page.id : ''}: ${error}`);
+      return;
+    }
+    this.pages.push(page);
   }
 
   public addClientModule(relativePath: string, options?: { minRole?: UserRoles }): void {
@@ -125,6 +165,31 @@ export class UIExtension<C> implements IUIExtension<C> {
       return [];
     }
     return this.actions.filter(a => role >= UIActionValidation.minRole(a)).map(a => UIExtension.toDTO(a));
+  }
+
+  /**
+   * The sections that a user with the role may see, as the browser gets them. None without a role (e.g. the login page).
+   */
+  public getSectionDTOs(role: UserRoles | undefined): UISectionDTO[] {
+    if (role === undefined) {
+      return [];
+    }
+    return this.sections.filter(s => role >= UISectionValidation.minRole(s)).map(s => UIExtension.toSectionDTO(s));
+  }
+
+  /**
+   * The pages that a user with the role may open, as the browser gets them. None without a role (e.g. the login page).
+   */
+  public getPageDTOs(role: UserRoles | undefined): UIPageDTO[] {
+    if (role === undefined) {
+      return [];
+    }
+    return this.pages.filter(p => role >= UIPageValidation.minRole(p)).map(p => ({
+      id: p.id,
+      element: p.element.path,
+      navLink: p.navLink ? {name: p.navLink.name, svgIcon: p.navLink.svgIcon && UIValidation.toIconDTO(p.navLink.svgIcon)} : undefined,
+      when: {minRole: UIPageValidation.minRole(p)}
+    }));
   }
 
   /**
@@ -161,20 +226,19 @@ export class UIExtension<C> implements IUIExtension<C> {
   }
 
   /**
-   * Why the element of the action is invalid, or null if it is valid (or it has none).
+   * Why the element of a UI contribution is invalid, or null if it is valid.
+   * @param element - what the extension gave: from a plain JS extension it may be anything
+   * @param minRole - the role the contribution needs: its users must reach the element's
+   * @param owner - what the element belongs to, for the messages: `'action'` is `action.element`, `'section'` and `'page'` their `element`
    */
-  private validateElement(action: UIAction<unknown>): string | null {
-    // from a plain JS extension it may be anything
-    const element = action.action?.element as Partial<ClientElementRef> | null | undefined;
-    if (element === undefined) {
-      return null;
-    }
-    const files = this.clientFiles.find(c => c.kind === 'element' && c.path === element?.path);
+  private validateElement(element: unknown, minRole: UserRoles, owner: 'action' | 'section' | 'page'): string | null {
+    const field = owner + '.element';
+    const files = this.clientFiles.find(c => c.kind === 'element' && c.path === (element as Partial<ClientElementRef> | null)?.path);
     if (!files) {
-      return 'action.element must be what extension.ui.addClientElement() returned (for a valid element)';
+      return field + ' must be what extension.ui.addClientElement() returned (for a valid element)';
     }
-    if (UIActionValidation.minRole(action) < files.minRole) {
-      return 'action.element: when.minRole of the action is lower than the minRole of its element, so some users could not open it';
+    if (minRole < files.minRole) {
+      return field + ': when.minRole of the ' + owner + ' is lower than the minRole of its element, so some users could not open it';
     }
     return null;
   }

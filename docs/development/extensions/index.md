@@ -6,7 +6,10 @@ next to the app: the app loads it, and you can switch it on and off on the admin
 Some things extensions do today:
 
 - put a button on every photo, e.g. *mark as favourite*, *send to my photo frame*, *add a keyword*,
-- show a small badge on photos, e.g. a star for 5-star photos,
+- show a small badge on photos, e.g. a star for 5-star photos, or their own content on the photos of the grid, e.g. the rating or a video preview while the mouse is over it,
+- show their own content on the gallery page, in the info panel of a photo or under its caption, e.g. an *about* text or *taken 11 years ago*,
+- add a page of their own to the app, with a tab in the navbar, e.g. a timeline or statistics,
+- show a photo or video themselves, e.g. play a video that your browser can't (by converting it on the fly), always or only when the browser fails,
 - read extra metadata while the app scans your photos (e.g. from another photo manager's database),
 - skip folders while scanning, pick folder covers, render thumbnails differently,
 - send photos somewhere (a new *messenger* for the *Top pick* job).
@@ -99,6 +102,10 @@ stateDiagram-v2
   end note
 ```
 
+**Reload (↻)** reads the extension's folder again: its code, its settings (the values the admin saved are kept) and the npm packages
+it needs. A folder you copied into the extensions folder while the app runs works too. Only a few things still need an app restart,
+e.g. an npm package with native code that is already loaded. See [the reference](reference.md#lifecycle).
+
 ### What happens when someone clicks your button
 
 The app does the boring and the risky parts: it checks who clicked and whether they may see that photo,
@@ -157,7 +164,8 @@ flowchart TD
   SC --> MD[MetadataLoader.loadPhotoMetadata<br>MetadataLoader.loadVideoMetadata]
   MD --> SV[(Saved to the database)]
   SV --> IV[ProjectedCacheManager.invalidateDirectoryCache]
-  IV --> CA
+  IV --> DI[IndexingManager.directoryIndexed]
+  DI --> CA
   Q -->|yes| CA[ProjectedCacheManager.getCacheForDirectory<br>if this user has no cached counts yet]
   CA --> CV[CoverManager.getCoverForDirectory]
   CV --> R([Folder shown])
@@ -168,6 +176,7 @@ flowchart TD
 ```
 
 Videos go through `VideoConverter.convert` when they are converted; deleting an album runs `AlbumManager.deleteAlbum`.
+Every search runs `SearchManager.search`: your extension can add photos to its result.
 
 ### What lasts
 

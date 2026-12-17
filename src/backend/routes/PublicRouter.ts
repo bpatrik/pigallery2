@@ -336,6 +336,7 @@ export class PublicRouter {
         '/faces',
         '/albums',
         '/search{*rest}',
+        '/ext/*page', // the pages of extensions
       ],
       AuthenticationMWs.tryAuthenticate,
       addTPl, // add template after authentication was successful

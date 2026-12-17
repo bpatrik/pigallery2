@@ -189,9 +189,17 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
   extension routes; the manager's dispatcher matches the id, so routes are registered without it; urls encode it
   (`ExtensionActionUtils.extensionPath`). The events (`events/ExtensionEvents.ts`) are one set for the whole app:
   a test that starts an `ExtensionManager` must `cleanUp()` it, or its handlers stay for the next tests.
+- **Extension code stays in the extension folders** (`model/extension/`, `frontend/app/ui/extension/`): a hook into a core
+  component or manager is a few lines (e.g. one tag in a template, one event call); the logic, state and tests live in an
+  extension service or component.
 - **Extension clean up**: the app undoes everything an extension registers through its extension object
   (`ExtensionResourceTracker`; a new sub-API tracks its registrations there too). What the extension creates itself (timers, child processes,
   changes through `_app`) is the extension author's job in `cleanUp`.
+- **Extension data** that must last (files, caches, downloaded models) lives in the extension's own folder (e.g. `data/`): an update keeps it,
+  deleting the extension removes it. Not in `DBFolder` or the app's DB (a DB rebuild drops extension tables).
+- **Settings that point to something of an extension** (e.g. the navbar link of its page) stay valid while that is missing (extension off,
+  failing or not installed): the settings check accepts them, the app skips them, the admin page shows them as missing.
+  Deleting the extension removes such a setting only if it is useless without the extension and clearly belongs to it.
 
 - **Projection-aware caching**: directory/album/person/search results are cached per user projection
   (allow/deny lists + sharing context) via `ProjectedCacheManager` and `Projected*CacheEntity`.
@@ -212,6 +220,8 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
   once at start, so they get `uiResetNeeded: {server: true}`.
 - **Config**: typed `typeconfig` classes in `src/common/config`; `tags: {client: true}` / public config is sent to the browser,
   so never put secrets there.
+- **Local filters** (`ui/gallery/filter`): modelled on Lightroom's top filter bar and minimalistic on purpose: no checkboxes, "Select only this" shows
+  on hover (always on a touch screen), the number of photos over time is hidden by default. Keep this look; only refine it.
 
 ### Frontend state (signals)
 

@@ -19,9 +19,14 @@ import {SessionManager} from '../../../../../src/backend/model/database/SessionM
 import {Config} from '../../../../../src/common/config/private/Config';
 import {DirectorySearchConfig} from '../../../../../src/common/config/private/PrivateConfig';
 import {TestHelper} from '../../../../TestHelper';
+import {SearchQueryUtils} from '../../../../../src/common/SearchQueryUtils';
+import {SessionContext} from '../../../../../src/backend/model/SessionContext';
+import {DirectoryAccessTypes} from '../../../../../src/backend/model/DirectoryAccess';
+import {ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 
 declare let describe: any;
 declare const it: any;
+declare const before: any;
 declare const beforeEach: any;
 declare const after: any;
 const tmpDescribe = describe;
@@ -480,7 +485,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         // plain objects, not the config instances
         expect(context.directoryAccess.allowLists![0][0]).to.not.be.instanceOf(DirectorySearchConfig);
         expect(context.user.projectionKey).to.equal(sm.createProjectionKey(
-          {type: SearchQueryTypes.directory, value: 'public', matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch));
+          {type: SearchQueryTypes.directory, value: './public', matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch));
       } finally {
         Config.Users.allowDirectoryList = [];
       }
@@ -587,6 +592,141 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         const context2 = await sm.buildContext(sm.createSharingUser({...sh, directoryQuery: dq('other')} as SharingEntity));
         expect(context2.user.projectionKey).to.not.equal(context.user.projectionKey);
       });
+    });
+  });
+
+  // The folders are checked by their full path, the photos in SQL: a folder has to mean the same for both.
+  describe('folders with the same name', () => {
+    const {exact_match, globMatch} = TextSearchQueryMatchTypes;
+    const dq = (value: string, matchType = exact_match, negate = false): DirectorySearch =>
+      ({type: SearchQueryTypes.directory, value, matchType, negate});
+    const allPhotos = {type: SearchQueryTypes.file_name, value: '.jpg', matchType: TextSearchQueryMatchTypes.like} as TextSearch;
+    // every folder has one photo, named after the path of the folder
+    const folders = ['', 'trip', 'trip/sub', 'trip/sub/trip', 'trip2', 'other', 'other/trip', 'other/trip/sub', 'other/trip2',
+      'tra', 'tra/xp', 'other/tra', 'other/tra/xp'];
+    const photoOf = (folder: string): string => 'at-' + folder.replace(/\//g, '-') + '.jpg';
+
+    const userContext = (u: Partial<UserEntity>): Promise<SessionContext> => ObjectManagers.getInstance().SessionManager.buildContext({
+      id: 1, name: 'user', role: UserRoles.User, overrideAllowBlockList: true, ...u
+    } as UserEntity);
+    const sharingContext = (s: Partial<SharingEntity>): Promise<SessionContext> => {
+      const sm = ObjectManagers.getInstance().SessionManager;
+      return sm.buildContext(sm.createSharingUser({
+        sharingKey: 'key', creator: {id: 1, name: 'creator', role: UserRoles.Admin}, ...s
+      } as unknown as SharingEntity));
+    };
+
+    const searchedFolders = async (context: SessionContext, query: TextSearch = allPhotos): Promise<string[]> => {
+      const names = (await ObjectManagers.getInstance().SearchManager.search(context, query)).media.map(m => m.name);
+      return folders.filter(f => names.includes(photoOf(f)));
+    };
+    const foldersWithPhotoAccess = async (context: SessionContext): Promise<string[]> => {
+      const ret: string[] = [];
+      for (const f of folders) {
+        if (await ObjectManagers.getInstance().GalleryManager.authoriseMedia(context, (f ? f + '/' : '') + photoOf(f))) {
+          ret.push(f);
+        }
+      }
+      return ret;
+    };
+    const openableFolders = async (context: SessionContext): Promise<string[]> => {
+      const ret: string[] = [];
+      for (const f of folders) {
+        if (await context.directoryAccess.getAccess(f || '.') === DirectoryAccessTypes.available) {
+          ret.push(f);
+        }
+      }
+      return ret;
+    };
+    const expectFolders = async (context: SessionContext, expected: string[], what = ''): Promise<void> => {
+      expect(await openableFolders(context), what + ' open').to.deep.equal(expected);
+      expect(await searchedFolders(context), what + ' search').to.deep.equal(expected);
+      expect(await foldersWithPhotoAccess(context), what + ' photo').to.deep.equal(expected);
+    };
+
+    before(async () => {
+      await sqlHelper.initDB();
+      const dirs: Record<string, ParentDirectoryDTO> = {};
+      for (const f of folders) {
+        const parent = f === '' ? null : dirs[f.split('/').slice(0, -1).join('/')];
+        dirs[f] = TestHelper.getDirectoryEntry(parent as any, f === '' ? '.' : f.split('/').pop()!) as ParentDirectoryDTO;
+        TestHelper.getRandomizedPhotoEntry(dirs[f] as any, 'photo').name = photoOf(f);
+      }
+      await DBTestHelper.persistTestDir(dirs[''] as any);
+      // grandchildren are only saved with their parents
+      for (const f of folders.filter(d => d !== '' && folders.some(c => c.startsWith(d + '/')))) {
+        await ObjectManagers.getInstance().IndexingManager.saveToDB(dirs[f]);
+      }
+    });
+
+    after(sqlHelper.clearDB);
+
+    it('the test gallery has every folder', async () => {
+      expect(await searchedFolders(DBTestHelper.defaultSession)).to.deep.equal(folders);
+    });
+
+    it('a folder sharing only shows the photos of the shared folder', async () => {
+      await expectFolders(await sharingContext({directoryQuery: dq('trip')}), ['trip']);
+      await expectFolders(await sharingContext({directoryQuery: dq('trip/*', globMatch)}), ['trip', 'trip/sub', 'trip/sub/trip']);
+      await expectFolders(await sharingContext({directoryQuery: dq('trip/sub')}), ['trip/sub']);
+      await expectFolders(await sharingContext({directoryQuery: dq('other/trip/*', globMatch)}), ['other/trip', 'other/trip/sub']);
+      await expectFolders(await sharingContext({directoryQuery: dq('.')}), ['']);
+    });
+
+    it('a folder sharing does not count the photos of the other folder in the cached data', async () => {
+      const context = await sharingContext({directoryQuery: dq('trip')});
+      const om = ObjectManagers.getInstance();
+      const shared = await om.GalleryManager.listDirectory(context, 'trip');
+      expect(shared!.cache!.mediaCount).to.equal(1);
+      expect(shared!.cache!.recursiveMediaCount).to.equal(1);
+      const other = await om.GalleryManager.listDirectory(context, 'other/trip');
+      expect(other!.cache!.mediaCount).to.equal(0);
+      expect(other!.media).to.deep.equal([]);
+    });
+
+    it('a directory allow list only shows the allowed folder', async () => {
+      await expectFolders(await userContext({allowDirectoryList: [dq('trip')]}), ['trip']);
+      await expectFolders(await userContext({allowDirectoryList: [dq('trip'), dq('tra/*', globMatch)]}), ['trip', 'tra', 'tra/xp']);
+    });
+
+    it('a directory block list only hides the blocked folder', async () => {
+      await expectFolders(await userContext({blockDirectoryList: [dq('trip')]}), folders.filter(f => f !== 'trip'));
+      await expectFolders(await userContext({blockDirectoryList: [dq('trip/*', globMatch)]}),
+        folders.filter(f => f !== 'trip' && !f.startsWith('trip/')));
+    });
+
+    it('the same folders are available for opening, searching and loading photos', async () => {
+      const queries = [
+        ...['trip', './trip', '/trip', 'trip/', '/trip/', 'trip/sub', 'sub', '.', './', '/'].map(v => dq(v)),
+        ...['trip', 'trip/*', '/trip/*', 'trip/?*', 'trip*', '*trip', 'tr*p', 't*r*p', 'tri?', '?rip', '*', '?*', '*/trip', '*/sub', 'a/b*c', 'other/tr*p', 'o*/sub', '*sub*']
+          .map(v => dq(v, globMatch))
+      ];
+      for (const q of [...queries, ...queries.map(d => ({...d, negate: true}))]) {
+        const matching = folders.filter(f => SearchQueryUtils.matchDirectorySearch(f, q));
+        const what = JSON.stringify(q);
+        await expectFolders(await sharingContext({directoryQuery: q}), matching, 'sharing ' + what);
+        await expectFolders(await userContext({allowDirectoryList: [q]}), matching, 'allow ' + what);
+        await expectFolders(await userContext({blockDirectoryList: [q]}), folders.filter(f => !matching.includes(f)), 'block ' + what);
+      }
+    });
+
+    it('a directory search that starts with ./ matches the full path', async () => {
+      const search = (value: string, matchType = globMatch): Promise<string[]> =>
+        searchedFolders(DBTestHelper.defaultSession, dq(value, matchType) as TextSearch);
+      expect(await search('./trip', exact_match)).to.deep.equal(['trip']);
+      expect(await search('./', exact_match)).to.deep.equal(['']);
+      expect(await search('./trip*')).to.deep.equal(['trip', 'trip/sub', 'trip/sub/trip', 'trip2']);
+      expect(await search('./tr*p')).to.deep.equal(['trip', 'trip/sub/trip', 'tra/xp']);
+      expect(await search('./*/trip')).to.deep.equal(['trip/sub/trip', 'other/trip']);
+      // without ./ the name is found at any depth
+      expect(await search('trip*')).to.include('other/trip2');
+    });
+
+    it('the directory search and the search sharing still find every folder with the name', async () => {
+      const trip = dq('trip') as TextSearch;
+      const trips = ['trip', 'trip/sub/trip', 'other/trip'];
+      expect(await searchedFolders(DBTestHelper.defaultSession, trip)).to.deep.equal(trips);
+      expect(await searchedFolders(await sharingContext({searchQuery: trip}))).to.deep.equal(trips);
     });
   });
 

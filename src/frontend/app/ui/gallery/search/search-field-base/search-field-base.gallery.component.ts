@@ -185,6 +185,9 @@ export class GallerySearchFieldBaseComponent
 
     if (!item.notSearchable) {
       this.searchSubmit.emit();
+    } else {
+      // only the start of a term: a click on it took the focus, but the user types on
+      this.searchField().nativeElement.focus();
     }
   }
 
@@ -305,7 +308,10 @@ export class GallerySearchFieldBaseComponent
       const request = ++this.autoCompleteRequest;
       let result: AutoCompleteResult;
       try {
-        result = this.autoCompleteService.autoComplete(searchText);
+        result = await this.autoCompleteService.autoComplete(searchText);
+        if (request !== this.autoCompleteRequest) {
+          return;
+        }
         this.autoCompleteItems.set(result.items);
         this.showSuggestions(result.items, searchText.current);
       } catch (error) {

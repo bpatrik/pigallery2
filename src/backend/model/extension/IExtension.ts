@@ -13,46 +13,24 @@ import {PhotoMetadata} from '../../../common/entities/PhotoDTO';
 import {VideoMetadata} from '../../../common/entities/VideoDTO';
 import {MediaRendererInput, SvgRendererInput} from '../fileaccess/PhotoWorker';
 import {SearchQueryDTO} from '../../../common/entities/SearchQueryDTO';
+import {SearchResultDTO} from '../../../common/entities/SearchResultDTO';
 import {CoverPhotoDTOWithID} from '../database/CoverManager';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../common/entities/DirectoryDTO';
 import {PersonDTO} from '../../../common/entities/PersonDTO';
 import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
 import {DirectoryScanSettings} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
-import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO} from '../../../common/entities/extension/IClientUIConfig';
+import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO, UIPageBase, UISectionBase} from '../../../common/entities/extension/IClientUIConfig';
 import {MediaEntity} from '../database/enitites/MediaEntity';
 import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
+import {IExtensionEvent} from '../../../common/entities/extension/IExtensionEvent';
 
-
-/**
- * Runs before the app's step. Gets its arguments as a list (changed by the earlier `before` handlers) and returns them, changed or not.
- * To skip the app's step: set `event.stopPropagation = true` and return its output instead.
- * Then the app's step, the later `before` handlers and every `after` handler are skipped.
- */
-export type IExtensionBeforeEventHandler<I extends unknown[], O> = (input: I, event: { stopPropagation: boolean }) => Promise<I | O>;
-/**
- * Runs after the app's step and returns its output, changed or not.
- * `input`: the arguments the app's step got, after every `before` handler.
- * `output`: what the app's step (or the previous `after` handler) returned.
- */
-export type IExtensionAfterEventHandler<I extends unknown[], O> = (data: { input: I, output: O }) => Promise<O>;
-
-
-/**
- * One step of the app that extensions can hook into. `I` is the list of its arguments, `O` what it returns.
- * Handlers of all extensions run in the order they were added.
- */
-export interface IExtensionEvent<I extends unknown[], O> {
-  /** Adds a handler that runs before the app's step, see {@link IExtensionBeforeEventHandler}. */
-  before: (handler: IExtensionBeforeEventHandler<I, O>) => void;
-  /** Adds a handler that runs after the app's step, see {@link IExtensionAfterEventHandler}. */
-  after: (handler: IExtensionAfterEventHandler<I, O>) => void;
-}
+export type {IExtensionAfterEventHandler, IExtensionBeforeEventHandler, IExtensionEvent} from '../../../common/entities/extension/IExtensionEvent';
 
 /**
  * The steps of the app that extensions can hook into, see {@link IExtensionEvent}.
- * Indexing events (`DiskManager`, `MetadataLoader`) only run while a folder is indexed: reindex to see their effect.
+ * Indexing events (`DiskManager`, `MetadataLoader`, `IndexingManager`) only run while a folder is indexed: reindex to see their effect.
  */
 export interface IExtensionEvents {
   gallery: {
@@ -65,6 +43,36 @@ export interface IExtensionEvents {
        * `before` still finds the album in the DB; `after` only runs if it was deleted.
        */
       deleteAlbum: IExtensionEvent<[id: number], void>;
+    },
+    /**
+     * Searching the gallery, for the user of the session.
+     */
+    SearchManager: {
+      /**
+       * Runs a search, for the search page and for downloading its result as a zip. Not for what only needs a part of the result
+       * or its size: the count and cover of albums, the random link and the *Top pick* job.
+       * `after` can add media to `output.media`, e.g. photos that look like the searched text. DANGEROUS: the app doesn't check them
+       * again, so load them with `extension.gallery` and {@link IExtensionGallery.getSession}, which only return what the user may see.
+       * Set `relevance` on the media, a number from 0 to 1 (the best match), to rank them: the result is then sorted by relevance, the best
+       * match first, and grouped in steps of 10% (e.g. "80% - 90%"). The user can still choose another sorting and grouping.
+       * Media without a relevance count as 0, also the app's own matches: give those one too, usually 1.
+       * The user waits for it, and an error fails the search: catch your own errors and return the `output` as it was.
+       */
+      search: IExtensionEvent<[session: SessionContext, query: SearchQueryDTO], SearchResultDTO>;
+      /**
+       * Every query before it turns into SQL, wherever one runs: the search page, its zip, the count and cover of albums, the random link,
+       * *Top pick* and the search of a sharing. Use `after` to replace your own search term in `output`, e.g. `similar:(red car)`.
+       * The app reads a keyword it doesn't know as one `any_text` search with the value `similar:(red car)`, anywhere in the query tree.
+       * Replace it with any other query, usually `{type: SearchQueryTypes.media_paths, paths: ['2024/Trip/IMG_1.jpg', …], negate}`:
+       * tens of thousands of paths are fine, an empty list matches nothing. Keep the `negate` of the replaced search.
+       * The app applies what the user may see on top. You get a copy of the query, so you can change it.
+       *
+       * It runs very often (for the guest of a sharing on every request, e.g. every thumbnail): return at once if your term is not in the query,
+       * and cache what you look up. An error fails the search, or the request of the guest.
+       * The app keeps the counts and covers of albums, and of the folders a guest sees, until photos change: they can be behind your data.
+       * Don't use your term in the allow and block lists of users, or negated in a sharing: without your extension it would not hide what it should.
+       */
+      prepareQuery: IExtensionEvent<[query: SearchQueryDTO], SearchQueryDTO>;
     },
     /**
      * Picking the cover photo of a folder or an album, for the user of the session. Return `null` for no cover.
@@ -116,6 +124,18 @@ export interface IExtensionEvents {
     MetadataLoader: {
       loadVideoMetadata: IExtensionEvent<[fullPath: string], VideoMetadata>,
       loadPhotoMetadata: IExtensionEvent<[fullPath: string], PhotoMetadata>
+    },
+    /**
+     * Saves the indexed folders to the DB.
+     */
+    IndexingManager: {
+      /**
+       * A folder was indexed and saved to the DB. Nothing to change here: use `after`, e.g. to queue its new photos for your own work.
+       * Input: the folder as it was read from the disk, with its photos, videos and sub-folders (those have no content, they are indexed on their own).
+       * The media have no `id`: find them by path. What is not in the lists any more was deleted. Folders that didn't change are not indexed again.
+       * The next folder waits for your handler: start long work (e.g. rendering thumbnails) without awaiting it. An error is only logged.
+       */
+      directoryIndexed: IExtensionEvent<[directory: ParentDirectoryDTO], void>
     },
     /**
      * Reads a folder from the disk while indexing.
@@ -262,6 +282,12 @@ export interface IExtensionGallery {
   systemSession(): ExtensionSession;
 
   /**
+   * The session for the other methods here, from the one that an event handler gets
+   * (e.g. the first input of `events.gallery.SearchManager.search`): it sees what the user of the event may see.
+   */
+  getSession(context: SessionContext): ExtensionSession;
+
+  /**
    * The media at the path (relative to the media folder, e.g. `2024/trip/photo.jpg`).
    * Throws an {@link ExtensionError} 404 if it does not exist or the user may not see it.
    */
@@ -272,6 +298,17 @@ export interface IExtensionGallery {
    * Throws an {@link ExtensionError} 404 if one of them does not exist or the user may not see it.
    */
   getMediaList(session: ExtensionSession, paths: string[]): Promise<MediaEntity[]>;
+
+  /**
+   * The absolute path of the thumbnail of a photo or video, e.g. to analyse the photo without reading the full one.
+   * The app generates it if it is missing (slow: a few at once at most) and keeps it in its temp folder: only read the file, don't change or move it.
+   * It is a `.webp`, animated for a GIF. A thumbnail that exists is not generated again when the photo changes.
+   * Throws an {@link ExtensionError} 404 if the media does not exist or the user may not see it, another error if it can't be rendered.
+   * @param path the media, relative to the media folder, e.g. `2024/trip/photo.jpg`
+   * @param minSize the shorter side in pixels you need: you get the smallest size of the app's thumbnail sizes
+   * (Media.Photo.thumbnailSizes) that is not below it, or the biggest one. Default: the smallest size.
+   */
+  getThumbnail(session: ExtensionSession, path: string, minSize?: number): Promise<string>;
 
   /**
    * Finds, saves and deletes media, only those the user of the session may see. See {@link IExtensionMediaRepository}.
@@ -502,6 +539,50 @@ export interface IExtensionMessengers {
   }): void;
 }
 
+/**
+ * A job that goes through the photos and videos of the gallery, see {@link IExtensionJobs.addMediaJob}.
+ * `C`: the settings of the job, by the `id` of its `config`.
+ */
+export interface IExtensionMediaJob<C extends Record<string, unknown> = Record<string, unknown>> {
+  /**
+   * The name of the job, for the admin and in the saved schedules: keep it between versions. Unique in the app.
+   */
+  name: string;
+  /**
+   * What the job does, for the admin.
+   */
+  description?: string;
+  /**
+   * Only photos or only videos. Default: both.
+   */
+  media?: 'photo' | 'video';
+  /**
+   * The settings the admin fills in for a schedule of the job; `filter` and `process` get their values.
+   */
+  config?: DynamicConfig[];
+  /**
+   * Gets the next media (up to 1000, `Jobs.mediaProcessingBatchSize`) and returns those that need work, e.g. after one lookup in your own data.
+   * The others count as skipped. An error ends the job as failed. Without it, every media goes to `process`.
+   */
+  filter?: (batch: MediaEntity[], config: C) => MediaEntity[] | Promise<MediaEntity[]>;
+  /**
+   * Works on one media; the next one starts when it is done. An error is logged, and the job goes on with the next media.
+   * Await all your work here: then the progress is right and the admin can stop the job.
+   */
+  process: (media: MediaEntity, config: C) => void | Promise<void>;
+}
+
+export interface IExtensionJobs {
+  /**
+   * Adds a job that goes through all indexed photos and videos (of all users), e.g. to do the missing ones of your own work.
+   * It shows on the *Jobs* page of the settings, with its progress: the admin starts and stops it there, or adds a schedule (e.g. after *Indexing*).
+   * It does not run on its own. The media come from the DB, with their folder and metadata, but without persons; ordered by their `id`.
+   * A name that is already used is logged and skipped, like an invalid job.
+   * On clean up the app stops the job before it calls your `cleanUp`, and waits for the current media (10 seconds at most).
+   */
+  addMediaJob<C extends Record<string, unknown> = Record<string, unknown>>(job: IExtensionMediaJob<C>): void;
+}
+
 export interface IExtensionObject<C = void> {
   /**
    * The id of the extension: its folder name. It is its key in the settings and the first segment of its urls
@@ -568,6 +649,11 @@ export interface IExtensionObject<C = void> {
   messengers: IExtensionMessengers;
 
   /**
+   * Your own jobs, which the admin can start and schedule on the settings page.
+   */
+  jobs: IExtensionJobs;
+
+  /**
    * What the extension adds to the app's pages: buttons on the photos, and its own code and files for the browser.
    */
   ui: IUIExtension<C>;
@@ -582,6 +668,33 @@ export interface IUIExtension<_C> {
    * An invalid action is logged and skipped; an unknown placement is logged and dropped.
    */
   addAction<D = UIFormData>(action: UIAction<D>): void;
+
+  /**
+   * Shows your element in a fixed place of the app, see `UISectionPlacements`: e.g. on the gallery page, above the folders,
+   * in the lightbox's info panel after one of its rows, in the lightbox under the caption, or on the tiles of the grid.
+   * A section is either in the gallery or about one media (the info panel, the lightbox and/or the tiles), not both: add two for both.
+   * The element is what {@link addClientElement} returned; its default export implements `UIGallerySectionElement` in the gallery,
+   * `UIMediaSectionElement` in the lightbox, its info panel and on the tiles, `UIMediaContentElement` in the place of the media
+   * (`lightboxContent`, `mediaTileContent`: it shows the photo or video itself, always or after the browser failed, see `UIMediaContentPlacement`).
+   * The app creates it when its page shows and `when` matches: `onInit` gets its `root`, then `onChange` the data to show,
+   * again on every change (e.g. another folder, or the next photo). It removes the element when it doesn't show anymore.
+   * On the tiles every tile on and near the screen has its own instance, see `UIMediaTileSectionPlacement`: keep that element light.
+   * A failing element (it can't be loaded, or its `onInit` or `onChange` throws) is logged and leaves its place empty.
+   * An invalid section is logged and skipped; an unknown placement is logged and dropped.
+   */
+  addSection(section: UISection): void;
+
+  /**
+   * Adds a page of your own to the app, at `/ext/<extension folder>/<page id>`: the navbar stays, your element gets the area below it.
+   * The element is what {@link addClientElement} returned; its default export implements `UIPageElement`.
+   * The app creates it when the page opens: `onInit` gets its `root`, then `onChange` the params of the url, again on every change of them.
+   * It removes the element when the user leaves the page. A failing element shows an error on the page.
+   * With `navLink`, the page gets a tab at the end of the navbar the first time the app loads it. From then on the tab is the admin's:
+   * they can rename or remove it in the settings, and a removed tab doesn't come back.
+   * Call it in `init`: a page added later opens by its url, but gets its tab only if it is there at the end of `init`.
+   * An invalid page is logged and skipped.
+   */
+  addPage(page: UIPage): void;
 
   /**
    * Runs a JavaScript ES module of the extension in the browser, on every page: code without its own UI, like an Angular service.
@@ -619,7 +732,65 @@ export interface IUIExtension<_C> {
 }
 
 /**
- * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element`.
+ * A section of an extension, see {@link IUIExtension.addSection}.
+ * Example:
+ * ```ts
+ * const about = extension.ui.addClientElement('client/about.mjs');
+ * extension.ui.addSection({
+ *   id: 'about',
+ *   element: about,
+ *   placements: {gallery: {views: ['root']}} // at the top of the start page
+ * });
+ * // in the lightbox's info panel, right after the camera row, only for photos;
+ * // its own section: the gallery gives other data than the info panel
+ * extension.ui.addSection({
+ *   id: 'lens-info',
+ *   element: extension.ui.addClientElement('client/lens-info.mjs'),
+ *   placements: {infoPanel: {after: 'camera'}},
+ *   when: {media: 'photo'}
+ * });
+ * // in the lightbox, under the caption
+ * extension.ui.addSection({
+ *   id: 'taken',
+ *   element: extension.ui.addClientElement('client/taken.mjs'),
+ *   placements: {lightbox: {position: 'caption'}}
+ * });
+ * // in the place of a video that the browser can't play: the element streams it (and calls `registerPlayer`)
+ * extension.ui.addSection({
+ *   id: 'stream',
+ *   element: extension.ui.addClientElement('client/stream-player.mjs'),
+ *   placements: {lightboxContent: {on: 'error'}},
+ *   when: {media: 'video', fileExtensions: ['mkv', 'avi']}
+ * });
+ * ```
+ */
+export interface UISection extends UISectionBase {
+  /**
+   * The element: what {@link IUIExtension.addClientElement} returned. Users who see the section must reach the element's `minRole`.
+   */
+  element: ClientElementRef;
+}
+
+/**
+ * A page of an extension, see {@link IUIExtension.addPage}.
+ * Example:
+ * ```ts
+ * extension.ui.addPage({
+ *   id: 'timeline',
+ *   element: extension.ui.addClientElement('client/timeline.mjs'),
+ *   navLink: {name: {en: 'Timeline', de: 'Zeitleiste'}}
+ * });
+ * ```
+ */
+export interface UIPage extends UIPageBase {
+  /**
+   * The element: what {@link IUIExtension.addClientElement} returned. Users who see the page must reach the element's `minRole`.
+   */
+  element: ClientElementRef;
+}
+
+/**
+ * A client element, as {@link IUIExtension.addClientElement} returns it, e.g. for `action.element` or the `element` of a section or a page.
  */
 export interface ClientElementRef {
   /** Relative to the extension folder. */

@@ -5,7 +5,7 @@ import {GalleryMapLightboxComponent} from './lightbox/lightbox.map.gallery.compo
 import {FileDTO} from '../../../../../common/entities/FileDTO';
 import {MapService} from './map.service';
 import {Config} from '../../../../../common/config/public/Config';
-import {LatLngLiteral, Map, MapOptions, Marker, marker, tileLayer, TileLayer} from 'leaflet';
+import {LatLngLiteral, Map, MapOptions, Marker, marker, TileLayer} from 'leaflet';
 import {ThemeService} from '../../../model/theme.service';
 import {MarkerFactory} from './MarkerFactory';
 import {LeafletModule} from '@bluehalo/ngx-leaflet';
@@ -57,13 +57,8 @@ export class GalleryMapComponent implements OnChanges, IRenderable {
 
   initThemeModes() {
     this.layers = {
-      'light': tileLayer(this.mapService.MapLayer.url, {
-        attribution: this.mapService.ShortAttributions,
-      }),
-      'dark':
-        tileLayer(this.mapService.DarkMapLayer.url, {
-          attribution: this.mapService.ShortAttributions,
-        })
+      'light': this.mapService.createTileLayer(this.mapService.MapLayer, this.mapService.ShortAttributions),
+      'dark': this.mapService.createTileLayer(this.mapService.DarkMapLayer, this.mapService.ShortAttributions)
     };
     if (this.themeService.darkMode()) {
       this.options.layers = [this.layers.dark];
