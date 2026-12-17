@@ -26,6 +26,7 @@ import {GalleryNavigatorService} from './navigator/navigator.service';
 import {SortingMethod} from '../../../../common/entities/SortingMethods';
 import {GridSizes} from '../../../../common/entities/GridSizes';
 import {PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {MediaDTO} from '../../../../common/entities/MediaDTO';
 import {SearchQueryParserService} from './search/search-query-parser.service';
 import {BlogService, GroupedMarkdown} from './blog/blog.service';
 import {UploaderService} from './uploader/uploader.service';
@@ -411,6 +412,17 @@ describe('GalleryComponent', () => {
       const errorAlert = compiled.querySelector('.alert-danger');
       expect(errorAlert).toBeNull();
     });
+  });
+
+  // #1260: the map only got the photos
+  it('should give both the photos and the videos to the map', () => {
+    const media = (name: string): MediaDTO => ({name, directory: {path: './', name: '.'}} as unknown as MediaDTO);
+    setSortedContent({
+      directories: [],
+      mediaGroups: [{name: '2023', media: [media('a.jpg'), media('b.mp4')]}, {name: '2024', media: [media('c.MOV')]}],
+      metaFile: []
+    });
+    expect(component.media().map(m => m.name)).toEqual(['a.jpg', 'b.mp4', 'c.MOV']);
   });
 
   it('should have the places of the sections of extensions: above the folders, below them and above the photos', () => {

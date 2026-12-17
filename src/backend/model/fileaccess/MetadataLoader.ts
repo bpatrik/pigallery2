@@ -14,6 +14,7 @@ import * as path from 'node:path';
 import {Utils} from '../../../common/Utils';
 import {FFmpeg} from '../FFmpeg';
 import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
+import {MetadataGPS} from './MetadataGPS';
 import {MetadataTimeZone} from './MetadataTimeZone';
 
 const {imageSizeFromFile} = require('image-size/fromFile') as typeof import('image-size/fromFile');
@@ -193,10 +194,10 @@ export class MetadataLoader {
           }
         }
         // phones store the position in the QuickTime location tag (ISO 6709) instead
-        const gps = (metadata as PhotoMetadata).positionData?.GPSData;
+        const gps = metadata.positionData?.GPSData;
         if (gps?.latitude === undefined || gps.longitude === undefined) {
-          const position = Utils.parseISO6709(data.format.tags?.['com.apple.quicktime.location.ISO6709']) ??
-            Utils.parseISO6709(data.format.tags?.['location']);
+          const position = MetadataGPS.parseISO6709(data.format.tags?.['com.apple.quicktime.location.ISO6709']) ??
+            MetadataGPS.parseISO6709(data.format.tags?.['location']);
           if (position) {
             MetadataLoader.mapGPS(metadata, {gps: position});
           }
@@ -493,8 +494,8 @@ export class MetadataLoader {
         metadata.positionData = metadata.positionData || {};
         metadata.positionData.GPSData = metadata.positionData.GPSData || {};
 
-        metadata.positionData.GPSData.longitude = Utils.isFloat32(exif.gps?.longitude) ? exif.gps.longitude : Utils.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLongitude);
-        metadata.positionData.GPSData.latitude = Utils.isFloat32(exif.gps?.latitude) ? exif.gps.latitude : Utils.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLatitude);
+        metadata.positionData.GPSData.longitude = Utils.isFloat32(exif.gps?.longitude) ? exif.gps.longitude : MetadataGPS.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLongitude);
+        metadata.positionData.GPSData.latitude = Utils.isFloat32(exif.gps?.latitude) ? exif.gps.latitude : MetadataGPS.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLatitude);
 
         // malformed EXIF can produce NaN or out-of-range values; those would break the DB save
         const lon = metadata.positionData.GPSData.longitude;

@@ -1,5 +1,5 @@
 import {DirectoryPathDTO} from './DirectoryDTO';
-import {PhotoMetadata} from './PhotoDTO';
+import {PositionMetaData} from './PhotoDTO';
 import {FileDTO} from './FileDTO';
 import {SupportedFormats} from '../SupportedFormats';
 import {Utils} from '../Utils';
@@ -42,6 +42,7 @@ export interface MediaMetadata {
   title?: string;
   caption?: string;
   contentIdentifier?: string;
+  positionData?: PositionMetaData;
 }
 
 export interface MediaDimension {
@@ -51,9 +52,7 @@ export interface MediaDimension {
 
 export const MediaDTOUtils = {
   hasPositionData: (media: MediaDTO): boolean => {
-    // only photos have position data; PhotoMetadata adds it as optional
-    const metadata: PhotoMetadata = media.metadata;
-    const positionData = metadata.positionData;
+    const positionData = media.metadata.positionData;
     return (
         !!positionData &&
         !!(

@@ -484,6 +484,26 @@ export class ContentWrapperUtils {
       packed.k = keywords.map(k => toIndex(cw.map.keywords, reverseMap.keywords, k));
     }
 
+    if (positionData) {
+      const p: PackedPositionData = {};
+      if (positionData.country) {
+        p.c = toIndex(cw.map.keywords, reverseMap.keywords, positionData.country);
+      }
+      if (positionData.city) {
+        p.cy = toIndex(cw.map.keywords, reverseMap.keywords, positionData.city);
+      }
+      if (positionData.state) {
+        p.s = toIndex(cw.map.keywords, reverseMap.keywords, positionData.state);
+      }
+      const gps = positionData.GPSData;
+      if (gps && (isSet(gps.latitude) || isSet(gps.longitude))) {
+        p.g = [gps.latitude, gps.longitude];
+      }
+      if (hasFields(p)) {
+        packed.p = p;
+      }
+    }
+
     if (isVideo) {
       if (isSet(bitRate)) {
         packed.bitRate = bitRate;
@@ -516,25 +536,6 @@ export class ContentWrapperUtils {
       packField(cameraData, c, 'focalLength', 'a');
       if (hasFields(c)) {
         packed.c = c;
-      }
-    }
-    if (positionData) {
-      const p: PackedPositionData = {};
-      if (positionData.country) {
-        p.c = toIndex(cw.map.keywords, reverseMap.keywords, positionData.country);
-      }
-      if (positionData.city) {
-        p.cy = toIndex(cw.map.keywords, reverseMap.keywords, positionData.city);
-      }
-      if (positionData.state) {
-        p.s = toIndex(cw.map.keywords, reverseMap.keywords, positionData.state);
-      }
-      const gps = positionData.GPSData;
-      if (gps && (isSet(gps.latitude) || isSet(gps.longitude))) {
-        p.g = [gps.latitude, gps.longitude];
-      }
-      if (hasFields(p)) {
-        packed.p = p;
       }
     }
     return packed;

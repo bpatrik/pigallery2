@@ -8,7 +8,6 @@ import * as fs from 'node:fs';
 import {PhotoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/PhotoProcessing';
 import {VideoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/VideoProcessing';
 import {Config} from '../../../../../src/common/config/private/Config';
-import {PhotoMetadata} from '../../../../../src/common/entities/PhotoDTO';
 import {FFmpeg} from '../../../../../src/backend/model/FFmpeg';
 import {TestHelper} from '../../../../TestHelper';
 import {Logger} from '../../../../../src/backend/Logger';
@@ -495,7 +494,7 @@ describe('MetadataLoader', () => {
         [await fs.promises.readFile(path.join(__dirname, '/../../../assets/video.mp4')), uuidBox]));
 
       const data = await MetadataLoader.loadVideoMetadata(videoPath);
-      expect((data as PhotoMetadata).positionData).to.be.deep.equal({
+      expect(data.positionData).to.be.deep.equal({
         GPSData: {latitude: 47.488333, longitude: 19.036667},
       });
     } finally {
@@ -506,7 +505,7 @@ describe('MetadataLoader', () => {
   it('should load GPS from the QuickTime location tag of a mov', async () => {
     // phones store the position of a video in this tag, not in XMP
     const data = await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/live_photo/IMG_7943_HEVC.MOV'));
-    expect((data as PhotoMetadata).positionData).to.be.deep.equal({
+    expect(data.positionData).to.be.deep.equal({
       GPSData: {latitude: 49.1989, longitude: 16.6071},
     });
   });
@@ -552,7 +551,7 @@ describe('MetadataLoader', () => {
       FFmpeg.probe = async (): ReturnType<typeof originalProbe> =>
         ({streams: [], format: {tags: {location: '+47.4883+019.0366/'}}});
       const data = await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/video.mp4'));
-      expect((data as PhotoMetadata).positionData).to.be.deep.equal({
+      expect(data.positionData).to.be.deep.equal({
         GPSData: {latitude: 47.4883, longitude: 19.0366},
       });
     });

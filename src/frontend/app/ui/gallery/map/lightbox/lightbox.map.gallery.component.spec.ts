@@ -39,7 +39,7 @@ describe('GalleryMapLightboxComponent - markers', () => {
     // only the markers are tested here: no leaflet map (jsdom has no layout)
     TestBed.overrideComponent(GalleryMapLightboxComponent, {set: {template: '', imports: []}});
     const fixture = TestBed.createComponent(GalleryMapLightboxComponent);
-    fixture.componentRef.setInput('photos', photos);
+    fixture.componentRef.setInput('media', photos);
     fixture.componentRef.setInput('gpxFiles', []);
     fixture.componentInstance.showImages();
     const layers = fixture.componentInstance['mapLayersControlOption'].overlays.Photos as MarkerClusterGroup;
