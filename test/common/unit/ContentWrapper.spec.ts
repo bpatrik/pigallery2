@@ -131,7 +131,7 @@ describe('ContentWrapper', () => {
       id: 3, name: 'c.MP4', directory: {...directory}, liveVideoPath: 'l.mov', liveVideoInfo: {name: 'l.mov', fps: null},
       metadata: {
         size: {width: 1, height: 2}, creationDate: 1000, fileSize: 3, bitRate: 7, duration: 8, fps: 25,
-        caption: 'c', faces: [], cameraData: {ISO: 1}, positionData: {country: 'country'}, keywords: ['k2']
+        caption: 'c', faces: [], cameraData: {ISO: 1}, positionData: {country: 'country', GPSData: {latitude: 47.5, longitude: 19}}, keywords: ['k2']
       }
     });
 
@@ -143,7 +143,7 @@ describe('ContentWrapper', () => {
         }
       },
       {n: 'b.jpg', m: {d: [1, 2], t: 0, s: 0, rating: 0, caption: '', c: {fStop: 0}}},
-      {n: 'c.MP4', l: 'l.mov', li: {name: 'l.mov'}, m: {d: [1, 2], t: 1, s: 3, bitRate: 7, duration: 8, fps: 25, k: [1]}}
+      {n: 'c.MP4', l: 'l.mov', li: {name: 'l.mov'}, m: {d: [1, 2], t: 1, s: 3, bitRate: 7, duration: 8, fps: 25, k: [1], p: {c: 2, g: [47.5, 19]}}}
     ];
     const packedMap = {
       faces: ['Person'], keywords: ['k1', 'k2', 'country', 'city', 'state'], lens: ['lens'], camera: ['make', 'model']

@@ -1,5 +1,5 @@
 import { Component, ElementRef, OnChanges, computed, effect, inject, input, untracked, viewChild } from '@angular/core';
-import {PhotoDTO} from '../../../../../common/entities/PhotoDTO';
+import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {type Dimension, IRenderable} from '../../../model/IRenderable';
 import {GalleryMapLightboxComponent} from './lightbox/lightbox.map.gallery.component';
 import {FileDTO} from '../../../../../common/entities/FileDTO';
@@ -24,7 +24,7 @@ export class GalleryMapComponent implements OnChanges, IRenderable {
   private router = inject(Router);
   private themeService = inject(ThemeService);
 
-  readonly photos = input.required<PhotoDTO[]>();
+  readonly media = input.required<MediaDTO[]>();
   readonly gpxFiles = input.required<FileDTO[]>();
   readonly mapLightbox = viewChild(GalleryMapLightboxComponent);
   readonly mapElement = viewChild.required<ElementRef>('map');
@@ -42,9 +42,9 @@ export class GalleryMapComponent implements OnChanges, IRenderable {
     zoom: 0,
     center: [0, 0],
   };
-  readonly markerLayer = computed((): Marker[] => this.photos()
-    .flatMap((p): LatLngLiteral[] => {
-      const gps = p.metadata?.positionData?.GPSData;
+  readonly markerLayer = computed((): Marker[] => this.media()
+    .flatMap((m): LatLngLiteral[] => {
+      const gps = m.metadata?.positionData?.GPSData;
       // 0 is a valid coordinate (the equator, the prime meridian)
       return typeof gps?.latitude === 'number' && typeof gps.longitude === 'number' ? [{lat: gps.latitude, lng: gps.longitude}] : [];
     })

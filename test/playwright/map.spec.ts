@@ -54,6 +54,23 @@ test.describe('Map', () => {
     await expect(page).toHaveURL(url => !url.searchParams.has('map'));
   });
 
+  // #1260
+  test('Map should show the videos with GPS', async ({page}) => {
+    // the only result is the video
+    await page.goto('/search/bunny');
+    const map = page.locator('app-gallery-map');
+    await map.scrollIntoViewIfNeeded();
+    await expect(map.locator('#map .leaflet-marker-pane .leaflet-marker-icon')).toHaveCount(1);
+
+    await map.locator('button.overlay').click();
+    const bigMap = page.locator('app-gallery-map-lightbox');
+    // its thumbnail is the marker (the GPX tracks have pins), and it opens the video
+    await bigMap.locator('.leaflet-marker-pane img.photo-icon').click();
+    await bigMap.locator('.leaflet-popup img.clickable').click();
+    await expect(page).toHaveURL(url => !!url.searchParams.get('p')?.endsWith('bunny.mp4') && !url.searchParams.has('map'));
+    await expect(page.locator('app-gallery-lightbox-media video').last()).toBeAttached();
+  });
+
   // #470: closing a photo opened from the map goes back to the map; back then closes the map, it does not open the photo again
   // The grid under the map does not scroll to the photo, so closing the map does not scroll back either
   test('Closing a photo opened from the map should go back to the map', async ({page}) => {

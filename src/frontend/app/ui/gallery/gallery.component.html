@@ -93,7 +93,7 @@
               @defer (on viewport; prefetch on idle) {
                 <app-gallery-map class="rounded"
                   [class.rounded-start-0]="ShowMarkDown"
-                  [photos]="directoryContent()?.mediaGroups | photosOnly"
+                  [media]="media()"
                 [gpxFiles]="directoryContent()?.metaFile | gpxFiles" />
               } @placeholder {
                 <div class="gallery-map-placeholder"></div>

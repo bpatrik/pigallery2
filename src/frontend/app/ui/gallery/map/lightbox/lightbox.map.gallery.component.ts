@@ -1,5 +1,5 @@
 import { Component, ElementRef, OnChanges, OnDestroy, OnInit, type SimpleChanges, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import {PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
+import {MediaDTO} from '../../../../../../common/entities/MediaDTO';
 import {Dimension} from '../../../../model/IRenderable';
 import {FullScreenService} from '../../fullscreen.service';
 import {IconThumbnail, Thumbnail, ThumbnailBase, ThumbnailManagerService,} from '../../thumbnailManager.service';
@@ -73,7 +73,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   private queryService = inject(QueryService);
   private router = inject(Router);
 
-  readonly photos = input.required<PhotoDTO[]>();
+  readonly media = input.required<MediaDTO[]>();
   readonly gpxFiles = input.required<FileDTO[]>();
   // read only when the lightbox opens or closes, so the parent is not measured on every change detection
   readonly getParentDimension = input.required<() => Dimension>();
@@ -165,7 +165,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   private thumbnailsOnLoad: ThumbnailBase[] = [];
   private leafletMap!: Map; // set by onMapReady(), before the map shows
   private longPathBender = new LongPathBender(Config.Map.bendLongPathsTrigger);
-  private photoOfMarker = new WeakMap<Marker, PhotoDTO>();
+  private mediaOfMarker = new WeakMap<Marker, MediaDTO>();
 
   constructor() {
     // update map theme on dark theme
@@ -270,7 +270,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     if (this.visible() === false) {
       return;
     }
-    if (changes['photos'] || changes['gpxFiles']) {
+    if (changes['media'] || changes['gpxFiles']) {
       this.showImages();
     }
   }
@@ -305,7 +305,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     }
     this.thumbnailsOnLoad = [];
     const markers: Marker[] = [];
-    this.photos()
+    this.media()
       .forEach((p): void => {
         const gps = p.metadata?.positionData?.GPSData;
         // 0 is a valid coordinate (the equator, the prime meridian)
@@ -316,7 +316,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
           lat: gps.latitude,
           lng: gps.longitude,
         }, {riseOnHover: true});
-        this.photoOfMarker.set(mkr, p);
+        this.mediaOfMarker.set(mkr, p);
         markers.push(mkr);
         // the popup fits on a phone too
         const popupSize = Math.min(500, GalleryMapLightboxComponent.getScreenWidth() - 50, GalleryMapLightboxComponent.getScreenHeight() - 150);
@@ -608,7 +608,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
     const count = document.createElement('span');
     count.className = 'map-cluster-count';
     count.textContent = cluster.getChildCount().toString();
-    const photo = this.photoOfMarker.get(cluster.getAllChildMarkers()[0]);
+    const photo = this.mediaOfMarker.get(cluster.getAllChildMarkers()[0]);
     if (photo) {
       const img = document.createElement('img');
       img.alt = '';
@@ -761,7 +761,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
       }
     });
     // center map on paths if no photos to center map on
-    if (!this.photos()?.length) {
+    if (!this.media()?.length) {
       this.centerMap();
     }
   }

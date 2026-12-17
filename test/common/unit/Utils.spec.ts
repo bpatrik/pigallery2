@@ -91,20 +91,6 @@ describe('Utils', () => {
     });
   });
 
-  describe('xmpExifGpsCoordinateToDecimalDegrees', () => {
-    it('should parse coordinates', () => {
-      expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('47,30N')).to.be.equal(47.5);
-      expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('19,3W')).to.be.closeTo(-19.05, 0.000001);
-    });
-
-    it('should return undefined for malformed input', () => {
-      expect(Utils.xmpExifGpsCoordinateToDecimalDegrees(undefined!)).to.be.equal(undefined);
-      expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('garbage')).to.be.equal(undefined);
-      expect(Utils.xmpExifGpsCoordinateToDecimalDegrees('12,.N')).to.be.equal(undefined);
-      expect(Utils.xmpExifGpsCoordinateToDecimalDegrees([12, 3, 4] as any)).to.be.equal(undefined);
-    });
-  });
-
   it('should compare versions', () => {
     expect(Utils.compareVersions('3.9.0', '3.9.0')).to.be.equal(0);
     expect(Utils.compareVersions('3.9.4-edge', '3.9.4-edge')).to.be.equal(0);
