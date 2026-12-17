@@ -76,6 +76,9 @@ export class PersonThumbnail extends ThumbnailBase {
     super(thumbnailService);
     this.src.set('');
     this.error.set(false);
+    if (this.person.noThumbnail) {
+      return; // nothing to load, the placeholder icon stays
+    }
     if (!this.person.missingThumbnail) {
       this.src.set(Person.getThumbnailUrl(person));
       this.available.set(true);

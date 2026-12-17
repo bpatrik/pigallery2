@@ -1,5 +1,5 @@
 import {DirectoryPathDTO} from './DirectoryDTO';
-import {PhotoMetadata} from './PhotoDTO';
+import {PositionMetaData} from './PhotoDTO';
 import {FileDTO} from './FileDTO';
 import {SupportedFormats} from '../SupportedFormats';
 import {Utils} from '../Utils';
@@ -24,6 +24,10 @@ export interface MediaDTO extends FileDTO {
   missingThumbnails?: number;
   liveVideoPath?: string;
   liveVideoInfo?: LiveVideoInfo;
+  /**
+   * How well the media matches the search, from 0 to 1 (the best match). Only extensions set it (SearchManager.search event).
+   */
+  relevance?: number;
 }
 
 export type RatingTypes = 0 | 1 | 2 | 3 | 4 | 5;
@@ -38,6 +42,7 @@ export interface MediaMetadata {
   title?: string;
   caption?: string;
   contentIdentifier?: string;
+  positionData?: PositionMetaData;
 }
 
 export interface MediaDimension {
@@ -47,9 +52,7 @@ export interface MediaDimension {
 
 export const MediaDTOUtils = {
   hasPositionData: (media: MediaDTO): boolean => {
-    // only photos have position data; PhotoMetadata adds it as optional
-    const metadata: PhotoMetadata = media.metadata;
-    const positionData = metadata.positionData;
+    const positionData = media.metadata.positionData;
     return (
         !!positionData &&
         !!(

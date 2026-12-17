@@ -98,6 +98,35 @@ test.describe('Navigation', () => {
     await expect(page.locator('app-gallery-grid .photo-link > img').first()).toHaveClass(/fade-in/);
   });
 
+  // the gallery is removed on another page of the app (e.g. the albums): back creates it again, and its folder loads again
+  test('Browser back from another page should restore the scroll position of the folder', async ({page}) => {
+    const scrollY = (): Promise<number> => page.evaluate(() => window.scrollY);
+    const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
+    await page.goto('/gallery/');
+    await content;
+    await expectVisiblePhotosLoaded(page);
+    await expect(async () => {
+      await page.evaluate(() => window.scrollBy(0, window.innerHeight));
+      expect(await scrollY()).toBeGreaterThan(1000);
+    }, 'scrolled down').toPass({intervals: [200], timeout: 15000});
+    const shownName = await page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('app-gallery-grid .photo-link > img')]
+      .find(img => img.getBoundingClientRect().top >= 0 && img.getBoundingClientRect().bottom <= window.innerHeight)?.alt);
+    expect(shownName, 'a photo on the screen').toBeTruthy();
+    const shownTop = async (): Promise<number> => (await photo(page, shownName!).boundingBox())?.y ?? -10000;
+    const topBefore = await shownTop();
+
+    // the albums tab of the navbar, without scrolling up to it (on a phone it is in the menu, but the link is in the page)
+    await page.locator('app-frame nav a.nav-link[href$="/albums"]').evaluate((a: HTMLElement) => a.click());
+    await expect(page.locator('app-albums')).toBeVisible();
+    await expect(page.locator('app-gallery-grid')).toHaveCount(0);
+
+    await page.goBack();
+    await expect(breadcrumb(page)).toHaveText(['Home']);
+    // the section of the e2e extension above the folders shows up after the grid: the photo still comes back to its place
+    await expect(page.locator('[data-extension-section="e2e-ui/folder-info"] e2e-ui-folder-section')).toBeVisible();
+    await expect.poll(async () => Math.abs(await shownTop() - topBefore), {message: 'the photo at the same place on the screen after back'}).toBeLessThan(5);
+  });
+
   // the grid renders only the photos on and near the screen, but the page is as high as all of them: the end is one scroll away
   test('The page should be as high as all photos before they are rendered', async ({page}) => {
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
@@ -114,12 +143,16 @@ test.describe('Navigation', () => {
     await expect(page.locator('app-gallery-grid app-gallery-grid-photo').last()).toBeInViewport();
     expect(Math.abs(await pageHeight() - height), 'it did not grow').toBeLessThan(50);
     await expect(photo(page, firstPhoto!), 'the photos far above are not rendered').toHaveCount(0);
+    // nor the elements of extensions on their tiles (the e2e extension's badge)
+    await expect(page.locator(`e2e-ui-tile-badge[data-media="${firstPhoto}"]`)).toHaveCount(0);
+    await expect(page.locator('app-gallery-grid app-gallery-grid-photo').last().locator('e2e-ui-tile-badge')).toBeAttached();
 
     await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
     await expect(photo(page, firstPhoto!)).toBeVisible();
+    await expect(page.locator(`e2e-ui-tile-badge[data-media="${firstPhoto}"]`)).toBeAttached();
   });
 
-  // a phone has no scrollbar to grab: the scroll label is the handle
+  // a phone has no scrollbar to grab: the scroll label is the handle, the finger drags its badge at the edge
   test('Dragging the scroll label should scroll the page on a phone', async ({page, isMobile}) => {
     test.skip(!isMobile, 'touch screen only');
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
@@ -129,12 +162,16 @@ test.describe('Navigation', () => {
     const toBottom = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
 
     await swipe(page, 0, -200); // shows the handle
-    const handle = page.locator('app-gallery-grid .scroll-label.handle');
+    // not while it fades out: it lets the touches through then
+    const handle = page.locator('app-gallery-grid .scroll-label.handle:not(.hidden) .scroll-handle');
     await expect(handle).toBeVisible();
+    await expect(page.locator('app-gallery-grid .scroll-rail'), 'not while reading').toHaveCount(0);
     const box = (await handle.boundingBox())!;
     const x = box.x + box.width / 2;
     await touchDrag(page, {x, y: box.y + box.height / 2}, {x, y: page.viewportSize()!.height - 1});
     await expect.poll(toBottom, {message: 'scrolled to the end'}).toBeLessThan(5);
+    // a seek: the timeline of the years and months is next to the handle (only a small scroll before, it was not)
+    await expect(page.locator('app-gallery-grid .scroll-rail .rail-dot.main').first()).toBeVisible();
     await expect(page.locator('app-gallery-grid app-gallery-grid-photo').last()).toBeInViewport();
 
     // and back up; it hides a while after the scrolling stopped: a scroll shows it again

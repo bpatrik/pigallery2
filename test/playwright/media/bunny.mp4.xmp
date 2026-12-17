@@ -24,6 +24,12 @@
  </rdf:Description>
 
  <rdf:Description rdf:about=''
+  xmlns:exif='http://ns.adobe.com/exif/1.0/'>
+  <exif:GPSLatitude>36,33.318N</exif:GPSLatitude>
+  <exif:GPSLongitude>118,44.922W</exif:GPSLongitude>
+ </rdf:Description>
+
+ <rdf:Description rdf:about=''
   xmlns:tiff='http://ns.adobe.com/tiff/1.0/'>
   <tiff:ImageLength>480</tiff:ImageLength>
   <tiff:ImageWidth>852</tiff:ImageWidth>

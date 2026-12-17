@@ -1,11 +1,11 @@
 import { Component, ElementRef, OnChanges, computed, effect, inject, input, untracked, viewChild } from '@angular/core';
-import {PhotoDTO} from '../../../../../common/entities/PhotoDTO';
+import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {type Dimension, IRenderable} from '../../../model/IRenderable';
 import {GalleryMapLightboxComponent} from './lightbox/lightbox.map.gallery.component';
 import {FileDTO} from '../../../../../common/entities/FileDTO';
 import {MapService} from './map.service';
 import {Config} from '../../../../../common/config/public/Config';
-import {LatLngLiteral, Map, MapOptions, Marker, marker, tileLayer, TileLayer} from 'leaflet';
+import {LatLngLiteral, Map, MapOptions, Marker, marker, TileLayer} from 'leaflet';
 import {ThemeService} from '../../../model/theme.service';
 import {MarkerFactory} from './MarkerFactory';
 import {LeafletModule} from '@bluehalo/ngx-leaflet';
@@ -24,7 +24,7 @@ export class GalleryMapComponent implements OnChanges, IRenderable {
   private router = inject(Router);
   private themeService = inject(ThemeService);
 
-  readonly photos = input.required<PhotoDTO[]>();
+  readonly media = input.required<MediaDTO[]>();
   readonly gpxFiles = input.required<FileDTO[]>();
   readonly mapLightbox = viewChild(GalleryMapLightboxComponent);
   readonly mapElement = viewChild.required<ElementRef>('map');
@@ -42,9 +42,9 @@ export class GalleryMapComponent implements OnChanges, IRenderable {
     zoom: 0,
     center: [0, 0],
   };
-  readonly markerLayer = computed((): Marker[] => this.photos()
-    .flatMap((p): LatLngLiteral[] => {
-      const gps = p.metadata?.positionData?.GPSData;
+  readonly markerLayer = computed((): Marker[] => this.media()
+    .flatMap((m): LatLngLiteral[] => {
+      const gps = m.metadata?.positionData?.GPSData;
       // 0 is a valid coordinate (the equator, the prime meridian)
       return typeof gps?.latitude === 'number' && typeof gps.longitude === 'number' ? [{lat: gps.latitude, lng: gps.longitude}] : [];
     })
@@ -57,13 +57,8 @@ export class GalleryMapComponent implements OnChanges, IRenderable {
 
   initThemeModes() {
     this.layers = {
-      'light': tileLayer(this.mapService.MapLayer.url, {
-        attribution: this.mapService.ShortAttributions,
-      }),
-      'dark':
-        tileLayer(this.mapService.DarkMapLayer.url, {
-          attribution: this.mapService.ShortAttributions,
-        })
+      'light': this.mapService.createTileLayer(this.mapService.MapLayer, this.mapService.ShortAttributions),
+      'dark': this.mapService.createTileLayer(this.mapService.DarkMapLayer, this.mapService.ShortAttributions)
     };
     if (this.themeService.darkMode()) {
       this.options.layers = [this.layers.dark];

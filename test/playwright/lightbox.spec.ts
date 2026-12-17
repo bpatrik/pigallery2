@@ -382,4 +382,41 @@ test.describe('Lightbox', () => {
     expect(download.suggestedFilename()).toBe('IMG_8943.jpg');
     expect(await download.failure()).toBeNull();
   });
+
+  // the buttons of the e2e extension (fixtures/extensions/e2e-ui), only on its photo; the rest is in extensions.spec.ts
+  test('Extension actions should be in the top bar, and in the menu with their labels on a phone', async ({page, isMobile}) => {
+    await page.goto('/gallery/' + encodeURIComponent('extension actions') + '?p=' + encodeURIComponent('action photo.jpg'));
+    // the photo is only a few pixels big: expectLightboxPhoto() would take it for an upscaled thumbnail
+    await expect(page.locator('app-lightbox-controls button#button-basic')).toBeVisible();
+    const topBarButton = page.locator('app-lightbox-controls button.extension-action[aria-label="Add a note"]');
+    const menu = page.locator('app-lightbox-controls #dropdown-basic');
+    const menuItem = menu.locator('.extension-action-item').filter({hasText: 'Add a note'});
+
+    if (!isMobile) {
+      await expect(topBarButton).toBeVisible();
+      await page.locator('app-lightbox-controls button#button-basic').click();
+      await expect(menu).toBeVisible();
+      await expect(menuItem).toBeHidden();
+      return;
+    }
+    await expect(page.locator('app-lightbox-controls .controls-top button#button-basic')).toBeVisible();
+    await expect(topBarButton).toBeHidden();
+    await page.locator('app-lightbox-controls button#button-basic').click();
+    await expect(menuItem).toBeVisible();
+    // smallScreen: 'topBar' (the indicator): it stays in the top bar
+    await expect(page.locator('app-lightbox-controls .controls-top span.extension-action[aria-label="E2E indicator"]')).toBeVisible();
+    await expect(menu.locator('.extension-action-item').filter({hasText: 'E2E indicator'})).toHaveCount(0);
+    // the menu fits the screen
+    const box = (await menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+
+    await menuItem.click();
+    const modal = page.locator('app-extension-action-modal .modal');
+    await expect(modal.locator('.modal-title')).toHaveText('Add a note');
+    await expect(menu).toBeHidden();
+    await modal.getByRole('button', {name: 'Cancel'}).click();
+    await expect(modal).toHaveCount(0);
+    await expect(lightboxImages(page).first()).toBeVisible();
+  });
 });

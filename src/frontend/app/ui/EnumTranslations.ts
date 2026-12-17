@@ -3,7 +3,7 @@ import {UserRoles} from '../../../common/entities/UserDTO';
 
 import {SearchQueryTypes} from '../../../common/entities/SearchQueryDTO';
 import {ConfigStyle} from './settings/settings.service';
-import {GroupByTypes, SortByTypes} from '../../../common/entities/SortingMethods';
+import {GroupByTypes, SortByResultTypes, SortByTypes} from '../../../common/entities/SortingMethods';
 import {GridSizes} from '../../../common/entities/GridSizes';
 
 export const EnumTranslations: Record<string, string> = {};
@@ -56,6 +56,7 @@ EnumTranslations[SortByTypes[SortByTypes.Rating]] = $localize`rating`;
 EnumTranslations[SortByTypes[SortByTypes.Random]] = $localize`random`;
 EnumTranslations[SortByTypes[SortByTypes.PersonCount]] = $localize`faces`;
 EnumTranslations[SortByTypes[SortByTypes.FileSize]] = $localize`file size`;
+EnumTranslations[SortByResultTypes[SortByResultTypes.Relevance]] = $localize`relevance`;
 
 EnumTranslations[GroupByTypes[GroupByTypes.NoGrouping]] = $localize`don't group`;
 
@@ -71,6 +72,7 @@ EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.search]] = $localize`Se
 EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.gallery]] = $localize`Gallery`;
 EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.albums]] = $localize`Albums`;
 EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.faces]] = $localize`Faces`;
+EnumTranslations[NavigationLinkTypes[NavigationLinkTypes.extensionPage]] = $localize`Extension page`;
 
 
 // Lightbox title text options
@@ -107,8 +109,9 @@ EnumTranslations[SearchQueryTypes[SearchQueryTypes.resolution]] = $localize`Reso
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.directory]] = $localize`Directory`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.file_name]] = $localize`File name`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.caption]] = $localize`Caption`;
+EnumTranslations[SearchQueryTypes[SearchQueryTypes.title]] = $localize`Title`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.orientation]] = $localize`Orientation`;
-EnumTranslations[SearchQueryTypes[SearchQueryTypes.media_type]] = $localize`Media type`;
+EnumTranslations[SearchQueryTypes[SearchQueryTypes.media_type]] = $localize`Type`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.date_pattern]] = $localize`Date pattern`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.position]] = $localize`Position`;
 EnumTranslations[SearchQueryTypes[SearchQueryTypes.person]] = $localize`Person`;

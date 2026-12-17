@@ -108,9 +108,12 @@ export class PublicRouter {
       const selectedTheme = Config.Gallery.Themes.availableThemes.find(th => th.name === Config.Gallery.Themes.selectedTheme)?.theme || '';
       res.tpl['usedTheme'] = selectedTheme;
 
-      res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs();
+      res.tpl['UIExtensionConfigs'] = ObjectManagers.getInstance().ExtensionManager.getUIExtensionConfigs(req.session.context);
       // only admins learn the version; anyone else could look up the known bugs of it
       res.tpl['buildInfo'] = (req.session.context?.user?.role ?? 0) >= UserRoles.Admin ? BuildInfo.get() : null;
+
+      // JSON for a <script> tag: a '<' in a value (e.g. '</script>' in a user name) can't end the tag
+      res.tpl['scriptJson'] = (value: unknown): string => (JSON.stringify(value) ?? 'null').replace(/</g, '\\u003c');
 
       return next();
     };
@@ -333,6 +336,7 @@ export class PublicRouter {
         '/faces',
         '/albums',
         '/search{*rest}',
+        '/ext/*page', // the pages of extensions
       ],
       AuthenticationMWs.tryAuthenticate,
       addTPl, // add template after authentication was successful

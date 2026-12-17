@@ -4,6 +4,7 @@
 
  <rdf:Description rdf:about=''
   xmlns:dc='http://purl.org/dc/elements/1.1/'
+  xmlns:exif='http://ns.adobe.com/exif/1.0/'
   xmlns:xmp='http://ns.adobe.com/xap/1.0/'
   xmlns:xmpRights='http://ns.adobe.com/xap/1.0/rights/'>
   <dc:title>
@@ -36,6 +37,8 @@
   </dc:subject>
   <xmpRights:Marked>True</xmpRights:Marked>
   <xmpRights:WebStatement>https://creativecommons.org/licenses/by/3.0/</xmpRights:WebStatement>
+  <exif:GPSLatitude>36,33.318N</exif:GPSLatitude>
+  <exif:GPSLongitude>118,44.922W</exif:GPSLongitude>
   <xmp:CreateDate>2015-07-03T17:30:00-07:00</xmp:CreateDate>
   <xmp:Rating>4</xmp:Rating>
  </rdf:Description>

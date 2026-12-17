@@ -57,30 +57,32 @@ describe('ScrollRestorationService', () => {
     expect(service.restoreTarget()).toBe(1500);
   });
 
-  // the page holds only a window of a huge grid, see GridScrollWindow
-  it('should give the position in the whole grid of a huge folder', () => {
-    const gridOffset = (): number => 50_000_000;
-    service.setScrollOffset(gridOffset);
+  // the grid saves where the screen is in it: what is above the grid can render later on the page that comes back
+  it('should give the position the grid saved', () => {
+    let inGrid = 50_001_000;
+    service.setScrollPosition(() => inGrid);
     const root = navigate('/gallery/');
     scrolledTo(1500);
     navigate('/gallery/Holiday%202024');
+    inGrid = 0;
     navigate('/gallery/', root);
-    expect(service.restoreTarget()).toBe(50_001_500);
+    expect(service.restoreTarget()).toBe(50_001_000);
   });
 
-  it('should keep the offset of the grid that set it last', () => {
+  it('should keep the position of the grid that set it last', () => {
     const shown = (): number => 1000;
-    service.setScrollOffset(() => 5000);
-    service.setScrollOffset(shown);
+    const removed = (): number => 5000;
+    service.setScrollPosition(removed);
+    service.setScrollPosition(shown);
     // the previous grid is removed after the new one was created
-    service.clearScrollOffset(() => 5000);
+    service.clearScrollPosition(removed);
     const root = navigate('/gallery/');
     scrolledTo(1500);
     navigate('/gallery/Holiday%202024');
     navigate('/gallery/', root);
-    expect(service.restoreTarget()).toBe(2500);
+    expect(service.restoreTarget()).toBe(1000);
 
-    service.clearScrollOffset(shown);
+    service.clearScrollPosition(shown);
     const holiday = navigate('/gallery/Holiday%202024');
     navigate('/gallery/');
     navigate('/gallery/Holiday%202024', holiday);

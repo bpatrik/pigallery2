@@ -2,11 +2,13 @@ import {DatabaseType} from '../../../../../src/common/config/Enums';
 import {expect} from 'chai';
 import {MetadataLoader} from '../../../../../src/backend/model/fileaccess/MetadataLoader';
 import {Utils} from '../../../../../src/common/Utils';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 import {PhotoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/PhotoProcessing';
 import {VideoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/VideoProcessing';
 import {Config} from '../../../../../src/common/config/private/Config';
+import {FFmpeg} from '../../../../../src/backend/model/FFmpeg';
 import {TestHelper} from '../../../../TestHelper';
 import {Logger} from '../../../../../src/backend/Logger';
 
@@ -469,6 +471,92 @@ describe('MetadataLoader', () => {
     expect(Utils.clone(data)).to.be.deep.equal(expected);
   });
 
+  it('should load GPS from the embedded XMP of an mp4', async () => {
+    // see https://github.com/bpatrik/pigallery2/issues/1260
+    // no test asset has GPS in its embedded XMP, so append the standard top-level XMP uuid box
+    // (the one exiftool writes) to a copy of video.mp4
+    const xmp = Buffer.from('<x:xmpmeta xmlns:x="adobe:ns:meta/">' +
+      '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:exif="http://ns.adobe.com/exif/1.0/"' +
+      ' exif:GPSLatitude="47,29.3N" exif:GPSLongitude="19,2.2E"/>' +
+      '</rdf:RDF></x:xmpmeta>', 'utf8');
+    const uuidBox = Buffer.concat([
+      Buffer.alloc(4), // box size, filled below
+      Buffer.from('uuid'),
+      Buffer.from('be7acfcb97a942e89c71999491e3afac', 'hex'), // XMP box uuid
+      xmp,
+    ]);
+    uuidBox.writeUInt32BE(uuidBox.length, 0);
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'pg2-xmp-'));
+    try {
+      const videoPath = path.join(tmpDir, 'video_xmp_gps.mp4');
+      await fs.promises.writeFile(videoPath, Buffer.concat(
+        [await fs.promises.readFile(path.join(__dirname, '/../../../assets/video.mp4')), uuidBox]));
+
+      const data = await MetadataLoader.loadVideoMetadata(videoPath);
+      expect(data.positionData).to.be.deep.equal({
+        GPSData: {latitude: 47.488333, longitude: 19.036667},
+      });
+    } finally {
+      await fs.promises.rm(tmpDir, {recursive: true, force: true});
+    }
+  });
+
+  it('should load GPS from the QuickTime location tag of a mov', async () => {
+    // phones store the position of a video in this tag, not in XMP
+    const data = await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/live_photo/IMG_7943_HEVC.MOV'));
+    expect(data.positionData).to.be.deep.equal({
+      GPSData: {latitude: 49.1989, longitude: 16.6071},
+    });
+  });
+
+  describe('ffprobe runs', () => {
+    // starting ffprobe is the expensive part of reading a video, so one run per file has to be enough
+    const dir = path.join(TestHelper.TMP_DIR, 'metadata_ffprobe_runs');
+    const originalProbe = FFmpeg.probe;
+    let probeArgs: string[][];
+
+    beforeEach(() => {
+      fs.mkdirSync(dir, {recursive: true});
+      probeArgs = [];
+      FFmpeg.probe = (file: string, extraArgs: string[] = []): ReturnType<typeof originalProbe> => {
+        probeArgs.push(extraArgs);
+        return originalProbe.call(FFmpeg, file, extraArgs);
+      };
+    });
+
+    afterEach(() => {
+      FFmpeg.probe = originalProbe;
+      fs.rmSync(dir, {recursive: true, force: true});
+    });
+
+    it('should probe an mp4 once', async () => {
+      await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/video.mp4'));
+      expect(probeArgs).to.be.deep.equal([['-export_xmp', '1']]);
+    });
+
+    it('should fall back to a plain probe when ffprobe rejects export_xmp', async () => {
+      // ffprobe 4.0.2 (ffprobe-static) fails on the flag for anything but mov/mp4, current versions only warn.
+      // A matroska file with an mp4 name gets the flag and needs the second probe there.
+      const file = path.join(dir, 'video_mkv.mp4');
+      fs.copyFileSync(path.join(__dirname, '/../../../assets/video_mkv.mkv'), file);
+      const data = await MetadataLoader.loadVideoMetadata(file);
+      const expected = require(path.join(__dirname, '/../../../assets/video_mkv.json'));
+      expect(probeArgs[0]).to.be.deep.equal(['-export_xmp', '1']);
+      expect(Utils.clone(data)).to.be.deep.equal(expected);
+    });
+
+    it('should load GPS from the plain location tag', async () => {
+      // the tag that e.g. Android videos have; no test asset has it, so the probe result is stubbed
+      FFmpeg.probe = async (): ReturnType<typeof originalProbe> =>
+        ({streams: [], format: {tags: {location: '+47.4883+019.0366/'}}});
+      const data = await MetadataLoader.loadVideoMetadata(path.join(__dirname, '/../../../assets/video.mp4'));
+      expect(data.positionData).to.be.deep.equal({
+        GPSData: {latitude: 47.4883, longitude: 19.0366},
+      });
+    });
+  });
+
 
 
   describe('should load metadata from files with times and coordinates in different parts of the world', () => {
@@ -490,6 +578,37 @@ describe('MetadataLoader', () => {
         });
       }
     }
+  });
+
+  describe('video timezone offset', () => {
+    const root = path.join(__dirname, '/../../../assets/video_timezone');
+    const load = (file: string) => MetadataLoader.loadVideoMetadata(path.join(root, file));
+
+    it('should prefer com.apple.quicktime.creationdate over a different creation_time', async () => {
+      // exported or copied videos get a new creation_time, creationdate keeps the capture time
+      const data = await load('creationdate_differs.mov');
+      expect(data.creationDate).to.equal(Date.parse('2026-03-23T15:57:19+01:00'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+
+    it('should prefer the XMP sidecar over com.apple.quicktime.creationdate', async () => {
+      const data = await load('creationdate_sidecar.mp4');
+      expect(data.creationDate).to.equal(Date.parse('2020-01-02T03:04:05+01:00'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+
+    it('should read a sidecar date without offset as local time of the video', async () => {
+      const data = await load('utc_offset_sidecar.mp4');
+      // the video is from +01:00, the sidecar says 2025-08-15T09:30:00
+      expect(data.creationDate).to.equal(Date.parse('2025-08-15T09:30:00+01:00'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
+
+    it('should use the offset of com.samsung.android.utc_offset', async () => {
+      const data = await load('utc_offset.mp4');
+      expect(data.creationDate).to.equal(Date.parse('2026-01-15T09:00:00Z'));
+      expect(data.creationDateOffset).to.equal('+01:00');
+    });
   });
 
   describe('Live Photo', () => {

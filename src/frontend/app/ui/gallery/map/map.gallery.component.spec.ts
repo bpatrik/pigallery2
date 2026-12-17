@@ -51,7 +51,7 @@ describe('GalleryMapComponent - markers', () => {
   });
 
   it('should have a marker for each photo with GPS, none for the others', () => {
-    fixture.componentRef.setInput('photos', [
+    fixture.componentRef.setInput('media', [
       photo('Budapest.jpg', {latitude: 47.4979, longitude: 19.0402}),
       photo('no gps.jpg'),
       photo('東京.jpg', {latitude: 35.6762, longitude: 139.6503}),
@@ -60,19 +60,19 @@ describe('GalleryMapComponent - markers', () => {
   });
 
   it('should have no marker without GPS', () => {
-    fixture.componentRef.setInput('photos', [photo('no gps.jpg'), photo('no gps either.jpg')]);
+    fixture.componentRef.setInput('media', [photo('no gps.jpg'), photo('no gps either.jpg')]);
     expect(markers()).toEqual([]);
   });
 
   it('should show at most Map.maxPreviewMarkers markers', () => {
     Config.Map.maxPreviewMarkers = 2;
-    fixture.componentRef.setInput('photos', [1, 2, 3].map(i => photo(i + '.jpg', {latitude: i, longitude: i})));
+    fixture.componentRef.setInput('media', [1, 2, 3].map(i => photo(i + '.jpg', {latitude: i, longitude: i})));
     expect(markers().length).toBe(2);
   });
 
   // #1254: a latitude or longitude of 0 (the equator, the prime meridian) is falsy, but a valid coordinate
   it('should have a marker for a photo on the prime meridian', () => {
-    fixture.componentRef.setInput('photos', [photo('Greenwich.jpg', {latitude: 51.4779, longitude: 0})]);
+    fixture.componentRef.setInput('media', [photo('Greenwich.jpg', {latitude: 51.4779, longitude: 0})]);
     expect(markers()).toEqual([{lat: 51.4779, lng: 0}]);
   });
 });

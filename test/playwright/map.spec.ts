@@ -42,10 +42,33 @@ test.describe('Map', () => {
     // a GPX file, not a JSON answer: the HTTP status is the check
     expect((await gpx).ok(), 'a GPX file of the folder loads').toBe(true);
     await expect.poll(() => bigMap.locator('path.gpx-line').count(), {message: 'GPX tracks on the big map'}).toBeGreaterThan(0);
+    await expect(bigMap.locator('path.gpx-end').first(), 'a dot where a track ends').toBeAttached();
+
+    // nearby photos are one marker: one of the photos with their number
+    const cluster = bigMap.locator('.leaflet-marker-pane .photo-cluster').first();
+    await expect(cluster.locator('img')).toBeVisible();
+    await expect(cluster.locator('.map-cluster-count')).toHaveText(/^\d+$/);
 
     // Escape closes it
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(url => !url.searchParams.has('map'));
+  });
+
+  // #1260
+  test('Map should show the videos with GPS', async ({page}) => {
+    // the only result is the video
+    await page.goto('/search/bunny');
+    const map = page.locator('app-gallery-map');
+    await map.scrollIntoViewIfNeeded();
+    await expect(map.locator('#map .leaflet-marker-pane .leaflet-marker-icon')).toHaveCount(1);
+
+    await map.locator('button.overlay').click();
+    const bigMap = page.locator('app-gallery-map-lightbox');
+    // its thumbnail is the marker (the GPX tracks have pins), and it opens the video
+    await bigMap.locator('.leaflet-marker-pane img.photo-icon').click();
+    await bigMap.locator('.leaflet-popup img.clickable').click();
+    await expect(page).toHaveURL(url => !!url.searchParams.get('p')?.endsWith('bunny.mp4') && !url.searchParams.has('map'));
+    await expect(page.locator('app-gallery-lightbox-media video').last()).toBeAttached();
   });
 
   // #470: closing a photo opened from the map goes back to the map; back then closes the map, it does not open the photo again

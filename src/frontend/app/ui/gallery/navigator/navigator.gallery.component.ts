@@ -5,7 +5,7 @@ import {AuthenticationService} from '../../../model/network/authentication.servi
 import {QueryService} from '../../../model/query.service';
 import {Utils} from '../../../../../common/Utils';
 import {SearchQueryUtils} from '../../../../../common/SearchQueryUtils';
-import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
+import {GroupByTypes, GroupingMethod, SortByDirectionalTypes, SortByResultTypes, SortByTypes} from '../../../../../common/entities/SortingMethods';
 import {Config} from '../../../../../common/config/public/Config';
 import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes,} from '../../../../../common/entities/SearchQueryDTO';
 import {GallerySortingService} from './sorting.service';
@@ -167,9 +167,9 @@ export class GalleryNavigatorComponent {
   });
 
   constructor() {
-    this.sortingByTypes = Utils.enumToArray(SortByTypes);
+    this.sortingByTypes = [...Utils.enumToArray(SortByResultTypes), ...Utils.enumToArray(SortByTypes)];
     // can't group by random
-    this.groupingByTypes = Utils.enumToArray(GroupByTypes);
+    this.groupingByTypes = [...Utils.enumToArray(SortByResultTypes), ...Utils.enumToArray(GroupByTypes)];
     this.gridSizes = Utils.enumToArray(GridSizes);
     this.RootFolderName = $localize`Home`;
 
@@ -220,13 +220,12 @@ export class GalleryNavigatorComponent {
         : 0) ?? 0;
   });
 
-  // Sorting and grouping by directory only makes sense if media from several directories is shown
   public readonly visibleSortingByTypes = computed(() =>
-    this.sortingByTypes.filter((t) => t.key !== SortByTypes.Directory || this.isSearch())
+    this.sortingByTypes.filter((t) => this.isAvailableType(t.key))
   );
 
   public readonly visibleGroupingByTypes = computed(() =>
-    this.groupingByTypes.filter((t) => t.key !== GroupByTypes.Directory || this.isSearch())
+    this.groupingByTypes.filter((t) => this.isAvailableType(t.key))
   );
 
   public readonly isDefaultSortingAndGrouping = computed((): boolean =>
@@ -239,7 +238,19 @@ export class GalleryNavigatorComponent {
 
 
   isDirectionalSort(value: number) {
-    return Utils.isValidEnumInt(SortByDirectionalTypes, value);
+    return Utils.isValidEnumInt(SortByDirectionalTypes, value) || Utils.isValidEnumInt(SortByResultTypes, value);
+  }
+
+  private isAvailableType(type: number): boolean {
+    switch (type) {
+      // only makes sense if media from several directories is shown
+      case SortByTypes.Directory:
+        return this.isSearch();
+      // only if an extension set it
+      case SortByResultTypes.Relevance:
+        return this.sortingService.hasRelevance();
+    }
+    return true;
   }
 
   setSortingBy(sorting: number): void {
@@ -247,6 +258,8 @@ export class GalleryNavigatorComponent {
     // random does not have a direction
     if (!this.isDirectionalSort(sorting)) {
       s.ascending = null;
+    } else if (sorting === SortByResultTypes.Relevance) {
+      s.ascending = false; // the best match first
     } else if (s.ascending === null) {
       s.ascending = true;
     }
@@ -274,7 +287,11 @@ export class GalleryNavigatorComponent {
   }
 
   setGroupingBy(grouping: number): void {
-    const s = {method: grouping, ascending: this.sortingService.grouping().ascending};
+    const s = {
+      method: grouping,
+      // the best match first
+      ascending: grouping === SortByResultTypes.Relevance ? false : this.sortingService.grouping().ascending
+    };
     this.sortingService.setGrouping(s);
   }
 

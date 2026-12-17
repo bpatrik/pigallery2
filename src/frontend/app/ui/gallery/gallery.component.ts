@@ -9,7 +9,7 @@ import {NavigationService} from '../../model/navigation.service';
 import {UserRoles} from '../../../../common/entities/UserDTO';
 import {interval, Observable, Subscription} from 'rxjs';
 import {PageHelper} from '../../model/page.helper';
-import {PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {MediaDTO} from '../../../../common/entities/MediaDTO';
 import {QueryParams} from '../../../../common/QueryParams';
 import {take} from 'rxjs/operators';
 import {GallerySortingService, GroupedDirectoryContent} from './navigator/sorting.service';
@@ -28,8 +28,6 @@ import {DirectoriesComponent} from './directories/directories.component';
 import {GalleryBlogComponent} from './blog/blog.gallery.component';
 import {GalleryMapComponent} from './map/map.gallery.component';
 import {ReloadAfterUpgradeComponent} from '../../model/lazy-loading';
-import {PhotoFilterPipe} from '../../pipes/PhotoFilterPipe';
-import {MediaButtonModalComponent} from './grid/photo/media-button-modal/media-button-modal.component';
 import {ContentWrapperWithError} from '../../../../common/entities/ContentWrapper';
 import {SearchQueryUtils} from '../../../../common/SearchQueryUtils';
 import {UploaderService} from './uploader/uploader.service';
@@ -40,6 +38,7 @@ import {SpinnerComponent} from '../utils/spinner/spinner.component';
 import {LightboxService} from './lightbox/lightbox.service';
 import {EmptyStateComponent} from '../utils/empty-state/empty-state.component';
 import {SearchQueryParserService} from './search/search-query-parser.service';
+import {GallerySectionsComponent} from '../extension/gallery-sections/gallery-sections.component';
 
 @Component({
   selector: 'app-gallery',
@@ -65,12 +64,11 @@ import {SearchQueryParserService} from './search/search-query-parser.service';
     ReloadAfterUpgradeComponent,
     GalleryGridComponent,
     GPXFilesFilterPipe,
-    PhotoFilterPipe,
-    MediaButtonModalComponent,
     UploaderComponent,
     EmptyStateComponent,
     NgIconComponent,
-    SpinnerComponent
+    SpinnerComponent,
+    GallerySectionsComponent
 ]
 })
 export class GalleryComponent implements OnInit, OnDestroy {
@@ -111,10 +109,12 @@ export class GalleryComponent implements OnInit, OnDestroy {
     source: this.contentService.sortedFilteredContent,
     computation: (content, previous) => content ?? previous?.value
   });
-  public readonly isPhotoWithLocation = computed((): boolean =>
-    !!this.directoryContent()?.mediaGroups.some((mediaGroup) =>
-      mediaGroup.media.some((m: PhotoDTO) => !!m.metadata?.positionData?.GPSData?.longitude)
-    )
+  // the photos and videos of all groups, for the map
+  public readonly media = computed((): MediaDTO[] =>
+    this.directoryContent()?.mediaGroups.flatMap((mediaGroup) => mediaGroup.media) ?? []
+  );
+  public readonly isMediaWithLocation = computed((): boolean =>
+    this.media().some((m) => !!m.metadata?.positionData?.GPSData?.longitude)
   );
   // a loaded folder or search result without anything in it (the filters are not taken into account)
   public readonly emptyState = computed((): { icon: string, message: string, hint?: string, upload?: boolean } | null => {
@@ -173,7 +173,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
   }
 
   get ShowMap(): boolean {
-    return (this.isPhotoWithLocation() || filterGPXFiles(this.directoryContent()?.metaFile).length > 0) && this.mapEnabled;
+    return (this.isMediaWithLocation() || filterGPXFiles(this.directoryContent()?.metaFile).length > 0) && this.mapEnabled;
   }
 
   updateTimer(t: number): void {

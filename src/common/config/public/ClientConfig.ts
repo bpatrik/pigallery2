@@ -125,6 +125,17 @@ export class AutoCompleteItemsPerCategoryConfig {
     description: $localize`Maximum number autocomplete items shown per keyword category.`
   })
   keyword: number = 5;
+
+  @ConfigProperty({
+    type: 'unsignedInt',
+    tags:
+      {
+        name: $localize`Max title items`,
+        priority: ConfigPriority.underTheHood
+      },
+    description: $localize`Maximum number autocomplete items shown per title category.`
+  })
+  title: number = 3;
 }
 
 @SubConfigClass<TAGS>({tags: {client: true}, softReadonly: true})
@@ -205,7 +216,7 @@ export class ClientSearchConfig {
       },
     description: $localize`Maximum number of photos and videos that are listed in one search result.`
   })
-  maxMediaResult: number = 10000;
+  maxMediaResult: number = 25000;
   @ConfigProperty({
     type: 'unsignedInt', tags:
       {
@@ -644,7 +655,7 @@ export class ClientMapConfig {
       name: $localize`Bend long path trigger`,
       priority: ConfigPriority.underTheHood
     },
-    description: $localize`Map will bend the path if two points are this far apart on latitude axes. This intended to bend flight if only the end and the start points are given.`,
+    description: $localize`Map will bend the path if two points are this far apart (in degrees). This is intended to bend flights if only the start and the end points are given.`,
   })
   bendLongPathsTrigger: number = 0.5;
 }
@@ -686,15 +697,38 @@ export class NavigationLinkConfig {
     }
   })
   url?: string;
-
+  // an extensionPage link: the page may be missing (e.g. the extension is off), the link stays valid
+  @ConfigProperty({
+    type: 'string',
+    tags: {
+      name: $localize`Extension`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+      relevant: (c: NavigationLinkConfig) => c.type === NavigationLinkTypes.extensionPage
+    }
+  })
+  extensionId?: string;
+  @ConfigProperty({
+    type: 'string',
+    tags: {
+      name: $localize`Page`,
+      priority: ConfigPriority.advanced,
+      githubIssue: 1318,
+      relevant: (c: NavigationLinkConfig) => c.type === NavigationLinkTypes.extensionPage
+    }
+  })
+  extensionPageId?: string;
 
   constructor(type: NavigationLinkTypes = NavigationLinkTypes.gallery,
-              name?: string, SearchQuery?: SearchQueryDTO, url?: string) {
+              name?: string, SearchQuery?: SearchQueryDTO, url?: string,
+              extensionId?: string, extensionPageId?: string) {
 
     this.type = type;
     this.name = name;
     this.SearchQuery = SearchQuery;
     this.url = url;
+    this.extensionId = extensionId;
+    this.extensionPageId = extensionPageId;
   }
 }
 
@@ -1495,7 +1529,7 @@ export class ClientPhotoConfig {
   thumbnailSizes: number[] = [320, 540, 1080, 2160];
 
   @ConfigProperty({
-    type: 'float',
+    type: 'unsignedInt',
     volatile: true,
     description: 'Updated to match the number of CPUs. This manny thumbnail will be concurrently generated.',
   })
@@ -1504,7 +1538,7 @@ export class ClientPhotoConfig {
 
   @ConfigProperty({
 
-    type: 'float',
+    type: 'unsignedInt',
     tags: {
       name: $localize`Concurrent photo generation limit`,
       priority: ConfigPriority.underTheHood,
@@ -1531,7 +1565,7 @@ export class ClientPhotoConfig {
    */
   generateThumbnailMap(): Record<number, number> {
     const m: Record<number, number> = {};
-    [this.iconSize, ...this.thumbnailSizes.sort()].forEach((v, i) => {
+    [this.iconSize, ...[...this.thumbnailSizes].sort()].forEach((v, i) => {
       m[v] = Math.pow(2, i + 1);
     });
     return m;

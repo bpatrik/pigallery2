@@ -95,18 +95,16 @@ describe('PhotoProcessing', () => {
       expect(fs.statSync(thumbnail).size).to.be.greaterThan(0);
     });
 
-    it('should use the whole photo for a face without a region', async () => {
-      // e.g. a person tag that names a person, but marks no face region
-      const face: FaceRegion = {name: 'raspberry'};
-      const mediaPath = path.join(ProjectPath.ImageFolder, 'test_png.png');
-      const thPath = PhotoProcessing.generatePersonThumbnailPath(mediaPath, face, Config.Media.Photo.personThumbnailSize);
+    it('should use the face that has a region, if the person is on the photo more than once', () => {
+      const face: FaceRegion = {name: 'raspberry', box: {height: 18, left: 3, top: 8, width: 21}};
+      const person = personOn(face);
+      person.cache.sampleRegion!.media.metadata.faces = [{name: 'raspberry'}, face];
+      expect(PhotoProcessing.getSampleFace(person)).to.deep.equal(face);
+    });
 
-      const thumbnail = await PhotoProcessing.generatePersonThumbnail(personOn(face));
-
-      expect(thumbnail).to.equal(thPath);
-      expect(fs.statSync(thumbnail).size).to.be.greaterThan(0);
-      expect(thPath).to.not.equal(PhotoProcessing.generatePersonThumbnailPath(
-        mediaPath, {name: 'raspberry', box: {height: 18, left: 3, top: 8, width: 21}}, Config.Media.Photo.personThumbnailSize));
+    it('should have no sample face without a region', () => {
+      expect(PhotoProcessing.getSampleFace(personOn({name: 'raspberry'}))).to.equal(undefined);
+      expect(PhotoProcessing.getSampleFace({name: 'raspberry', cache: {sampleRegion: null}} as PersonEntry)).to.equal(undefined);
     });
   });
 

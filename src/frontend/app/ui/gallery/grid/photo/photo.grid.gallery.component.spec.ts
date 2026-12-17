@@ -5,8 +5,24 @@ import {GridMedia} from '../GridMedia';
 import {PhotoDTO, PhotoMetadata} from '../../../../../../common/entities/PhotoDTO';
 import {ThumbnailManagerService} from '../../thumbnailManager.service';
 import {AuthenticationService} from '../../../../model/network/authentication.service';
-import {ExtensionService} from '../../../../model/extension.service';
-import {MediaButtonModalService} from './media-button-modal/media-button-modal.service';
+import {ExtensionService} from '../../../extension/extension.service';
+import {ExtensionActionService} from '../../../extension/extension-action.service';
+import {ClientExtensionAction, ClientExtensionSection} from '../../../extension/extension.service';
+import {ExtensionElementClass, ExtensionModuleService} from '../../../extension/extension-module.service';
+import {ExtensionContextService} from '../../../extension/extension-context.service';
+import {TileSectionsComponent} from '../../../extension/tile-sections/tile-sections.component';
+import {By} from '@angular/platform-browser';
+import {
+  ExtensionClientContext,
+  UIMediaContentElement,
+  UIMediaContentEnvironment,
+  UIMediaSectionElement,
+  UIMediaSectionEnvironment
+} from '../../../../../../common/entities/extension/IClientUIConfig';
+import type {Mock} from 'vitest';
+import {ExtensionActionUtils} from '../../../../../../common/ExtensionActionUtils';
+import {UserRoles} from '../../../../../../common/entities/UserDTO';
+import {signal} from '@angular/core';
 import {provideIcons} from '@ng-icons/core';
 import {appIcons} from '../../../../icons';
 import {provideRouter, Router} from '@angular/router';
@@ -39,19 +55,21 @@ class MockThumbnailManagerService {
 }
 
 class MockAuthenticationService {
+  readonly user = signal<{ role: UserRoles } | null>({role: UserRoles.User});
+
   canSearch() {
     return false;
   }
 }
 
 class MockExtensionService {
-  UIExtensionConfig: unknown[] = [];
+  readonly mediaTileActions = signal<ClientExtensionAction[]>([]);
+  readonly mediaTileSections = signal<ClientExtensionSection[]>([]);
+  readonly mediaTileContentSections = signal<ClientExtensionSection[]>([]);
 }
 
-class MockMediaButtonModalService {
-  showModal = vi.fn();
-
-  executeButtonAction = vi.fn();
+class MockExtensionActionService {
+  click = vi.fn(() => Promise.resolve());
 }
 
 function makeGridMedia(overrides: Partial<PhotoDTO> = {}): GridMedia {
@@ -80,7 +98,7 @@ describe('GalleryPhotoComponent - Live Photo badge', () => {
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
       ],
     }).compileComponents();
@@ -126,7 +144,7 @@ describe('GalleryPhotoComponent - fade in', () => {
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
         {provide: ScrollRestorationService, useValue: {restoreTarget: (): number | null => restoreTarget}},
       ],
@@ -170,9 +188,77 @@ describe('GalleryPhotoComponent - fade in', () => {
   });
 });
 
-describe('GalleryPhotoComponent - metadataFilter', () => {
-  let component: GalleryPhotoComponent;
+describe('ExtensionActionUtils.matchesWhen', () => {
+  const media = (metadata: Partial<PhotoMetadata>, name = 'IMG_001.jpg'): MediaDTO =>
+    makeGridMedia({name, metadata: {size: {width: 4032, height: 3024}, ...metadata}} as any).media;
+  const matches = (metadata: Partial<PhotoMetadata>, filters: any[]): boolean =>
+    ExtensionActionUtils.matchesWhen({metadata: filters}, media(metadata), UserRoles.User);
+
+  it('should keep the existing comparators working', () => {
+    expect(matches({rating: 4}, [{field: 'rating', comparator: '>=', value: 4}])).toBe(true);
+    expect(matches({rating: 4}, [{field: 'rating', comparator: '<=', value: 3}])).toBe(false);
+    expect(matches({rating: 4}, [{field: 'size.width', comparator: '==', value: 4032}])).toBe(true);
+    expect(matches({rating: 4}, [{field: 'size.width', comparator: '==', value: '4032'}])).toBe(true);
+    expect(matches({rating: 4}, [{field: 'title', comparator: '==', value: 'x'}])).toBe(false);
+  });
+
+  it('should match "contains" on array items', () => {
+    const keywords = {keywords: ['holiday', 'favorite']};
+    expect(matches(keywords, [{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(true);
+    expect(matches(keywords, [{field: 'keywords', comparator: 'contains', value: 'fav'}])).toBe(false);
+    expect(matches(keywords, [{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(false);
+  });
+
+  it('should match "contains" as a substring on strings, case-sensitive', () => {
+    const caption = {caption: 'Summer at the beach'};
+    expect(matches(caption, [{field: 'caption', comparator: 'contains', value: 'beach'}])).toBe(true);
+    expect(matches(caption, [{field: 'caption', comparator: 'contains', value: 'Beach'}])).toBe(false);
+    expect(matches(caption, [{field: 'caption', comparator: '!contains', value: 'snow'}])).toBe(true);
+  });
+
+  it('should never match "contains" on other types', () => {
+    expect(matches({rating: 4}, [{field: 'rating', comparator: 'contains', value: 4}])).toBe(false);
+    expect(matches({rating: 4}, [{field: 'rating', comparator: '!contains', value: 4}])).toBe(true);
+  });
+
+  it('should treat a missing field as not containing anything', () => {
+    expect(matches({}, [{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(false);
+    expect(matches({}, [{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(true);
+    expect(matches({}, [{field: 'positionData.city', comparator: '!contains', value: 'Paris'}])).toBe(true);
+    expect(matches({}, [{field: 'rating', comparator: '>=', value: 0}])).toBe(false);
+  });
+
+  it('should require every filter to match', () => {
+    expect(matches({keywords: ['favorite'], rating: 2}, [
+      {field: 'keywords', comparator: 'contains', value: 'favorite'},
+      {field: 'rating', comparator: '>=', value: 4},
+    ])).toBe(false);
+  });
+
+  it('should match the media type', () => {
+    expect(ExtensionActionUtils.matchesWhen({media: 'photo'}, media({}), UserRoles.User)).toBe(true);
+    expect(ExtensionActionUtils.matchesWhen({media: 'video'}, media({}), UserRoles.User)).toBe(false);
+    expect(ExtensionActionUtils.matchesWhen({media: 'video'}, media({}, 'clip.mp4'), UserRoles.User)).toBe(true);
+    expect(ExtensionActionUtils.matchesWhen({media: 'photo'}, media({}, 'clip.mp4'), UserRoles.User)).toBe(false);
+  });
+
+  it('should match the role', () => {
+    expect(ExtensionActionUtils.matchesWhen({minRole: UserRoles.User}, media({}), UserRoles.User)).toBe(true);
+    expect(ExtensionActionUtils.matchesWhen({minRole: UserRoles.User}, media({}), UserRoles.LimitedGuest)).toBe(false);
+    expect(ExtensionActionUtils.matchesWhen({minRole: UserRoles.LimitedGuest}, media({}), undefined)).toBe(false);
+    expect(ExtensionActionUtils.matchesWhen(undefined, media({}), undefined)).toBe(true);
+  });
+});
+
+describe('GalleryPhotoComponent - actions', () => {
   let fixture: ComponentFixture<GalleryPhotoComponent>;
+  let extensions: MockExtensionService;
+  let extensionActionService: MockExtensionActionService;
+
+  const action = (id: string, extra: Partial<ClientExtensionAction> = {}): ClientExtensionAction => ({
+    extensionId: 'ext', id, label: 'Label of ' + id, svgIcon: {items: '<path d="M0 0"/>'},
+    target: 'media', placements: {mediaTile: {}}, action: {after: 'none'}, ...extra
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -183,54 +269,284 @@ describe('GalleryPhotoComponent - metadataFilter', () => {
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
         {provide: AuthenticationService, useClass: MockAuthenticationService},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GalleryPhotoComponent);
-    component = fixture.componentInstance;
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    extensionActionService = TestBed.inject(ExtensionActionService) as unknown as MockExtensionActionService;
+    fixture.componentRef.setInput('gridMedia', makeGridMedia({metadata: {size: {width: 4032, height: 3024}, rating: 5}} as any));
   });
 
-  const withMetadata = (metadata: Partial<PhotoMetadata>): void => {
-    fixture.componentRef.setInput('gridMedia', makeGridMedia({metadata: {size: {width: 4032, height: 3024}, ...metadata}} as any));
+  const buttons = (): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll('.media-button'));
+  const labels = (): (string | null)[] => buttons().map(b => b.getAttribute('aria-label'));
+
+  it('should show the always visible actions first, the others only while hovered', () => {
+    extensions.mediaTileActions.set([action('hover'), action('always', {placements: {mediaTile: {show: 'always'}}}), action('hover2')]);
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Label of always']);
+
+    fixture.componentInstance.mouseOver();
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Label of always', 'Label of hover', 'Label of hover2']);
+    expect(buttons()[0].getAttribute('title')).toBe('Label of always');
+    // the viewBox falls back to the default
+    expect(buttons()[0].querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 512 512');
+  });
+
+  it('should show only the actions whose when matches', () => {
+    extensions.mediaTileActions.set([
+      action('rated', {placements: {mediaTile: {show: 'always'}}, when: {metadata: [{field: 'rating', comparator: '>=', value: 4}]}}),
+      action('unrated', {placements: {mediaTile: {show: 'always'}}, when: {metadata: [{field: 'rating', comparator: '<=', value: 1}]}}),
+      action('videos', {placements: {mediaTile: {show: 'always'}}, when: {media: 'video'}}),
+      action('admins', {placements: {mediaTile: {show: 'always'}}, when: {minRole: UserRoles.Admin}}),
+    ]);
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Label of rated']);
+  });
+
+  it('should run a clickable action with the media', () => {
+    extensions.mediaTileActions.set([action('run', {placements: {mediaTile: {show: 'always'}}})]);
+    fixture.detectChanges();
+    const button = buttons()[0];
+    expect(button.tagName).toBe('BUTTON');
+    button.click();
+    expect(extensionActionService.click).toHaveBeenCalledWith(extensions.mediaTileActions()[0], fixture.componentInstance.gridMedia().media);
+  });
+
+  it('should show an indicator that is not a button', () => {
+    extensions.mediaTileActions.set([action('indicator', {placements: {mediaTile: {show: 'always'}}, action: undefined})]);
+    fixture.detectChanges();
+    const indicator = buttons()[0];
+    expect(indicator.tagName).toBe('SPAN');
+    expect(indicator.classList).toContain('no-click');
+    expect(indicator.getAttribute('aria-label')).toBe('Label of indicator');
+    indicator.click();
+    expect(extensionActionService.click).not.toHaveBeenCalled();
+  });
+});
+
+describe('GalleryPhotoComponent - sections of extensions', () => {
+  let fixture: ComponentFixture<GalleryPhotoComponent>;
+  let extensions: MockExtensionService;
+  let router: Router;
+
+  // a rating badge with its own button
+  class Badge implements UIMediaSectionElement {
+    readonly tag = 'tile-test-badge';
+    readonly template = '<span class="stars">★★★★</span><button class="rate">Rate</button>';
+
+    onInit(_context: ExtensionClientContext, environment: UIMediaSectionEnvironment): void {
+      environment.root.querySelector('.rate')!.addEventListener('click', () => undefined);
+    }
+  }
+
+  const section = (id: string, show: 'hover' | 'always'): ClientExtensionSection => ({
+    extensionId: 'ext', id, key: 'ext/' + id, element: 'client/badge.mjs', placements: {mediaTile: {show}}
+  });
+  const layer = (): HTMLElement | null => fixture.nativeElement.querySelector('app-extension-tile-sections');
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve));
     fixture.detectChanges();
   };
 
-  it('should keep the existing comparators working', () => {
-    withMetadata({rating: 4});
-    expect(component.matchesMetadataFilter([{field: 'rating', comparator: '>=', value: 4}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'rating', comparator: '<=', value: 3}])).toBe(false);
-    expect(component.matchesMetadataFilter([{field: 'size.width', comparator: '==', value: 4032}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'title', comparator: '==', value: 'x'}])).toBe(false);
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [GalleryPhotoComponent],
+      providers: [
+        provideIcons(appIcons),
+        provideRouter([]),
+        {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: ExtensionModuleService, useValue: {getElement: () => Promise.resolve(Badge as unknown as ExtensionElementClass)}},
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({extensionId} as ExtensionClientContext)}}
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GalleryPhotoComponent);
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    router = TestBed.inject(Router);
+    fixture.componentRef.setInput('gridMedia', makeGridMedia());
   });
 
-  it('should match "contains" on array items', () => {
-    withMetadata({keywords: ['holiday', 'favorite']});
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: 'contains', value: 'fav'}])).toBe(false);
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(false);
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
-  it('should match "contains" as a substring on strings', () => {
-    withMetadata({caption: 'Summer at the beach'});
-    expect(component.matchesMetadataFilter([{field: 'caption', comparator: 'contains', value: 'beach'}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'caption', comparator: '!contains', value: 'snow'}])).toBe(true);
+  it('should add no layer without sections on the tiles', async () => {
+    await settle();
+    expect(layer()).toBeNull();
   });
 
-  it('should treat a missing field as not containing anything', () => {
-    withMetadata({});
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: 'contains', value: 'favorite'}])).toBe(false);
-    expect(component.matchesMetadataFilter([{field: 'keywords', comparator: '!contains', value: 'favorite'}])).toBe(true);
-    expect(component.matchesMetadataFilter([{field: 'positionData.city', comparator: '!contains', value: 'Paris'}])).toBe(true);
+  it('should put the layer over the photo, below the buttons and indicators of the tile', async () => {
+    extensions.mediaTileSections.set([section('badge', 'always')]);
+    await settle();
+    const tile: HTMLElement = fixture.nativeElement.querySelector('.photo-container');
+    expect(layer()!.parentElement).toBe(tile);
+    // after the photo's link, so it is over the photo, and before the rest of the tile, so that is over it
+    expect(layer()!.previousElementSibling!.classList).toContain('photo-link');
+    expect(fixture.nativeElement.querySelector('tile-test-badge')).not.toBeNull();
   });
 
-  it('should require every filter to match', () => {
-    withMetadata({keywords: ['favorite'], rating: 2});
-    expect(component.matchesMetadataFilter([
-      {field: 'keywords', comparator: 'contains', value: 'favorite'},
-      {field: 'rating', comparator: '>=', value: 4},
-    ])).toBe(false);
+  it('should tell the layer while the tile is hovered or has the focus, until shortly after it left', async () => {
+    vi.useFakeTimers();
+    extensions.mediaTileSections.set([section('preview', 'hover')]);
+    fixture.detectChanges();
+    const sections = (): TileSectionsComponent => fixture.debugElement.query(By.directive(TileSectionsComponent)).componentInstance;
+    expect(sections().hovered()).toBe(false);
+
+    fixture.nativeElement.querySelector('.photo-container').dispatchEvent(new FocusEvent('focusin'));
+    fixture.detectChanges();
+    expect(sections().hovered()).toBe(true);
+
+    fixture.nativeElement.querySelector('.photo-container').dispatchEvent(new FocusEvent('focusout'));
+    await vi.advanceTimersByTimeAsync(500);
+    fixture.detectChanges();
+    expect(sections().hovered()).toBe(false);
+  });
+
+  it('should open the photo on a click through the layer, but not on a click on its own button', async () => {
+    extensions.mediaTileSections.set([section('badge', 'always')]);
+    await settle();
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    // the layer lets the clicks through to the photo's link (jsdom has no hit testing: the browser tests check the real click)
+    expect(getComputedStyle(layer()!).pointerEvents).toBe('none');
+    fixture.nativeElement.querySelector('a.photo-link').click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+
+    // the layer is not in the link: a click on the element's button is its own
+    const rate: HTMLButtonElement = fixture.nativeElement.querySelector('tile-test-badge').shadowRoot.querySelector('.rate');
+    rate.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+// an extension shows the media in the place of the thumbnail (placements.mediaTileContent)
+describe('GalleryPhotoComponent - extension content', () => {
+  let fixture: ComponentFixture<GalleryPhotoComponent>;
+  let extensions: MockExtensionService;
+  let router: Router;
+  let environments: UIMediaContentEnvironment[];
+  let destroyed: number;
+  // the thumbnail the tile asked for: loaded right away, or only on load() (lazy)
+  let thumbnail: { Available: boolean, Src: string, Error: boolean, Loading: boolean, lazy: boolean, load: Mock, destroy: Mock };
+
+  class Preview implements UIMediaContentElement {
+    readonly tag = 'tile-test-preview';
+    readonly template = '<canvas></canvas>';
+
+    onInit(_context: ExtensionClientContext, environment: UIMediaContentEnvironment): void {
+      environments.push(environment);
+    }
+
+    onDestroy(): void {
+      destroyed++;
+    }
+  }
+
+  const section = (on: 'always' | 'error', extra: Partial<ClientExtensionSection> = {}): ClientExtensionSection => ({
+    extensionId: 'ext', id: 'preview', key: 'ext/preview', element: 'client/preview.mjs', placements: {mediaTileContent: {on}}, ...extra
+  });
+  const makeThumbnail = (lazy: boolean, error = false): typeof thumbnail => thumbnail = {
+    Available: !lazy && !error, Src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', Error: error, Loading: false, lazy, load: vi.fn(), destroy: vi.fn()
+  };
+  let thumbnailError: boolean;
+  const settle = async (): Promise<void> => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await new Promise(resolve => setTimeout(resolve));
+    fixture.detectChanges();
+  };
+  const preview = (): HTMLElement | null => fixture.nativeElement.querySelector('a.photo-link app-extension-media-content tile-test-preview');
+  const img = (): HTMLImageElement | null => fixture.nativeElement.querySelector('a.photo-link img');
+
+  beforeEach(async () => {
+    environments = [];
+    destroyed = 0;
+    thumbnailError = false;
+    await TestBed.configureTestingModule({
+      imports: [GalleryPhotoComponent],
+      providers: [
+        provideIcons(appIcons),
+        provideRouter([]),
+        {provide: ThumbnailManagerService, useValue: {
+          getThumbnail: () => makeThumbnail(false, thumbnailError),
+          getLazyThumbnail: () => makeThumbnail(true)
+        }},
+        {provide: AuthenticationService, useClass: MockAuthenticationService},
+        {provide: ExtensionService, useClass: MockExtensionService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
+        {provide: QueryService, useClass: MockQueryService},
+        {provide: ExtensionModuleService, useValue: {getElement: () => Promise.resolve(Preview as unknown as ExtensionElementClass)}},
+        {provide: ExtensionContextService, useValue: {create: (extensionId: string) => ({extensionId} as ExtensionClientContext)}}
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(GalleryPhotoComponent);
+    extensions = TestBed.inject(ExtensionService) as unknown as MockExtensionService;
+    router = TestBed.inject(Router);
+    fixture.componentRef.setInput('gridMedia', makeGridMedia());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should show the thumbnail without content elements', async () => {
+    await settle();
+    expect(thumbnail.lazy).toBe(false);
+    expect(img()).not.toBeNull();
+    expect(preview()).toBeNull();
+  });
+
+  it('should show an always element instead of the thumbnail, without loading it, and open the photo on a click', async () => {
+    extensions.mediaTileContentSections.set([section('always')]);
+    await settle();
+    expect(thumbnail.lazy).toBe(true);
+    expect(thumbnail.load).not.toHaveBeenCalled();
+    expect(img()).toBeNull();
+    expect(preview()).not.toBeNull();
+    expect(environments.map(e => e.place)).toEqual(['mediaTileContent']);
+
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    preview()!.click();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should load the thumbnail once the always element gives up', async () => {
+    extensions.mediaTileContentSections.set([section('always')]);
+    await settle();
+    environments[0].giveUp();
+    await settle();
+
+    expect(destroyed).toBe(1);
+    expect(preview()).toBeNull();
+    expect(thumbnail.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('should show an error element if the thumbnail can\'t be made', async () => {
+    thumbnailError = true;
+    extensions.mediaTileContentSections.set([section('error')]);
+    await settle();
+    expect(thumbnail.lazy).toBe(false);
+    expect(preview()).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-gallery-grid-photo-loading')).toBeNull();
+  });
+
+  it('should show no element whose when doesn\'t match the media', async () => {
+    extensions.mediaTileContentSections.set([section('always', {when: {fileExtensions: ['mkv']}})]);
+    await settle();
+    expect(thumbnail.lazy).toBe(false);
+    expect(preview()).toBeNull();
   });
 });
 
@@ -245,9 +561,9 @@ describe('GalleryPhotoComponent - search links', () => {
         provideIcons(appIcons),
         provideRouter([]),
         {provide: ThumbnailManagerService, useClass: MockThumbnailManagerService},
-        {provide: AuthenticationService, useValue: {canSearch: (): boolean => true}},
+        {provide: AuthenticationService, useValue: {canSearch: (): boolean => true, user: signal(null)}},
         {provide: ExtensionService, useClass: MockExtensionService},
-        {provide: MediaButtonModalService, useClass: MockMediaButtonModalService},
+        {provide: ExtensionActionService, useClass: MockExtensionActionService},
         {provide: QueryService, useClass: MockQueryService},
       ],
     }).compileComponents();

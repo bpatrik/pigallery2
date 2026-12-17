@@ -10,6 +10,7 @@ import {ProjectionAwareManager} from './ProjectionAwareManager';
 import {NotificationManager} from '../NotifocationManager';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLargeException';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
 
 const LOG_TAG = '[AlbumManager]';
 
@@ -59,6 +60,7 @@ export class AlbumManager extends ProjectionAwareManager<AlbumBaseEntity> {
     this.resetMemoryCache();
   }
 
+  @ExtensionDecorator(e => e.gallery.AlbumManager.deleteAlbum)
   public async deleteAlbum(id: number): Promise<void> {
     if (!Number.isInteger(id)) {
       throw new Error('Invalid album id: ' + id);

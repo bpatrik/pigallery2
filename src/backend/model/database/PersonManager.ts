@@ -1,18 +1,34 @@
 import {SQLConnection} from './SQLConnection';
 import {PersonEntry} from './enitites/person/PersonEntry';
 import {PersonDTO} from '../../../common/entities/PersonDTO';
-import {Logger} from '../../Logger';
 import {SQL_COLLATE} from './enitites/EntityUtils';
 import {PersonJunctionTable} from './enitites/person/PersonJunctionTable';
-import {DirectoryPathDTO} from '../../../common/entities/DirectoryDTO';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
 import {SessionContext} from '../SessionContext';
 import {ProjectionAwareManager} from './ProjectionAwareManager';
-import {PhotoEntity} from './enitites/PhotoEntity';
+import {Utils} from '../../../common/Utils';
+import {FaceRegion} from '../../../common/entities/PhotoDTO';
+import {MediaDTOUtils} from '../../../common/entities/MediaDTO';
+import {MediaEntity} from './enitites/MediaEntity';
 
-const LOG_TAG = '[PersonManager]';
+/**
+ * A person on a media, see PersonJunctionTable
+ */
+export interface MediaFace {
+  name: string;
+  mediaId: number;
+  hasThumbnail: boolean;
+}
 
 export class PersonManager extends ProjectionAwareManager<PersonEntry> {
+
+  /**
+   * The faces of a media, as saveFaces() needs them
+   */
+  public static toMediaFaces(media: MediaEntity, faces: FaceRegion[] | null | undefined): MediaFace[] {
+    const isPhoto = MediaDTOUtils.isPhoto(media);
+    return (faces ?? []).map(f => ({name: f.name, mediaId: media.id, hasThumbnail: isPhoto && !!f.box}));
+  }
 
   async updatePerson(
     name: string,
@@ -60,9 +76,9 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
   }
 
   public async saveAll(
-    persons: { name: string; mediaId: number }[]
+    persons: MediaFace[]
   ): Promise<void> {
-    const toSave: { name: string; mediaId: number }[] = [];
+    const toSave: MediaFace[] = [];
     const connection = await SQLConnection.getConnection();
     const personRepository = connection.getRepository(PersonEntry);
     const personJunction = connection.getRepository(PersonJunctionTable);
@@ -86,46 +102,76 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
           saving.map((p) => ({name: p.name}))
         );
         // saving junction table
-        const junctionTable = inserted.identifiers.map((idObj, j) => ({person: idObj, media: {id: saving[j].mediaId}}));
+        const junctionTable = inserted.identifiers.map((idObj, j) => ({
+          person: idObj, media: {id: saving[j].mediaId}, hasThumbnail: saving[j].hasThumbnail
+        }));
         await personJunction.insert(junctionTable);
       }
     }
   }
 
-  // only a scanned directory comes with its id
-  protected async invalidateDBCache(changedDir?: DirectoryPathDTO & {id?: number}): Promise<void> {
-    if (!changedDir || !changedDir.id) {
-      await this.invalidateAllDBCache();
-      return;
-    }
-    try {
-      const connection = await SQLConnection.getConnection();
+  /**
+   * Makes the faces (person - media connections) of some media match the given faces (one per face region):
+   * adds the missing persons and connections and removes the connections that are gone.
+   * @param scope the media whose faces are given: every media of a directory (indexing) or the listed ones
+   */
+  public async saveFaces(scope: { directoryId: number } | { mediaIds: number[] },
+                         faces: MediaFace[]): Promise<void> {
+    const connection = await SQLConnection.getConnection();
+    const personJunctionTable = connection.getRepository(PersonJunctionTable);
 
-      // Collect affected person ids from this directory (non-recursive)
-      const rows = await connection.getRepository(PersonJunctionTable)
-        .createQueryBuilder('pjt')
-        .innerJoin('pjt.media', 'm')
-        .innerJoin('m.directory', 'd')
-        .innerJoin('pjt.person', 'person')
-        .where('d.id = :dirId', {dirId: changedDir.id})
-        .select('DISTINCT person.id', 'pid')
-        .getRawMany<{ pid: string }>();
+    // one entry per person; saveAll also connects a new person to the media of this entry
+    await this.saveAll([...new Map(faces.map((f) => [f.name, f])).values()]);
+    // get saved persons without triggering denormalized data update (i.e.: do not use PersonManager.get).
+    const savedPersons = await connection.getRepository(PersonEntry).find();
 
-      const pids = rows.map((r) => parseInt(r.pid, 10)).filter((n: number) => !isNaN(n));
-      if (pids.length === 0) {
-        return;
+    const indexedQuery = () => personJunctionTable
+      .createQueryBuilder('face')
+      .leftJoin('face.media', 'media')
+      .addSelect('media.id')
+      .leftJoinAndSelect('face.person', 'person');
+    const indexedFaces: PersonJunctionTable[] = [];
+    if ('directoryId' in scope) {
+      indexedFaces.push(...await indexedQuery().where('media.directory = :directory', {directory: scope.directoryId}).getMany());
+    } else {
+      for (const ids of Utils.chunkArrays(scope.mediaIds, 500)) {
+        indexedFaces.push(...await indexedQuery().where('media.id IN (:...ids)', {ids}).getMany());
       }
-
-      // Mark projection-aware person cache entries invalid for these persons
-      await connection.getRepository(ProjectedPersonCacheEntity)
-        .createQueryBuilder()
-        .update()
-        .set({valid: false})
-        .where('personId IN (:...pids)', {pids})
-        .execute();
-    } catch (err) {
-      Logger.warn(LOG_TAG, 'Failed to invalidate projected person cache on data change', err);
     }
+
+    const faceToInsert: { person: { id: number }, media: { id: number }, hasThumbnail: boolean }[] = [];
+    for (const face of faces) {
+      // was the Person - media connection already indexed (one that got or lost its region is replaced)
+      const i = indexedFaces.findIndex((f) => f.person.name === face.name && f.media.id === face.mediaId &&
+        f.hasThumbnail === face.hasThumbnail);
+      if (i !== -1) {
+        indexedFaces.splice(i, 1);
+        continue;
+      }
+      // saveAll() above saved every person
+      faceToInsert.push({
+        person: savedPersons.find((p) => p.name === face.name)!, media: {id: face.mediaId}, hasThumbnail: face.hasThumbnail
+      });
+    }
+    for (const chunk of Utils.chunkArrays(faceToInsert, 100)) {
+      await personJunctionTable.insert(chunk);
+    }
+    await personJunctionTable.remove(indexedFaces, {
+      chunk: Math.max(Math.ceil(indexedFaces.length / 500), 1),
+    });
+  }
+
+  /**
+   * Invalidates every person, also on the change of a single directory:
+   * the faces are already removed from the DB by then, so the persons who lost their last face there can't be found.
+   */
+  protected async invalidateDBCache(): Promise<void> {
+    const connection = await SQLConnection.getConnection();
+    await connection.getRepository(ProjectedPersonCacheEntity)
+      .createQueryBuilder()
+      .update()
+      .set({valid: false})
+      .execute();
   }
 
   protected async loadEntities(session: SessionContext): Promise<PersonEntry[]> {
@@ -152,15 +198,6 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       .getMany();
   }
 
-  private async invalidateAllDBCache(): Promise<void> {
-    const connection = await SQLConnection.getConnection();
-    await connection.getRepository(ProjectedPersonCacheEntity)
-      .createQueryBuilder()
-      .update()
-      .set({valid: false})
-      .execute();
-  }
-
   private async updateCacheForAll(session: SessionContext): Promise<void> {
     const connection = await SQLConnection.getConnection();
     const projectionKey = session.user.projectionKey;
@@ -184,8 +221,9 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       const batch = personsNeedingUpdate.slice(i, i + batchSize);
       const personIds = batch.map(p => p.id);
 
-      // Build base query for person junction table with projection constraints
-      const baseQb = connection
+      // The visible faces of the persons in the batch, numbered per person from the best rated, newest photo.
+      // Those without a thumbnail (on a video or without a region) come last: they count, but can't be the sample.
+      const facesQb = connection
         .getRepository(PersonJunctionTable)
         .createQueryBuilder('pjt')
         .innerJoin('pjt.media', 'media')
@@ -194,54 +232,34 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       // Apply projection query if it exists
       if (session.projectionQuery) {
         if (session.hasDirectoryProjection) {
-          baseQb.leftJoin('media.directory', 'directory');
+          facesQb.leftJoin('media.directory', 'directory');
         }
-        baseQb.andWhere(session.projectionQuery);
+        facesQb.andWhere(session.projectionQuery);
       }
+      facesQb.select('pjt.id', 'faceId')
+        .addSelect('pjt.person', 'personId')
+        .addSelect('pjt.hasThumbnail', 'hasThumbnail')
+        .addSelect('COUNT(*) OVER (PARTITION BY pjt.person)', 'faceCount')
+        .addSelect('ROW_NUMBER() OVER (PARTITION BY pjt.person ' +
+          'ORDER BY pjt.hasThumbnail DESC, media.metadata.rating DESC, media.metadata.creationDate DESC, pjt.id)', 'faceRank');
 
-      // Compute counts per person
-      const countResults = await baseQb
-        .clone()
-        .select(['pjt.person as personId', 'COUNT(*) as count'])
-        .groupBy('pjt.person')
-        .getRawMany<{ personId: string, count: string }>();
-      // Compute sample regions per person (best rated/newest photo)
-      // Use individual queries per person to ensure compatibility with older SQLite versions
+      // Count and sample face (the first one) of every person in one query
+      const rows = await connection.createQueryBuilder()
+        .select(['faces.faceId AS faceId', 'faces.personId AS personId', 'faces.faceCount AS faceCount', 'faces.hasThumbnail AS hasThumbnail'])
+        .from('(' + facesQb.getQuery() + ')', 'faces')
+        .where('faces.faceRank = 1')
+        .setParameters(facesQb.getParameters())
+        .getRawMany<{ faceId: string, personId: string, faceCount: string, hasThumbnail: number }>();
+
+      const counts: Record<number, number> = {};
       const topSamples: Record<number, number> = {};
-      for (const personId of personIds) {
-        const sampleQb = connection
-          .getRepository(PersonJunctionTable)
-          .createQueryBuilder('pjt')
-          .innerJoin('pjt.media', 'media')
-          .where('pjt.person = :personId', {personId})
-          // the face thumbnail is cut out of the sample: only a photo can be cut
-          .andWhere('media.type = :photoType', {photoType: PhotoEntity.name});
-
-        // Apply projection query if it exists
-        if (session.projectionQuery) {
-          if (session.hasDirectoryProjection) {
-            sampleQb.leftJoin('media.directory', 'directory');
-          }
-          sampleQb.andWhere(session.projectionQuery);
-        }
-
-        const sampleResult = await sampleQb
-          .select('pjt.id')
-          .orderBy('media.metadataRating', 'DESC')
-          .addOrderBy('media.metadataCreationdate', 'DESC')
-          .limit(1)
-          .getOne();
-
-        if (sampleResult) {
-          topSamples[personId] = sampleResult.id;
+      for (const r of rows) {
+        const personId = parseInt(r.personId, 10);
+        counts[personId] = parseInt(r.faceCount, 10);
+        if (Number(r.hasThumbnail) === 1) {
+          topSamples[personId] = parseInt(r.faceId, 10);
         }
       }
-
-      // Build count lookup
-      const counts = countResults.reduce((acc: Record<number, number>, r) => {
-        acc[parseInt(r.personId, 10)] = parseInt(r.count, 10);
-        return acc;
-      }, {});
 
       // Batch upsert cache entries to minimize DB transactions
       const cacheRepo = connection.getRepository(ProjectedPersonCacheEntity);

@@ -88,6 +88,18 @@ describe('SearchQueryParser', () => {
       reverseCheck('any-text:(some text)');
       reverseCheck('any-text:"some text"');
 
+      // search terms of extensions: not wrapped in any-text
+      reverseCheck('similar:car');
+      reverseCheck('similar:(red car)');
+      reverseCheck('similar:"red car"');
+      reverseCheck('similar:(piros autó) and rating=5');
+      reverseCheck('some-of:(similar:(red car) cat)');
+      // what would read back as something else stays wrapped
+      for (const value of ['person:(red car)', 'similar:(red  car)', 'similar:(red) car)', 'red car', '(red car)']) {
+        expect(new SearchQueryParser(defaultQueryKeywords).stringify({type: SearchQueryTypes.any_text, value} as TextSearch))
+          .to.equal('any-text:(' + value + ')');
+      }
+
       // directories
       reverseCheck('directory:(some text)');
       reverseCheck('directory:"some text"');
@@ -143,6 +155,7 @@ describe('SearchQueryParser', () => {
       check({type: SearchQueryTypes.directory, value: '2000.10.15 (Some event) '} as TextSearch);
       check({type: SearchQueryTypes.keyword, value: 'big boom'} as TextSearch);
       check({type: SearchQueryTypes.caption, value: 'caption'} as TextSearch);
+      check({type: SearchQueryTypes.title, value: 'image title'} as TextSearch);
       check({type: SearchQueryTypes.file_name, value: 'filename'} as TextSearch);
       check({type: SearchQueryTypes.position, value: 'New York'} as TextSearch);
       check({
@@ -436,13 +449,26 @@ describe('SearchQueryParser', () => {
     it('OrientationSearch search', () => {
       check({type: SearchQueryTypes.orientation, landscape: true} as OrientationSearch);
       check({type: SearchQueryTypes.orientation, landscape: false} as OrientationSearch);
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      expect(parser.parse('orientation:Landscape')).to.deep.equals({type: SearchQueryTypes.orientation, landscape: true});
+      expect(parser.parse('orientation!:landscape')).to.deep.equals({type: SearchQueryTypes.orientation, landscape: false});
+      // a typo does not mean portrait
+      expect(parser.parse('orientation:landscap')).to.deep.equals({type: SearchQueryTypes.any_text, value: 'orientation:landscap'});
     });
     it('MediaTypeSearch search', () => {
-      check({type: SearchQueryTypes.media_type, video: true} as MediaTypeSearch);
-      check({type: SearchQueryTypes.media_type, video: false} as MediaTypeSearch);
+      const photo: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'photo'};
+      const video: MediaTypeSearch = {type: SearchQueryTypes.media_type, mediaType: 'video'};
+      check(photo);
+      check(video);
       const parser = new SearchQueryParser(defaultQueryKeywords);
-      expect(parser.stringify({type: SearchQueryTypes.media_type, video: true} as MediaTypeSearch)).to.equals('media-type:video');
-      expect(parser.parse('media-type:photo')).to.deep.equals({type: SearchQueryTypes.media_type, video: false});
+      expect(parser.stringify(video)).to.equals('type:video');
+      expect(parser.parse('type:photo')).to.deep.equals(photo);
+      expect(parser.parse('type:Video')).to.deep.equals(video);
+      expect(parser.parse('type!:video')).to.deep.equals(photo);
+      expect(parser.parse('type!:photo')).to.deep.equals(video);
+      // a typo does not mean one of them
+      expect(parser.parse('type:videos')).to.deep.equals({type: SearchQueryTypes.any_text, value: 'type:videos'});
+      expect(parser.parse('type:')).to.deep.equals({type: SearchQueryTypes.any_text, value: 'type:'});
     });
     it('Date patter search', () => {
       for (let i = 0; i <= 10; ++i) {
@@ -501,6 +527,23 @@ describe('SearchQueryParser', () => {
           {type: SearchQueryTypes.any_text, value: 'b'} as TextSearch
         ]
       } as ANDSearchQuery);
+    });
+    it('words that only start with a boolean keyword', () => {
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      const words = (...values: string[]): ANDSearchQuery => ({
+        type: SearchQueryTypes.AND,
+        list: values.map(value => ({type: SearchQueryTypes.any_text, value} as TextSearch))
+      });
+      expect(parser.parse('cat orange')).to.deep.equals(words('cat', 'orange'));
+      expect(parser.parse('Anna Orsi')).to.deep.equals(words('Anna', 'Orsi'));
+      expect(parser.parse('child with android phone')).to.deep.equals(words('child', 'with', 'android', 'phone'));
+      expect(parser.parse('cat Örs és őrs')).to.deep.equals(words('cat', 'Örs', 'és', 'őrs'));
+      expect(parser.parse('cat and orange')).to.deep.equals(words('cat', 'orange'));
+      expect(parser.parse('cat or orange')).to.deep.equals({...words('cat', 'orange'), type: SearchQueryTypes.OR});
+      reverseCheck('some-of:(cat orange android)');
+      // a bracket or a quotation mark also ends the keyword
+      equalCheck('cat and(dog or orange)', 'cat and (dog or orange)');
+      equalCheck('cat or"big dog"', 'cat or "big dog"');
     });
     it('And search', () => {
       check({
@@ -632,6 +675,32 @@ describe('SearchQueryParser', () => {
           } as ANDSearchQuery
         ]
       } as SomeOfSearchQuery);
+    });
+    it('a group at the start and another one at the end', () => {
+      const query = '(keyword:Berkley or person:Alvin) and 2-of:(caption:sky position:Berkeley)';
+      reverseCheck(query);
+      const parser = new SearchQueryParser(defaultQueryKeywords);
+      expect(parser.parse(query)).to.deep.equals({
+        type: SearchQueryTypes.AND,
+        list: [
+          {
+            type: SearchQueryTypes.OR,
+            list: [
+              {type: SearchQueryTypes.keyword, value: 'Berkley'} as TextSearch,
+              {type: SearchQueryTypes.person, value: 'Alvin'} as TextSearch
+            ]
+          } as ORSearchQuery,
+          {
+            type: SearchQueryTypes.SOME_OF,
+            min: 2,
+            list: [
+              {type: SearchQueryTypes.caption, value: 'sky'} as TextSearch,
+              {type: SearchQueryTypes.position, value: 'Berkeley'} as TextSearch
+            ]
+          } as SomeOfSearchQuery
+        ]
+      } as ANDSearchQuery);
+      reverseCheck('(keyword:a or keyword:b) and (keyword:c or keyword:d)');
     });
   });
 

@@ -13,6 +13,8 @@ import {FormsModule, UntypedFormControl} from '@angular/forms';
 import {IWebConfigClassPrivate} from 'typeconfig/common';
 import {TAGS} from '../../../../../common/config/public/ClientConfig';
 import {Utils} from '../../../../../common/Utils';
+import {Config} from '../../../../../common/config/public/Config';
+import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {WebConfigClassBuilder} from 'typeconfig/web';
 import {errorMessage, isErrorDTO} from '../../../../../common/entities/Error';
@@ -25,6 +27,7 @@ import {JobButtonComponent} from '../workflow/button/job-button.settings.compone
 import {JobProgressComponent} from '../workflow/progress/job-progress.settings.component';
 import {ExtensionInstallerService} from '../extension-installer/extension-installer.service';
 import {RecursiveState, StatefulConfig, subStates} from './RecursiveState';
+import {ServerExtensionsEntryConfig} from '../../../../../common/config/private/subconfigs/ServerExtensionsConfig';
 
 
 export interface UiJobRow {
@@ -258,6 +261,17 @@ export class TemplateComponent implements OnInit, ISettingsComponent {
     st.isExpandableConfig = !!st.isConfigType && !isCustom;
     st.isExpandableArrayConfig = !!st.isConfigArrayType && !isCustom;
     st.isExtension = !!(st.isConfigType && st.value) && this.isExtension(st);
+    if (st.isExtension) {
+      // typeconfig builds the entries of a ConfigMap from the server's JSON, so their tags lost the functions (e.g. uiDisabled)
+      const classStates = (ServerExtensionsEntryConfig.prototype as unknown as StatefulConfig).__state;
+      for (const k of Object.keys(subStates(st))) {
+        if (classStates[k]?.tags) {
+          subStates(st)[k].tags = classStates[k].tags;
+        }
+      }
+    }
+    st.extensionAppVersion = st.isExtension ? this.extensionAppVersion(st) : undefined;
+    st.extensionUrl = st.isExtension ? this.extensionUrl(st) : undefined;
 
     if (st.isConfigType && st.value) {
       for (const k of Object.keys(subStates(st))) {
@@ -371,6 +385,27 @@ export class TemplateComponent implements OnInit, ISettingsComponent {
       return false;
     }
     return propPath.substring(0, propPath.lastIndexOf('.')) == 'Extensions.extensions';
+  }
+
+  // The id of an extension is its folder name (path); the urls of the running app, not of unsaved settings.
+  private extensionUrl(c: RecursiveState): string {
+    const id = String(subStates(c)['path']?.value ?? '');
+    const url = Config.Server.getPublicUrl(Config.Server.apiPath, ExtensionActionUtils.extensionPath(id)) + '/';
+    // without a public url it is host relative
+    return new URL(url, window.location.origin).href;
+  }
+
+  // The server sets appVersionRange and appVersionMatches on every config load (they are never saved).
+  private extensionAppVersion(c: RecursiveState): RecursiveState['extensionAppVersion'] {
+    const s = subStates(c);
+    if (s['appVersionMatches']?.value !== false || s['enabled']?.value === false) {
+      return undefined;
+    }
+    return {
+      range: String(s['appVersionRange']?.value ?? ''),
+      appVersion: this.settingsService.settings().Environment?.appVersion ?? '',
+      loadedAnyway: s['ignoreAppVersion']?.value === true
+    };
   }
 
   protected async removeExtension(c: RecursiveState): Promise<void> {

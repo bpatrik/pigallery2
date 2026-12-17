@@ -23,6 +23,7 @@ export enum DefaultMessengers {
 
 export interface JobDTO {
   Name: string;
+  Description?: string; // only of the jobs of extensions: the frontend has the (translated) texts of the app's own jobs
   ConfigTemplate: DynamicConfig[];
 }
 

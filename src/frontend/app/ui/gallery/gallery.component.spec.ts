@@ -23,10 +23,10 @@ import {OverlayService} from './overlay.service';
 import {QueryService} from '../../model/query.service';
 import {NotificationService} from '../../model/notification.service';
 import {GalleryNavigatorService} from './navigator/navigator.service';
-import {MediaButtonModalService} from './grid/photo/media-button-modal/media-button-modal.service';
 import {SortingMethod} from '../../../../common/entities/SortingMethods';
 import {GridSizes} from '../../../../common/entities/GridSizes';
 import {PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {MediaDTO} from '../../../../common/entities/MediaDTO';
 import {SearchQueryParserService} from './search/search-query-parser.service';
 import {BlogService, GroupedMarkdown} from './blog/blog.service';
 import {UploaderService} from './uploader/uploader.service';
@@ -38,6 +38,7 @@ import {By} from '@angular/platform-browser';
 import {GalleryGridComponent} from './grid/grid.gallery.component';
 import {LightboxService} from './lightbox/lightbox.service';
 import {SearchResultDTO} from '../../../../common/entities/SearchResultDTO';
+import {ExtensionService} from '../extension/extension.service';
 
 
 // Mock services
@@ -170,6 +171,8 @@ describe('GalleryComponent', () => {
         {provide: UploaderService, useClass: MockUploaderService},
         {provide: ThemeService, useClass: MockThemeService},
         {provide: LightboxService, useValue: {playback}},
+        // no sections: their own spec shows them
+        {provide: ExtensionService, useValue: {gallerySections: signal([]), lightboxContentSections: signal([])}},
         {provide: FullScreenService, useValue: {mock: vi.fn()}},
         {provide: OverlayService, useValue: {mock: vi.fn()}},
         {provide: QueryService, useValue: {params: signal({}), getParams: vi.fn(), getMediaStringId: vi.fn(), getParamsForDirs: vi.fn()}},
@@ -178,11 +181,6 @@ describe('GalleryComponent', () => {
           provide: GalleryNavigatorService, useValue: {
             isDefaultGridSize: () => true,
             girdSize: signal(GridSizes.medium)
-          }
-        },
-        {
-          provide: MediaButtonModalService, useValue: {
-            modalData: signal(null)
           }
         },
         {provide: SearchQueryParserService, useValue: {stringify: () => ''}},
@@ -414,6 +412,31 @@ describe('GalleryComponent', () => {
       const errorAlert = compiled.querySelector('.alert-danger');
       expect(errorAlert).toBeNull();
     });
+  });
+
+  // #1260: the map only got the photos
+  it('should give both the photos and the videos to the map', () => {
+    const media = (name: string): MediaDTO => ({name, directory: {path: './', name: '.'}} as unknown as MediaDTO);
+    setSortedContent({
+      directories: [],
+      mediaGroups: [{name: '2023', media: [media('a.jpg'), media('b.mp4')]}, {name: '2024', media: [media('c.MOV')]}],
+      metaFile: []
+    });
+    expect(component.media().map(m => m.name)).toEqual(['a.jpg', 'b.mp4', 'c.MOV']);
+  });
+
+  it('should have the places of the sections of extensions: above the folders, below them and above the photos', () => {
+    mockContentLoader.content.set({directory: {path: './', name: '.', directories: [], media: [], metaFile: []}} as unknown as ContentWrapperWithError);
+    setSortedContent({directories: [], mediaGroups: [], metaFile: []});
+    fixture.detectChanges();
+    const places = [...(fixture.nativeElement as HTMLElement).querySelectorAll('app-extension-gallery-sections')]
+      .map(p => p.getAttribute('position') + ' before ' + p.nextElementSibling?.tagName.toLowerCase());
+    // the blog and the map would come after belowFolders, they are not shown here
+    expect(places).toEqual([
+      'aboveFolders before app-gallery-directories',
+      'belowFolders before app-extension-gallery-sections',
+      'abovePhotos before app-gallery-grid'
+    ]);
   });
 
   describe('content display', () => {

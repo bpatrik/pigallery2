@@ -112,30 +112,6 @@ export class Utils {
     return d.getUTCFullYear() + '-' + d.getUTCMonth() + '-' + d.getUTCDate();
   }
 
-  static toIsoTimestampString(YYYYMMDD: string, hhmmss: string): string | undefined {
-    if (YYYYMMDD && hhmmss) {
-      // Regular expression to match YYYYMMDD format
-      const dateRegex = /^(\d{4})(\d{2})(\d{2})$/;
-      // Regular expression to match hhmmss+/-ohom format
-      const timeRegex = /^(\d{2})(\d{2})(\d{2})([+-]\d{2})?(\d{2})?$/;
-      const dateMatch = YYYYMMDD.match(dateRegex);
-      const timeMatch = hhmmss.match(timeRegex);
-      if (!dateMatch || !timeMatch) {
-        return undefined;
-      }
-      const [, year, month, day] = dateMatch;
-      const [, hour, minute, second, offsetHour, offsetMinute] = timeMatch;
-      const isoTimestamp = `${year}-${month}-${day}T${hour}:${minute}:${second}`;
-      if (offsetHour && offsetMinute) {
-        return isoTimestamp + `${offsetHour}:${offsetMinute}`;
-      } else {
-        return isoTimestamp;
-      }
-    } else {
-      return undefined;
-    }
-  }
-
   static makeUTCMidnight(d: number | Date, offset?: string) {
     if (!(d instanceof Date)) {
       d = new Date(d);
@@ -161,59 +137,6 @@ export class Utils {
       d = new Date(d);
     }
     return new Date(new Date(d).toISOString().substring(0, 19) + (offset ? offset : '')).getFullYear();
-  }
-
-  //function to convert timestamp into milliseconds taking offset into account
-  static timestampToMS(timestamp: string | undefined, offset?: string): number | undefined {
-    if (!timestamp) {
-      return undefined;
-    }
-    //replace : with - in the yyyy-mm-dd part of the timestamp.
-    let formattedTimestamp = timestamp.substring(0, 9).replaceAll(':', '-') + timestamp.substring(9, timestamp.length);
-    if (formattedTimestamp.indexOf('Z') > 0) { //replace Z (and what comes after the Z) with offset
-      formattedTimestamp = formattedTimestamp.substring(0, formattedTimestamp.indexOf('Z')) + (offset ? offset : '+00:00');
-    } else if (formattedTimestamp.indexOf('+') > 0 || timestamp.substring(9, timestamp.length).indexOf('-') > 0) { //don't do anything
-    } else { //add offset
-      formattedTimestamp = formattedTimestamp + (offset ? offset : '+00:00');
-    }
-    //parse into MS and return
-    return Date.parse(formattedTimestamp);
-  }
-
-  static splitTimestampAndOffset(timestamp: string | undefined): [string | undefined, string | undefined] {
-    if (!timestamp) {
-      return [undefined, undefined];
-    }
-    //                                 |---------------------TIMESTAMP WITH OPTIONAL MILLISECONDS--------------------||-OPTIONAL TZONE--|
-    //                                 |YYYY           MM           DD            HH         MM         SS (MS optio)||(timezone offset)|
-    const timestampWithOffsetRegex = /^(\d{4}[-.: ]\d{2}[-.: ]\d{2}[-.: T]\d{2}[-.: ]\d{2}[-.: ]\d{2}(?:\.\d+)?)([+-]\d{2}:\d{2})?$/;
-    const match = timestamp.match(timestampWithOffsetRegex);
-    if (match) {
-      return [match[1], match[2]]; //match[0] is the full string, not interested in that.
-    } else {
-      return [undefined, undefined];
-    }
-  }
-
-
-  //function to calculate offset from exif.exif.gpsTimeStamp or exif.gps.GPSDateStamp + exif.gps.GPSTimestamp
-  static getTimeOffsetByGPSStamp(timestamp: string, gpsTimeStamp: string, gps?: { GPSDateStamp?: string, GPSTimeStamp?: (number | string)[] }) {
-    let UTCTimestamp = gpsTimeStamp;
-    if (!UTCTimestamp &&
-      gps &&
-      gps.GPSDateStamp &&
-      gps.GPSTimeStamp) { //else use exif.gps.GPS*Stamp if available
-      //GPS timestamp is always UTC (+00:00)
-      UTCTimestamp = gps.GPSDateStamp.replaceAll(':', '-') + ' ' + gps.GPSTimeStamp.map((num) => Utils.zeroPrefix(num, 2)).join(':');
-    }
-    if (UTCTimestamp && timestamp) {
-      //offset in minutes is the difference between gps timestamp, and given timestamp
-      //to calculate this correctly, we have to work with the same offset
-      const offsetMinutes: number = Math.round((Utils.timestampToMS(timestamp, '+00:00')! - Utils.timestampToMS(UTCTimestamp, '+00:00')!) / 1000 / 60); // both are set (checked above)
-      return Utils.getOffsetString(offsetMinutes);
-    } else {
-      return undefined;
-    }
   }
 
   static getOffsetString(offsetMinutes: number) {
@@ -315,6 +238,14 @@ export class Utils {
     return path
       .replace(new RegExp('\\\\', 'g'), '/')
       .replace(new RegExp('/+', 'g'), '/');
+  }
+
+  /**
+   * True for a single, plain file or folder name: not empty, not '.' or '..', and no '/', '\' or NUL in it.
+   * Use it to check a name from outside (a request, an upload, an extension) before it becomes part of a path.
+   */
+  public static isPlainPathSegment(name: unknown): boolean {
+    return typeof name === 'string' && name !== '' && name !== '.' && name !== '..' && !/[/\\\0]/.test(name);
   }
 
   static concatUrls(...args: string[]): string {
@@ -428,22 +359,6 @@ export class Utils {
     );
   }
 
-  public static xmpExifGpsCoordinateToDecimalDegrees(text: string): number | undefined {
-    if (!text || typeof text !== 'string') {
-      return undefined;
-    }
-    const parts = text.match(/^([0-9]+),([0-9.]+)([EWNS])$/);
-    if (!parts) {
-      return undefined;
-    }
-    const degrees: number = parseInt(parts[1], 10);
-    const minutes: number = parseFloat(parts[2]);
-    const sign = (parts[3] === 'N' || parts[3] === 'E') ? 1 : -1;
-    const ret = sign * (degrees + (minutes / 60.0));
-    return Number.isFinite(ret) ? ret : undefined;
-  }
-
-
   public static sortableFilename(filename: string): string {
     const lastDot = filename.lastIndexOf('.');
 
@@ -496,6 +411,31 @@ export class Utils {
       }
     }
     return out;
+  }
+
+  /**
+   * Compares app versions like semver does, for the forms the app uses: 3.9.0 > 3.9.0-rc.1 > 3.9.0-edge > 3.8.0.
+   * Negative if a is older, positive if a is newer, 0 if they are the same.
+   */
+  public static compareVersions(a: string, b: string): number {
+    const [aCore, aPre = ''] = a.split(/-(.*)/s);
+    const [bCore, bPre = ''] = b.split(/-(.*)/s);
+    const aParts = aCore.split('.').map(Number);
+    const bParts = bCore.split('.').map(Number);
+    for (let i = 0; i < Math.max(aParts.length, bParts.length); i++) {
+      const diff = (aParts[i] || 0) - (bParts[i] || 0);
+      if (diff !== 0) {
+        return diff;
+      }
+    }
+    if (aPre === bPre) {
+      return 0;
+    }
+    // a prerelease comes before its release
+    if (!aPre || !bPre) {
+      return aPre ? -1 : 1;
+    }
+    return aPre.localeCompare(bPre, 'en', {numeric: true});
   }
 
   // Serialize LightBoxTitleTexts values to a canonical comma-separated list of enum key names (lowercase)

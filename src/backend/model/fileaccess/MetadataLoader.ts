@@ -13,8 +13,9 @@ import sharp from 'sharp';
 import * as path from 'node:path';
 import {Utils} from '../../../common/Utils';
 import {FFmpeg} from '../FFmpeg';
-import {ExtensionDecorator} from '../extension/ExtensionDecorator';
-import {DateTags} from './MetadataCreationDate';
+import {ExtensionDecorator} from '../extension/events/ExtensionDecorator';
+import {MetadataGPS} from './MetadataGPS';
+import {MetadataTimeZone} from './MetadataTimeZone';
 
 const {imageSizeFromFile} = require('image-size/fromFile') as typeof import('image-size/fromFile');
 const LOG_TAG = '[MetadataLoader]';
@@ -102,9 +103,16 @@ export class MetadataLoader {
     try {
 
 
-      const data = await FFmpeg.probe(fullPath);
+      // ffprobe only exposes the embedded XMP with the export_xmp flag, and only the mov/mp4 demuxer knows that flag.
+      // Old ffprobe versions (e.g. the 4.0.2 that ffprobe-static ships) fail on it for any other container,
+      // so it is only sent for these extensions and a failed probe is repeated without it.
+      const exportXmp = ['.mp4', '.mov', '.m4v', '.3gp'].includes(path.extname(fullPath).toLowerCase());
+      const data = exportXmp
+        ? await FFmpeg.probe(fullPath, ['-export_xmp', '1']).catch(() => FFmpeg.probe(fullPath))
+        : await FFmpeg.probe(fullPath);
 
       try {
+        let streamTags: Record<string, string> | undefined;
         for (const stream of data.streams) {
           if (stream.width && stream.height) {
             metadata.size.width = stream.width;
@@ -135,14 +143,7 @@ export class MetadataLoader {
             if (Utils.isInt32(parseInt(stream.avg_frame_rate ?? '', 10))) {
               metadata.fps = parseInt(stream.avg_frame_rate ?? '', 10) || null;
             }
-            if (
-              stream.tags !== undefined &&
-              typeof stream.tags['creation_time'] === 'string'
-            ) {
-              metadata.creationDate =
-                Date.parse(stream.tags['creation_time']) ||
-                metadata.creationDate;
-            }
+            streamTags = stream.tags;
             break;
           }
         }
@@ -167,14 +168,7 @@ export class MetadataLoader {
           metadata.bitRate = parseInt(data.format.bit_rate, 10);
         }
 
-        if (
-          data.format.tags !== undefined &&
-          typeof data.format.tags['creation_time'] === 'string'
-        ) {
-          metadata.creationDate =
-            Date.parse(data.format.tags['creation_time']) ||
-            metadata.creationDate;
-        }
+        MetadataTimeZone.mapVideoDate(metadata, streamTags, data.format.tags);
 
         // Extract Apple Live Photo Content Identifier from MOV companion videos
         if (
@@ -189,6 +183,29 @@ export class MetadataLoader {
         Logger.silly(err);
       }
       metadata.creationDate = metadata.creationDate || 0;
+
+      try {
+        // GPS of videos (issue #1260): the embedded XMP comes first, parsed like the XMP of photos and sidecars
+        const xmp = data.format.tags?.['xmp'];
+        if (xmp) {
+          const xmpData: ExifData = await exifr.sidecar(Buffer.from(xmp), undefined, 'xmp');
+          if (xmpData) {
+            MetadataLoader.mapGPS(metadata, xmpData);
+          }
+        }
+        // phones store the position in the QuickTime location tag (ISO 6709) instead
+        const gps = metadata.positionData?.GPSData;
+        if (gps?.latitude === undefined || gps.longitude === undefined) {
+          const position = MetadataGPS.parseISO6709(data.format.tags?.['com.apple.quicktime.location.ISO6709']) ??
+            MetadataGPS.parseISO6709(data.format.tags?.['location']);
+          if (position) {
+            MetadataLoader.mapGPS(metadata, {gps: position});
+          }
+        }
+      } catch (err) {
+        Logger.silly(LOG_TAG, 'Error loading GPS metadata for : ' + fullPath);
+        Logger.silly(err);
+      }
 
       try {
         // search for sidecar and merge metadata
@@ -358,7 +375,7 @@ export class MetadataLoader {
     MetadataLoader.mapKeywords(metadata, exif);
     MetadataLoader.mapTitle(metadata, exif);
     MetadataLoader.mapCaption(metadata, exif);
-    MetadataLoader.mapTimestampAndOffset(metadata, exif);
+    MetadataTimeZone.mapExifDate(metadata, exif);
     MetadataLoader.mapCameraData(metadata, exif);
     MetadataLoader.mapGPS(metadata, exif);
     MetadataLoader.mapToponyms(metadata, exif);
@@ -437,76 +454,6 @@ export class MetadataLoader {
     metadata.caption = exif.dc?.description?.value || Utils.asciiToUTF8(exif.iptc?.Caption) || metadata.caption || exif.ifd0?.ImageDescription || exif.exif?.UserComment?.value || exif.Iptc4xmpCore?.ExtDescrAccessibility?.value || exif.acdsee?.notes;
   }
 
-  private static mapTimestampAndOffset(metadata: PhotoMetadata, exif: ExifData) {
-    //This method looks for date tags matching the priorized list 'DateTags' of 'MetadataCreationDate'
-    let ts: string | undefined = undefined;
-    let offset: string | undefined = undefined;
-    for (let i = 0; i < DateTags.length; i++) {
-      const [mainpath, extrapath, extratype] = DateTags[i];
-      [ts, offset] = extractTSAndOffset(mainpath, extrapath, extratype);
-      if (ts) {
-        if (!offset) { //We don't have the offset from the timestamp or from extra tag, let's see if we can find it in another way
-          //Check the explicit offset tags. Otherwise calculate from GPS
-          offset = exif.exif?.OffsetTimeOriginal || exif.exif?.OffsetTimeDigitized || exif.exif?.OffsetTime || Utils.getTimeOffsetByGPSStamp(ts, exif.exif?.GPSTimeStamp, exif.gps);
-        }
-        if (!offset) { //still no offset? let's look for a timestamp with offset in the rest of the DateTags list
-          const [tsonly] = Utils.splitTimestampAndOffset(ts);
-          for (let j = i + 1; j < DateTags.length; j++) {
-            const [exts, exOffset] = extractTSAndOffset(DateTags[j][0], DateTags[j][1], DateTags[j][2]);
-            const tsonlyMS = Utils.timestampToMS(tsonly);
-            const extsMS = Utils.timestampToMS(exts);
-            if (exts && exOffset && tsonlyMS !== undefined && extsMS !== undefined && Math.abs(tsonlyMS - extsMS) < 30000) {
-              //if there is an offset and the found timestamp is within 30 seconds of the extra timestamp, we will use the offset from the found timestamp
-              offset = exOffset;
-              break;
-            }
-          }
-        }
-        break; //timestamp is found, look no further
-      }
-    }
-    metadata.creationDate = Utils.timestampToMS(ts, offset) || metadata.creationDate;
-    metadata.creationDateOffset = offset || metadata.creationDateOffset;
-    //---- End of mapTimestampAndOffset logic ----
-
-    //---- Helper functions for mapTimestampAndOffset ----
-    function getValue(exif: ExifData, path: string | undefined): ExifData {
-      if (!path) {
-        return undefined;
-      }
-      const pathElements = path.split('.');
-      let currentObject: ExifData = exif;
-      for (const pathElm of pathElements) {
-        const tmp = currentObject[pathElm];
-        if (tmp === undefined) {
-          return undefined;
-        }
-        currentObject = tmp;
-      }
-      return currentObject;
-    }
-
-    function extractTSAndOffset(mainpath: string, extrapath: string | undefined, extratype: string | undefined): [string | undefined, string | undefined] {
-      let offset: string | undefined = undefined;
-      //line below is programmatic way of finding a timestamp in the exif object. For example "xmp.CreateDate", from the DateTags list
-      //ts = exif.xmp?.CreateDate
-      let ts: string | undefined = getValue(exif, mainpath);
-      if (ts) {
-        if (!extratype || extratype == 'O') { //offset can be in the timestamp itself
-          [ts, offset] = Utils.splitTimestampAndOffset(ts);
-          if (extratype == 'O' && !offset) { //offset in the extra tag and not already extracted from main tag
-            offset = getValue(exif, extrapath);
-          }
-        } else if (extratype == 'T') { //date only in main tag, time in the extra tag
-          [ts, offset] = Utils.splitTimestampAndOffset(Utils.toIsoTimestampString(ts, getValue(exif, extrapath)));
-        }
-      }
-      return [ts, offset];
-    }
-
-
-  }
-
   private static mapCameraData(metadata: PhotoMetadata, exif: ExifData) {
     metadata.cameraData = metadata.cameraData || {};
     metadata.cameraData.make = exif.ifd0?.Make || exif.tiff?.Make || metadata.cameraData.make;
@@ -547,8 +494,8 @@ export class MetadataLoader {
         metadata.positionData = metadata.positionData || {};
         metadata.positionData.GPSData = metadata.positionData.GPSData || {};
 
-        metadata.positionData.GPSData.longitude = Utils.isFloat32(exif.gps?.longitude) ? exif.gps.longitude : Utils.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLongitude);
-        metadata.positionData.GPSData.latitude = Utils.isFloat32(exif.gps?.latitude) ? exif.gps.latitude : Utils.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLatitude);
+        metadata.positionData.GPSData.longitude = Utils.isFloat32(exif.gps?.longitude) ? exif.gps.longitude : MetadataGPS.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLongitude);
+        metadata.positionData.GPSData.latitude = Utils.isFloat32(exif.gps?.latitude) ? exif.gps.latitude : MetadataGPS.xmpExifGpsCoordinateToDecimalDegrees(exif.exif?.GPSLatitude);
 
         // malformed EXIF can produce NaN or out-of-range values; those would break the DB save
         const lon = metadata.positionData.GPSData.longitude;

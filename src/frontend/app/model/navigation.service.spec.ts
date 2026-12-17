@@ -8,8 +8,20 @@ import {Config} from '../../../common/config/public/Config';
 import {NavigationLinkConfig} from '../../../common/config/public/ClientConfig';
 import {SearchQueryTypes, TextSearch} from '../../../common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
+import {ExtensionService} from '../ui/extension/extension.service';
 
 describe('NavigationService', () => {
+
+  // the pages of the user, as <extension id>/<page id>; they arrive with whenReady()
+  let extensionPages: string[];
+  const extensionService = {
+    whenReady: vi.fn(),
+    findPage: (extensionId: string, pageId: string) => extensionPages.find(p => p === extensionId + '/' + pageId)
+  };
+  beforeEach(() => {
+    extensionPages = [];
+    extensionService.whenReady.mockReset();
+  });
 
   const setUp = (publicSharing: PublicSharingDTO | null, isSharing = true, url = '/') => {
     const serializer = new DefaultUrlSerializer();
@@ -29,6 +41,7 @@ describe('NavigationService', () => {
       providers: [
         {provide: Router, useValue: router},
         {provide: ShareService, useValue: shareService},
+        {provide: ExtensionService, useValue: extensionService},
       ]
     });
     const service = TestBed.inject(NavigationService);
@@ -120,6 +133,43 @@ describe('NavigationService', () => {
       const {router, service} = setUp(null, false);
       await service.toDefault();
       expect(router.navigate).toHaveBeenCalledWith(['search', SearchQueryUtils.urlify(searchQuery)]);
+    });
+
+    describe('with an extension page as the first link', () => {
+      const pageLink = (pageId: string): NavigationLinkConfig =>
+        new NavigationLinkConfig(NavigationLinkTypes.extensionPage, undefined, undefined, undefined, 'ext', pageId);
+
+      it('should open the page, once the pages of the user arrived', async () => {
+        Config.Gallery.NavBar.links = [pageLink('timeline'), new NavigationLinkConfig(NavigationLinkTypes.albums)];
+        extensionService.whenReady.mockImplementation(async () => extensionPages = ['ext/timeline']);
+        const {router, service} = setUp(null, false);
+        await service.toDefault();
+        expect(router.navigate).toHaveBeenCalledWith(['/ext', 'ext', 'timeline']);
+      });
+
+      it('should open the next link the user can open, or the gallery', async () => {
+        Config.Gallery.NavBar.links = [pageLink('timeline'), pageLink('map'), new NavigationLinkConfig(NavigationLinkTypes.albums)];
+        const {router, service} = setUp(null, false);
+        await service.toDefault();
+        expect(router.navigate).toHaveBeenLastCalledWith(['albums']);
+
+        extensionPages = ['ext/map'];
+        await service.toDefault();
+        expect(router.navigate).toHaveBeenLastCalledWith(['/ext', 'ext', 'map']);
+
+        extensionPages = [];
+        Config.Gallery.NavBar.links = [pageLink('timeline')];
+        await service.toDefault();
+        expect(router.navigate).toHaveBeenLastCalledWith(['gallery', '']);
+      });
+
+      it('should not wait for the extensions with another first link', async () => {
+        Config.Gallery.NavBar.links = [new NavigationLinkConfig(NavigationLinkTypes.faces), pageLink('timeline')];
+        const {router, service} = setUp(null, false);
+        await service.toDefault();
+        expect(router.navigate).toHaveBeenCalledWith(['faces']);
+        expect(extensionService.whenReady).not.toHaveBeenCalled();
+      });
     });
 
     it('should fall back to the gallery for a search link without a query (#1176)', async () => {

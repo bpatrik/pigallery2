@@ -22,13 +22,13 @@ export class TopPickSendJob extends Job<{
 }> {
   public readonly Name = DefaultsJobs[DefaultsJobs['Top Pick Sending']];
   public readonly Supported: boolean = true;
-  public readonly ConfigTemplate: DynamicConfig[];
+  private readonly ownConfigTemplate: DynamicConfig[];
   private status: 'Listing' | 'Sending' = 'Listing';
   private mediaList: PhotoEntity[] = [];
 
   constructor() {
     super();
-    this.ConfigTemplate = [
+    this.ownConfigTemplate = [
       {
         id: 'mediaPick',
         type: 'MediaPickDTO-array',
@@ -52,15 +52,16 @@ export class TopPickSendJob extends Job<{
         defaultValue: DefaultMessengers[DefaultMessengers.Email]
       }
     ];
+  }
 
-    // add all messenger's config to the config template
-    MessengerRepository.Instance.getAll()
-      .forEach(msgr => Utils.clone(msgr.ConfigTemplate)
-        .forEach(ct => {
-          const c = Utils.clone(ct);
-          c.validIf = {configFiled: 'messenger', equalsValue: msgr.Name};
-          this.ConfigTemplate.push(c);
-        }));
+  /**
+   * Its own settings and the settings of every messenger, each shown only when that messenger is selected.
+   * Built on every read: extensions add and remove messengers after the app created this job.
+   */
+  public get ConfigTemplate(): DynamicConfig[] {
+    return this.ownConfigTemplate.concat(MessengerRepository.Instance.getAll()
+      .flatMap(msgr => Utils.clone(msgr.ConfigTemplate)
+        .map(c => ({...c, validIf: {configFiled: 'messenger', equalsValue: msgr.Name}}))));
   }
 
   override get LOG_TAG(): string {

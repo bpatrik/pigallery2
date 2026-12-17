@@ -11,7 +11,7 @@
         <strong class="d-none d-lg-inline-block">{{ title }}</strong>
       </a>
       <div class="collapse navbar-collapse text-center" id="navbarCollapse">
-        <ul class="navbar-nav mb-0 me-2 text-lg-start d-none d-md-flex">
+        <ul class="navbar-nav navbar-tabs mb-0 me-2 text-lg-start d-none d-md-flex">
           @for (item of navbarLinkItems(); track item.link) {
             @if (item.link.type === NavigationLinkTypes.albums && isAlbumsAvailable()) {
               <li class="nav-item">
@@ -32,18 +32,23 @@
             }
             @if (item.link.type === NavigationLinkTypes.url && isCustomLinksAvailable()) {
               <li class="nav-item">
-                <a class="nav-link" [href]="item.link.url" [class.active]="item.active">{{ item.link.name }}</a>
+                <a class="nav-link custom-name" [href]="item.link.url" [title]="item.link.name" [class.active]="item.active">{{ item.link.name }}</a>
               </li>
             }
             @if (item.link.type === NavigationLinkTypes.search && isCustomLinksAvailable()) {
               <li class="nav-item">
-                <a class="nav-link" [routerLink]="['/search', item.searchUrl]"
+                <a class="nav-link custom-name" [routerLink]="['/search', item.searchUrl]" [title]="item.link.name"
                 [class.active]="item.active">{{ item.link.name }}</a>
+              </li>
+            }
+            @if (item.extensionPage; as page) {
+              <li class="nav-item">
+                <a class="nav-link custom-name" [routerLink]="page.route" [title]="page.name" [class.active]="item.active">{{ page.name }}</a>
               </li>
             }
           }
         </ul>
-        <div class="text-lg-end w-100">
+        <div class="text-lg-end w-100 navbar-right">
           <ul class="navbar-nav">
             <li class="flex-grow-1"></li>
             <ng-content select="[navbar]" />
@@ -176,6 +181,18 @@
                           [class.active]="item.active">
                           <ng-icon name="ionSearchOutline" />
                           <span>{{ item.link.name }}</span>
+                        </a>
+                      </li>
+                    }
+                    @if (item.extensionPage; as page) {
+                      <li class="nav-item d-md-none">
+                        <a class="dropdown-item custom-name" [routerLink]="page.route" [class.active]="item.active">
+                          @if (page.svgIcon; as icon) {
+                            <app-extension-action-icon [svgIcon]="icon" />
+                          } @else {
+                            <ng-icon name="ionExtensionPuzzleOutline" />
+                          }
+                          <span>{{ page.name }}</span>
                         </a>
                       </li>
                     }

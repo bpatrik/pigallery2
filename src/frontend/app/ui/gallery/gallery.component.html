@@ -78,8 +78,10 @@
         Too many results to show. Refine your search.
       </div>
         }
+        <app-extension-gallery-sections position="aboveFolders" />
         <app-gallery-directories class="directories"
         [directories]="directoryContent()?.directories || []" />
+        <app-extension-gallery-sections position="belowFolders" />
         @if (ShowMarkDown || ShowMap) {
           <div class="blog-map-row">
             @if (ShowMarkDown) {
@@ -91,7 +93,7 @@
               @defer (on viewport; prefetch on idle) {
                 <app-gallery-map class="rounded"
                   [class.rounded-start-0]="ShowMarkDown"
-                  [photos]="directoryContent()?.mediaGroups | photosOnly"
+                  [media]="media()"
                 [gpxFiles]="directoryContent()?.metaFile | gpxFiles" />
               } @placeholder {
                 <div class="gallery-map-placeholder"></div>
@@ -101,6 +103,7 @@
             }
           </div>
         }
+        <app-extension-gallery-sections position="abovePhotos" />
         <app-gallery-grid [mediaGroups]="directoryContent()?.mediaGroups ?? []" />
       }
     </div>
@@ -114,5 +117,3 @@
   }
 </app-frame>
 
-<!-- Media button modal (gallery-wide) -->
-<app-media-button-modal />

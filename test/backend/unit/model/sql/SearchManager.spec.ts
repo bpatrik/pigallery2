@@ -11,6 +11,7 @@ import {
   DatePatternSearch,
   DateSearch,
   DistanceSearch,
+  MediaPathsSearch,
   MediaTypeSearch,
   OrientationSearch,
   ORSearchQuery,
@@ -1118,50 +1119,34 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     });
 
     it('should search media type', async () => {
-      const sm = new SearchManager();
+      // the manager that builds the projection of the session too: the parameter names are unique per manager
+      const sm = ObjectManagers.getInstance().SearchManager;
+      const search = async (query: SearchQueryDTO, session = DBTestHelper.defaultSession): Promise<string[]> =>
+        (await sm.search(session, query)).media.map(m => m.name).sort();
+      const photo = {type: SearchQueryTypes.media_type, mediaType: 'photo'} as MediaTypeSearch;
+      const video = {type: SearchQueryTypes.media_type, mediaType: 'video'} as MediaTypeSearch;
+      const photos = [p, p2, pFaceLess, p4].map(m => m.name).sort();
 
-      let query = {
-        video: false,
-        type: SearchQueryTypes.media_type
-      } as MediaTypeSearch;
-      expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, query)))
-        .to.deep.equalInAnyOrder(removeDir({
-        searchQuery: query,
-        directories: [],
-        media: [p, p2, pFaceLess, p4],
-        metaFile: [],
-        resultOverflow: false
-      } as SearchResultDTO));
-
-      query = ({
-        video: true,
-        type: SearchQueryTypes.media_type
-      } as MediaTypeSearch);
-      expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, query)))
-        .to.deep.equalInAnyOrder(removeDir({
-        searchQuery: query,
-        directories: [],
-        media: [v],
-        metaFile: [],
-        resultOverflow: false
-      } as SearchResultDTO));
-
+      expect(await search(photo)).to.deep.equal(photos);
+      expect(await search(video)).to.deep.equal([v.name]);
       // combined with a text search that matches photos too, only the video stays
-      const andQuery = {
-        type: SearchQueryTypes.AND,
-        list: [
-          {type: SearchQueryTypes.media_type, video: true} as MediaTypeSearch,
-          {type: SearchQueryTypes.any_text, value: 'sw'} as TextSearch
-        ]
-      } as ANDSearchQuery;
-      expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, andQuery)))
-        .to.deep.equalInAnyOrder(removeDir({
-        searchQuery: andQuery,
-        directories: [],
-        media: [v],
-        metaFile: [],
-        resultOverflow: false
-      } as SearchResultDTO));
+      const swVideos = {type: SearchQueryTypes.AND, list: [video, {type: SearchQueryTypes.any_text, value: 'sw'} as TextSearch]} as ANDSearchQuery;
+      expect(await search(swVideos)).to.deep.equal([v.name]);
+
+      // a user whose videos are blocked
+      const session = await ObjectManagers.getInstance().SessionManager.buildContext({
+        overrideAllowBlockList: true, blockQuery: video
+      } as any);
+      expect(await search({type: SearchQueryTypes.any_text, value: ''} as TextSearch, session)).to.not.include(v.name);
+      expect(await search(photo, session)).to.deep.equal(photos);
+      expect(await search(video, session)).to.deep.equal([]);
+    });
+
+    it('should refuse an unknown media type', async () => {
+      const query = {type: SearchQueryTypes.media_type, mediaType: 'audio'} as unknown as SearchQueryDTO;
+      let error: Error | undefined;
+      await new SearchManager().search(DBTestHelper.defaultSession, query).catch((e: Error) => error = e);
+      expect(error?.message).to.contain('unknown media type');
     });
 
     it('should search distance', async () => {
@@ -1489,20 +1474,21 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
         } as SearchResultDTO), JSON.stringify(query));
 
         query = ({value: 'Boba', negate: true, type: SearchQueryTypes.any_text} as TextSearch);
+        // also the video, that has no caption, title and position (NULL in the DB)
         expect(removeDir(await sm.search(DBTestHelper.defaultSession, query)))
           .to.deep.equalInAnyOrder(removeDir({
           searchQuery: query,
           directories: [],
-          media: [p2, pFaceLess, p4],
+          media: [p2, pFaceLess, p4, v],
           metaFile: [],
           resultOverflow: false
         } as SearchResultDTO), JSON.stringify(query));
 
         query = ({value: 'Boba', negate: true, type: SearchQueryTypes.any_text} as TextSearch);
-        // all should have faces
+        // all should have faces, except pFaceLess and the video
         const sRet = await sm.search(DBTestHelper.defaultSession, query);
         for (const item of sRet.media) {
-          if (item.id === pFaceLess.id) {
+          if (item.id === pFaceLess.id || item.id === v.id) {
             continue;
           }
 
@@ -1645,6 +1631,34 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
           searchQuery: query,
           directories: [],
           media: [p],
+          metaFile: [],
+          resultOverflow: false
+        } as SearchResultDTO));
+      });
+
+      it('as title', async () => {
+        const sm = new SearchManager();
+
+        // explicit title: type
+        let query: TextSearch = {
+          value: 'Shuttle',
+          type: SearchQueryTypes.title
+        } as TextSearch;
+
+        expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, query))).to.deep.equalInAnyOrder(removeDir({
+          searchQuery: query,
+          directories: [],
+          media: [p2],
+          metaFile: [],
+          resultOverflow: false
+        } as SearchResultDTO));
+
+        // bare any_text matches the title too (the bug this fixes)
+        query = {value: 'Shuttle', type: SearchQueryTypes.any_text} as TextSearch;
+        expect(Utils.clone(await sm.search(DBTestHelper.defaultSession, query))).to.deep.equalInAnyOrder(removeDir({
+          searchQuery: query,
+          directories: [],
+          media: [p2],
           metaFile: [],
           resultOverflow: false
         } as SearchResultDTO));
@@ -2591,6 +2605,53 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     it('should find a backslash at the end of the text', async () => {
       // not escaped, it would escape the wildcard that a "like" search adds after it
       expect(await names('photos\\')).to.deep.equal(['backslash']);
+    });
+  });
+
+  describe('media paths (what extensions replace their search term with)', () => {
+    const ACCENTED = 'Árvíztűrő "tükör" (1).jpg';
+    const names = async (query: SearchQueryDTO): Promise<string[]> =>
+      (await new SearchManager().search(DBTestHelper.defaultSession, query)).media.map(m => m.name).sort();
+    const paths = (list: string[], negate?: boolean): MediaPathsSearch => ({type: SearchQueryTypes.media_paths, paths: list, ...(negate && {negate})});
+
+    before(async () => {
+      await sqlHelper.initDB();
+      const root = TestHelper.getDirectoryEntry(null, '.');
+      const sub = TestHelper.getDirectoryEntry(root, 'trip');
+      const add = (d: DirectoryBaseDTO, name: string, rating: 1 | 5): void => {
+        const photo = TestHelper.getRandomizedPhotoEntry(d, name);
+        photo.name = name;
+        photo.metadata.rating = rating;
+      };
+      add(root, 'a.jpg', 5);
+      add(root, ACCENTED, 1);
+      add(sub, 'a.jpg', 1);
+      add(sub, 'b.jpg', 5);
+      await DBTestHelper.persistTestDir(root);
+    });
+
+    after(async () => {
+      // restore the default gallery of this spec
+      await setUpSqlDB();
+    });
+
+    it('should find the media by path, not only by name', async () => {
+      expect(await names(paths(['trip/a.jpg']))).to.deep.equal(['a.jpg']);
+      expect(await names(paths(['a.jpg', ACCENTED, 'trip/missing.jpg', 'b.jpg']))).to.deep.equal(['a.jpg', ACCENTED]);
+      expect(await names(paths(['A.jpg']))).to.deep.equal([]);
+      expect(await names(paths([]))).to.deep.equal([]);
+    });
+
+    it('should negate the list and combine it with other searches', async () => {
+      expect(await names(paths(['a.jpg', ACCENTED], true))).to.deep.equal(['a.jpg', 'b.jpg']);
+      expect(await names(paths([], true))).to.have.length(4);
+      const rating = {type: SearchQueryTypes.rating, min: 5, max: 5} as RatingSearch;
+      expect(await names({type: SearchQueryTypes.AND, list: [paths(['trip/a.jpg', 'trip/b.jpg']), rating]} as ANDSearchQuery)).to.deep.equal(['b.jpg']);
+      expect(await names({type: SearchQueryTypes.OR, list: [paths(['trip/a.jpg']), rating]} as ORSearchQuery)).to.deep.equal(['a.jpg', 'a.jpg', 'b.jpg']);
+    });
+
+    it('should take more paths than the number of SQL params', async () => {
+      expect(await names(paths(['trip/b.jpg', ...Array.from({length: 40000}, (_, i) => 'trip/missing ' + i + '.jpg')]))).to.deep.equal(['b.jpg']);
     });
   });
 });

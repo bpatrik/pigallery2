@@ -15,7 +15,8 @@
                 triggers="mouseenter:mouseleave"
                 placement="bottom"
                 container="body"
-                [popover]="'Unknown job type: ' + schedule.jobName"
+                popover="This job is missing, e.g. its extension is switched off. The schedule runs again once the job is back."
+                i18n-popover
                 class="text-danger me-2">
                 <ng-icon name="ionWarningOutline" />
               </span>
@@ -55,11 +56,11 @@
       <div class="card-body" [hidden]="!showDetails[schedule.name]">
         <div class="row">
           <div class="col-md-12">
-            @if (settingsService.configStyle() === ConfigStyle.full) {
+            @if (settingsService.configStyle() === ConfigStyle.full && jobDescriptions()[schedule.jobName]) {
               <div class="alert alert-secondary" role="alert"
                 >
                 <ng-icon size="1.3em" name="ionInformationCircleOutline" />
-                {{ getJobDescription(schedule.jobName) }}
+                {{ jobDescriptions()[schedule.jobName] }}
               </div>
             }
             <div class="mb-1 row">
@@ -68,12 +69,14 @@
                 {{ backendTextService.getJobName(schedule.jobName) }}
               </div>
               <div class="col-md-6">
-                <app-settings-job-button class="float-end"
-                  [id]="'jobName'+i"
-                  [jobName]="schedule.jobName"
-                  [allowParallelRun]="schedule.allowParallelRun"
-                  (jobError)="error=$event"
-                [config]="schedule.config" />
+                @if (validJobs()[schedule.jobName]) {
+                  <app-settings-job-button class="float-end"
+                    [id]="'jobName'+i"
+                    [jobName]="schedule.jobName"
+                    [allowParallelRun]="schedule.allowParallelRun"
+                    (jobError)="error=$event"
+                    [config]="schedule.config" />
+                }
               </div>
             </div>
             <div class="mb-1 row">

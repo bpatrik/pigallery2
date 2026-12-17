@@ -20,6 +20,9 @@ export enum SearchQueryTypes {
 
   date_pattern = 60,
 
+  // Only inside the server: what an extension replaces its search term with. It has no text form and can't be saved.
+  media_paths = 70,
+
   // TEXT search types
   any_text = 100,
   caption,
@@ -28,6 +31,7 @@ export enum SearchQueryTypes {
   keyword,
   person,
   position,
+  title,
 
 
 }
@@ -45,6 +49,7 @@ export const TextSearchQueryTypes = [
   SearchQueryTypes.keyword,
   SearchQueryTypes.person,
   SearchQueryTypes.position,
+  SearchQueryTypes.title,
 ];
 export const RangeSearchQueryTypes = [
   SearchQueryTypes.date,
@@ -105,7 +110,8 @@ export interface TextSearch extends NegatableSearchQuery {
     | SearchQueryTypes.position
     | SearchQueryTypes.caption
     | SearchQueryTypes.file_name
-    | SearchQueryTypes.directory;
+    | SearchQueryTypes.directory
+    | SearchQueryTypes.title;
   matchType?: TextSearchQueryMatchTypes;
   value: string;
 }
@@ -116,6 +122,15 @@ export interface TextSearch extends NegatableSearchQuery {
  */
 export interface DirectorySearch extends TextSearch {
   type: SearchQueryTypes.directory;
+}
+
+/**
+ * Media by their path, relative to the media folder, e.g. '2024/Trip/IMG_1.jpg'.
+ * For extensions: see the `SearchManager.prepareQuery` event.
+ */
+export interface MediaPathsSearch extends NegatableSearchQuery {
+  type: SearchQueryTypes.media_paths;
+  paths: string[];
 }
 
 export interface DistanceSearch extends NegatableSearchQuery {
@@ -167,7 +182,7 @@ export interface OrientationSearch {
 
 export interface MediaTypeSearch {
   type: SearchQueryTypes.media_type;
-  video: boolean; // false: photos
+  mediaType: 'photo' | 'video';
 }
 
 export enum DatePatternFrequency {

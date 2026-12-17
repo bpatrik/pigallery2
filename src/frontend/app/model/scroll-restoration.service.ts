@@ -8,7 +8,8 @@ import {NavigationEnd, NavigationStart, Router} from '@angular/router';
  * as the screen needs, so the page is too short there and stays at the top. Its scroll also beat the lightbox, which
  * scrolls the grid to the last shown photo when back closes it (#1310).
  * This service remembers the position of each history entry, and the page that renders the content (the grid)
- * scrolls there once it rendered enough.
+ * scrolls there once it rendered enough. The grid saves the position in itself (see setScrollPosition()): what is above it
+ * (e.g. the sections of extensions) can render later on the page that comes back, the screen still shows the same photos.
  * The page can render more than once until it shows the right content (e.g. it keeps showing the previous search
  * while the folder loads), so the target stays until the user scrolls, taps or types, or navigates again.
  * Only a change of the path is restored: the query params (e.g. the lightbox ?p=, sorting) keep the page where it is.
@@ -24,13 +25,13 @@ export class ScrollRestorationService {
   private lastPath: string | null = null;
   private restoring: { id: number, y: number } | null = null;
   private target: number | null = null;
-  private scrollOffset: (() => number) | null = null;
+  private scrollPosition: (() => number) | null = null;
 
   constructor() {
     history.scrollRestoration = 'manual';
     this.router.events.subscribe((e): void => {
       if (e instanceof NavigationStart) {
-        this.positions.set(this.lastId, window.scrollY + (this.scrollOffset?.() ?? 0));
+        this.positions.set(this.lastId, this.scrollPosition?.() ?? window.scrollY);
         this.clearTarget();
         const restoredId = e.restoredState?.navigationId;
         this.restoring = e.navigationTrigger === 'popstate' && restoredId !== undefined &&
@@ -65,17 +66,18 @@ export class ScrollRestorationService {
   }
 
   /**
-   * The page holds only a window of a huge grid (see GridScrollWindow): the positions are saved in the whole grid,
-   * the scroll position plus this offset of the window. The grid sets it while it is shown.
+   * The position to save instead of the scroll position of the page, and so the one restoreTarget() gives:
+   * the grid saves where the screen is in the grid (0 is its top, also in the whole of a huge grid, see GridScrollWindow).
+   * The grid sets it while it is shown.
    */
-  setScrollOffset(offset: () => number): void {
-    this.scrollOffset = offset;
+  setScrollPosition(position: () => number): void {
+    this.scrollPosition = position;
   }
 
-  /** Clears the offset that setScrollOffset() set, if no other grid set its own since. */
-  clearScrollOffset(offset: () => number): void {
-    if (this.scrollOffset === offset) {
-      this.scrollOffset = null;
+  /** Clears the position that setScrollPosition() set, if no other grid set its own since. */
+  clearScrollPosition(position: () => number): void {
+    if (this.scrollPosition === position) {
+      this.scrollPosition = null;
     }
   }
 

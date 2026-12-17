@@ -1,5 +1,6 @@
 import {NavigationLinkTypes} from '../../../../../src/common/config/Enums';
 import {expect} from 'chai';
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {ConfigDiagnostics} from '../../../../../src/backend/model/diagnostics/ConfigDiagnostics';
 import {NavBarConfig, NavigationLinkConfig} from '../../../../../src/common/config/public/ClientConfig';
@@ -7,10 +8,15 @@ import {SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../src/c
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {MediaRendererInput, PhotoWorker} from '../../../../../src/backend/model/fileaccess/PhotoWorker';
+import {DefaultsJobs} from '../../../../../src/common/entities/job/JobDTO';
+import {JobScheduleConfig, NeverJobTriggerConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
+import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {TestHelper} from '../../../../TestHelper';
 
 declare const describe: any;
 declare const it: any;
+declare const beforeEach: any;
 declare const afterEach: any;
 
 describe('ConfigDiagnostics', () => {
@@ -56,6 +62,15 @@ describe('ConfigDiagnostics', () => {
         .to.not.throw();
     });
 
+    it('should accept the link of a missing extension page, but not a link without a page', () => {
+      const link = (extensionId?: string, extensionPageId?: string): NavigationLinkConfig =>
+        new NavigationLinkConfig(NavigationLinkTypes.extensionPage, undefined, undefined, undefined, extensionId, extensionPageId);
+      expect(() => ConfigDiagnostics.testNavigationLink(link('not installed', 'timeline'))).to.not.throw();
+      for (const l of [link(), link('ext'), link(undefined, 'timeline'), link('', '')]) {
+        expect(() => ConfigDiagnostics.testNavigationLink(l)).to.throw(/without a page/);
+      }
+    });
+
     it('should reject an unknown link type', () => {
       expect(() => ConfigDiagnostics.testNavigationLink({type: 99} as unknown as NavigationLinkConfig))
         .to.throw(/unknown type/);
@@ -82,6 +97,37 @@ describe('ConfigDiagnostics', () => {
       }
       expect(error).to.not.equal(null);
       expect(error.message).to.contain('NavBar link #2');
+    });
+  });
+
+  describe('scheduled jobs', () => {
+
+    beforeEach(() => {
+      TestHelper.resetConfig();
+      fs.mkdirSync(TestHelper.TMP_DIR, {recursive: true});
+      Config.Database.dbFolder = TestHelper.TMP_DIR;
+      Config.Media.tempFolder = path.join(TestHelper.TMP_DIR, 'tmp');
+      ProjectPath.reset();
+    });
+
+    afterEach(async () => {
+      await SQLConnection.close();
+      fs.rmSync(TestHelper.TMP_DIR, {recursive: true, force: true});
+      TestHelper.resetConfig();
+      ProjectPath.reset();
+    });
+
+    it('should keep all schedules at start, also a second one of a job and one of a missing job', async () => {
+      const indexing = DefaultsJobs[DefaultsJobs.Indexing];
+      Config.Jobs.scheduled = [
+        new JobScheduleConfig(indexing, indexing, new NeverJobTriggerConfig()),
+        new JobScheduleConfig(indexing + ' 2', indexing, new NeverJobTriggerConfig()),
+        // e.g. the job of an extension that is switched off
+        new JobScheduleConfig('Missing', 'Missing', new NeverJobTriggerConfig())
+      ];
+      await ConfigDiagnostics.testConfig(Config); // saving the settings
+      await ConfigDiagnostics.runDiagnostics(); // app start
+      expect(Config.Jobs.scheduled.map(s => s.name)).to.deep.equal([indexing, indexing + ' 2', 'Missing']);
     });
   });
 

@@ -183,6 +183,53 @@ app-gallery.prevent-download video {
   transform: scale(1.2);
 }
 
+/* the maps follow the theme of the app */
+[data-bs-theme=dark] .map-tiles-auto-dark {
+  filter: invert(1) hue-rotate(180deg) saturate(0.6) brightness(0.95) contrast(0.85);
+}
+
+[data-bs-theme=dark] .leaflet-container {
+  background-color: var(--bs-tertiary-bg);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip,
+.leaflet-container .leaflet-control-layers {
+  background-color: var(--bs-body-bg);
+  color: var(--bs-body-color);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper {
+  border-radius: var(--bs-border-radius-lg);
+}
+
+.leaflet-container .leaflet-bar,
+.leaflet-container .leaflet-control-layers {
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.leaflet-container .leaflet-bar a {
+  background-color: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+  color: var(--bs-body-color);
+}
+
+.leaflet-container .leaflet-bar a:hover {
+  background-color: var(--bs-tertiary-bg);
+}
+
+[data-bs-theme=dark] .leaflet-control-layers-toggle {
+  filter: invert(1);
+}
+
+[data-bs-theme=dark] .leaflet-container .leaflet-control-attribution {
+  background: rgba(var(--bs-body-bg-rgb), 0.8);
+  color: var(--bs-body-color);
+}
+
 .custom-div-icon svg {
   position: absolute;
   width: 16px !important;

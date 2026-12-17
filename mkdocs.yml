@@ -109,7 +109,11 @@ nav:
   - Development:
       - Contributing: development/contributing.md
       - Docker Development: development/docker-contributing.md
-      - Extensions: development/extensions.md
+      - Extensions:
+          - development/extensions/index.md
+          - Your first extension: development/extensions/first-extension.md
+          - Build with an AI agent: development/extensions/ai-agents.md
+          - Reference: development/extensions/reference.md
   - Blog:
       - From Zero To Hero (2025): blog/from-zero-to-hero-2025.md
       - The future of PiGallery2 (2023): blog/future-of-pigallery2-2023.md

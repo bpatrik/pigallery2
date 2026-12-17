@@ -38,6 +38,12 @@ export class ScheduledJobsService {
     );
   }
 
+  /** The job of an extension brings its own description. */
+  public getJobDescription(jobName: string): string | null {
+    return this.backendTextService.getJobDescription(jobName)
+      ?? this.availableJobs().find(j => j.Name === jobName)?.Description ?? null;
+  }
+
   public getConfigTemplate(JobName: string): DynamicConfig[] | null {
     const job = this.availableJobs().find(
       (t) => t.Name === JobName
@@ -86,7 +92,7 @@ export class ScheduledJobsService {
     try {
       this.jobStartingStopping.update(m => ({...m, [jobName]: true}));
       await this.networkService.postJson(
-        '/admin/jobs/scheduled/' + jobName + '/start',
+        '/admin/jobs/scheduled/' + encodeURIComponent(jobName) + '/start',
         {
           config,
           allowParallelRun,
@@ -104,7 +110,7 @@ export class ScheduledJobsService {
   public async stop(jobName: string): Promise<void> {
     this.jobStartingStopping.update(m => ({...m, [jobName]: true}));
     await this.networkService.postJson(
-      '/admin/jobs/scheduled/' + jobName + '/stop'
+      '/admin/jobs/scheduled/' + encodeURIComponent(jobName) + '/stop'
     );
     this.removeStartingStopping(jobName);
     this.forceUpdate();

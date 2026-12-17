@@ -6,7 +6,8 @@ import {ProjectPath} from '../../../ProjectPath';
 import {Config} from '../../../../common/config/private/Config';
 import {MediaRendererInput, PhotoWorker, SvgRendererInput, ThumbnailSourceType,} from '../PhotoWorker';
 import {ITaskExecuter, TaskExecuter} from '../TaskExecuter';
-import {FaceRegion, FaceRegionBox, PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {FaceRegion, PhotoDTO} from '../../../../common/entities/PhotoDTO';
+import {MediaDTO, MediaDTOUtils} from '../../../../common/entities/MediaDTO';
 import {SupportedFormats} from '../../../../common/SupportedFormats';
 import {PersonEntry} from '../../database/enitites/person/PersonEntry';
 import {SVGIconConfig} from '../../../../common/config/public/ClientConfig';
@@ -30,7 +31,7 @@ export class PhotoProcessing {
 
     Config.Media.Photo.concurrentThumbnailGenerations = Math.max(
       1,
-      os.cpus().length - 1
+      os.availableParallelism() - 1
     );
 
     if (Config.Media.Photo.concurrentThumbnailGenerationsLimit > 0) {
@@ -45,13 +46,22 @@ export class PhotoProcessing {
     this.initDone = true;
   }
 
+  /**
+   * The face region that the thumbnail of the person is cut out of.
+   * Undefined if the person has no thumbnail: they are only on videos, or on photos without a face region.
+   */
+  public static getSampleFace(person: PersonEntry): FaceRegion | undefined {
+    return person.cache.sampleRegion?.media.metadata.faces?.find(f => f.name === person.name && f.box);
+  }
+
   public static async generatePersonThumbnail(
     person: PersonEntry
   ): Promise<string> {
     // load parameters
     const sampleRegion = person.cache.sampleRegion;
-    if (!sampleRegion) {
-      throw new Error('No sample region for person: ' + person.name);
+    const faceRegion = PhotoProcessing.getSampleFace(person);
+    if (!sampleRegion || !faceRegion?.box) {
+      throw new Error('No face region for person: ' + person.name);
     }
     const photo: PhotoDTO = sampleRegion.media;
     const mediaPath = path.join(
@@ -61,10 +71,7 @@ export class PhotoProcessing {
       photo.name
     );
     const size: number = Config.Media.Photo.personThumbnailSize;
-    const faceRegion = sampleRegion.media.metadata.faces.find(f => f.name === person.name);
-    if (!faceRegion) {
-      throw new Error('No face of the person on its sample: ' + person.name);
-    }
+    const box = faceRegion.box;
     // generate thumbnail path
     const thPath = PhotoProcessing.generatePersonThumbnailPath(
       mediaPath,
@@ -80,28 +87,6 @@ export class PhotoProcessing {
       // ignoring errors
     }
 
-    // a face without a region (e.g. only a person tag) gets a square of the whole photo
-    const cut = faceRegion.box ? PhotoProcessing.faceCut(photo, faceRegion.box) : undefined;
-
-    // run on other thread
-    const input = {
-      type: ThumbnailSourceType.Photo,
-      mediaPath,
-      size,
-      outPath: thPath,
-      makeSquare: !cut,
-      cut,
-      useLanczos3: Config.Media.Photo.useLanczos3,
-      quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
-    } as MediaRendererInput;
-
-    await fsp.mkdir(ProjectPath.FacesFolder, {recursive: true});
-    await PhotoProcessing.taskQue.execute(input);
-    return thPath;
-  }
-
-  private static faceCut(photo: PhotoDTO, box: FaceRegionBox): MediaRendererInput['cut'] {
     const margin = {
       x: Math.round(
         box.width *
@@ -130,20 +115,48 @@ export class PhotoProcessing {
       cut.height,
       photo.metadata.size.height - cut.top
     );
-    return cut;
+
+    // run on other thread
+    const input = {
+      type: ThumbnailSourceType.Photo,
+      mediaPath,
+      size,
+      outPath: thPath,
+      makeSquare: false,
+      cut,
+      useLanczos3: Config.Media.Photo.useLanczos3,
+      quality: Config.Media.Photo.quality,
+      smartSubsample: Config.Media.Photo.smartSubsample,
+    } as MediaRendererInput;
+
+    await fsp.mkdir(ProjectPath.FacesFolder, {recursive: true});
+    await PhotoProcessing.taskQue.execute(input);
+    return thPath;
   }
 
   public static generateConvertedPath(mediaPath: string, size: number): string {
-    const file = path.basename(mediaPath);
-    const animated = Config.Media.Photo.animateGif && path.extname(mediaPath).toLowerCase() == '.gif';
     return path.join(
-      ProjectPath.TranscodedFolder,
-      ProjectPath.getRelativePathToImages(path.dirname(mediaPath)),
-      file + '_' + size + 'q' + Config.Media.Photo.quality +
+      PhotoProcessing.generateConvertedFolder(path.dirname(mediaPath)),
+      PhotoProcessing.generateConvertedName(path.basename(mediaPath), size)
+    );
+  }
+
+  /**
+   * The folder of the converted files of a media folder
+   */
+  public static generateConvertedFolder(mediaFolder: string): string {
+    return path.join(ProjectPath.TranscodedFolder, ProjectPath.getRelativePathToImages(mediaFolder));
+  }
+
+  /**
+   * The name of the converted file in its folder
+   */
+  public static generateConvertedName(mediaName: string, size: number): string {
+    const animated = Config.Media.Photo.animateGif && path.extname(mediaName).toLowerCase() == '.gif';
+    return mediaName + '_' + size + 'q' + Config.Media.Photo.quality +
       (animated ? 'anim' : '') +
       (Config.Media.Photo.smartSubsample ? 'cs' : '') +
-      PhotoProcessing.CONVERTED_EXTENSION
-    );
+      PhotoProcessing.CONVERTED_EXTENSION;
   }
 
   public static generatePersonThumbnailPath(
@@ -151,8 +164,8 @@ export class PhotoProcessing {
     faceRegion: FaceRegion | undefined,
     size: number
   ): string {
-    if (!faceRegion) {
-      throw new Error('No face to generate a person thumbnail for: ' + mediaPath);
+    if (!faceRegion?.box) {
+      throw new Error('No face region to generate a person thumbnail for: ' + mediaPath);
     }
     return path.join(
       ProjectPath.FacesFolder,
@@ -163,7 +176,9 @@ export class PhotoProcessing {
           '_' +
           faceRegion.name +
           '_' +
-          (faceRegion.box ? faceRegion.box.left + '_' + faceRegion.box.top : 'whole')
+          faceRegion.box.left +
+          '_' +
+          faceRegion.box.top
         )
         .digest('hex') +
       '_' +
@@ -279,6 +294,18 @@ export class PhotoProcessing {
     return false;
   }
 
+
+  /**
+   * The thumbnail of a photo or video of the gallery, generated if it is missing. Returns its absolute path.
+   */
+  public static async generateMediaThumbnail(media: MediaDTO, size: number): Promise<string> {
+    return await PhotoProcessing.generateThumbnail(
+      path.join(ProjectPath.ImageFolder, media.directory.path, media.directory.name, media.name),
+      size,
+      MediaDTOUtils.isPhoto(media) ? ThumbnailSourceType.Photo : ThumbnailSourceType.Video,
+      false
+    );
+  }
 
   public static async generateThumbnail(
     mediaPath: string,
