@@ -2,7 +2,7 @@ import {expect} from 'chai';
 import {PersonManager} from '../../../../../src/backend/model/database/PersonManager';
 import {DBTestHelper} from '../../../DBTestHelper';
 import {TestHelper} from '../../../../TestHelper';
-import {PhotoDTO} from '../../../../../src/common/entities/PhotoDTO';
+import {FaceRegion, PhotoDTO, PhotoMetadata} from '../../../../../src/common/entities/PhotoDTO';
 import {Utils} from '../../../../../src/common/Utils';
 import {ParentDirectoryDTO} from '../../../../../src/common/entities/DirectoryDTO';
 import {VideoDTO} from '../../../../../src/common/entities/VideoDTO';
@@ -14,6 +14,7 @@ import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../../src/common/entities/SearchQueryDTO';
 import {SessionContext} from '../../../../../src/backend/model/SessionContext';
 import {MediaEntity} from '../../../../../src/backend/model/database/enitites/MediaEntity';
+import {ExtensionMediaRepository} from '../../../../../src/backend/model/extension/object/ExtensionGallery';
 
 
 // to help WebStorm to handle the test cases
@@ -166,8 +167,8 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
 
       // Add new persons
       const newPersons = [
-        {name: 'New Person 1', mediaId: p.id},
-        {name: 'New Person 2', mediaId: p2.id}
+        {name: 'New Person 1', mediaId: p.id, hasThumbnail: true},
+        {name: 'New Person 2', mediaId: p2.id, hasThumbnail: true}
       ];
 
       await pm.saveAll(newPersons);
@@ -200,7 +201,7 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
 
       // Try to add existing person
       const duplicatePersons = [
-        {name: 'Unkle Ben', mediaId: p.id}
+        {name: 'Unkle Ben', mediaId: p.id, hasThumbnail: true}
       ];
 
       await pm.saveAll(duplicatePersons);
@@ -460,7 +461,7 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
       // Create a large batch of persons (more than 200 to test batching)
       const largeBatch = [];
       for (let i = 0; i < 250; i++) {
-        largeBatch.push({name: `Batch Person ${i}`, mediaId: p.id});
+        largeBatch.push({name: `Batch Person ${i}`, mediaId: p.id, hasThumbnail: true});
       }
 
       const initialCount = await connection.getRepository(PersonEntry).count();
@@ -523,6 +524,66 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
       expect(projected!.cache.sampleRegion!.media.name).to.equal(p.name);
       // a person with no visible face is not listed
       expect(await pm.get(projectionSession, 'Padmé Amidala')).to.equal(undefined);
+    });
+
+  });
+
+  describe('Sample face without a thumbnail', () => {
+    const withRegion = (name: string): FaceRegion => ({name, box: {height: 10, width: 10, left: 10, top: 10}});
+
+    // the media with the higher rating would be the sample
+    const setUp = async (): Promise<void> => {
+      await sqlHelper.initDB();
+      const directory = TestHelper.getDirectoryEntry();
+      const add = (media: PhotoDTO | VideoDTO, name: string, rating: 1 | 5, faces: FaceRegion[]): void => {
+        media.name = name;
+        media.metadata.rating = rating;
+        (media.metadata as PhotoMetadata).faces = faces;
+      };
+      add(TestHelper.getPhotoEntry(directory), 'region.jpg', 1, [withRegion('On Video'), withRegion('Tagged')]);
+      add(TestHelper.getPhotoEntry(directory), 'tag.jpg', 5, [{name: 'Tagged'}, {name: 'Only Tagged'}]);
+      // the sidecar of a video can have face regions too
+      add(TestHelper.getVideoEntry(directory), 'video.mp4', 5, [withRegion('On Video'), withRegion('Only On Video')]);
+      await DBTestHelper.persistTestDir(directory);
+    };
+
+    const sampleOf = async (name: string): Promise<{ count: number, sample: string | undefined }> => {
+      const person = await new PersonManager().get(DBTestHelper.defaultSession, name);
+      return {count: person!.cache.count, sample: person!.cache.sampleRegion?.media.name};
+    };
+
+    before(setUp);
+
+    it('should take the sample from a photo, not from a better rated video', async () => {
+      expect(await sampleOf('On Video')).to.deep.equal({count: 2, sample: 'region.jpg'});
+    });
+
+    it('should take the sample from a face with a region, not from a better rated tag', async () => {
+      expect(await sampleOf('Tagged')).to.deep.equal({count: 2, sample: 'region.jpg'});
+    });
+
+    it('should list a person who is only on videos or only tagged, without a sample', async () => {
+      expect(await sampleOf('Only On Video')).to.deep.equal({count: 1, sample: undefined});
+      expect(await sampleOf('Only Tagged')).to.deep.equal({count: 1, sample: undefined});
+    });
+
+    it('should get and lose the sample with the region of the face', async () => {
+      const om = ObjectManagers.getInstance();
+      const repository = new ExtensionMediaRepository(DBTestHelper.defaultSession);
+      const save = async (face: FaceRegion): Promise<PersonEntry> => {
+        const [media] = await repository.find({name: 'tag.jpg'});
+        media.metadata.faces = [{name: 'Tagged'}, face];
+        await repository.save(media);
+        return (await om.PersonManager.get(DBTestHelper.defaultSession, 'Only Tagged'))!;
+      };
+
+      const gained = await save(withRegion('Only Tagged'));
+      expect(gained.cache.count).to.equal(1);
+      expect(gained.cache.sampleRegion!.media.name).to.equal('tag.jpg');
+
+      const lost = await save({name: 'Only Tagged'});
+      expect(lost.cache.count).to.equal(1);
+      expect(lost.cache.sampleRegion).to.equal(null);
     });
 
   });

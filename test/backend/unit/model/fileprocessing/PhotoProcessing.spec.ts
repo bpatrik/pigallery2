@@ -4,6 +4,9 @@ import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import * as path from 'node:path';
 import {PhotoProcessing} from '../../../../../src/backend/model/fileaccess/fileprocessing/PhotoProcessing';
 import {TestHelper} from '../../../../TestHelper';
+import * as fs from 'node:fs';
+import {FaceRegion} from '../../../../../src/common/entities/PhotoDTO';
+import {PersonEntry} from '../../../../../src/backend/model/database/enitites/person/PersonEntry';
 
 
 describe('PhotoProcessing', () => {
@@ -56,6 +59,53 @@ describe('PhotoProcessing', () => {
       .isValidConvertedPath(PhotoProcessing.generateConvertedPath(photoPath, 30)))
       .to.be.false;
 
+  });
+
+  describe('person thumbnail', () => {
+    const personOn = (face: FaceRegion): PersonEntry => ({
+      name: face.name,
+      cache: {
+        sampleRegion: {
+          media: {
+            name: 'test_png.png',
+            directory: {path: './', name: '.'},
+            metadata: {size: {width: 26, height: 26}, faces: [face]}
+          }
+        }
+      }
+    }) as unknown as PersonEntry;
+
+    beforeEach(() => {
+      TestHelper.resetConfig();
+      fs.rmSync(TestHelper.TMP_DIR, {recursive: true, force: true});
+      fs.mkdirSync(TestHelper.TMP_DIR, {recursive: true});
+      Config.Media.folder = path.join(__dirname, './../../../assets');
+      Config.Media.tempFolder = path.join(TestHelper.TMP_DIR, 'tmp');
+      ProjectPath.reset();
+      PhotoProcessing.init();
+    });
+
+    afterEach(() => {
+      fs.rmSync(TestHelper.TMP_DIR, {recursive: true, force: true});
+    });
+
+    it('should cut the face region', async () => {
+      const thumbnail = await PhotoProcessing.generatePersonThumbnail(
+        personOn({name: 'raspberry', box: {height: 18, left: 3, top: 8, width: 21}}));
+      expect(fs.statSync(thumbnail).size).to.be.greaterThan(0);
+    });
+
+    it('should use the face that has a region, if the person is on the photo more than once', () => {
+      const face: FaceRegion = {name: 'raspberry', box: {height: 18, left: 3, top: 8, width: 21}};
+      const person = personOn(face);
+      person.cache.sampleRegion!.media.metadata.faces = [{name: 'raspberry'}, face];
+      expect(PhotoProcessing.getSampleFace(person)).to.deep.equal(face);
+    });
+
+    it('should have no sample face without a region', () => {
+      expect(PhotoProcessing.getSampleFace(personOn({name: 'raspberry'}))).to.equal(undefined);
+      expect(PhotoProcessing.getSampleFace({name: 'raspberry', cache: {sampleRegion: null}} as PersonEntry)).to.equal(undefined);
+    });
   });
 
 });

@@ -1,4 +1,4 @@
-import {Entity, Index, ManyToOne, PrimaryGeneratedColumn} from 'typeorm';
+import {Column, Entity, Index, ManyToOne, PrimaryGeneratedColumn} from 'typeorm';
 import {PersonEntry} from './PersonEntry';
 import {MediaEntity} from '../MediaEntity';
 
@@ -25,4 +25,8 @@ export class PersonJunctionTable {
     nullable: false,
   })
   person!: PersonEntry;
+
+  // a face thumbnail can be cut out of the media: it is a photo, and the face has a region on it
+  @Column({default: false})
+  hasThumbnail!: boolean;
 }

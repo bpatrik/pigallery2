@@ -24,6 +24,7 @@ export class PersonEntry implements PersonDTO {
   @OneToOne(() => ProjectedPersonCacheEntity, (ppc) => ppc.person)
   public cache!: ProjectedPersonCacheEntity;
 
-  // does not store in the DB, temporal fields populated from cache/joins
-  missingThumbnail?: boolean;
+  // not stored in the DB: ThumbnailGeneratorMWs sets these for the client, see PersonDTO
+  missingThumbnail?: boolean; // the face thumbnail is not generated yet
+  noThumbnail?: boolean; // there is no photo with a face region to cut a thumbnail from
 }

@@ -94,6 +94,16 @@ describe('ContentWrapper', () => {
     expect(ContentWrapperUtils.unpack(ContentWrapperUtils.pack(Utils.clone(cw)))).to.deep.equals(cleanUpCW(cw));
   });
 
+  it('should pack and unpack a face without a region', () => {
+    const parent = TestHelper.getDirectoryEntry();
+    const faces = TestHelper.getPhotoEntry1(parent).metadata.faces!;
+    faces.push({name: 'Only Tagged'});
+    const expected = Utils.clone(faces);
+    const packed = ContentWrapperUtils.pack(ContentWrapperUtils.build(parent as ParentDirectoryDTO, null));
+    const unpacked = ContentWrapperUtils.unpack(JSON.parse(JSON.stringify(packed)));
+    expect((unpacked.directory!.media[0] as PhotoDTO).metadata.faces).to.deep.equal(expected);
+  });
+
   it('should keep the relevance of a ranked search result, also 0', () => {
     const parent: DirectoryPathDTO = {name: 'parent', path: ''};
     const media = [0.8, 0, undefined].map(relevance => ({...TestHelper.getPhotoEntry(parent), relevance}));
