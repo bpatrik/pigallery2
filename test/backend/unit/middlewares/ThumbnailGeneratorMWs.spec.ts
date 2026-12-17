@@ -9,6 +9,7 @@ import {PhotoProcessing} from '../../../../src/backend/model/fileaccess/fileproc
 import {ContentWrapper} from '../../../../src/common/entities/ContentWrapper';
 import {DirectoryPathDTO} from '../../../../src/common/entities/DirectoryDTO';
 import {MediaDTO} from '../../../../src/common/entities/MediaDTO';
+import {PersonEntry} from '../../../../src/backend/model/database/enitites/person/PersonEntry';
 import {TestHelper} from '../../../TestHelper';
 
 describe('ThumbnailGeneratorMWs', () => {
@@ -108,5 +109,32 @@ describe('ThumbnailGeneratorMWs', () => {
     const media = ['1.jpg', '2.jpg', '3.jpg'].map(name => ({name}) as MediaDTO);
     await decorate({directory: {...dir, media}} as ContentWrapper);
     expect(media.map(m => m.missingThumbnails)).to.deep.equal([bit(45) + bit(1080), all(), all()]);
+  });
+
+  describe('persons', () => {
+    const person = (name: string, sampleRegion: unknown): PersonEntry => ({name, cache: {count: 1, sampleRegion}}) as unknown as PersonEntry;
+    const withRegion = person('Alice', {
+      media: {
+        name: 'a.jpg', directory: {path: './', name: '.'},
+        metadata: {faces: [{name: 'Alice', box: {left: 1, top: 1, width: 5, height: 5}}]}
+      }
+    });
+
+    it('should mark the persons who can not have a thumbnail', () => {
+      const persons = [withRegion, person('Only On Video', null)];
+      let error: unknown;
+      ThumbnailGeneratorMWs.addThumbnailInfoForPersons({resultPipe: persons} as Request, {} as Response, (e?: unknown) => error = e);
+      expect(error).to.equal(undefined);
+      expect(persons.map(p => [p.missingThumbnail, p.noThumbnail])).to.deep.equal([[true, undefined], [undefined, true]]);
+    });
+
+    it('should answer with not found for the thumbnail of a person who can not have one', async () => {
+      let status: number | undefined;
+      let nextCalled = false;
+      await ThumbnailGeneratorMWs.generatePersonThumbnail({resultPipe: person('Only On Video', null)} as Request,
+        {sendStatus: (s: number) => status = s} as unknown as Response, () => nextCalled = true);
+      expect(status).to.equal(404);
+      expect(nextCalled).to.equal(false);
+    });
   });
 });

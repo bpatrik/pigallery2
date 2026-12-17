@@ -98,7 +98,7 @@ interface PackedMetadata {
   title?: string;
   h?: string;
   faces?: PackedFace[];
-  f?: number[][]; // [...box, name]
+  f?: number[][]; // [...box, name], only [name] for a face without a region
   keywords?: string[];
   k?: number[];
   cameraData?: PackedCameraData;
@@ -516,8 +516,10 @@ export class ContentWrapperUtils {
 
     packField(metadata, packed, 'caption', 'a');
     if (faces?.length) {
-      packed.f = faces.map(({box, name}) =>
-        [box!.top, box!.left, box!.height, box!.width, toIndex(cw.map.faces, reverseMap.faces, name)]);
+      packed.f = faces.map(({box, name}) => {
+        const nameIndex = toIndex(cw.map.faces, reverseMap.faces, name);
+        return box ? [box.top, box.left, box.height, box.width, nameIndex] : [nameIndex];
+      });
     }
     if (cameraData) {
       const c: PackedCameraData = {};
@@ -646,7 +648,7 @@ export class ContentWrapperUtils {
 
 
       if (metadata.f) {
-        metadata.faces = metadata.f.map(boxArr => ({
+        metadata.faces = metadata.f.map(boxArr => boxArr.length === 1 ? {name: cw.map.faces[boxArr[0]]} : ({
           box: {
             top: boxArr[0],
             left: boxArr[1],

@@ -73,8 +73,9 @@ export class ThumbnailGeneratorMWs {
 
       for (const item of persons) {
         erroredItem = item;
-        if (!item.cache.sampleRegion) {
-          item.missingThumbnail = true;
+        const sampleFace = PhotoProcessing.getSampleFace(item);
+        if (!item.cache.sampleRegion || !sampleFace) {
+          item.noThumbnail = true;
           continue;
         }
         // load parameters
@@ -88,7 +89,7 @@ export class ThumbnailGeneratorMWs {
         // generate thumbnail path
         const thPath = PhotoProcessing.generatePersonThumbnailPath(
           mediaPath,
-          item.cache.sampleRegion.media.metadata.faces.find(f => f.name === item.name),
+          sampleFace,
           size
         );
 
@@ -116,6 +117,10 @@ export class ThumbnailGeneratorMWs {
       return next();
     }
     const person: PersonEntry = req.resultPipe as PersonEntry;
+    if (!PhotoProcessing.getSampleFace(person)) {
+      res.sendStatus(404);
+      return;
+    }
     try {
       req.resultPipe = await PhotoProcessing.generatePersonThumbnail(person);
       return next();

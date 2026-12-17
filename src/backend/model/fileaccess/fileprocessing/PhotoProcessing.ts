@@ -46,13 +46,22 @@ export class PhotoProcessing {
     this.initDone = true;
   }
 
+  /**
+   * The face region that the thumbnail of the person is cut out of.
+   * Undefined if the person has no thumbnail: they are only on videos, or on photos without a face region.
+   */
+  public static getSampleFace(person: PersonEntry): FaceRegion | undefined {
+    return person.cache.sampleRegion?.media.metadata.faces?.find(f => f.name === person.name && f.box);
+  }
+
   public static async generatePersonThumbnail(
     person: PersonEntry
   ): Promise<string> {
     // load parameters
     const sampleRegion = person.cache.sampleRegion;
-    if (!sampleRegion) {
-      throw new Error('No sample region for person: ' + person.name);
+    const faceRegion = PhotoProcessing.getSampleFace(person);
+    if (!sampleRegion || !faceRegion?.box) {
+      throw new Error('No face region for person: ' + person.name);
     }
     const photo: PhotoDTO = sampleRegion.media;
     const mediaPath = path.join(
@@ -62,10 +71,6 @@ export class PhotoProcessing {
       photo.name
     );
     const size: number = Config.Media.Photo.personThumbnailSize;
-    const faceRegion = sampleRegion.media.metadata.faces.find(f => f.name === person.name);
-    if (!faceRegion?.box) {
-      throw new Error('No face region for person: ' + person.name);
-    }
     const box = faceRegion.box;
     // generate thumbnail path
     const thPath = PhotoProcessing.generatePersonThumbnailPath(

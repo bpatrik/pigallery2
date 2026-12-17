@@ -3,7 +3,7 @@ import {DirectoryEntity} from './enitites/DirectoryEntity';
 import {SQLConnection} from './SQLConnection';
 import {PhotoEntity, PhotoMetadataEntity} from './enitites/PhotoEntity';
 import {Utils} from '../../../common/Utils';
-import {PhotoMetadata,} from '../../../common/entities/PhotoDTO';
+import {FaceRegion, PhotoMetadata,} from '../../../common/entities/PhotoDTO';
 import {DataSource, ObjectLiteral, Repository} from 'typeorm';
 import {MediaEntity} from './enitites/MediaEntity';
 import {MediaDTO, MediaDTOUtils} from '../../../common/entities/MediaDTO';
@@ -12,6 +12,7 @@ import {FileEntity} from './enitites/FileEntity';
 import {FileDTO} from '../../../common/entities/FileDTO';
 import {NotificationManager} from '../NotifocationManager';
 import {ObjectManagers} from '../ObjectManagers';
+import {MediaFace, PersonManager} from './PersonManager';
 import {Logger} from '../../Logger';
 import {ServerPG2ConfMap, ServerSidePG2ConfAction,} from '../../../common/PG2ConfMap';
 import {ProjectPath} from '../../ProjectPath';
@@ -427,7 +428,7 @@ export class IndexingManager {
       insertP: [] as MediaDTO[], // insert photo
       insertV: [] as MediaDTO[], // insert video
     };
-    const personsPerPhoto: { faces: { name: string, mediaId?: number }[]; mediaName: string }[] = [];
+    const personsPerPhoto: { faces: FaceRegion[]; mediaName: string }[] = [];
     for (let i = 0; i < media.length; i++) {
       let mediaItem: MediaDTO | null = null;
       for (let j = 0; j < indexedMedia.length; j++) {
@@ -439,7 +440,6 @@ export class IndexingManager {
       }
 
       const faces = (media[i].metadata as PhotoMetadata).faces;
-      const scannedFaces: { name: string }[] = faces || [];
       if (faces) {
         // if it has faces, cache them
         // make the list distinct (some photos may contain the same person multiple times)
@@ -475,7 +475,7 @@ export class IndexingManager {
       }
 
       personsPerPhoto.push({
-        faces: scannedFaces,
+        faces: faces || [],
         mediaName: mediaItem.name
       });
     }
@@ -493,16 +493,12 @@ export class IndexingManager {
       .select(['media.name', 'media.id'])
       .getMany();
 
-    const persons: { name: string; mediaId: number }[] = [];
+    const persons: MediaFace[] = [];
     personsPerPhoto.forEach((group): void => {
       const mIndex = indexedMedia.findIndex(
         (m): boolean => m.name === group.mediaName
       );
-      group.faces.forEach((sf) =>
-        (sf.mediaId = indexedMedia[mIndex].id)
-      );
-
-      persons.push(...group.faces as { name: string; mediaId: number }[]);
+      persons.push(...PersonManager.toMediaFaces(indexedMedia[mIndex], group.faces));
       indexedMedia.splice(mIndex, 1);
     });
 

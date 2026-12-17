@@ -7,8 +7,28 @@ import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCache
 import {SessionContext} from '../SessionContext';
 import {ProjectionAwareManager} from './ProjectionAwareManager';
 import {Utils} from '../../../common/Utils';
+import {FaceRegion} from '../../../common/entities/PhotoDTO';
+import {MediaDTOUtils} from '../../../common/entities/MediaDTO';
+import {MediaEntity} from './enitites/MediaEntity';
+
+/**
+ * A person on a media, see PersonJunctionTable
+ */
+export interface MediaFace {
+  name: string;
+  mediaId: number;
+  hasThumbnail: boolean;
+}
 
 export class PersonManager extends ProjectionAwareManager<PersonEntry> {
+
+  /**
+   * The faces of a media, as saveFaces() needs them
+   */
+  public static toMediaFaces(media: MediaEntity, faces: FaceRegion[] | null | undefined): MediaFace[] {
+    const isPhoto = MediaDTOUtils.isPhoto(media);
+    return (faces ?? []).map(f => ({name: f.name, mediaId: media.id, hasThumbnail: isPhoto && !!f.box}));
+  }
 
   async updatePerson(
     name: string,
@@ -56,9 +76,9 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
   }
 
   public async saveAll(
-    persons: { name: string; mediaId: number }[]
+    persons: MediaFace[]
   ): Promise<void> {
-    const toSave: { name: string; mediaId: number }[] = [];
+    const toSave: MediaFace[] = [];
     const connection = await SQLConnection.getConnection();
     const personRepository = connection.getRepository(PersonEntry);
     const personJunction = connection.getRepository(PersonJunctionTable);
@@ -82,7 +102,9 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
           saving.map((p) => ({name: p.name}))
         );
         // saving junction table
-        const junctionTable = inserted.identifiers.map((idObj, j) => ({person: idObj, media: {id: saving[j].mediaId}}));
+        const junctionTable = inserted.identifiers.map((idObj, j) => ({
+          person: idObj, media: {id: saving[j].mediaId}, hasThumbnail: saving[j].hasThumbnail
+        }));
         await personJunction.insert(junctionTable);
       }
     }
@@ -94,7 +116,7 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
    * @param scope the media whose faces are given: every media of a directory (indexing) or the listed ones
    */
   public async saveFaces(scope: { directoryId: number } | { mediaIds: number[] },
-                         faces: { name: string; mediaId: number }[]): Promise<void> {
+                         faces: MediaFace[]): Promise<void> {
     const connection = await SQLConnection.getConnection();
     const personJunctionTable = connection.getRepository(PersonJunctionTable);
 
@@ -117,16 +139,19 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       }
     }
 
-    const faceToInsert: { person: { id: number }, media: { id: number } }[] = [];
+    const faceToInsert: { person: { id: number }, media: { id: number }, hasThumbnail: boolean }[] = [];
     for (const face of faces) {
-      // was the Person - media connection already indexed
-      const i = indexedFaces.findIndex((f) => f.person.name === face.name && f.media.id === face.mediaId);
+      // was the Person - media connection already indexed (one that got or lost its region is replaced)
+      const i = indexedFaces.findIndex((f) => f.person.name === face.name && f.media.id === face.mediaId &&
+        f.hasThumbnail === face.hasThumbnail);
       if (i !== -1) {
         indexedFaces.splice(i, 1);
         continue;
       }
       // saveAll() above saved every person
-      faceToInsert.push({person: savedPersons.find((p) => p.name === face.name)!, media: {id: face.mediaId}});
+      faceToInsert.push({
+        person: savedPersons.find((p) => p.name === face.name)!, media: {id: face.mediaId}, hasThumbnail: face.hasThumbnail
+      });
     }
     for (const chunk of Utils.chunkArrays(faceToInsert, 100)) {
       await personJunctionTable.insert(chunk);
@@ -196,7 +221,8 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       const batch = personsNeedingUpdate.slice(i, i + batchSize);
       const personIds = batch.map(p => p.id);
 
-      // The visible faces of the persons in the batch, numbered per person from the best rated, newest photo
+      // The visible faces of the persons in the batch, numbered per person from the best rated, newest photo.
+      // Those without a thumbnail (on a video or without a region) come last: they count, but can't be the sample.
       const facesQb = connection
         .getRepository(PersonJunctionTable)
         .createQueryBuilder('pjt')
@@ -212,24 +238,27 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
       }
       facesQb.select('pjt.id', 'faceId')
         .addSelect('pjt.person', 'personId')
+        .addSelect('pjt.hasThumbnail', 'hasThumbnail')
         .addSelect('COUNT(*) OVER (PARTITION BY pjt.person)', 'faceCount')
         .addSelect('ROW_NUMBER() OVER (PARTITION BY pjt.person ' +
-          'ORDER BY media.metadata.rating DESC, media.metadata.creationDate DESC, pjt.id)', 'faceRank');
+          'ORDER BY pjt.hasThumbnail DESC, media.metadata.rating DESC, media.metadata.creationDate DESC, pjt.id)', 'faceRank');
 
       // Count and sample face (the first one) of every person in one query
       const rows = await connection.createQueryBuilder()
-        .select(['faces.faceId AS faceId', 'faces.personId AS personId', 'faces.faceCount AS faceCount'])
+        .select(['faces.faceId AS faceId', 'faces.personId AS personId', 'faces.faceCount AS faceCount', 'faces.hasThumbnail AS hasThumbnail'])
         .from('(' + facesQb.getQuery() + ')', 'faces')
         .where('faces.faceRank = 1')
         .setParameters(facesQb.getParameters())
-        .getRawMany<{ faceId: string, personId: string, faceCount: string }>();
+        .getRawMany<{ faceId: string, personId: string, faceCount: string, hasThumbnail: number }>();
 
       const counts: Record<number, number> = {};
       const topSamples: Record<number, number> = {};
       for (const r of rows) {
         const personId = parseInt(r.personId, 10);
         counts[personId] = parseInt(r.faceCount, 10);
-        topSamples[personId] = parseInt(r.faceId, 10);
+        if (Number(r.hasThumbnail) === 1) {
+          topSamples[personId] = parseInt(r.faceId, 10);
+        }
       }
 
       // Batch upsert cache entries to minimize DB transactions

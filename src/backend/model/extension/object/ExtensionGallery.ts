@@ -7,10 +7,10 @@ import {ExtensionError} from '../../../../common/entities/extension/ExtensionErr
 import {ProjectPath} from '../../../ProjectPath';
 import {ContextUser, SessionContext} from '../../SessionContext';
 import {SessionManager} from '../../database/SessionManager';
+import {MediaFace, PersonManager} from '../../database/PersonManager';
 import {SQLConnection} from '../../database/SQLConnection';
 import {Utils} from '../../../../common/Utils';
 import {DirectoryPathDTO, ParentDirectoryDTO} from '../../../../common/entities/DirectoryDTO';
-import {FaceRegion} from '../../../../common/entities/PhotoDTO';
 import {DirectoryAccessTypes} from '../../DirectoryAccess';
 import {PhotoProcessing} from '../../fileaccess/fileprocessing/PhotoProcessing';
 import {Config} from '../../../../common/config/private/Config';
@@ -164,21 +164,22 @@ export class ExtensionMediaRepository implements IExtensionMediaRepository {
   public async save(media: MediaEntity | MediaEntity[]): Promise<void> {
     const list = Array.isArray(media) ? media : [media];
     const current = await this.loadVisible(list);
-    const changedFaces: { name: string, mediaId: number }[] = [];
+    const changedFaces: MediaFace[] = [];
     const changedFacesOf: number[] = [];
     // the last one wins if a media is listed more than once
     for (const m of new Map(list.map(l => [l.id, l])).values()) {
       const entity = current.get(m.id)!;
-      const oldNames = ExtensionMediaRepository.faceNames(entity.metadata.faces);
+      const oldFaces = PersonManager.toMediaFaces(entity, entity.metadata.faces);
       // only the metadata: the name and the directory come from the disk
       entity.metadata = m.metadata;
-      const names = ExtensionMediaRepository.faceNames(m.metadata.faces);
+      const faces = PersonManager.toMediaFaces(entity, m.metadata.faces);
       // cached for search, like indexing does
-      entity.metadata.persons = [...new Set(names)];
+      entity.metadata.persons = [...new Set(faces.map(f => f.name))];
       entity.metadata.personsLength = entity.metadata.persons.length;
-      if (!Utils.equalsFilter([...oldNames].sort(), [...names].sort())) {
+      const comparable = (list: MediaFace[]): string[] => list.map(f => JSON.stringify(f)).sort();
+      if (!Utils.equalsFilter(comparable(oldFaces), comparable(faces))) {
         changedFacesOf.push(m.id);
-        changedFaces.push(...names.map(name => ({name, mediaId: m.id})));
+        changedFaces.push(...faces);
       }
     }
     const connection = await SQLConnection.getConnection();
@@ -216,10 +217,6 @@ export class ExtensionMediaRepository implements IExtensionMediaRepository {
     for (const dir of dirs) {
       await ObjectManagers.getInstance().onDataChange(dir);
     }
-  }
-
-  private static faceNames(faces: FaceRegion[] | undefined): string[] {
-    return (faces || []).map(f => f.name);
   }
 
   /**
