@@ -367,10 +367,49 @@ describe('OIDCAuthService', () => {
     });
 
     it('should fall back to ID token claims if userinfo fails', async () => {
+      Config.Users.oidc.allowedDomains = ['example.com'];
+
       const {user} = await login({sub: '123', email: 'alice@example.com'});
 
       expect(provider.requestsTo('/userinfo')).to.have.length(1);
       expect(user.name).to.equal('alice');
+    });
+
+    it('should not match the part of the email before the @ if no allowed domains are set', async () => {
+      for (const email_verified of [true, false, undefined]) {
+        const error = await expectLoginError({sub: 'mallory', email: 'admin@evil.example', email_verified});
+        expect(error.code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
+      }
+      expect(foundFilters).to.not.deep.include({name: 'admin'});
+    });
+
+    it('should match the part of the email before the @ only in the allowed domains', async () => {
+      Config.Users.oidc.allowedDomains = ['example.com'];
+
+      const {user} = await login({sub: '123', email: 'alice@example.com'});
+      expect(user.name).to.equal('alice');
+
+      const error = await expectLoginError({sub: 'mallory', email: 'admin@evil.example'});
+      expect(error.code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
+    });
+
+    it('should match the full email if it is verified and no allowed domains are set', async () => {
+      users.push({id: 5, name: 'carol@example.com', role: UserRoles.User} as UserDTO);
+
+      const {user} = await login({sub: '123', email: 'carol@example.com', email_verified: true});
+      expect(user.id).to.equal(5);
+
+      const error = await expectLoginError({sub: 'mallory', email: 'carol@example.com'});
+      expect(error.code).to.equal(ErrorCodes.CREDENTIAL_NOT_FOUND);
+    });
+
+    it('should auto-create users with their full email if no allowed domains are set', async () => {
+      Config.Users.oidc.autoCreateUser = true;
+
+      const {user} = await login({sub: '123', email: 'admin@evil.example', email_verified: true});
+
+      expect(user.name).to.equal('admin@evil.example');
+      expect(user.role).to.equal(Config.Users.oidc.autoCreateUserRole);
     });
 
     it('should use a custom username claim with non-ASCII names', async () => {

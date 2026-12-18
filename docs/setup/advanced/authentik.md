@@ -33,8 +33,13 @@ With an `https://` Issuer URL, PiGallery2 refuses provider endpoints that are no
 
 ## Who can log in as whom
 
-By default, PiGallery2 matches the OIDC login to an app user by name (the `preferred_username` claim, or the part of the email before the `@`).
-This is safe if you trust everyone who has an account at your provider and they can't change their own username.
+By default, PiGallery2 matches the OIDC login to an app user by name (the `preferred_username` claim).
+If your provider sends no user name, the email is used instead:
+
+- With **Allowed email domains** set: the part of the email before the `@`, e.g. `alice@yourdomain.com` logs in as `alice`.
+- Without it: the full, verified email, so the app user has to be called `alice@yourdomain.com`.
+
+Matching by name is safe if you trust everyone who has an account at your provider and they can't change their own username or email.
 
 If that is not the case (e.g.: open registration, or users can rename themselves), enable **Strict security** under the OpenID Connect settings:
 

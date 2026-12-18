@@ -348,7 +348,7 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
       relevant: (c: ServerUserOIDCConfig) => c.enabled,
       priority: ConfigPriority.advanced,
     },
-    description: $localize`If set, only identities with emails in these domains will be accepted.`
+    description: $localize`If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email).`
   })
   allowedDomains: string[] = [];
 
