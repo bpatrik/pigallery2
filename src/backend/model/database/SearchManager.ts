@@ -1016,7 +1016,11 @@ export class SearchManager {
       }
 
       case SearchQueryTypes.SOME_OF:
-        throw new Error('Some of not supported');
+        // the flattening only leaves the ones that can't match, see flattenSameOfQueries
+        if ((query as SomeOfSearchQuery).list.length > 0) {
+          throw new Error('Some of not supported');
+        }
+        return new Brackets((q): unknown => q.where('FALSE'));
 
       case SearchQueryTypes.media_paths:
         if (directoryOnly) {
@@ -1368,6 +1372,11 @@ export class SearchManager {
           } as ORSearchQuery);
         }
 
+        // Can't match. Not an empty OR: an empty list has no condition, so it would match everything.
+        if (someOfQ.min > (someOfQ.list || []).length) {
+          return {type: SearchQueryTypes.SOME_OF, min: someOfQ.min, list: []} as SomeOfSearchQuery;
+        }
+
         if (someOfQ.min === ((query as SearchListQuery).list || []).length) {
           return this.flattenSameOfQueries({
             type: SearchQueryTypes.AND,
@@ -1565,7 +1574,10 @@ export class SearchManager {
         return query;
 
       case SearchQueryTypes.SOME_OF:
-        throw new Error('"Some of" queries should have been already flattened');
+        if ((query as SomeOfSearchQuery).list.length > 0) {
+          throw new Error('"Some of" queries should have been already flattened');
+        }
+        return null; // can't match, see flattenSameOfQueries
     }
     // of none of the above, its not a directory search
     return null;

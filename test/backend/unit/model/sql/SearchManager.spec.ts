@@ -755,6 +755,43 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
 
     });
 
+    describe('SOME_OF with a min above the number of its items', () => {
+      const text = (value: string, type: SearchQueryTypes): TextSearch => ({type, value} as TextSearch);
+      const someOf = (min: number, ...list: SearchQueryDTO[]): SomeOfSearchQuery =>
+        ({type: SearchQueryTypes.SOME_OF, min, list} as SomeOfSearchQuery);
+      const and = (...list: SearchQueryDTO[]): ANDSearchQuery => ({type: SearchQueryTypes.AND, list} as ANDSearchQuery);
+      const or = (...list: SearchQueryDTO[]): ORSearchQuery => ({type: SearchQueryTypes.OR, list} as ORSearchQuery);
+      // both items match every photo and video, only the min can't be reached
+      const never = someOf(5, text('sw', SearchQueryTypes.file_name), text('.', SearchQueryTypes.file_name));
+      const folder = text('Return of the Jedi', SearchQueryTypes.directory); // has p4
+      const jedi = text('Jedi', SearchQueryTypes.directory);
+      const video = text('mp4', SearchQueryTypes.file_name);
+
+      const cases: Record<string, { query: SearchQueryDTO, media: () => string[], directories?: string[] }> = {
+        'alone': {query: never, media: () => []},
+        'with directory searches': {query: someOf(3, folder, text('.', SearchQueryTypes.directory)), media: () => []},
+        'without items': {query: someOf(2), media: () => []},
+        'in AND': {query: and(folder, never), media: () => []},
+        'in OR': {query: or(folder, never), media: () => [p4.name], directories: ['Return of the Jedi']},
+        'in OR in AND': {query: and(folder, or(never, video)), media: () => []},
+        'as a needed item of a SOME_OF': {query: someOf(2, folder, never), media: () => []},
+        'as one item of a SOME_OF': {query: someOf(1, folder, never), media: () => [p4.name], directories: ['Return of the Jedi']},
+        'as one of more items of a SOME_OF': {
+          query: someOf(2, folder, never, jedi, video), media: () => [p4.name], directories: ['Return of the Jedi']
+        },
+      };
+      for (const [name, {query, media, directories}] of Object.entries(cases)) {
+        it('should not match ' + name, async () => {
+          Config.Search.listDirectories = true;
+          const sm = new SearchManager();
+          const result = await sm.search(DBTestHelper.defaultSession, query);
+          expect(result.media.map(m => m.name).sort()).to.deep.equal(media());
+          expect(result.directories.map(d => d.name)).to.deep.equal(directories ?? []);
+          expect(await sm.getCount(DBTestHelper.defaultSession, query)).to.equal(media().length);
+        });
+      }
+    });
+
     it('should search date', async () => {
       const sm = new SearchManager();
 
