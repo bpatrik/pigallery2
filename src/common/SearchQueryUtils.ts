@@ -55,6 +55,9 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.SOME_OF: {
         // not (at least min of n items) = at least n - min + 1 of the n items do not match
         const sq = query as SomeOfSearchQuery;
+        if (sq.list.length === 0) {
+          return query; // stays an empty group, like the AND and OR above, so checkNoEmptyGroup finds it
+        }
         const min = sq.list.length - (sq.min || 1) + 1;
         if (min < 1) {
           // The query can't match, so this matches everything: every media is a photo or a video.

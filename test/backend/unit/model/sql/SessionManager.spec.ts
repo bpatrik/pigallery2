@@ -8,6 +8,7 @@ import {
   DatePatternSearch,
   DirectorySearch,
   SearchQueryTypes,
+  SearchQueryDTO,
   SomeOfSearchQuery,
   TextSearch,
   TextSearchQueryMatchTypes
@@ -636,6 +637,51 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       await expectEmptyGallery(await buildContext({
         allowQuery: {type: SearchQueryTypes.SOME_OF, min: 2, list: new Array(300).fill(photo)} as SomeOfSearchQuery
       }));
+    });
+
+    // such lists can't be saved any more, but older versions did
+    describe('saved with an empty group', () => {
+      const group = (type: SearchQueryTypes, ...list: SearchQueryDTO[]): SearchQueryDTO => ({type, list} as SearchQueryDTO);
+      const queries: Record<string, SearchQueryDTO> = {
+        'Photo or ()': group(SearchQueryTypes.OR, photo, group(SearchQueryTypes.AND)),
+        'Photo and (Photo or ())': group(SearchQueryTypes.AND, photo, group(SearchQueryTypes.OR, photo, group(SearchQueryTypes.AND))),
+        'Photo or an empty text': group(SearchQueryTypes.OR, photo, {type: SearchQueryTypes.any_text, value: ''} as TextSearch),
+        '()': group(SearchQueryTypes.AND),
+        'some of ()': group(SearchQueryTypes.SOME_OF),
+        'Photo or some of ()': group(SearchQueryTypes.OR, photo, group(SearchQueryTypes.SOME_OF))
+      };
+      const shareContext = (creator: Partial<UserEntity>, searchQuery: SearchQueryDTO): Promise<SessionContext> => {
+        const sm = ObjectManagers.getInstance().SessionManager;
+        return sm.buildContext(sm.createSharingUser({
+          sharingKey: 'key', searchQuery, creator: {id: 1, name: 'creator', role: UserRoles.Admin, ...creator}
+        } as unknown as SharingEntity));
+      };
+
+      for (const [name, query] of Object.entries(queries)) {
+        it('an allow or block query shows an empty gallery: ' + name, async () => {
+          await expectEmptyGallery(await buildContext({allowQuery: query}));
+          await expectEmptyGallery(await buildContext({blockQuery: query}));
+        });
+
+        it('a sharing opens with an empty gallery: ' + name, async () => {
+          await expectEmptyGallery(await shareContext({}, query));
+          await expectEmptyGallery(await shareContext({overrideAllowBlockList: true, allowQuery: query}, photo));
+          await expectEmptyGallery(await shareContext({overrideAllowBlockList: true, blockQuery: query}, photo));
+        });
+      }
+
+      it('the global lists show an empty gallery', async () => {
+        const {allowQuery, blockQuery} = Config.Users;
+        try {
+          Config.Users.allowQuery = queries['Photo or ()'];
+          await expectEmptyGallery(await buildContext({overrideAllowBlockList: false}));
+          Config.Users.allowQuery = allowQuery;
+          Config.Users.blockQuery = queries['Photo or ()'];
+          await expectEmptyGallery(await buildContext({overrideAllowBlockList: false}));
+        } finally {
+          Object.assign(Config.Users, {allowQuery, blockQuery});
+        }
+      });
     });
 
     it('an extension that breaks every search query shows an empty gallery', async () => {

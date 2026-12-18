@@ -261,12 +261,15 @@ export class SessionManager {
     // directoryListToQuery throws on invalid entries.
     // Fail closed: a misconfigured directory list should not silently expose everything
     const block = SearchQueryUtils.directoryListToQuery(lists.block);
-    return SessionManager.andQueries(
+    const query = SessionManager.andQueries(
       this.getMediaQueryForUser(user),
       SearchQueryUtils.directoryListToQuery(lists.allow),
       user.usedSharingKey ? SearchQueryUtils.directoryListToQuery(user.sharingDirectoryQuery ? [user.sharingDirectoryQuery] : []) : null,
       block ? SearchQueryUtils.negate(block) : null
     );
+    // older versions saved these, and an empty group would match everything
+    SearchQueryUtils.checkNoEmptyGroup(query, 'The combined allow and block list');
+    return query;
   }
 
   private getMediaQueryForUser(user: SessionUser): SearchQueryDTO | null {
