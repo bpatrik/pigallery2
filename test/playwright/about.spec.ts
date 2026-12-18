@@ -16,10 +16,11 @@ import {
 
 const isReleaseNotes = (url: string): boolean => new URL(url).pathname === '/pgapi/admin/release-notes';
 
-// like RELEASE_NOTES.md of a release in progress: the writers' comment, an empty section and an edge version tag
+// like RELEASE_NOTES.md: the writers' comment, an empty section, an edge version tag and the full list in a closed <details>
 // (of an old version: global-setup.ts confirmed a newer one, so it doesn't open the popup)
 const SAMPLE_NOTES = '<!-- for the writers -->\n\n## Breaking changes\n\n## Main new features\n' +
-  '* A new feature [#1](https://github.com/bpatrik/pigallery2/issues/1) [0.0.1-edge]\n\n## Bug fixes\n';
+  '* A new feature [#1](https://github.com/bpatrik/pigallery2/issues/1) [0.0.1-edge]\n\n## Bug fixes\n\n' +
+  '<details>\n<summary>All changes in detail</summary>\n\n### Search\n- A detail of the search\n\n</details>\n';
 
 /**
  * Opens the about page with the menu of the navbar, from the loaded gallery
@@ -68,6 +69,11 @@ test.describe('About', () => {
     await expect.soft(popup.locator('markdown li').first(), 'the notes').toBeVisible();
     await expect.soft(popup.locator('markdown li').first(), 'no edge version tag').not.toContainText('edge');
     await expect.soft(popup.locator('markdown a').first(), 'links open in a new tab').toHaveAttribute('target', '_blank');
+    // the full list is there, but closed
+    const detail = popup.locator('markdown details li');
+    await expect.soft(detail, 'the full list is closed').toBeHidden();
+    await popup.locator('markdown summary').click();
+    await expect.soft(detail, 'the full list opens').toBeVisible();
     // the empty sections of a release in progress are not shown
     await expect.soft(popup.locator('markdown h2 + h2, markdown h2:last-child'), 'no empty section').toHaveCount(0);
     await expectNoHorizontalScroll(page, 'about with the release notes');

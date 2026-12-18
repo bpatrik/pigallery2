@@ -85,10 +85,11 @@ zip, and admins see it in the app ("What's new" popup once per version, about pa
   `gh api repos/bpatrik/pigallery2/releases/generate-notes -f tag_name=X.Y.Z -f target_commitish=master -f previous_tag_name=<last-tag> --jq .body`
   (or the maintainer pastes them from a release draft). Look for user-visible PRs the notes miss, and for PRs that were
   reverted later (`Revert "..."`), which must not be listed.
-- Highlight: lead "Main new features" with the headline feature in bold, and open "Under the hood" with a one-line
-  summary (bug fixes, security fixes, tech upgrades) followed by one line that collects the security fixes.
-- Update the file in the style of earlier releases (`gh release view <last-tag>`): `## Breaking changes`, `## Main new features`,
-  `## Under the hood`, `## Further changes`, `## Bug fixes`, with full issue/PR links (the app does not link a bare `#1234`)
+- Keep what everyone sees short (about 300 words, since 4.0): `## Highlights` (3-4 bold headline features, ask the maintainer which)
+  and `## Before you update` (one line per breaking change that needs user action).
+- Everything else goes into one closed `<details>` with `<summary>All changes in detail</summary>` and a blank line after it (GitHub and
+  the app's popup both render it): `###` sections by topic (Breaking changes, Extensions, Look and feel, Performance, Other new
+  features, Security fixes, Bug fixes). Group related lines into one, with full issue/PR links (the app does not link a bare `#1234`)
   and the contributors (`by @name in [#1234](...)`). Drop empty sections. Resolve the `TODO` comments with the maintainer.
   Keep the comment at the top. The maintainer edits it in the IDE.
 - Remove the edge version tags at the end of the lines (` [3.9.4-edge]`, see the top comment), also for an RC:
@@ -150,9 +151,9 @@ before publishing (the zip and the in-app "What's new" ship the tag's file). The
   (first-time contributors of the merged PRs since the last release) and
   `**Full Changelog**: https://github.com/bpatrik/pigallery2/compare/<last-tag>...X.Y.Z`,
   with a `## ❤️ Support` section right before it: the sponsor line of `README.md` (GitHub Sponsors and Ko-fi).
-- Above `## Breaking changes` (GitHub release only, not `RELEASE_NOTES.md`): leave room for a 2-3 sentence intro that the
+- Above `## Highlights` (GitHub release only, not `RELEASE_NOTES.md`): leave room for a 2-3 sentence intro that the
   maintainer writes in their own words (what the release is about), and one image of the headline feature
-  (a `docs/assets/` screenshot, or a GIF). The full notes are long; most readers only see this part.
+  (a `docs/assets/` screenshot, or a GIF).
 - Write the draft to a file in the scratchpad (give the full path) and let the maintainer edit it.
   These notes are written by the maintainer about their own project; don't add an AI footer unless they want one.
 
