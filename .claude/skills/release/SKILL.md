@@ -159,10 +159,16 @@ before publishing (the zip and the in-app "What's new" ship the tag's file). The
 ## 8. GitHub release with the CI zip **(ask)**
 
 - Download the `pigallery2-release` artifact of the tag's CI run as the same zip the web UI gives
-  (earlier releases attach it as `pigallery2-release.zip`):
+  (earlier releases attach it as `pigallery2-release.zip`). Take the run whose branch is the tag, not a master run
+  (`gh run list --workflow ci.yml --branch X.Y.Z`; the newest one if the tag was moved):
   - `gh api repos/bpatrik/pigallery2/actions/runs/<run-id>/artifacts --jq '.artifacts[] | select(.name=="pigallery2-release") | .id'`
   - `gh api repos/bpatrik/pigallery2/actions/artifacts/<artifact-id>/zip > <scratchpad>/pigallery2-release.zip`
   - Sanity-check it: `unzip -l` shows `package.json`, `src/backend/index.js` and the `dist/` languages.
+  - Check its version: `unzip -p <zip> package.json | grep '"version"'` must say exactly `X.Y.Z`, no `-edge`.
+    `docker-rebuild.yml` builds this zip every Monday and overwrites the Docker tags `X.Y.Z` and `latest` with it, so a wrong zip
+    reaches every Docker user. (3.8.0 had a master zip attached: from the first rebuild its images said `3.8.1-edge`.)
+    Check it again on the published release when the maintainer attached the zip by hand. To fix a wrong one:
+    `gh release upload X.Y.Z <zip> --clobber`, then `gh workflow run docker-rebuild.yml`.
 - `gh release create X.Y.Z --title X.Y.Z --notes-file <draft> --verify-tag --discussion-category General <scratchpad>/pigallery2-release.zip`
   (add `--draft` if the maintainer wants a last look on GitHub), then give the release URL. The discussion gives the
   release a comment thread; link it from the announcement posts.
@@ -186,7 +192,19 @@ must work with the new release. Its local checkout is `extensions/pigallery2-sam
   after logging in as `admin`, `GET /pgapi/extension/pigallery2-sample-extension/sample` returns the saved rows.
 - Leave the changes for review; the maintainer commits and pushes them in that repo.
 
-## 8c. Announce the release **(ask)**
+## 8c. App stores **(ask)**
+
+Other people's stores package the Docker image. Check each one and propose the update; a PR there is outward-facing, so ask first.
+
+- [Umbrel](https://github.com/getumbrel/umbrel-apps/tree/master/pigallery2) (since 2026-12): their team updates most apps
+  themselves, but takes a PR for a new version. Bump the image and `version`, and write `releaseNotes` (breaking changes first).
+  Keep what they changed in the review: `manifestVersion: 2.0`, `PROXY_AUTH_ADD: "false"`, no default photos mount, a folder note under 300 characters.
+- [CasaOS / ZimaOS](https://github.com/IceWhaleTech/CasaOS-AppStore/pull/1169): update the open PR, or the app once it is merged.
+- Pin `X.Y.Z@sha256:<index digest>` and take the digest after the tag's CI run
+  (`docker buildx imagetools inspect bpatrik/pigallery2:X.Y.Z`). The weekly rebuild moves the tag to a new digest, which is
+  intended (OS security fixes); a pinned store keeps the old image until its next update.
+
+## 8d. Announce the release **(ask)**
 
 Donations come in spikes around releases, and this is the only recurring donation work (no sponsor rewards to deliver).
 Remind the maintainer to post it; they post it themselves. Read "Past announcements" at the end of this file first.
@@ -224,7 +242,7 @@ Remind the maintainer to post it; they post it themselves. Read "Past announceme
   Under the hood, Further changes, Bug fixes), in the same commit. From here on, new lines get the edge version tag again
   (` [X.Y.(Z+1)-edge]`), which opens the "What's new" popup for edge admins.
 - Wrap up with what was released, links (release, Docker Hub), and anything left open.
-- A few days after the release (or at the next release's step 8c, if nobody did it then), ask how the announcement went and
+- A few days after the release (or at the next release's step 8d, if nobody did it then), ask how the announcement went and
   add a line to "Past announcements": reactions, Reddit views / upvotes / comments, and what to do differently.
 
 ## Improving this checklist
