@@ -1,6 +1,7 @@
 import * as chai from 'chai';
 import {expect} from 'chai';
 import {UserDTO, UserRoles} from '../../../../../src/common/entities/UserDTO';
+import {DirectorySearch, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {DBTestHelper} from '../../../DBTestHelper';
 import {ObjectManagers} from '../../../../../src/backend/model/ObjectManagers';
 import {Utils} from '../../../../../src/common/Utils';
@@ -34,7 +35,12 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
     // Reset ObjectManagers before each test
     beforeEach(async () => {
       await sqlHelper.initDB();
-      await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser));
+      const um = ObjectManagers.getInstance().UserManager;
+      // only the test user, without the default admin
+      for (const user of await um.find({})) {
+        await um.deleteUser(user.id);
+      }
+      await um.createUser(Utils.clone(testUser));
     });
 
     after(sqlHelper.clearDB);
@@ -105,6 +111,52 @@ describe('UserManager', (sqlHelper: DBTestHelper) => {
           {name: 'Árvíztűrő', role: UserRoles.Admin, oidcSubject: null}
         ]);
         expect(await um.findOne({name: 'test', password: 'testp'})).to.not.be.null;
+      });
+    });
+
+    describe('createUser', async () => {
+      const readUser = async (name: string) => Utils.clone(await new UserManager().findOne({name}));
+
+      it('should add a new user instead of changing the one with the same id', async () => {
+        const um = new UserManager();
+        const before = (await readUser('test'))!;
+
+        const created = await um.createUser({id: before.id, name: 'new user', password: 'new pass', role: UserRoles.Admin});
+
+        expect(created.id).to.be.a('number').and.not.equal(before.id);
+        expect((await readUser('new user'))!.id).to.equal(created.id);
+        expect(await readUser('test')).to.deep.equal(before);
+        expect((await um.find({})).length).to.equal(2);
+      });
+
+      it('should reject an already used name and keep the existing user', async () => {
+        const um = new UserManager();
+        const before = (await readUser('test'))!;
+
+        await expect(um.createUser({name: 'test', password: 'new pass', role: UserRoles.Admin} as UserDTO)).to.be.rejectedWith(Error);
+        await expect(um.createUser({id: before.id, name: 'test', password: 'new pass', role: UserRoles.Admin})).to.be.rejectedWith(Error);
+
+        expect(await readUser('test')).to.deep.equal(before);
+        expect((await um.find({})).length).to.equal(1);
+      });
+
+      it('should save all fields and return the created user', async () => {
+        const um = new UserManager();
+        const fields = {
+          name: 'Árvíztűrő',
+          role: UserRoles.User,
+          oidcSubject: 'https://idp|123',
+          overrideAllowBlockList: true,
+          allowQuery: {type: SearchQueryTypes.any_text, value: 'cat'} as TextSearch,
+          blockDirectoryList: [{type: SearchQueryTypes.directory, value: 'private'} as DirectorySearch]
+        };
+
+        const created = await um.createUser({...Utils.clone(fields), password: 'pass'} as Partial<UserDTO> as UserDTO);
+
+        expect(created).to.deep.include(fields);
+        expect(created.id).to.be.a('number');
+        const stored = await um.findOne({name: fields.name, password: 'pass'});
+        expect(stored).to.deep.include({...fields, id: created.id, allowDirectoryList: null, blockQuery: null});
       });
     });
 
