@@ -10,7 +10,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1295</context>
+          <context context-type="linenumber">1300</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
@@ -27,7 +27,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1282</context>
+          <context context-type="linenumber">1287</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
@@ -44,7 +44,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1352</context>
+          <context context-type="linenumber">1357</context>
         </context-group>
         <target state="translated">Database</target>
         <target>Database</target>
@@ -371,13 +371,13 @@
         </context-group>
         <target>Domini email consentiti</target>
       </trans-unit>
-      <trans-unit id="7183109614647759292" datatype="html">
-        <source>If set, only identities with emails in these domains will be accepted.</source>
+      <trans-unit id="1326693162674117073" datatype="html">
+        <source>If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">351</context>
         </context-group>
-        <target>Se impostato, vengono accettate solo identità con email in questi domini.</target>
+        <target>Se impostato, vengono accettate solo identità con email in questi domini. Se il provider non invia un nome utente, gli utenti vengono riconosciuti dalla parte della loro email prima della @ (senza domini consentiti: dalla loro email completa e verificata).</target>
       </trans-unit>
       <trans-unit id="8214900430518116840" datatype="html">
         <source>Auto-create users</source>
@@ -968,7 +968,7 @@
         <source>If set, the app also writes its log to this file (absolute or relative to the app's folder), e.g. for Fail2Ban. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">821</context>
+          <context context-type="linenumber">826</context>
         </context-group>
         <target>Se impostato, l'app scrive il log anche in questo file (percorso assoluto o relativo alla cartella dell'app), ad es. per Fail2Ban. Le righe hanno un timestamp ISO e nessun colore. Oltre i 10 MB il file viene rinominato in .1 e ne viene iniziato uno nuovo. Lasciare vuoto per scrivere il log solo sulla console.</target>
       </trans-unit>
@@ -976,7 +976,7 @@
         <source>Server timing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">827</context>
+          <context context-type="linenumber">832</context>
         </context-group>
         <target>Server timing</target>
       </trans-unit>
@@ -984,7 +984,7 @@
         <source>If enabled, the app adds "Server-Timing" http header to the response.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">830</context>
+          <context context-type="linenumber">835</context>
         </context-group>
         <target>Se attivo, l'app aggiunge l'intestazione HTTP "Server-Timing" alla risposta.</target>
       </trans-unit>
@@ -992,7 +992,7 @@
         <source>Max saved progress</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">953</context>
+          <context context-type="linenumber">958</context>
         </context-group>
         <target>Massimo avanzamento salvato</target>
       </trans-unit>
@@ -1000,7 +1000,7 @@
         <source>Job history size.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">956</context>
+          <context context-type="linenumber">961</context>
         </context-group>
         <target>Dimensione della cronologia delle attività.</target>
       </trans-unit>
@@ -1008,7 +1008,7 @@
         <source>Processing batch size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">963</context>
+          <context context-type="linenumber">968</context>
         </context-group>
         <target>Dimensione del lotto di elaborazione</target>
       </trans-unit>
@@ -1016,7 +1016,7 @@
         <source>Jobs load this many photos or videos from the DB for processing at once.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">966</context>
+          <context context-type="linenumber">971</context>
         </context-group>
         <target>Le attività caricano dal database questo numero di foto o video da elaborare alla volta.</target>
       </trans-unit>
@@ -1024,7 +1024,7 @@
         <source>Scheduled jobs</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">973</context>
+          <context context-type="linenumber">978</context>
         </context-group>
         <target>Attività pianificate</target>
       </trans-unit>
@@ -1032,7 +1032,7 @@
         <source>Bit rate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1023</context>
+          <context context-type="linenumber">1028</context>
         </context-group>
         <target state="translated">Bit rate</target>
         <target>Bitrate</target>
@@ -1041,7 +1041,7 @@
         <source>Target bit rate of the output video will be scaled down to this. This should be less than the upload rate of your home server.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1027</context>
+          <context context-type="linenumber">1032</context>
         </context-group>
         <target>Il bitrate del video in uscita verrà ridotto a questo valore. Dovrebbe essere inferiore alla velocità di upload del tuo server di casa.</target>
       </trans-unit>
@@ -1049,7 +1049,7 @@
         <source>Resolution</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1034</context>
+          <context context-type="linenumber">1039</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -1066,7 +1066,7 @@
         <source>The height of the output video will be scaled down to this, while keeping the aspect ratio.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1039</context>
+          <context context-type="linenumber">1044</context>
         </context-group>
         <target state="translated">L'altezza del video in uscita sarà scalata a questa, mantenendo il rapporto base altezza.</target>
         <target>L'altezza del video in uscita verrà ridotta a questo valore, mantenendo le proporzioni.</target>
@@ -1075,7 +1075,7 @@
         <source>FPS</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1046</context>
+          <context context-type="linenumber">1051</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -1088,7 +1088,7 @@
         <source>Target frame per second (fps) of the output video will be scaled down to this.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1050</context>
+          <context context-type="linenumber">1055</context>
         </context-group>
         <target>La frequenza di fotogrammi (fps) del video in uscita verrà ridotta a questo valore.</target>
       </trans-unit>
@@ -1096,7 +1096,7 @@
         <source>Format</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1057</context>
+          <context context-type="linenumber">1062</context>
         </context-group>
         <target state="translated">Formato</target>
         <target>Formato</target>
@@ -1105,7 +1105,7 @@
         <source>MP4 codec</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1067</context>
+          <context context-type="linenumber">1072</context>
         </context-group>
         <target>Codec MP4</target>
       </trans-unit>
@@ -1113,7 +1113,7 @@
         <source>Webm Codec</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1078</context>
+          <context context-type="linenumber">1083</context>
         </context-group>
         <target>Codec WebM</target>
       </trans-unit>
@@ -1121,7 +1121,7 @@
         <source>CRF</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1089</context>
+          <context context-type="linenumber">1094</context>
         </context-group>
         <target state="translated">CRF</target>
         <target>CRF</target>
@@ -1130,7 +1130,7 @@
         <source>The range of the Constant Rate Factor (CRF) scale is 0–51, where 0 is lossless, 23 is the default, and 51 is worst quality possible.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1092</context>
+          <context context-type="linenumber">1097</context>
         </context-group>
         <target state="translated">La scala del fattore qualità (CRF) è da 0 a 51, dove 0 è lossless, 23 è il default e 51 è la peggior qualità possibile.</target>
         <target>La scala del Constant Rate Factor (CRF) va da 0 a 51, dove 0 è senza perdita, 23 è il valore predefinito e 51 la qualità peggiore possibile.</target>
@@ -1139,7 +1139,7 @@
         <source>Preset</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1100</context>
+          <context context-type="linenumber">1105</context>
         </context-group>
         <target state="translated">Preimpostazioni</target>
         <target>Preset</target>
@@ -1148,7 +1148,7 @@
         <source>A preset is a collection of options that will provide a certain encoding speed to compression ratio. A slower preset will provide better compression (compression is quality per filesize).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1103</context>
+          <context context-type="linenumber">1108</context>
         </context-group>
         <target state="translated">Una preimpostazione è un set di opzioni che fornisce un buona velocità di codifica mantenendo una buona compressione. Una preimpostazione più lenta fornirà una compressione migliore.A.</target>
         <target>Un preset è un insieme di opzioni che offre un certo rapporto tra velocità di codifica e compressione. Un preset più lento offre una compressione migliore (la compressione è qualità per dimensione del file).</target>
@@ -1157,7 +1157,7 @@
         <source>Custom Output Options</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1111</context>
+          <context context-type="linenumber">1116</context>
         </context-group>
         <target>Opzioni di output personalizzate</target>
       </trans-unit>
@@ -1165,7 +1165,7 @@
         <source>It will be sent to ffmpeg as it is, as custom output options.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1116</context>
+          <context context-type="linenumber">1121</context>
         </context-group>
         <target>Verrà passato a ffmpeg così com'è, come opzioni di output personalizzate.</target>
       </trans-unit>
@@ -1173,7 +1173,7 @@
         <source>Custom Input Options</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1124</context>
+          <context context-type="linenumber">1129</context>
         </context-group>
         <target>Opzioni di input personalizzate</target>
       </trans-unit>
@@ -1181,7 +1181,7 @@
         <source>It will be sent to ffmpeg as it is, as custom input options.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1130</context>
+          <context context-type="linenumber">1135</context>
         </context-group>
         <target>Verrà passato a ffmpeg così com'è, come opzioni di input personalizzate.</target>
       </trans-unit>
@@ -1189,7 +1189,7 @@
         <source>Video transcoding</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1141</context>
+          <context context-type="linenumber">1146</context>
         </context-group>
         <target>Transcodifica video</target>
       </trans-unit>
@@ -1197,7 +1197,7 @@
         <source>To ensure smooth video playback, video transcoding is recommended to a lower bit rate than the server's upload rate.   The transcoded videos will be saved to the thumbnail folder.  You can trigger the transcoding manually, but you can also create an automatic encoding job in advanced settings mode.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1145</context>
+          <context context-type="linenumber">1150</context>
         </context-group>
         <target>To ensure smooth video playback, video transcoding is recommended to a lower bit rate than the server's upload rate. The transcoded videos will be saved to the thumbnail folder. You can trigger the transcoding manually, but you can also create an automatic encoding job in advanced settings mode.</target>
       </trans-unit>
@@ -1205,7 +1205,7 @@
         <source>Cover Filter query</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1156</context>
+          <context context-type="linenumber">1161</context>
         </context-group>
         <target>Query di filtro della copertina</target>
       </trans-unit>
@@ -1213,7 +1213,7 @@
         <source>Filters the sub-folders with this search query. If filter results no photo, the app will search again without the filter.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1161</context>
+          <context context-type="linenumber">1166</context>
         </context-group>
         <target>Filtra le sottocartelle con questa query di ricerca. Se il filtro non restituisce foto, l'app cerca di nuovo senza filtro.</target>
       </trans-unit>
@@ -1221,7 +1221,7 @@
         <source>Cover Sorting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1172</context>
+          <context context-type="linenumber">1177</context>
         </context-group>
         <target>Ordinamento delle copertine</target>
       </trans-unit>
@@ -1229,7 +1229,7 @@
         <source>If multiple cover is available sorts them by these methods and selects the first one. Using random sorting does not allow to use any other sorting method.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1183</context>
+          <context context-type="linenumber">1188</context>
         </context-group>
         <target>Se sono disponibili più copertine, le ordina con questi metodi e sceglie la prima. Con l'ordinamento casuale non si possono usare altri metodi di ordinamento.</target>
       </trans-unit>
@@ -1237,7 +1237,7 @@
         <source>Images folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1198</context>
+          <context context-type="linenumber">1203</context>
         </context-group>
         <target state="translated">Cartella immagini</target>
         <target>Cartella delle immagini</target>
@@ -1246,7 +1246,7 @@
         <source>Images are loaded from this folder (read permission required)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1203</context>
+          <context context-type="linenumber">1208</context>
         </context-group>
         <target state="translated">Le foto sono caricate da questa cartella (il server deve avere il permesso in lettura)</target>
         <target>Le immagini vengono caricate da questa cartella (serve il permesso di lettura)</target>
@@ -1255,7 +1255,7 @@
         <source>Temp folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1210</context>
+          <context context-type="linenumber">1215</context>
         </context-group>
         <target state="translated">Cartella temporanea</target>
         <target>Cartella temporanea</target>
@@ -1264,7 +1264,7 @@
         <source>Thumbnails, converted photos, videos will be stored here (write permission required)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1215</context>
+          <context context-type="linenumber">1220</context>
         </context-group>
         <target state="translated">Anteprime, foto convertite, video ricodificati saranno salvati qui (il server deve avere il permesso in scrittura)</target>
         <target>Qui verranno salvati miniature, foto convertite e video (serve il permesso di scrittura)</target>
@@ -1273,7 +1273,7 @@
         <source>Video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1222</context>
+          <context context-type="linenumber">1227</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1290,7 +1290,7 @@
         <source>Video support uses ffmpeg. ffmpeg and ffprobe binaries need to be available in the PATH or the @ffmpeg-installer/ffmpeg and @ffprobe-installer/ffprobe optional node packages need to be installed.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1231</context>
+          <context context-type="linenumber">1236</context>
         </context-group>
         <target>Il supporto video usa ffmpeg. I binari ffmpeg e ffprobe devono essere disponibili nel PATH, oppure devono essere installati i pacchetti node opzionali @ffmpeg-installer/ffmpeg e @ffprobe-installer/ffprobe.</target>
       </trans-unit>
@@ -1298,7 +1298,7 @@
         <source>Photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1237</context>
+          <context context-type="linenumber">1242</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1315,7 +1315,7 @@
         <source>Session Timeout</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1261</context>
+          <context context-type="linenumber">1266</context>
         </context-group>
         <target>Durata della sessione</target>
       </trans-unit>
@@ -1323,7 +1323,7 @@
         <source>Users kept logged in for this long time.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1265</context>
+          <context context-type="linenumber">1270</context>
         </context-group>
         <target>Gli utenti restano connessi per questo tempo.</target>
       </trans-unit>
@@ -1331,7 +1331,7 @@
         <source>Trust Proxy</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1272</context>
+          <context context-type="linenumber">1277</context>
         </context-group>
         <target>Fidati del proxy</target>
       </trans-unit>
@@ -1339,7 +1339,7 @@
         <source>Which reverse proxies to trust for the client IP (X-Forwarded-For header), e.g. to log the real IP of failed logins for fail2ban. Behind a proxy on a private network (Docker, nginx, Nginx Proxy Manager) use "uniquelocal". "true" trusts every client, so anyone can fake their IP. For all valid values see: https://expressjs.com/en/guide/behind-proxies.html</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1276</context>
+          <context context-type="linenumber">1281</context>
         </context-group>
         <target>Di quali reverse proxy fidarsi per l'IP del client (header X-Forwarded-For), ad es. per registrare l'IP reale degli accessi falliti per fail2ban. Dietro un proxy in una rete privata (Docker, nginx, Nginx Proxy Manager) usare "uniquelocal". "true" si fida di ogni client, quindi chiunque può falsificare il proprio IP. Tutti i valori validi: https://expressjs.com/en/guide/behind-proxies.html</target>
       </trans-unit>
@@ -1347,7 +1347,7 @@
         <source>Port number. Port 80 is usually what you need.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1287</context>
+          <context context-type="linenumber">1292</context>
         </context-group>
         <target state="translated">Numero porta. Di solito è 80.</target>
         <target>Numero di porta. Di solito serve la porta 80.</target>
@@ -1356,7 +1356,7 @@
         <source>Server will accept connections from this IPv6 or IPv4 address.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1300</context>
+          <context context-type="linenumber">1305</context>
         </context-group>
         <target state="translated">Il server accetterà connessioni su questo indirizzo IPv4 o IPv6.</target>
         <target>Il server accetterà connessioni da questo indirizzo IPv6 o IPv4.</target>
@@ -1365,7 +1365,7 @@
         <source>Logs</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1307</context>
+          <context context-type="linenumber">1312</context>
         </context-group>
         <target state="translated">Logs</target>
         <target> Log</target>
@@ -1374,7 +1374,7 @@
         <source>Server</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1343</context>
+          <context context-type="linenumber">1348</context>
         </context-group>
         <target>Server</target>
       </trans-unit>
@@ -1382,7 +1382,7 @@
         <source>Users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1361</context>
+          <context context-type="linenumber">1366</context>
         </context-group>
         <target>Utenti</target>
       </trans-unit>
@@ -1390,7 +1390,7 @@
         <source>Indexing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1370</context>
+          <context context-type="linenumber">1375</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
@@ -1403,7 +1403,7 @@
         <source>If you add a new folder to your gallery, the site indexes it automatically.  If you would like to trigger indexing manually, click index button. (Note: search only works among the indexed directories.)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1375</context>
+          <context context-type="linenumber">1380</context>
         </context-group>
         <target>If you add a new folder to your gallery, the site indexes it automatically. If you would like to trigger indexing manually, click index button. (Note: search only works among the indexed directories.)</target>
       </trans-unit>
@@ -1411,7 +1411,7 @@
         <source>Media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1387</context>
+          <context context-type="linenumber">1392</context>
         </context-group>
         <target>Media</target>
       </trans-unit>
@@ -1419,7 +1419,7 @@
         <source>Meta file</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1396</context>
+          <context context-type="linenumber">1401</context>
         </context-group>
         <target state="translated">Meta file</target>
         <target>Metafile</target>
@@ -1428,7 +1428,7 @@
         <source>Album cover</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1405</context>
+          <context context-type="linenumber">1410</context>
         </context-group>
         <target>Copertina dell'album</target>
       </trans-unit>
@@ -1436,7 +1436,7 @@
         <source>Specify a search query and sorting that the app can use to pick the best photo for an album and folder cover. There is no way to manually pick folder and album cover in the app. You can tag some of your photos with 'cover' and set that as search query or rate them to 5 and set sorting to descending by rating.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1416</context>
+          <context context-type="linenumber">1421</context>
         </context-group>
         <target>Specifica una query di ricerca e un ordinamento che l'app può usare per scegliere la foto migliore come copertina di album e cartelle. Nell'app non è possibile scegliere la copertina manualmente. Puoi etichettare alcune foto con 'cover' e usarlo come query di ricerca, oppure dar loro 5 stelle e ordinare per valutazione decrescente.</target>
       </trans-unit>
@@ -1444,7 +1444,7 @@
         <source>Sharing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1423</context>
+          <context context-type="linenumber">1428</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
@@ -1464,7 +1464,7 @@
         <source>Duplicates</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1432</context>
+          <context context-type="linenumber">1437</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/duplicates/duplicates.component.ts</context>
@@ -1480,7 +1480,7 @@
         <source>Messaging</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1441</context>
+          <context context-type="linenumber">1446</context>
         </context-group>
         <target>Messaggi</target>
       </trans-unit>
@@ -1488,7 +1488,7 @@
         <source>The App can send messages (like photos on the same day a year ago. aka: "Top Pick"). Here you can configure the delivery method.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1445</context>
+          <context context-type="linenumber">1450</context>
         </context-group>
         <target>L'app può inviare messaggi (come le foto dello stesso giorno di un anno fa, ovvero "Le migliori"). Qui puoi configurare il metodo di invio.</target>
       </trans-unit>
@@ -1496,7 +1496,7 @@
         <source>Extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1453</context>
+          <context context-type="linenumber">1458</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1508,7 +1508,7 @@
         <source>Upload</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1462</context>
+          <context context-type="linenumber">1467</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1528,7 +1528,7 @@
         <source>Jobs</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1471</context>
+          <context context-type="linenumber">1476</context>
         </context-group>
         <target state="translated">Lavori</target>
         <target>Attività</target>
@@ -3728,7 +3728,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
-          <context context-type="linenumber">55</context>
+          <context context-type="linenumber">56</context>
         </context-group>
         <target state="translated">Cerca</target>
         <target>Cerca</target>
@@ -5211,7 +5211,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
-          <context context-type="linenumber">50</context>
+          <context context-type="linenumber">51</context>
         </context-group>
         <target state="translated">Salva</target>
         <target>Salva</target>
@@ -7272,7 +7272,7 @@
         <source>Save search to album</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
-          <context context-type="linenumber">66,67</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
         <target>Salva la ricerca come album</target>
       </trans-unit>
@@ -7280,11 +7280,11 @@
         <source>Album name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
-          <context context-type="linenumber">75,76</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
-          <context context-type="linenumber">79,80</context>
+          <context context-type="linenumber">80,81</context>
         </context-group>
         <target>Nome dell'album</target>
       </trans-unit>
@@ -7292,7 +7292,7 @@
         <source>Save as album</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/search.gallery.component.html</context>
-          <context context-type="linenumber">95</context>
+          <context context-type="linenumber">96</context>
         </context-group>
         <target>Salva come album</target>
       </trans-unit>

@@ -115,6 +115,27 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     expect((await ExtensionConfigWrapper.original()).Media.folder).to.equal(before);
   });
 
+  it('should refuse a log file name of only spaces', async () => {
+    const server = ConfigClassBuilder.attachPrivateInterface(Config.Server).toJSON({skipTags: {secret: true}}) as Record<string, any>;
+    const save = (file: string): Promise<ErrorDTO | undefined> => {
+      const req: any = {
+        session: {context: {user: {role: UserRoles.Admin}}}, sessionOptions: {}, query: {}, params: {},
+        body: {settingsPath: 'Server', settings: {...server, Log: {...server['Log'], file}}}
+      };
+      return new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(req, null!, resolve as any).catch(resolve);
+      });
+    };
+
+    const err = await save(' ');
+    expect(err).to.be.instanceOf(ErrorDTO);
+    expect(err!.message).to.contain('Server.Log.file');
+    expect(Config.Server.Log.file).to.equal('');
+    expect((await ExtensionConfigWrapper.original()).Server.Log.file).to.equal('');
+
+    expect(await save('')).to.be.undefined;
+  });
+
   describe('roles above the own one', () => {
     afterEach(TestHelper.resetConfig);
 
