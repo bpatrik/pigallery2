@@ -69,7 +69,8 @@ export class GallerySearchComponent implements OnDestroy {
       }
       const searchQuery: string = params[QueryParams.gallery.search.query];
       if (searchQuery) {
-        this.searchQueryDTO.set(SearchQueryUtils.parseURLifiedQuery(searchQuery) ?? {type: SearchQueryTypes.any_text, value: ''} as TextSearch);
+        const query = SearchQueryUtils.parseURLifiedQuery(searchQuery) ?? {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+        this.searchQueryDTO.set(SearchQueryUtils.removeEmptyGroups(query));
         this.onQueryChange();
       }
     });
@@ -138,7 +139,7 @@ export class GallerySearchComponent implements OnDestroy {
 
   Search(): void {
     // an empty search would list every photo
-    if (this.rawSearchText().trim() === '') {
+    if (this.rawSearchText().trim() === '' || SearchQueryUtils.isQueryEmpty(this.searchQueryDTO())) {
       return;
     }
     this.router

@@ -11,8 +11,11 @@ export class SearchQueryParserService {
     this.parser = new SearchQueryParser();
   }
 
+  /**
+   * Parses the text of the user: empty brackets (e.g. 'abba or ()') are dropped, the server refuses them.
+   */
   public parse(str: string): SearchQueryDTO {
-    return this.parser.parse(str);
+    return SearchQueryUtils.removeEmptyGroups(this.parser.parse(str));
   }
 
   stringify(query: SearchQueryDTO | null | undefined): string {

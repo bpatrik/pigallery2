@@ -99,6 +99,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Allow and block lists that can't be used (e.g. an invalid folder in them) no longer block the login: the user sees an empty gallery until they are fixed, and the log tells why [3.9.12-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]
 - A search result that is too big for the browser's storage no longer empties the whole client side cache and resets settings stored in the browser (e.g. the theme mode) [3.9.10-edge]
+- Security: the search field drops empty brackets (e.g. `cat or ()`), and the server no longer saves a query with them (allow and block lists, albums, sharing links, settings): they matched everything [3.9.12-edge]
 - Saving the settings no longer resets other settings to their defaults when `config.json` has an invalid value: nothing is saved, and the error says what to fix in the file by hand [3.9.10-edge]
 - Deleting an extension no longer resets other settings to their defaults when `config.json` has an invalid value: it shows an error instead [3.9.9-edge]
 - A live photo whose short video your browser can't play no longer shows "Error during loading the video." over the photo: the photo stays, without its LIVE badge [3.9.9-edge]

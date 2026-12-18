@@ -1,4 +1,4 @@
-import {Component} from '@angular/core';
+import {Component, signal} from '@angular/core';
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {By} from '@angular/platform-browser';
 import {FormsModule, NgForm, NgModel} from '@angular/forms';
@@ -10,17 +10,18 @@ import {GallerySearchQueryBuilderComponent} from './query-bulder.gallery.compone
 import {GallerySearchQueryEntryComponent} from '../query-enrty/query-entry.search.gallery.component';
 import {SearchQueryParserService} from '../search-query-parser.service';
 import {AutoCompleteService} from '../autocomplete.service';
-import {RangeSearch, SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../../common/entities/SearchQueryDTO';
+import {RangeSearch, SearchListQuery, SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../../common/entities/SearchQueryDTO';
 
 @Component({
   template: `
     <form>
-      <app-gallery-search-query-builder name="query" [(ngModel)]="query" />
+      <app-gallery-search-query-builder name="query" [(ngModel)]="query" [(rawSearchText)]="text" />
     </form>`,
   imports: [FormsModule, GallerySearchQueryBuilderComponent]
 })
 class HostComponent {
   query: SearchQueryDTO = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+  readonly text = signal('');
 }
 
 describe('GallerySearchQueryBuilderComponent - date range', () => {
@@ -148,6 +149,59 @@ describe('GallerySearchQueryBuilderComponent - date range', () => {
 
     expect(dateInput('date_min').max).toBe('2024-02-20');
     expect(dateInput('date_max').min).toBe('2024-01-10');
+  });
+
+  it('should drop typed empty brackets and keep the text', async () => {
+    await render();
+    builder().rawSearchText.set('abba or ()');
+    builder().validateRawSearchText();
+    await render();
+
+    expect(host.query).toEqual({type: SearchQueryTypes.any_text, value: 'abba'} as TextSearch);
+    expect(builder().rawSearchText()).toBe('abba or ()');
+  });
+
+  it('should open with the typed text of the search field', async () => {
+    host.query = {type: SearchQueryTypes.any_text, value: 'abba'} as TextSearch;
+    host.text.set('abba and ()');
+    await render();
+
+    expect(builder().rawSearchText()).toBe('abba and ()');
+    expect(host.text()).toBe('abba and ()');
+    expect(entry().queryEntry()).toEqual({type: SearchQueryTypes.any_text, value: 'abba'} as TextSearch);
+  });
+
+  it('should replace the text of the search field if it is not the text of the query', async () => {
+    host.query = {type: SearchQueryTypes.any_text, value: 'abba'} as TextSearch;
+    for (const text of ['', 'cat', 'abba and (']) {
+      host.text.set(text);
+      host.query = {...host.query};
+      await render();
+      expect(host.text(), text).toBe('abba');
+    }
+  });
+
+  it('should keep an empty row while editing, but not in the query', async () => {
+    const cat = {type: SearchQueryTypes.keyword, value: 'cat'} as TextSearch;
+    const dog = {type: SearchQueryTypes.keyword, value: 'dog'} as TextSearch;
+    host.query = {type: SearchQueryTypes.OR, list: [cat, dog]} as SearchListQuery;
+    await render();
+
+    entry().addQuery();
+    await render();
+    expect(host.query).toEqual({type: SearchQueryTypes.OR, list: [cat, dog]} as SearchListQuery);
+    entry().onChange();
+    await render();
+    expect(host.query).toEqual({type: SearchQueryTypes.OR, list: [cat, dog]} as SearchListQuery);
+    expect(entry().AsListQuery.list.length).toBe(3);
+
+    (entry().AsListQuery.list[2] as TextSearch).value = 'őz';
+    entry().onChange();
+    await render();
+    expect(host.query).toEqual({
+      type: SearchQueryTypes.OR, list: [cat, dog, {type: SearchQueryTypes.any_text, value: 'őz'} as TextSearch]
+    } as SearchListQuery);
+    expect(builder().rawSearchText()).toBe('keyword:cat or keyword:dog or őz');
   });
 
   it('should clear the search text when both dates are deleted', async () => {

@@ -190,7 +190,7 @@ export const SearchQueryUtils = {
     if (!query) {
       return;
     }
-
+    SearchQueryUtils.checkNoEmptyGroup(query, what);
 
     const sp = new SearchQueryParser();
     try {
@@ -208,6 +208,47 @@ export const SearchQueryUtils = {
       }
       throw new Error(`${what} is not valid. ${(e as Error)?.message ?? e}`, {cause: e});
     }
+  },
+  /**
+   * Throws if a group of the query is empty or has an empty search in it, e.g. 'keyword:a or ()'.
+   * Such a part has no condition, so it would match everything.
+   */
+  checkNoEmptyGroup: (query: SearchQueryDTO | null | undefined, what: string): void => {
+    if (!query || !ListSearchQueryTypes.includes(query.type)) {
+      return;
+    }
+    const list = (query as SearchListQuery).list;
+    if (!Array.isArray(list) || list.length === 0 || list.some(q => SearchQueryUtils.isQueryEmpty(q))) {
+      throw new Error(`${what} is not valid. It has an empty group: ${JSON.stringify(query)}`);
+    }
+    list.forEach(q => SearchQueryUtils.checkNoEmptyGroup(q, what));
+  },
+  /**
+   * Returns the query without its empty groups and searches, e.g. 'abba or ()' -> 'abba'.
+   * It does not change its parameter.
+   */
+  removeEmptyGroups: (query: SearchQueryDTO): SearchQueryDTO => {
+    if (!query || !ListSearchQueryTypes.includes(query.type)) {
+      return query;
+    }
+    const list = ((query as SearchListQuery).list || [])
+      .map(q => SearchQueryUtils.removeEmptyGroups(q))
+      .filter(q => !SearchQueryUtils.isQueryEmpty(q));
+    if (list.length === 0) {
+      return {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+    }
+    if (query.type !== SearchQueryTypes.SOME_OF) {
+      const last = list[list.length - 1];
+      if (list.length === 1) {
+        return last;
+      }
+      // the parser reads 'a and (b and c)' as 'a and b and c', so a validated query has that form
+      if (last.type === query.type) {
+        list.splice(-1, 1, ...(last as SearchListQuery).list);
+      }
+    }
+    const ret: SearchListQuery = {...(query as SearchListQuery), list};
+    return ret;
   },
   /**
    * Validates a directory allow / block list.

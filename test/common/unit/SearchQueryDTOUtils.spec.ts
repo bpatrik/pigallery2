@@ -6,6 +6,7 @@ import {
   DirectorySearch,
   MediaTypeSearch,
   ORSearchQuery,
+  SearchListQuery,
   SearchQueryDTO,
   SearchQueryTypes,
   SomeOfSearchQuery,
@@ -14,6 +15,8 @@ import {
   TextSearchQueryTypes,
 } from '../../../src/common/entities/SearchQueryDTO';
 import {SearchQueryUtils} from '../../../src/common/SearchQueryUtils';
+import {SearchQueryParser} from '../../../src/common/SearchQueryParser';
+import {Utils} from '../../../src/common/Utils';
 
 const eq = (a: SearchQueryDTO, b: SearchQueryDTO) => {
   const sa = SearchQueryUtils.stringifyForComparison(a);
@@ -217,6 +220,59 @@ describe('SearchQueryDTOUtils.validateSearchQuery', () => {
       ],
     };
     assertValid(q);
+  });
+
+  it('should refuse an empty group', () => {
+    const cat = {type: SearchQueryTypes.keyword, value: 'cat'} as TextSearch;
+    const empty = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+    assertValid(empty); // no search at all
+    for (const type of [SearchQueryTypes.AND, SearchQueryTypes.OR, SearchQueryTypes.SOME_OF]) {
+      for (const list of [[], [cat, empty], [cat, cat, {type, list: []} as SearchListQuery]]) {
+        expect(() => SearchQueryUtils.validateSearchQuery({type, list} as SearchListQuery, 'Album'), JSON.stringify({type, list}))
+          .to.throw('Album is not valid. It has an empty group');
+      }
+    }
+  });
+});
+
+describe('SearchQueryDTOUtils.removeEmptyGroups', () => {
+  const parser = new SearchQueryParser();
+  const clean = (text: string): SearchQueryDTO => SearchQueryUtils.removeEmptyGroups(parser.parse(text));
+
+  it('should remove the empty brackets', () => {
+    for (const [text, expected] of [
+      ['abba or ()', 'abba'],
+      ['() or abba', 'abba'],
+      ['abba and ()', 'abba'],
+      ['abba ()', 'abba'],
+      ['abba or ', 'abba'],
+      ['abba or (() and ())', 'abba'],
+      ['abba or () or keyword:Őz', 'abba or keyword:Őz'],
+      ['abba and (cat or ())', 'abba and cat'],
+      ['abba and ((cat and dog) or ())', 'abba and cat and dog'],
+      ['some-of:(abba () cat)', 'some-of:(abba cat)'],
+      ['2-of:(abba cat dog (() or ()))', '2-of:(abba cat dog)'],
+      ['()', ''],
+      ['() or ()', ''],
+      ['some-of:()', '']
+    ]) {
+      const query = clean(text);
+      expect(query, text).to.deep.equal(parser.parse(expected));
+      expect(() => SearchQueryUtils.validateSearchQuery(query), text).to.not.throw();
+    }
+  });
+
+  it('should keep a query without empty brackets', () => {
+    for (const text of ['', 'abba', '(a or b) and (c or d)', '(a and b) and c', '2-of:(a b (c and d))', 'keyword:(big boom) or rating>=3']) {
+      expect(clean(text), text).to.deep.equal(parser.parse(text));
+    }
+  });
+
+  it('should not change its parameter', () => {
+    const query = parser.parse('abba or (cat and ())');
+    const before = Utils.clone(query);
+    SearchQueryUtils.removeEmptyGroups(query);
+    expect(query).to.deep.equal(before);
   });
 });
 
