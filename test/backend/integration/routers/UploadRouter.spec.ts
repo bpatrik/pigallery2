@@ -33,8 +33,7 @@ describe('UploadRouter', () => {
   const sqlHelper = new DBTestHelper(DatabaseType.sqlite);
   const testDir = path.join(__dirname, 'tmp_upload');
 
-  const adminUser: UserDTO = {
-    id: 1,
+  const adminUser = {
     name: 'admin',
     password: 'admin',
     role: UserRoles.Admin
@@ -66,7 +65,6 @@ describe('UploadRouter', () => {
     server = new Server(false);
     await server.onStarted.wait();
     Config.Upload.enabled = true; // Set it again after init
-    await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(adminUser));
     await SQLConnection.close();
   };
 

@@ -14,10 +14,9 @@ import {TestHelper} from '../../../TestHelper';
 import {ErrorCodes} from '../../../../src/common/entities/Error';
 import {SupportedFormats} from '../../../../src/common/SupportedFormats';
 import {SearchQueryDTO, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
-import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
+import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
-import {Utils} from '../../../../src/common/Utils';
 import {LoginCredential} from '../../../../src/common/entities/LoginCredential';
 import {Logger} from '../../../../src/backend/Logger';
 
@@ -406,12 +405,11 @@ describe('Routing', () => {
   });
 
   describe('sharing and upload', () => {
-    const adminUser: UserDTO = {id: 1, name: 'admin', password: 'admin', role: UserRoles.Admin};
+    const adminUser = {name: 'admin', password: 'admin', role: UserRoles.Admin};
     let cookie: string[];
 
     before(async () => {
       await startServer(true);
-      await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(adminUser));
       await SQLConnection.close();
       const res = await postJson(api('/user/login'),
         {loginCredential: {username: adminUser.name, password: adminUser.password, rememberMe: false} as LoginCredential});

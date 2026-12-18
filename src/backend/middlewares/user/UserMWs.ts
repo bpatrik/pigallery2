@@ -29,9 +29,11 @@ export class UserMWs {
       return next(new ErrorDTO(ErrorCodes.USER_CREATION_ERROR, 'The role is not valid or above your own.'));
     }
     try {
-      await ObjectManagers.getInstance().UserManager.createUser(
-        body.newUser
-      );
+      // only the fields an admin may set, e.g. not the link to an OIDC account
+      const {name, password, role, overrideAllowBlockList, allowQuery, blockQuery, allowDirectoryList, blockDirectoryList} = body.newUser;
+      await ObjectManagers.getInstance().UserManager.createUser({
+        name, password, role, overrideAllowBlockList, allowQuery, blockQuery, allowDirectoryList, blockDirectoryList
+      } as UserDTO);
       return next();
     } catch (err) {
       return next(new ErrorDTO(ErrorCodes.USER_CREATION_ERROR, null, err));

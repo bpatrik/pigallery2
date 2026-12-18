@@ -115,6 +115,47 @@ describe('Settings middleware', (sqlHelper: DBTestHelper) => {
     expect((await ExtensionConfigWrapper.original()).Media.folder).to.equal(before);
   });
 
+  describe('roles above the own one', () => {
+    afterEach(TestHelper.resetConfig);
+
+    const save = (settingsPath: string, settings: object, role: UserRoles): Promise<ErrorDTO | undefined> => {
+      const req: any = {
+        session: {context: {user: {role}}}, sessionOptions: {}, query: {}, params: {},
+        body: {settingsPath, settings}
+      };
+      return new Promise<ErrorDTO | undefined>((resolve) => {
+        SettingsMWs.updateSettings(req, null!, resolve as any).catch(resolve);
+      });
+    };
+    const toJSON = (config: object) =>
+      ConfigClassBuilder.attachPrivateInterface(config).toJSON({skipTags: {secret: true}}) as Record<string, any>;
+
+    // typeconfig turns the name of a role and a number in a string into the number
+    for (const role of [UserRoles.Developer, 'Developer', '5']) {
+      it('should be refused when sent as ' + JSON.stringify(role), async () => {
+        const users = toJSON(Config.Users);
+        const refused = [
+          await save('Users', {...users, enforcedUsers: [{name: 'dev', password: 'pass', role}]}, UserRoles.Admin),
+          await save('Users', {...users, unAuthenticatedUserRole: role}, UserRoles.Admin),
+          await save('Users', {...users, oidc: {...users['oidc'], autoCreateUserRole: role}}, UserRoles.Admin),
+          await save('Album', {...toJSON(Config.Album), writeAccessMinRole: role}, UserRoles.Admin)
+        ];
+
+        for (const err of refused) {
+          expect(err?.message).to.contain('to a role above your own (Admin)');
+        }
+        expect(Config.Users.enforcedUsers.map(u => u.name)).to.not.include('dev');
+        expect((await ExtensionConfigWrapper.original()).Users.enforcedUsers.map(u => u.name)).to.not.include('dev');
+      });
+    }
+
+    it('should be saved as a number when a Developer sends the name of the role', async () => {
+      const err = await save('Album', {...toJSON(Config.Album), writeAccessMinRole: 'Developer'}, UserRoles.Developer);
+      expect(err).to.be.undefined;
+      expect(Config.Album.writeAccessMinRole).to.equal(UserRoles.Developer);
+    });
+  });
+
   it('should not let the settings change or delete a built-in theme', async () => {
     const gallery = ConfigClassBuilder.attachPrivateInterface(Config.Gallery).toJSON({skipTags: {secret: true}}) as any;
     gallery.Themes.availableThemes = [{name: 'classic', theme: 'changed'}, {name: 'mine', theme: 'a {}'}];

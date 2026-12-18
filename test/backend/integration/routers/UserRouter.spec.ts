@@ -3,6 +3,7 @@ import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
 import {LoginCredential} from '../../../../src/common/entities/LoginCredential';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
+import {SearchQueryTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {QueryParams} from '../../../../src/common/QueryParams';
@@ -38,7 +39,8 @@ describe('UserRouter', () => {
 
     server = new Server(false);
     await server.onStarted.wait();
-    await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser));
+    testUser.id = (await ObjectManagers.getInstance().UserManager.createUser(Utils.clone(testUser))).id;
+    expectedUser.id = testUser.id;
     await SQLConnection.close();
   };
   const tearDown = async () => {
@@ -336,6 +338,8 @@ describe('UserRouter', () => {
     });
 
     it('should not let the only admin lower their own role', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      await um.deleteUser((await um.findOne({name: 'admin'}))!.id); // the default one
       const adminAgent = await loginAs(admin);
       const res = await adminAgent.post(Config.Server.apiPath + '/user/' + adminId + '/role').send({newRole: UserRoles.User});
 
@@ -392,6 +396,65 @@ describe('UserRouter', () => {
       res = await adminAgent.post(Config.Server.apiPath + '/user/' + testUserId + '/role').send({newRole: UserRoles.Admin});
       should.equal(res.body.error, null);
       (await um.findOne({name: testUser.name}))!.role.should.equal(UserRoles.Admin);
+      adminAgent.close();
+    });
+
+    it('should not let an admin change an existing user by creating one with its id', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      const dev = {name: 'developer', password: 'dev', role: UserRoles.Developer} as UserDTO;
+      const devId = (await um.createUser(Utils.clone(dev))).id;
+      const before = Utils.clone(await um.findOne({id: devId}));
+      const adminAgent = await loginAs(admin);
+
+      const create = (newUser: object) => adminAgent.put(Config.Server.apiPath + '/user').send({newUser});
+      await create({id: devId, name: 'taken over', password: 'new pass', role: UserRoles.Admin});
+      await create({id: String(devId), name: 'taken over 2', password: 'new pass', role: UserRoles.Admin});
+      const res = await create({id: devId, name: dev.name, password: 'new pass'});
+      res.body.error.code.should.equal(ErrorCodes.USER_CREATION_ERROR);
+      adminAgent.close();
+
+      chai.expect(await um.findOne({id: devId})).to.deep.equal(before);
+      // the password did not change
+      (await loginAs(dev)).close();
+    });
+
+    it('should create a user only with the fields an admin may set', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      const adminAgent = await loginAs(admin);
+      const allowed = {
+        name: 'new user',
+        role: UserRoles.User,
+        overrideAllowBlockList: true,
+        allowQuery: {type: SearchQueryTypes.any_text, value: 'cat'},
+        blockQuery: {type: SearchQueryTypes.any_text, value: 'dog'},
+        allowDirectoryList: [{type: SearchQueryTypes.directory, value: 'public'}],
+        blockDirectoryList: [{type: SearchQueryTypes.directory, value: 'private'}]
+      };
+
+      const res = await adminAgent.put(Config.Server.apiPath + '/user')
+        .send({newUser: {...allowed, password: 'pass', oidcSubject: 'https://idp|123', releaseNotesSeenVersion: '99.0.0'}});
+      should.equal(res.body.error, null);
+      adminAgent.close();
+
+      const stored = await um.findOne({name: allowed.name, password: 'pass'});
+      chai.expect(stored).to.deep.include({...allowed, oidcSubject: null, releaseNotesSeenVersion: null});
+    });
+
+    it('should refuse to create a user with a missing or invalid role, or with one above the own role', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      const adminAgent = await loginAs(admin);
+      const create = (role: unknown) => adminAgent.put(Config.Server.apiPath + '/user')
+        .send({newUser: {name: 'new user', password: 'pass', role}});
+
+      for (const role of [undefined, null, 'Developer', 'Admin', '5', '0x5', [5], {}, 4.5, 99]) {
+        const res = await create(role);
+        should.equal(res.body.error?.code, ErrorCodes.USER_CREATION_ERROR, JSON.stringify(role));
+        should.equal(await um.findOne({name: 'new user'}), null, JSON.stringify(role));
+      }
+
+      // the role select of the users page sends a string
+      should.equal((await create('3')).body.error, null);
+      (await um.findOne({name: 'new user'}))!.role.should.equal(UserRoles.User);
       adminAgent.close();
     });
 
