@@ -205,6 +205,7 @@ MySQL needs a running MariaDB (see "MySQL / MariaDB tests" in the contribution g
 - **Projection-aware caching**: directory/album/person/search results are cached per user projection
   (allow/deny lists + sharing context) via `ProjectedCacheManager` and `Projected*CacheEntity`.
   `SessionContext` carries the projection and its `projectionKey` hash. Changes that affect what a user may see must keep these caches correct.
+  The allow/block lists hide folders and photos, never the app: with lists that can't be used, the login works and the gallery is empty.
 - **Indexing**: filesystem scanning and reindexing (`IndexingManager`, `DiskManager`, `ReIndexingSensitivity` config) are
   performance-critical on slow disks.
 - **Sessions**: the session lives in the signed `cookie-session` cookie. `req.session.stamp` (see `SessionManager.getSessionStamp`)

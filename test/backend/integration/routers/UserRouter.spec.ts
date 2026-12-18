@@ -1,5 +1,6 @@
 import {DatabaseType} from '../../../../src/common/config/Enums';
 import {Config} from '../../../../src/common/config/private/Config';
+import {DirectorySearchConfig} from '../../../../src/common/config/private/PrivateConfig';
 import {Server} from '../../../../src/backend/server';
 import {LoginCredential} from '../../../../src/common/entities/LoginCredential';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
@@ -121,6 +122,20 @@ describe('UserRouter', () => {
         .post(Config.Server.apiPath + '/user/login');
 
       result.should.have.status(404);
+    });
+
+    it('should login with an invalid directory list, also if it is set for everyone', async () => {
+      Config.Users.authenticationRequired = true;
+      await ObjectManagers.getInstance().UserManager.createUser({name: 'boss', password: 'pass', role: UserRoles.Admin} as UserDTO);
+      Config.Users.blockDirectoryList = [new DirectorySearchConfig('')];
+      try {
+        const result = await request.execute(server.Server)
+          .post(Config.Server.apiPath + '/user/login')
+          .send({loginCredential: {username: 'boss', password: 'pass', rememberMe: false} as LoginCredential});
+        result.should.have.status(200);
+      } finally {
+        Config.Users.blockDirectoryList = [];
+      }
     });
 
 

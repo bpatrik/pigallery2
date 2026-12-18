@@ -492,7 +492,7 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       }
     });
 
-    it('fails on invalid directory lists', async () => {
+    it('shows nothing on invalid directory lists', async () => {
       const sm = new SessionManager();
       const invalid: any[] = [
         [{type: SearchQueryTypes.directory, value: ''}],
@@ -503,13 +503,10 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         dq('public') // not an array
       ];
       for (const list of invalid) {
-        let err: Error = null!;
-        try {
-          await sm.buildContext(user({allowDirectoryList: list}));
-        } catch (e) {
-          err = e as Error;
+        for (const key of ['allowDirectoryList', 'blockDirectoryList']) {
+          const context = await sm.buildContext(user({[key]: list}));
+          expect(context.user.projectionKey, key + JSON.stringify(list)).to.equal(SessionManager.NOTHING_PROJECTION_KEY);
         }
-        expect(err, JSON.stringify(list)).to.not.be.null;
       }
     });
 
@@ -593,6 +590,65 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
         const context2 = await sm.buildContext(sm.createSharingUser({...sh, directoryQuery: dq('other')} as SharingEntity));
         expect(context2.user.projectionKey).to.not.equal(context.user.projectionKey);
       });
+    });
+  });
+
+  describe('lists that can not be used', () => {
+    const photo = {type: SearchQueryTypes.file_name, value: 'Photo'} as TextSearch;
+    const buildContext = (u: Partial<UserEntity>): Promise<SessionContext> => ObjectManagers.getInstance().SessionManager.buildContext({
+      id: 1, name: 'user', role: UserRoles.User, overrideAllowBlockList: true, ...u
+    } as UserEntity);
+
+    // the session works, but it looks like an empty gallery
+    const expectEmptyGallery = async (context: SessionContext): Promise<void> => {
+      const om = ObjectManagers.getInstance();
+      expect(context.user.projectionKey).to.equal(SessionManager.NOTHING_PROJECTION_KEY);
+      expect(await context.directoryAccess.getAccess('.')).to.equal(DirectoryAccessTypes.parent);
+      const root = (await om.GalleryManager.listDirectory(context, '.', undefined, undefined, {allowIndexing: false}))!;
+      expect(root.directories).to.deep.equal([]);
+      expect(root.media).to.deep.equal([]);
+      for (const dir of ['public', 'public/sub', 'not existing']) {
+        expect(await context.directoryAccess.getAccess(dir), dir).to.equal(DirectoryAccessTypes.none);
+        expect(await om.GalleryManager.authoriseMetaFile(context, dir + '/track.gpx'), dir).to.equal(false);
+      }
+      const everything = (await om.SearchManager.search(DBTestHelper.defaultSession, photo)).media;
+      expect(everything).to.not.deep.equal([]);
+      expect(await om.GalleryManager.authoriseMedia(context, everything.find(m => m.name.startsWith('rootPhoto'))!.name)).to.equal(false);
+      const found = await om.SearchManager.search(context, {type: SearchQueryTypes.any_text, value: 'p'} as TextSearch);
+      expect([found.media, found.directories, found.metaFile]).to.deep.equal([[], [], []]);
+      expect(await om.SearchManager.autocomplete(context, 'p', SearchQueryTypes.any_text)).to.deep.equal([]);
+    };
+
+    before(async () => {
+      await sqlHelper.initDB();
+      await sqlHelper.setUpNestedTestGallery();
+    });
+
+    after(sqlHelper.clearDB);
+
+    it('an invalid directory list shows an empty gallery', async () => {
+      const list = [{type: SearchQueryTypes.directory, value: ''}] as DirectorySearch[];
+      await expectEmptyGallery(await buildContext({blockDirectoryList: list}));
+      await expectEmptyGallery(await buildContext({allowDirectoryList: list}));
+    });
+
+    it('a too large query shows an empty gallery', async () => {
+      await expectEmptyGallery(await buildContext({
+        allowQuery: {type: SearchQueryTypes.SOME_OF, min: 2, list: new Array(300).fill(photo)} as SomeOfSearchQuery
+      }));
+    });
+
+    it('an extension that breaks every search query shows an empty gallery', async () => {
+      const stub = mock.method(ObjectManagers.getInstance().SearchManager, 'prepareAndBuildWhereQuery', async () => {
+        throw new Error('extension error');
+      });
+      let context: SessionContext;
+      try {
+        context = await buildContext({allowQuery: photo});
+      } finally {
+        stub.mock.restore();
+      }
+      await expectEmptyGallery(context);
     });
   });
 

@@ -95,6 +95,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Security: the directory allow and block lists, sharing and the search handle folders with a `*` or `?` in their name correctly. Slashes at the start or end of a list entry (e.g. `trip/`) no longer make a difference [3.9.12-edge]
 - Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.11-edge]
 - MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]
+- Allow and block lists that can't be used (e.g. an invalid folder in them) no longer block the login: the user sees an empty gallery until they are fixed, and the log tells why [3.9.12-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]
 - A search result that is too big for the browser's storage no longer empties the whole client side cache and resets settings stored in the browser (e.g. the theme mode) [3.9.10-edge]
 - Saving the settings no longer resets other settings to their defaults when `config.json` has an invalid value: nothing is saved, and the error says what to fix in the file by hand [3.9.10-edge]
