@@ -3,7 +3,7 @@ import {Config} from '../../../../src/common/config/private/Config';
 import {Server} from '../../../../src/backend/server';
 import {LoginCredential} from '../../../../src/common/entities/LoginCredential';
 import {UserDTO, UserRoles} from '../../../../src/common/entities/UserDTO';
-import {SearchQueryTypes} from '../../../../src/common/entities/SearchQueryDTO';
+import {SearchQueryTypes, SomeOfSearchQuery, TextSearch} from '../../../../src/common/entities/SearchQueryDTO';
 import {SQLConnection} from '../../../../src/backend/model/database/SQLConnection';
 import {ObjectManagers} from '../../../../src/backend/model/ObjectManagers';
 import {QueryParams} from '../../../../src/common/QueryParams';
@@ -113,6 +113,28 @@ describe('UserRouter', () => {
       const cookie = await sessionCookie(false);
       cookie.should.not.match(/;\s*expires=/i);
       cookie.should.not.match(/;\s*max-age=/i);
+    });
+
+    it('should login with a "some of" block query, set for the user or for everyone', async () => {
+      Config.Users.authenticationRequired = true;
+      const blockQuery = {
+        type: SearchQueryTypes.SOME_OF, min: 2, list: ['a', 'b', 'c'].map(value => ({type: SearchQueryTypes.keyword, value} as TextSearch))
+      } as SomeOfSearchQuery;
+      const loginStatus = async (name: string): Promise<number> => (await request.execute(server.Server)
+        .post(Config.Server.apiPath + '/user/login')
+        .send({loginCredential: {username: name, password: 'pass', rememberMe: false} as LoginCredential})).status;
+      const um = ObjectManagers.getInstance().UserManager;
+      await um.createUser({name: 'blocked', password: 'pass', role: UserRoles.User, overrideAllowBlockList: true, blockQuery} as Partial<UserDTO> as UserDTO);
+      await um.createUser({name: 'boss', password: 'pass', role: UserRoles.Admin} as UserDTO);
+      const defaultQuery = Config.Users.blockQuery;
+      const status: Record<string, number> = {user: await loginStatus('blocked')};
+      Config.Users.blockQuery = blockQuery;
+      try {
+        status['global'] = await loginStatus('boss');
+      } finally {
+        Config.Users.blockQuery = defaultQuery;
+      }
+      status.should.deep.equal({user: 200, global: 200});
     });
 
     it('it skip login', async () => {

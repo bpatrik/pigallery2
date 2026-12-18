@@ -619,6 +619,16 @@ describe('SearchQueryDTOUtils.negate', () => {
     expect(SearchQueryUtils.negate(video)).to.deep.equal(photo);
     expect(SearchQueryUtils.negate(photo)).to.deep.equal(video);
   });
+
+  it('should negate "some of": enough items do not match', () => {
+    const someOf = (min: number | undefined, negate?: boolean): SomeOfSearchQuery => ({
+      type: SearchQueryTypes.SOME_OF, min,
+      list: ['a', 'b', 'c'].map(value => ({type: SearchQueryTypes.keyword, value, ...(negate && {negate})} as TextSearch))
+    });
+    for (const [min, negatedMin] of [[undefined, 3], [0, 3], [1, 3], [2, 2], [3, 1]]) {
+      expect(SearchQueryUtils.negate(someOf(min)), 'min: ' + min).to.deep.equal(someOf(negatedMin, true));
+    }
+  });
 });
 
 describe('SearchQueryDTOUtils.hasRelativeDate', () => {
