@@ -32,7 +32,6 @@ import {
 } from '../../../common/entities/SearchQueryDTO';
 import {ObjectManagers} from '../ObjectManagers';
 import {Utils} from '../../../common/Utils';
-import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {FileEntity} from './enitites/FileEntity';
 import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
@@ -1120,10 +1119,8 @@ export class SearchManager {
         query.type === SearchQueryTypes.any_text ||
         query.type === SearchQueryTypes.directory
       ) {
-        const dirPathStr = textValue.replace(
-          new RegExp('\\\\', 'g'),
-          '/'
-        );
+        // '\' is also a path separator here, except where it escapes a wildcard ('\*', '\?', see convertMatchTypeToGlob)
+        const dirPathStr = textValue.replace(/\\([*?])|\\\\?/g, (escape: string, wildcard: string | undefined) => wildcard ? escape : '/');
         const alias = aliases['directory'] ?? 'directory';
         // Glob conversion uses '\' as escape character, so the path is processed with '/' separators,
         // and only the final LIKE pattern is converted to the OS specific separator that is stored in the DB.
@@ -1137,7 +1134,9 @@ export class SearchManager {
         // './' is the root of the gallery: the pattern has to match the full path, like SearchQueryUtils.matchDirectorySearch.
         // Without it, 'trip' finds the directories with that name at any depth.
         if (query.type === SearchQueryTypes.directory && dirPathStr.startsWith('./')) {
-          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(SearchQueryUtils.normalizeDirectoryPath(dirPathStr))));
+          // like SearchQueryUtils.normalizeDirectoryPath, but that would also replace the '\' of the escaped wildcards
+          const fullPath = dirPathStr.split('/').filter(p => p !== '' && p !== '.').join('/');
+          textParam['fullPath' + queryId] = likeValue(toDBSeparator(createMatchString(fullPath)));
           textParam['rootPath' + queryId] = path.join('.', path.sep);
           const pathAndName = Config.Database.type === DatabaseType.mysql ?
             `CONCAT(${alias}.path, ${alias}.name)` : `${alias}.path || ${alias}.name`;
@@ -1453,7 +1452,10 @@ export class SearchManager {
       typeof tq.value !== 'string') {
       return query;
     }
+    // '\' is a separator in a directory glob, like in SearchQueryUtils.matchDirectorySearch.
+    // It has to be replaced before convertMatchTypeToGlob escapes the wildcards of the other match types with it.
     const value = tq.value.replace(/\\/g, '/');
+    tq.value = value;
     if (!value.endsWith('/*')) {
       return query;
     }

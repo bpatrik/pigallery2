@@ -2702,6 +2702,41 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     });
   });
 
+  // the any text search also looks for the directories, see DirectoryAccess.spec.ts for the directory lists
+  describe('directory names with a wildcard character', () => {
+    const names = async (type: SearchQueryTypes, value: string, matchType?: TextSearchQueryMatchTypes, negate?: boolean): Promise<string[]> =>
+      (await new SearchManager().search(DBTestHelper.defaultSession, {type, value, matchType, negate} as TextSearch))
+        .media.map(m => m.name.split('_')[0]).sort();
+
+    before(async () => {
+      await sqlHelper.initDB();
+      const root = TestHelper.getDirectoryEntry(null, '.');
+      TestHelper.getRandomizedPhotoEntry(TestHelper.getDirectoryEntry(root, 'trip*1'), 'star');
+      TestHelper.getRandomizedPhotoEntry(TestHelper.getDirectoryEntry(root, 'trip?1'), 'question');
+      TestHelper.getRandomizedPhotoEntry(TestHelper.getDirectoryEntry(root, 'trip-1'), 'plain');
+      await DBTestHelper.persistTestDir(root);
+    });
+
+    after(async () => {
+      // restore the default gallery of this spec
+      await setUpSqlDB();
+    });
+
+    for (const type of [SearchQueryTypes.directory, SearchQueryTypes.any_text]) {
+      it('should only be a wildcard in a glob search: ' + SearchQueryTypes[type], async () => {
+        const {exact_match, like, globMatch} = TextSearchQueryMatchTypes;
+        expect(await names(type, 'trip*1', exact_match)).to.deep.equal(['star']);
+        expect(await names(type, 'trip?1', exact_match)).to.deep.equal(['question']);
+        expect(await names(type, 'trip*', like)).to.deep.equal(['star']);
+        expect(await names(type, 'rip?', like)).to.deep.equal(['question']);
+        expect(await names(type, 'trip*1', exact_match, true)).to.deep.equal(['plain', 'question']);
+        expect(await names(type, 'rip?', like, true)).to.deep.equal(['plain', 'star']);
+        expect(await names(type, 'trip*1', globMatch)).to.deep.equal(['plain', 'question', 'star']);
+        expect(await names(type, 'trip?1', globMatch, true)).to.deep.equal([]);
+      });
+    }
+  });
+
   describe('media paths (what extensions replace their search term with)', () => {
     const ACCENTED = 'Árvíztűrő "tükör" (1).jpg';
     const names = async (query: SearchQueryDTO): Promise<string[]> =>
