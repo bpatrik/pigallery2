@@ -55,7 +55,7 @@ App CLI options:
   --Users-oidc-scopes                                                        (default: ["openid","profile","email"])
   --Users-oidc-usernameClaim                                                JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty. (default: 'preferred_username')
   --Users-oidc-emailClaim                                                    (default: 'email')
-  --Users-oidc-allowedDomains                                               If set, only identities with emails in these domains will be accepted. (default: [])
+  --Users-oidc-allowedDomains                                               If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email). (default: [])
   --Users-oidc-autoCreateUser                                               If enabled, unknown users will be created on first login. If disabled, only existing app users can log in. (default: false)
   --Users-oidc-autoCreateUserRole                                           Role of the users that are created on their first OIDC login. (default: 'Guest')
   --Users-oidc-strictSecurity                                               Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked. Unlink users in the user list, e.g. after reinstalling the provider. (default: false)
@@ -249,7 +249,7 @@ Environmental variables:
   Users-oidc-scopes                                                      (default: ["openid","profile","email"])
   Users-oidc-usernameClaim                                              JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty. (default: 'preferred_username')
   Users-oidc-emailClaim                                                  (default: 'email')
-  Users-oidc-allowedDomains                                             If set, only identities with emails in these domains will be accepted. (default: [])
+  Users-oidc-allowedDomains                                             If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email). (default: [])
   Users-oidc-autoCreateUser                                             If enabled, unknown users will be created on first login. If disabled, only existing app users can log in. (default: false)
   Users-oidc-autoCreateUserRole                                         Role of the users that are created on their first OIDC login. (default: 'Guest')
   Users-oidc-strictSecurity                                             Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked. Unlink users in the user list, e.g. after reinstalling the provider. (default: false)
@@ -487,7 +487,7 @@ Environmental variables:
             "//[usernameClaim]": "JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty.",
             "usernameClaim": "preferred_username",
             "emailClaim": "email",
-            "//[allowedDomains]": "If set, only identities with emails in these domains will be accepted.",
+            "//[allowedDomains]": "If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email).",
             "allowedDomains": [],
             "//[autoCreateUser]": "If enabled, unknown users will be created on first login. If disabled, only existing app users can log in.",
             "autoCreateUser": false,
