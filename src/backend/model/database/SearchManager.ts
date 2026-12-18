@@ -15,6 +15,7 @@ import {
   DatePatternFrequency,
   DatePatternSearch,
   DistanceSearch,
+  ListSearchQueryTypes,
   MediaPathsSearch,
   NegatableSearchQuery,
   MediaTypeSearch,
@@ -42,6 +43,13 @@ import {SearchQueryTooLargeException} from '../../exceptions/SearchQueryTooLarge
 import {GalleryManager} from './GalleryManager';
 
 export class SearchManager {
+  /**
+   * Limit of a search query after its SOME_OF parts are flattened, see checkFlattenedSize.
+   * It is the number of SQL parameters that SQLite allows: it would refuse a larger query anyway,
+   * but only after building it blocked the server (seconds and hundreds of MBs, or worse). MySQL has no such limit.
+   */
+  private static readonly MAX_FLATTENED_SIZE = 32766;
+
   private DIRECTORY_SELECT = [
     'directory.id',
     'directory.name',
@@ -580,6 +588,7 @@ export class SearchManager {
     let query: SearchQueryDTO = await this.replaceExtensionTerms(Utils.clone(queryIN));
     query = this.expandDirectoryGlobs(query);
     query = this.assignQueryIDs(query); // assign local ids before flattening SOME_OF queries
+    this.checkFlattenedSize(query);
     query = this.flattenSameOfQueries(query);
     query = await this.getGPSData(query);
     query = this.convertMatchTypeToGlob(query);
@@ -1302,6 +1311,40 @@ export class SearchManager {
         return true;
     }
     return false;
+  }
+
+  /**
+   * Throws if flattenSameOfQueries would make a too large query, without building it.
+   * The size estimates the SQL parameters from below: one for a condition (most types have more), and one for a list,
+   * so that empty and deeply nested lists are not free.
+   */
+  protected checkFlattenedSize(query: SearchQueryDTO): number {
+    if (!ListSearchQueryTypes.includes(query.type)) {
+      // any_text checks at least 10 fields
+      return query.type === SearchQueryTypes.any_text ? 10 : 1;
+    }
+    const list = (query as SearchListQuery).list || [];
+    const min = (query.type === SearchQueryTypes.SOME_OF && (query as SomeOfSearchQuery).min) || 1;
+    if (!Array.isArray(list) || !Number.isInteger(min) || min < 1) {
+      throw new Error(`Invalid search query: ${SearchQueryTypes[query.type]}(type: ${query.type}) query has an invalid list or min value`);
+    }
+    const itemSizes = list.map((q) => this.checkFlattenedSize(q));
+    if (min > list.length) {
+      return 1; // has no combinations
+    }
+    // Follows the recursion of getAllCombinations, from its deepest level up. At each level, sizes[i] is the size of
+    // picking the rest of the items from list[level + i] on: the combinations with that item and the ones without it.
+    const sizes: number[] = new Array<number>(list.length - min + 2).fill(0);
+    for (let level = min - 1; level >= 0; --level) {
+      for (let i = list.length - min; i >= 0; --i) {
+        sizes[i] += itemSizes[level + i] + sizes[i + 1];
+      }
+      // the size only grows with the levels
+      if (sizes[0] >= SearchManager.MAX_FLATTENED_SIZE) {
+        throw new SearchQueryTooLargeException();
+      }
+    }
+    return sizes[0] + 1;
   }
 
   protected flattenSameOfQueries(query: SearchQueryDTO): SearchQueryDTO {

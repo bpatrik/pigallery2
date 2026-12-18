@@ -1,5 +1,6 @@
 /**
- * The DB refused a search query for its size (too many SQL parameters or a too deep expression).
+ * The search query is too large: the DB refused it (too many SQL parameters or a too deep expression),
+ * or SearchManager did before building it.
  * This mostly happens with "some of" queries: they are expanded to every combination of their items.
  */
 export class SearchQueryTooLargeException extends Error {
@@ -10,7 +11,7 @@ export class SearchQueryTooLargeException extends Error {
     'ER_STACK_OVERRUN', // MySQL: too deep expression
   ];
 
-  constructor(public readonly dbError: unknown) {
+  constructor(public readonly dbError?: unknown) {
     super('The search query is too large for the database. ' +
       '"Some of" queries grow very fast with their number of items and their minimum: ' +
       'use fewer items or a lower minimum, or combine an "or" list with a person count.');
