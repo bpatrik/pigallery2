@@ -1,6 +1,5 @@
 import {SQLConnection} from './SQLConnection';
 import {PersonEntry} from './enitites/person/PersonEntry';
-import {PersonDTO} from '../../../common/entities/PersonDTO';
 import {SQL_COLLATE} from './enitites/EntityUtils';
 import {PersonJunctionTable} from './enitites/person/PersonJunctionTable';
 import {ProjectedPersonCacheEntity} from './enitites/person/ProjectedPersonCacheEntity';
@@ -30,10 +29,7 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
     return (faces ?? []).map(f => ({name: f.name, mediaId: media.id, hasThumbnail: isPhoto && !!f.box}));
   }
 
-  async updatePerson(
-    name: string,
-    partialPerson: PersonDTO
-  ): Promise<void> {
+  async setFavourite(name: string, isFavourite: boolean): Promise<void> {
     const connection = await SQLConnection.getConnection();
     const repository = connection.getRepository(PersonEntry);
     const person = await repository
@@ -45,12 +41,7 @@ export class PersonManager extends ProjectionAwareManager<PersonEntry> {
     if (!person) {
       throw new Error('Person not found: ' + name);
     }
-    if (typeof partialPerson.name !== 'undefined') {
-      person.name = partialPerson.name;
-    }
-    if (typeof partialPerson.isFavourite !== 'undefined') {
-      person.isFavourite = partialPerson.isFavourite;
-    }
+    person.isFavourite = isFavourite;
     await repository.save(person);
 
     // reset memory cache after person update. DB cache entry did not change, no need to reset that

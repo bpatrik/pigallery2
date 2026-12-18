@@ -89,6 +89,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Security: photos and other files of the gallery can no longer run scripts when you open their direct link [3.9.12-edge]
 - Security: sharing a top-level folder (e.g. `trip`) no longer also gives access to the photos of other folders with the same name (e.g. `other/trip`) through the search or a direct link. Existing sharing links are fixed too. The directory allow and block lists had the same problem: they now only apply to the folder you set [3.9.12-edge]
 - Security: adding a user always creates a new one and never changes an existing user [3.9.12-edge]
+- Security: the "Face starring right" only allows starring a face. The server also accepted a new name for the person [3.9.12-edge]
 - A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.11-edge]
 - A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.11-edge]
 - Security: the `.saved_searches.pg2conf` file of a folder is only used by the server and can no longer be downloaded [3.9.12-edge]
