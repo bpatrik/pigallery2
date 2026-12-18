@@ -39,7 +39,8 @@ and merge it without a tag. Its master CI run pushes Docker `edge` and publishes
 ## 2. Translations
 
 - `npm run merge-new-translation`: extracts the strings (`ng extract-i18n`) and merges them into every
-  `src/frontend/translate/messages.*.xlf`; new strings get a Google machine translation.
+  `src/frontend/translate/messages.*.xlf`; new strings are added untranslated (target = the English; the Google
+  machine translation is switched off), so step 3 translates them.
 - Build and run the translation check: `npm run build-backend && npx mocha test/frontend/translation.spec.js`.
 
 ## 3. Hungarian review **(ask)**

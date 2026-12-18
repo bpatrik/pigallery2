@@ -74,7 +74,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">72</context>
+          <context context-type="linenumber">73</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
@@ -146,15 +146,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">482</context>
+          <context context-type="linenumber">493</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">665</context>
+          <context context-type="linenumber">676</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1169</context>
+          <context context-type="linenumber">1180</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.html</context>
@@ -214,7 +214,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">657</context>
+          <context context-type="linenumber">668</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
+          <context context-type="linenumber">114</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
+          <context context-type="linenumber">265</context>
         </context-group>
         <target>类型</target>
       </trans-unit>
@@ -224,7 +232,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">210</context>
         </context-group>
-        <target>SQLite is recommended. MySQL needs version 8.0 or newer, MariaDB 10.6 or newer.</target>
+        <target>推荐使用 SQLite。MySQL 需要 8.0 或更高版本，MariaDB 需要 10.6 或更高版本。</target>
       </trans-unit>
       <trans-unit id="9183561046697462335" datatype="html">
         <source>Database folder</source>
@@ -402,13 +410,13 @@
         </context-group>
         <target>严格安全模式</target>
       </trans-unit>
-      <trans-unit id="8122496315512920341" datatype="html">
-        <source>Enable if not everyone at your OIDC provider is trusted. Users get linked to their provider account on first login and later only that account can log in as them. Only users up to "Max role for linking" can be linked. The email fallback requires a verified, full email. Unlink users in the user list, e.g. after reinstalling the provider.</source>
+      <trans-unit id="67179425076798221" datatype="html">
+        <source>Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked. Unlink users in the user list, e.g. after reinstalling the provider.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">391</context>
         </context-group>
-        <target>如果并非 OIDC 提供方中的每个人都可信，请启用此项。用户在首次登录时会与其提供方账户绑定，之后只有该账户能以其身份登录。只有角色不高于“绑定的最高角色”的用户才能被绑定。使用邮箱回退时需要经过验证的完整邮箱。可在用户列表中解除绑定，例如重新安装提供方之后。.</target>
+        <target>如果您的 OIDC 提供商中并非所有人都可信，请启用此项。现有用户在首次登录时，只能通过一个已验证且同时是其用户名的电子邮箱与其提供商账户绑定，之后只有该账户能以他们的身份登录。只有角色不高于“绑定的最高角色”的用户才能被绑定。可在用户列表中解除绑定，例如在重新安装提供商之后。</target>
       </trans-unit>
       <trans-unit id="50948139513109243" datatype="html">
         <source>Max role for linking</source>
@@ -586,7 +594,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1933</context>
+          <context context-type="linenumber">1944</context>
         </context-group>
         <target>OpenID Connect</target>
       </trans-unit>
@@ -598,7 +606,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1939</context>
+          <context context-type="linenumber">1950</context>
         </context-group>
         <target>与 Authentik 或 Authelia 等外部认证应用配置单点登录（SSO）</target>
       </trans-unit>
@@ -770,7 +778,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1645</context>
+          <context context-type="linenumber">1656</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
@@ -944,7 +952,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">816</context>
         </context-group>
-        <target>Log file</target>
+        <target>日志文件</target>
       </trans-unit>
       <trans-unit id="8429763615489971592" datatype="html">
         <source>If set, the app also writes its log to this file (absolute or relative to the app's folder), e.g. for Fail2Ban. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</source>
@@ -952,7 +960,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">821</context>
         </context-group>
-        <target>If set, the app also writes its log to this file (absolute or relative to the app's folder), e.g. for Fail2Ban. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</target>
+        <target>设置后，应用还会将日志写入此文件（绝对路径或相对于应用文件夹的路径），例如供 Fail2Ban 使用。每行带有 ISO 时间戳且不含颜色。超过 10 MB 时，文件会被重命名为 .1 并开始一个新文件。留空则只输出到控制台。</target>
       </trans-unit>
       <trans-unit id="6212535853329157478" datatype="html">
         <source>Server timing</source>
@@ -1246,7 +1254,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1605</context>
+          <context context-type="linenumber">1616</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
+          <context context-type="linenumber">268,269</context>
         </context-group>
         <target>视频</target>
       </trans-unit>
@@ -1266,7 +1278,11 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1613</context>
+          <context context-type="linenumber">1624</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
+          <context context-type="linenumber">267,268</context>
         </context-group>
         <target>照片</target>
       </trans-unit>
@@ -1300,7 +1316,7 @@
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
           <context context-type="linenumber">1276</context>
         </context-group>
-        <target>Which reverse proxies to trust for the client IP (X-Forwarded-For header), e.g. to log the real IP of failed logins for fail2ban. Behind a proxy on a private network (Docker, nginx, Nginx Proxy Manager) use "uniquelocal". "true" trusts every client, so anyone can fake their IP. For all valid values see: https://expressjs.com/en/guide/behind-proxies.html</target>
+        <target>信任哪些反向代理提供的客户端 IP（X-Forwarded-For 标头），例如为了给 fail2ban 记录登录失败的真实 IP。如果在私有网络中的代理之后（Docker、nginx、Nginx Proxy Manager），请使用 "uniquelocal"。"true" 会信任所有客户端，任何人都可以伪造自己的 IP。所有有效值见：https://expressjs.com/en/guide/behind-proxies.html</target>
       </trans-unit>
       <trans-unit id="2521241309786115337" datatype="html">
         <source>Port number. Port 80 is usually what you need.</source>
@@ -1454,7 +1470,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2093</context>
+          <context context-type="linenumber">2104</context>
         </context-group>
         <target>扩展</target>
       </trans-unit>
@@ -1466,7 +1482,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2102</context>
+          <context context-type="linenumber">2113</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/frame/frame.component.html</context>
@@ -1550,7 +1566,7 @@
         <source>User to connect to the SMTP server.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">66</context>
         </context-group>
         <target>连接到 SMTP 服务器的用户.</target>
       </trans-unit>
@@ -1558,7 +1574,7 @@
         <source>Password to connect to the SMTP server.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">76</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <target>连接 SMTP 服务器的密码.</target>
       </trans-unit>
@@ -1566,7 +1582,7 @@
         <source>Sender email</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">91</context>
         </context-group>
         <target>发件人邮箱</target>
       </trans-unit>
@@ -1574,7 +1590,7 @@
         <source>Some services do not allow sending from random e-mail addresses. Set this accordingly.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">92</context>
+          <context context-type="linenumber">94</context>
         </context-group>
         <target>有些服务不允许从随机电子邮件地址发送邮件.请据此进行设置.</target>
       </trans-unit>
@@ -1582,7 +1598,7 @@
         <source>SMTP</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">100</context>
+          <context context-type="linenumber">102</context>
         </context-group>
         <target>SMTP</target>
       </trans-unit>
@@ -1590,7 +1606,7 @@
         <source>Email</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">113</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>邮件</target>
       </trans-unit>
@@ -1598,7 +1614,7 @@
         <source>The app uses Nodemailer in the background for sending e-mails. Refer to https://nodemailer.com/usage/ if some options are not clear.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
-          <context context-type="linenumber">115</context>
+          <context context-type="linenumber">117</context>
         </context-group>
         <target>该应用程序在后台使用 Nodemailer 发送电子邮件. 如果某些选项不清楚,请参考 https://nodemailer.com/usage/.</target>
       </trans-unit>
@@ -1610,19 +1626,19 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1691</context>
+          <context context-type="linenumber">1702</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1880</context>
+          <context context-type="linenumber">1891</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1950</context>
+          <context context-type="linenumber">1961</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1962</context>
+          <context context-type="linenumber">1973</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
@@ -1636,7 +1652,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">35</context>
         </context-group>
-        <target>Load on any app version</target>
+        <target>在任何应用版本上加载</target>
       </trans-unit>
       <trans-unit id="7789138939964465159" datatype="html">
         <source>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</source>
@@ -1644,7 +1660,7 @@
           <context context-type="sourcefile">src/common/config/private/subconfigs/ServerExtensionsConfig.ts</context>
           <context context-type="linenumber">39</context>
         </context-group>
-        <target>An extension can declare the app versions it supports. By default, the app doesn't load it on other versions. Turn this on to load it anyway.</target>
+        <target>扩展可以声明它支持的应用版本。默认情况下，应用不会在其他版本上加载它。启用此项可强制加载。</target>
       </trans-unit>
       <trans-unit id="4053091316351372803" datatype="html">
         <source>Extension folder</source>
@@ -1834,11 +1850,27 @@
         </context-group>
         <target>每个关键词条目显示的最大自动完成项目数.</target>
       </trans-unit>
+      <trans-unit id="4639741318788418458" datatype="html">
+        <source>Max title items</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">133</context>
+        </context-group>
+        <target>最大标题条目数</target>
+      </trans-unit>
+      <trans-unit id="4667052756661430475" datatype="html">
+        <source>Maximum number autocomplete items shown per title category.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
+          <context context-type="linenumber">136</context>
+        </context-group>
+        <target>每个标题类别显示的自动补全条目的最大数量。</target>
+      </trans-unit>
       <trans-unit id="4354453441748274999" datatype="html">
         <source>Enable Autocomplete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">136</context>
+          <context context-type="linenumber">147</context>
         </context-group>
         <target>启用自动完成功能</target>
       </trans-unit>
@@ -1846,7 +1878,7 @@
         <source>Show hints while typing search query.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">139</context>
+          <context context-type="linenumber">150</context>
         </context-group>
         <target>在键入搜索查询时显示提示.</target>
       </trans-unit>
@@ -1854,7 +1886,7 @@
         <source>Max items per category</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">147</context>
+          <context context-type="linenumber">158</context>
         </context-group>
         <target>每个类别的最大条目数</target>
       </trans-unit>
@@ -1862,7 +1894,7 @@
         <source>Maximum number autocomplete items shown per category.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">150</context>
+          <context context-type="linenumber">161</context>
         </context-group>
         <target>每个类别显示的最大自动完成条目数.</target>
       </trans-unit>
@@ -1870,11 +1902,11 @@
         <source>Cache timeout</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">158</context>
+          <context context-type="linenumber">169</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">183</context>
+          <context context-type="linenumber">194</context>
         </context-group>
         <target>缓存超时</target>
       </trans-unit>
@@ -1882,7 +1914,7 @@
         <source>Autocomplete cache timeout. </source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">162</context>
+          <context context-type="linenumber">173</context>
         </context-group>
         <target>自动完成缓存超时. </target>
       </trans-unit>
@@ -1890,35 +1922,35 @@
         <source>Enable</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">173</context>
+          <context context-type="linenumber">184</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">250</context>
+          <context context-type="linenumber">261</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">300</context>
+          <context context-type="linenumber">311</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">335</context>
+          <context context-type="linenumber">346</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">516</context>
+          <context context-type="linenumber">527</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1284</context>
+          <context context-type="linenumber">1295</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1449</context>
+          <context context-type="linenumber">1460</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1591</context>
+          <context context-type="linenumber">1602</context>
         </context-group>
         <target>启用</target>
       </trans-unit>
@@ -1926,7 +1958,7 @@
         <source>Enables searching.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">176</context>
+          <context context-type="linenumber">187</context>
         </context-group>
         <target>启用搜索.</target>
       </trans-unit>
@@ -1934,7 +1966,7 @@
         <source>Search cache timeout.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">187</context>
+          <context context-type="linenumber">198</context>
         </context-group>
         <target>搜索缓存超时.</target>
       </trans-unit>
@@ -1942,7 +1974,7 @@
         <source>Autocomplete</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">194</context>
+          <context context-type="linenumber">205</context>
         </context-group>
         <target>自动补全</target>
       </trans-unit>
@@ -1950,7 +1982,7 @@
         <source>Maximum media result</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">203</context>
+          <context context-type="linenumber">214</context>
         </context-group>
         <target>最多媒体数量</target>
       </trans-unit>
@@ -1958,7 +1990,7 @@
         <source>Maximum number of photos and videos that are listed in one search result.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">206</context>
+          <context context-type="linenumber">217</context>
         </context-group>
         <target>一个搜索结果中列出的照片和视频的最大数量.</target>
       </trans-unit>
@@ -1966,7 +1998,7 @@
         <source>Maximum directory result</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">212</context>
+          <context context-type="linenumber">223</context>
         </context-group>
         <target>最多结果目录</target>
       </trans-unit>
@@ -1974,7 +2006,7 @@
         <source>Maximum number of directories that are listed in one search result.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">215</context>
+          <context context-type="linenumber">226</context>
         </context-group>
         <target>一个搜索结果中列出的目录的最大数量.</target>
       </trans-unit>
@@ -1982,7 +2014,7 @@
         <source>List directories</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">222</context>
+          <context context-type="linenumber">233</context>
         </context-group>
         <target>列出目录</target>
       </trans-unit>
@@ -1990,7 +2022,7 @@
         <source>Search returns also with directories, not just media.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">225</context>
+          <context context-type="linenumber">236</context>
         </context-group>
         <target>搜索结果不仅返回媒体,还返回目录.</target>
       </trans-unit>
@@ -1998,7 +2030,7 @@
         <source>List metafiles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">232</context>
+          <context context-type="linenumber">243</context>
         </context-group>
         <target>列出元文件</target>
       </trans-unit>
@@ -2006,7 +2038,7 @@
         <source>Search also returns with metafiles from directories that contain a media file of the matched search result.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">235</context>
+          <context context-type="linenumber">246</context>
         </context-group>
         <target>搜索还会从包含匹配搜索结果的媒体文件的目录中返回元文件.</target>
       </trans-unit>
@@ -2014,7 +2046,7 @@
         <source>Albums listing right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">259</context>
+          <context context-type="linenumber">270</context>
         </context-group>
         <target>查看相册的权限</target>
       </trans-unit>
@@ -2022,7 +2054,7 @@
         <source>Required minimum right to show the albums tab.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">270</context>
+          <context context-type="linenumber">281</context>
         </context-group>
         <target>显示相册标签页所需的最低权限。.</target>
       </trans-unit>
@@ -2030,7 +2062,7 @@
         <source>Album editing right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">277</context>
+          <context context-type="linenumber">288</context>
         </context-group>
         <target>编辑相册的权限</target>
       </trans-unit>
@@ -2038,7 +2070,7 @@
         <source>Required minimum right to create and delete albums. Albums are visible to every user who can list them.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">289</context>
+          <context context-type="linenumber">300</context>
         </context-group>
         <target>创建和删除相册所需的最低权限。所有能查看相册列表的用户都能看到相册。.</target>
       </trans-unit>
@@ -2046,7 +2078,7 @@
         <source>Enables sharing.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">303</context>
+          <context context-type="linenumber">314</context>
         </context-group>
         <target>启用共享.</target>
       </trans-unit>
@@ -2054,7 +2086,7 @@
         <source>Require password</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">310</context>
+          <context context-type="linenumber">321</context>
         </context-group>
         <target>需要密码</target>
       </trans-unit>
@@ -2062,7 +2094,7 @@
         <source>Requires password protected sharing links.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">313</context>
+          <context context-type="linenumber">324</context>
         </context-group>
         <target>要求分享链接必须设置密码。.</target>
       </trans-unit>
@@ -2070,7 +2102,7 @@
         <source>Sharing key length</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">321</context>
+          <context context-type="linenumber">332</context>
         </context-group>
         <target>分享密钥长度</target>
       </trans-unit>
@@ -2078,7 +2110,7 @@
         <source>The longer the keys are, the harder they are to guess. Changing this number won't invalidate existing sharing.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">324</context>
+          <context context-type="linenumber">335</context>
         </context-group>
         <target>密钥越长越难被猜到。修改此值不会使现有分享失效。.</target>
       </trans-unit>
@@ -2086,7 +2118,7 @@
         <source>Enables random link generation.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">338</context>
+          <context context-type="linenumber">349</context>
         </context-group>
         <target>启用随机链接生成.</target>
       </trans-unit>
@@ -2094,7 +2126,7 @@
         <source>Name of a map layer.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">351</context>
+          <context context-type="linenumber">362</context>
         </context-group>
         <target>地图图层名称.</target>
       </trans-unit>
@@ -2102,7 +2134,7 @@
         <source>Url of a map layer.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">361</context>
+          <context context-type="linenumber">372</context>
         </context-group>
         <target>地图图层的链接.</target>
       </trans-unit>
@@ -2110,7 +2142,7 @@
         <source>Sets if the layer is dark (used as default in the dark mode).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">370</context>
+          <context context-type="linenumber">381</context>
         </context-group>
         <target>设置图层是否为暗色（在暗色模式下用作默认）.</target>
       </trans-unit>
@@ -2118,7 +2150,7 @@
         <source>SVG icon viewBox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">382</context>
+          <context context-type="linenumber">393</context>
         </context-group>
         <target>SVG 图标查看框</target>
       </trans-unit>
@@ -2126,7 +2158,7 @@
         <source>SVG path viewBox. See: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/viewBox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">385</context>
+          <context context-type="linenumber">396</context>
         </context-group>
         <target>SVG 路径查看框. 参阅: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/viewBox</target>
       </trans-unit>
@@ -2134,7 +2166,7 @@
         <source>SVG Items</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">391</context>
+          <context context-type="linenumber">402</context>
         </context-group>
         <target>SVG 条目</target>
       </trans-unit>
@@ -2142,7 +2174,7 @@
         <source>Content elements (paths, circles, rects) of the SVG icon. Icons used on the map: fontawesome.com/icons.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">394</context>
+          <context context-type="linenumber">405</context>
         </context-group>
         <target>SVG 图标的内容元素（路径、圆圈、矩形）. 图标地图: fontawesome.com/icons.</target>
       </trans-unit>
@@ -2150,7 +2182,7 @@
         <source>Color</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">411</context>
+          <context context-type="linenumber">422</context>
         </context-group>
         <target>颜色</target>
       </trans-unit>
@@ -2158,7 +2190,7 @@
         <source>Color of the path. Use any valid css colors.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">414</context>
+          <context context-type="linenumber">425</context>
         </context-group>
         <target>路径颜色.使用任何有效的 CSS 颜色.</target>
       </trans-unit>
@@ -2166,7 +2198,7 @@
         <source>Dash pattern</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">420</context>
+          <context context-type="linenumber">431</context>
         </context-group>
         <target>虚线图案</target>
       </trans-unit>
@@ -2174,7 +2206,7 @@
         <source>Dash pattern of the path. Represents the spacing and length of the dash. Read more about dash array at: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dasharray.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">424</context>
+          <context context-type="linenumber">435</context>
         </context-group>
         <target>路径的虚线图案.表示虚线的间距和长度.了解更多关于虚线数组的信息,请访问: https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dasharray.</target>
       </trans-unit>
@@ -2182,11 +2214,11 @@
         <source>Svg Icon</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">430</context>
+          <context context-type="linenumber">441</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1808</context>
+          <context context-type="linenumber">1819</context>
         </context-group>
         <target>Svg 图标</target>
       </trans-unit>
@@ -2194,7 +2226,7 @@
         <source>Set the icon of the map marker pin.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">434</context>
+          <context context-type="linenumber">445</context>
         </context-group>
         <target>设置地图标记图钉的图标.</target>
       </trans-unit>
@@ -2202,7 +2234,7 @@
         <source>Matchers</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">453</context>
+          <context context-type="linenumber">464</context>
         </context-group>
         <target>匹配器</target>
       </trans-unit>
@@ -2210,7 +2242,7 @@
         <source>List of regex string to match the name of the path. Case insensitive. Empty list matches everything.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">456</context>
+          <context context-type="linenumber">467</context>
         </context-group>
         <target>用于匹配路径名称的正则表达式字符串列表.不区分大小写.空列表则匹配所有内容.</target>
       </trans-unit>
@@ -2218,7 +2250,7 @@
         <source>Path and icon theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">462</context>
+          <context context-type="linenumber">473</context>
         </context-group>
         <target>路径和图标主题</target>
       </trans-unit>
@@ -2226,7 +2258,7 @@
         <source>List of regex string to match the name of the path.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">465</context>
+          <context context-type="linenumber">476</context>
         </context-group>
         <target>与路径名称匹配的正则表达式字符串列表.</target>
       </trans-unit>
@@ -2234,7 +2266,7 @@
         <source>Name of the marker and path group on the map.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">485</context>
+          <context context-type="linenumber">496</context>
         </context-group>
         <target>地图上的标记和路径组的名称.</target>
       </trans-unit>
@@ -2242,7 +2274,7 @@
         <source>Path themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">492</context>
+          <context context-type="linenumber">503</context>
         </context-group>
         <target>路径主题</target>
       </trans-unit>
@@ -2250,7 +2282,7 @@
         <source>Matchers for a given map and path theme.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">495</context>
+          <context context-type="linenumber">506</context>
         </context-group>
         <target>给定地图和路径主题的匹配器.</target>
       </trans-unit>
@@ -2258,7 +2290,7 @@
         <source>Image Markers</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">523</context>
+          <context context-type="linenumber">534</context>
         </context-group>
         <target>图像标记</target>
       </trans-unit>
@@ -2266,7 +2298,7 @@
         <source>Map will use thumbnail images as markers instead of the default pin.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">526</context>
+          <context context-type="linenumber">537</context>
         </context-group>
         <target>地图将使用缩略图作为标记而不是默认的图钉.</target>
       </trans-unit>
@@ -2274,7 +2306,7 @@
         <source>Map Provider</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">532</context>
+          <context context-type="linenumber">543</context>
         </context-group>
         <target>地图提供商</target>
       </trans-unit>
@@ -2282,7 +2314,7 @@
         <source>Mapbox access token</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">541</context>
+          <context context-type="linenumber">552</context>
         </context-group>
         <target>Mapbox 访问令牌</target>
       </trans-unit>
@@ -2290,7 +2322,7 @@
         <source>MapBox needs an access token to work, create one at https://www.mapbox.com.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">545</context>
+          <context context-type="linenumber">556</context>
         </context-group>
         <target>MapBox 需要访问令牌才能工作,请创建一个 https://www.mapbox.com.</target>
       </trans-unit>
@@ -2298,7 +2330,7 @@
         <source>The map module will use these urls to fetch the map tiles.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">551</context>
+          <context context-type="linenumber">562</context>
         </context-group>
         <target>地图模块将使用这些链接来获取地图图块.</target>
       </trans-unit>
@@ -2306,7 +2338,7 @@
         <source>Custom Layers</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">554</context>
+          <context context-type="linenumber">565</context>
         </context-group>
         <target>自定义图层</target>
       </trans-unit>
@@ -2314,7 +2346,7 @@
         <source>Max Preview Markers</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">564</context>
+          <context context-type="linenumber">575</context>
         </context-group>
         <target>最多预览标记</target>
       </trans-unit>
@@ -2322,7 +2354,7 @@
         <source>Maximum number of markers to be shown on the map preview on the gallery page.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">567</context>
+          <context context-type="linenumber">578</context>
         </context-group>
         <target>图库页面地图预览中显示的最大标记数.</target>
       </trans-unit>
@@ -2330,7 +2362,7 @@
         <source>Path theme groups</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">576</context>
+          <context context-type="linenumber">587</context>
         </context-group>
         <target>路径主题组</target>
       </trans-unit>
@@ -2338,7 +2370,7 @@
         <source>Markers are grouped and themed by these settings</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">580</context>
+          <context context-type="linenumber">591</context>
         </context-group>
         <target>标记按这些设置分组和主题的项</target>
       </trans-unit>
@@ -2346,7 +2378,7 @@
         <source>Bend long path trigger</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">644</context>
+          <context context-type="linenumber">655</context>
         </context-group>
         <target>弯曲长路径触发器</target>
       </trans-unit>
@@ -2354,15 +2386,15 @@
         <source>Map will bend the path if two points are this far apart (in degrees). This is intended to bend flights if only the start and the end points are given.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">647</context>
+          <context context-type="linenumber">658</context>
         </context-group>
-        <target>Map will bend the path if two points are this far apart (in degrees). This is intended to bend flights if only the start and the end points are given.</target>
+        <target>如果两点之间相距这么远（以度为单位），地图会将路径画成弧线。用于在只知道起点和终点时把航班画成弧线。</target>
       </trans-unit>
       <trans-unit id="7466923289878135364" datatype="html">
         <source>SearchQuery</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">673</context>
+          <context context-type="linenumber">684</context>
         </context-group>
         <target>搜索查询</target>
       </trans-unit>
@@ -2370,7 +2402,7 @@
         <source>Url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">683</context>
+          <context context-type="linenumber">694</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -2382,43 +2414,43 @@
         <source>Extension</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">693</context>
+          <context context-type="linenumber">704</context>
         </context-group>
-        <target>Extension</target>
+        <target>扩展</target>
       </trans-unit>
       <trans-unit id="1407560924967345762" datatype="html">
         <source>Page</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">703</context>
+          <context context-type="linenumber">714</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/page-link-select/page-link-select.component.html</context>
           <context context-type="linenumber">1</context>
         </context-group>
-        <target>Page</target>
+        <target>页面</target>
       </trans-unit>
       <trans-unit id="8864288285279476751" datatype="html">
         <source>Method</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">730</context>
+          <context context-type="linenumber">741</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">754</context>
+          <context context-type="linenumber">765</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">778</context>
+          <context context-type="linenumber">789</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">803</context>
+          <context context-type="linenumber">814</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">828</context>
+          <context context-type="linenumber">839</context>
         </context-group>
         <target>方式</target>
       </trans-unit>
@@ -2426,23 +2458,23 @@
         <source>Ascending</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">737</context>
+          <context context-type="linenumber">748</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">761</context>
+          <context context-type="linenumber">772</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">785</context>
+          <context context-type="linenumber">796</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">810</context>
+          <context context-type="linenumber">821</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">835</context>
+          <context context-type="linenumber">846</context>
         </context-group>
         <target>升序</target>
       </trans-unit>
@@ -2450,11 +2482,11 @@
         <source>Default sorting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">853</context>
+          <context context-type="linenumber">864</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1702</context>
+          <context context-type="linenumber">1713</context>
         </context-group>
         <target>默认排序</target>
       </trans-unit>
@@ -2462,7 +2494,7 @@
         <source>Default sorting method for photo and video in a directory results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">856</context>
+          <context context-type="linenumber">867</context>
         </context-group>
         <target>目录搜索结果中照片和视频的默认排序方法.</target>
       </trans-unit>
@@ -2470,7 +2502,7 @@
         <source>Default search sorting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">863</context>
+          <context context-type="linenumber">874</context>
         </context-group>
         <target>默认搜索排序</target>
       </trans-unit>
@@ -2478,7 +2510,7 @@
         <source>Default sorting method for photo and video in a search results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">866</context>
+          <context context-type="linenumber">877</context>
         </context-group>
         <target>搜索结果中照片和视频的默认排序方法.</target>
       </trans-unit>
@@ -2486,7 +2518,7 @@
         <source>Default grouping</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">873</context>
+          <context context-type="linenumber">884</context>
         </context-group>
         <target>默认分组</target>
       </trans-unit>
@@ -2494,7 +2526,7 @@
         <source>Default grouping method for photo and video in a directory results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">877</context>
+          <context context-type="linenumber">888</context>
         </context-group>
         <target>目录搜索结果中照片和视频的默认分组方法.</target>
       </trans-unit>
@@ -2502,7 +2534,7 @@
         <source>Default search grouping</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">884</context>
+          <context context-type="linenumber">895</context>
         </context-group>
         <target>默认搜索分组</target>
       </trans-unit>
@@ -2510,7 +2542,7 @@
         <source>Default grouping method for photo and video in a search results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">888</context>
+          <context context-type="linenumber">899</context>
         </context-group>
         <target>搜索结果中照片和视频的默认分组方法.</target>
       </trans-unit>
@@ -2518,7 +2550,7 @@
         <source>Download Zip</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">899</context>
+          <context context-type="linenumber">910</context>
         </context-group>
         <target>下载zip压缩包</target>
       </trans-unit>
@@ -2526,7 +2558,7 @@
         <source>Enable zipped download of the listed directory or search results.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">903</context>
+          <context context-type="linenumber">914</context>
         </context-group>
         <target>允许将当前目录或搜索结果打包为 zip 下载。.</target>
       </trans-unit>
@@ -2534,7 +2566,7 @@
         <source>Directory flattening</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">910</context>
+          <context context-type="linenumber">921</context>
         </context-group>
         <target>目录展开</target>
       </trans-unit>
@@ -2542,7 +2574,7 @@
         <source>Adds a button to flatten the file structure, by listing the content of all subdirectories. (Won't work if the gallery has multiple folders with the same path.)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">915</context>
+          <context context-type="linenumber">926</context>
         </context-group>
         <target>添加一个按钮，通过列出所有子目录的内容来展平文件结构。（如果图库中有多个路径相同的文件夹则无效。）</target>
       </trans-unit>
@@ -2550,7 +2582,7 @@
         <source>Default grid size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">922</context>
+          <context context-type="linenumber">933</context>
         </context-group>
         <target>默认网格大小</target>
       </trans-unit>
@@ -2558,7 +2590,7 @@
         <source>Default grid size that is used to render photos and videos.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">926</context>
+          <context context-type="linenumber">937</context>
         </context-group>
         <target>用于渲染照片和视频的默认网格大小.</target>
       </trans-unit>
@@ -2566,7 +2598,7 @@
         <source>Show item count</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">934</context>
+          <context context-type="linenumber">945</context>
         </context-group>
         <target>显示项目数</target>
       </trans-unit>
@@ -2574,7 +2606,7 @@
         <source>Shows the number photos and videos on the navigation bar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">937</context>
+          <context context-type="linenumber">948</context>
         </context-group>
         <target>在导航栏上显示照片和视频的数量.</target>
       </trans-unit>
@@ -2582,7 +2614,7 @@
         <source>Links</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">945</context>
+          <context context-type="linenumber">956</context>
         </context-group>
         <target>链接</target>
       </trans-unit>
@@ -2590,7 +2622,7 @@
         <source>Visible links in the top menu.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">949</context>
+          <context context-type="linenumber">960</context>
         </context-group>
         <target>顶部菜单中的可见链接.</target>
       </trans-unit>
@@ -2598,7 +2630,7 @@
         <source>Navbar show delay</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">958</context>
+          <context context-type="linenumber">969</context>
         </context-group>
         <target>导航栏显示延迟</target>
       </trans-unit>
@@ -2606,7 +2638,7 @@
         <source>Ratio of the page height, you need to scroll to show the navigation bar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">962</context>
+          <context context-type="linenumber">973</context>
         </context-group>
         <target>页面高度比例,需要滚动才能显示导航栏.</target>
       </trans-unit>
@@ -2614,7 +2646,7 @@
         <source>Navbar hide delay</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">967</context>
+          <context context-type="linenumber">978</context>
         </context-group>
         <target>导航栏隐藏延迟</target>
       </trans-unit>
@@ -2622,7 +2654,7 @@
         <source>Ratio of the page height, you need to scroll to hide the navigation bar.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">971</context>
+          <context context-type="linenumber">982</context>
         </context-group>
         <target>页面高度比例,需要滚动才能隐藏导航栏.</target>
       </trans-unit>
@@ -2630,7 +2662,7 @@
         <source>Show scroll up button</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">977</context>
+          <context context-type="linenumber">988</context>
         </context-group>
         <target>显示向上滚动按钮</target>
       </trans-unit>
@@ -2638,7 +2670,7 @@
         <source>Set when the floating scroll-up button should be visible.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">981</context>
+          <context context-type="linenumber">992</context>
         </context-group>
         <target>设置浮动向上滚动按钮何时可见.</target>
       </trans-unit>
@@ -2646,7 +2678,7 @@
         <source>Show scroll label</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">987</context>
+          <context context-type="linenumber">998</context>
         </context-group>
         <target>显示滚动标签</target>
       </trans-unit>
@@ -2654,7 +2686,7 @@
         <source>Set when the label (e.g.: month and year) of the first visible photo should be shown next to the scrollbar while scrolling. Date: only if the photos are ordered by date. Always: for every order except random.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">991</context>
+          <context context-type="linenumber">1002</context>
         </context-group>
         <target>设置滚动时何时在滚动条旁显示第一张可见照片的标签（例如：年月）。日期：仅当照片按日期排序时。总是：除随机排序外的所有排序。.</target>
       </trans-unit>
@@ -2662,7 +2694,7 @@
         <source>Sorting and grouping</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">999</context>
+          <context context-type="linenumber">1010</context>
         </context-group>
         <target>排序和分组</target>
       </trans-unit>
@@ -2670,7 +2702,7 @@
         <source>Top left titles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1015</context>
+          <context context-type="linenumber">1026</context>
         </context-group>
         <target>左上角标题</target>
       </trans-unit>
@@ -2678,7 +2710,7 @@
         <source>Top left subtitles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1025</context>
+          <context context-type="linenumber">1036</context>
         </context-group>
         <target>左上角副标题</target>
       </trans-unit>
@@ -2686,7 +2718,7 @@
         <source>Bottom left titles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1035</context>
+          <context context-type="linenumber">1046</context>
         </context-group>
         <target>左下角标题</target>
       </trans-unit>
@@ -2694,7 +2726,7 @@
         <source>Bottom left subtitles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1045</context>
+          <context context-type="linenumber">1056</context>
         </context-group>
         <target>左下角副标题</target>
       </trans-unit>
@@ -2702,7 +2734,7 @@
         <source>Enable auto update</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1057</context>
+          <context context-type="linenumber">1068</context>
         </context-group>
         <target>启用自动更新</target>
       </trans-unit>
@@ -2710,7 +2742,7 @@
         <source>Enable auto polling for new photos and videos in the gallery.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1061</context>
+          <context context-type="linenumber">1072</context>
         </context-group>
         <target>启用自动轮询图库中的新照片和视频。.</target>
       </trans-unit>
@@ -2718,7 +2750,7 @@
         <source>Interval</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1068</context>
+          <context context-type="linenumber">1079</context>
         </context-group>
         <target>间隔</target>
       </trans-unit>
@@ -2726,7 +2758,7 @@
         <source>Frequency of the auto polling in seconds.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1073</context>
+          <context context-type="linenumber">1084</context>
         </context-group>
         <target>自动轮询的频率（秒）。.</target>
       </trans-unit>
@@ -2734,7 +2766,7 @@
         <source>Default slideshow speed</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1084</context>
+          <context context-type="linenumber">1095</context>
         </context-group>
         <target>默认幻灯片放映速度</target>
       </trans-unit>
@@ -2742,7 +2774,7 @@
         <source>Default time interval for displaying a photo in the slide show.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1089</context>
+          <context context-type="linenumber">1100</context>
         </context-group>
         <target>幻灯片中显示照片的默认时间间隔.</target>
       </trans-unit>
@@ -2750,7 +2782,7 @@
         <source>Always show captions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1096</context>
+          <context context-type="linenumber">1107</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -2762,7 +2794,7 @@
         <source>If enabled, lightbox will always show caption by default, not only on hover.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1099</context>
+          <context context-type="linenumber">1110</context>
         </context-group>
         <target>如果启用,灯箱将始终默认显示标题,而不仅仅是悬停时.</target>
       </trans-unit>
@@ -2770,7 +2802,7 @@
         <source>Always show faces</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1105</context>
+          <context context-type="linenumber">1116</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -2782,7 +2814,7 @@
         <source>If enabled, lightbox will always show faces by default, not only on hover.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1108</context>
+          <context context-type="linenumber">1119</context>
         </context-group>
         <target>如果启用,灯箱将始终默认显示面孔,而不仅仅是悬停时.</target>
       </trans-unit>
@@ -2790,7 +2822,7 @@
         <source>Loop Videos</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1114</context>
+          <context context-type="linenumber">1125</context>
         </context-group>
         <target>循环播放视频</target>
       </trans-unit>
@@ -2798,7 +2830,7 @@
         <source>If enabled, lightbox will loop videos by default.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1117</context>
+          <context context-type="linenumber">1128</context>
         </context-group>
         <target>如果启用,灯箱将默认循环播放视频.</target>
       </trans-unit>
@@ -2806,7 +2838,7 @@
         <source>Loop Slideshow</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1124</context>
+          <context context-type="linenumber">1135</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
@@ -2818,15 +2850,15 @@
         <source>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1127</context>
+          <context context-type="linenumber">1138</context>
         </context-group>
-        <target>If enabled, the lightbox starts over from the first photo after the last one, and going back from the first photo jumps to the last one.</target>
+        <target>启用后，灯箱在最后一张照片之后从第一张重新开始，在第一张照片上后退则跳到最后一张。</target>
       </trans-unit>
       <trans-unit id="8044411854765524879" datatype="html">
         <source>Load full resolution image on zoom.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1134</context>
+          <context context-type="linenumber">1145</context>
         </context-group>
         <target>放大后加载全分辨率图像.</target>
       </trans-unit>
@@ -2834,7 +2866,7 @@
         <source>Enables loading the full resolution image on zoom in the lightbox (preview).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1137</context>
+          <context context-type="linenumber">1148</context>
         </context-group>
         <target>在灯箱中放大时加载原始分辨率图片（预览）。.</target>
       </trans-unit>
@@ -2842,7 +2874,7 @@
         <source>Load full image if previews are too small</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1144</context>
+          <context context-type="linenumber">1155</context>
         </context-group>
         <target>预览图太小时加载原图</target>
       </trans-unit>
@@ -2850,7 +2882,7 @@
         <source>When enabled, the lightbox will load the full resolution image if all available preview thumbnails are too small for the current view.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1147</context>
+          <context context-type="linenumber">1158</context>
         </context-group>
         <target>启用后，如果所有可用的预览缩略图对当前视图来说都太小，灯箱会加载原始分辨率图片。.</target>
       </trans-unit>
@@ -2858,7 +2890,7 @@
         <source>Titles</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1154</context>
+          <context context-type="linenumber">1165</context>
         </context-group>
         <target>标题</target>
       </trans-unit>
@@ -2866,7 +2898,7 @@
         <source>Set these to customize the text (caption, location, etc.) in the lightbox that are always visible over the photo (not in the info panel).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1158</context>
+          <context context-type="linenumber">1169</context>
         </context-group>
         <target>设置灯箱中始终显示在照片上方的文字（说明、位置等），而不是在信息面板中。.</target>
       </trans-unit>
@@ -2874,7 +2906,7 @@
         <source>Name of the theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1171</context>
+          <context context-type="linenumber">1182</context>
         </context-group>
         <target>主题名称</target>
       </trans-unit>
@@ -2882,7 +2914,7 @@
         <source>Theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1177</context>
+          <context context-type="linenumber">1188</context>
         </context-group>
         <target>主题</target>
       </trans-unit>
@@ -2890,7 +2922,7 @@
         <source>Adds these css settings as it is to the end of the body tag of the page.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1179</context>
+          <context context-type="linenumber">1190</context>
         </context-group>
         <target>将这些 css 设置按原样添加到页面 body 标签的末尾.</target>
       </trans-unit>
@@ -2898,7 +2930,7 @@
         <source>Enable themes and color modes.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1287</context>
+          <context context-type="linenumber">1298</context>
         </context-group>
         <target>启用主题和颜色模式.</target>
       </trans-unit>
@@ -2906,7 +2938,7 @@
         <source>Default theme mode</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1294</context>
+          <context context-type="linenumber">1305</context>
         </context-group>
         <target>默认主题模式</target>
       </trans-unit>
@@ -2914,7 +2946,7 @@
         <source>Sets the default theme mode that is used for the application.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1297</context>
+          <context context-type="linenumber">1308</context>
         </context-group>
         <target>设置应用程序使用的默认主题模式.</target>
       </trans-unit>
@@ -2922,7 +2954,7 @@
         <source>Selected theme</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1304</context>
+          <context context-type="linenumber">1315</context>
         </context-group>
         <target>选定主题</target>
       </trans-unit>
@@ -2930,7 +2962,7 @@
         <source>Selected theme to use on the site.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1308</context>
+          <context context-type="linenumber">1319</context>
         </context-group>
         <target>选择网站使用的主题.</target>
       </trans-unit>
@@ -2938,7 +2970,7 @@
         <source>Selected theme CSS</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1316</context>
+          <context context-type="linenumber">1327</context>
         </context-group>
         <target>所选主题的 CSS</target>
       </trans-unit>
@@ -2946,7 +2978,7 @@
         <source>Adds these CSS settings as it is to the end of the body tag of the page.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1320</context>
+          <context context-type="linenumber">1331</context>
         </context-group>
         <target>将这些 CSS 设置原样添加到页面 body 标签的末尾。.</target>
       </trans-unit>
@@ -2954,7 +2986,7 @@
         <source>Cache</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1331</context>
+          <context context-type="linenumber">1342</context>
         </context-group>
         <target>缓存</target>
       </trans-unit>
@@ -2962,7 +2994,7 @@
         <source>Caches directory contents and search results for better performance.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1334</context>
+          <context context-type="linenumber">1345</context>
         </context-group>
         <target>缓存目录内容和搜索结果以获得更好的性能.</target>
       </trans-unit>
@@ -2970,7 +3002,7 @@
         <source>Sort directories by date</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1341</context>
+          <context context-type="linenumber">1352</context>
         </context-group>
         <target>按日期排序目录</target>
       </trans-unit>
@@ -2978,7 +3010,7 @@
         <source>If enabled, directories will be sorted by date, like photos, otherwise by name. Directory date is the last modification time of that directory not the creation date of the oldest photo.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1344</context>
+          <context context-type="linenumber">1355</context>
         </context-group>
         <target>如果启用, 目录将和照片一样按日期排序, 否则按名称排序.</target>
       </trans-unit>
@@ -2986,7 +3018,7 @@
         <source>Ignore timestamp offsets (use local time)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1351</context>
+          <context context-type="linenumber">1362</context>
         </context-group>
         <target>忽略时区偏移（使用本地时间）</target>
       </trans-unit>
@@ -2994,7 +3026,7 @@
         <source>If enabled, timestamp offsets are ignored, meaning that the local times of pictures are used for searching, sorting and grouping. If disabled, global time is used and pictures with no timestamp are assumed to be in UTC (offset +00:00).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1354</context>
+          <context context-type="linenumber">1365</context>
         </context-group>
         <target>启用后会忽略时区偏移，即使用照片的本地时间进行搜索、排序和分组。禁用时使用全局时间，没有时区信息的照片按 UTC（偏移 +00:00）处理。.</target>
       </trans-unit>
@@ -3002,7 +3034,7 @@
         <source>On scroll thumbnail prioritising</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1364</context>
+          <context context-type="linenumber">1375</context>
         </context-group>
         <target>滚动缩略图优先</target>
       </trans-unit>
@@ -3010,7 +3042,7 @@
         <source>Those thumbnails will be rendered first that are in view.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1367</context>
+          <context context-type="linenumber">1378</context>
         </context-group>
         <target>视图中的缩略图将首先渲染.</target>
       </trans-unit>
@@ -3018,7 +3050,7 @@
         <source>Navigation bar</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1373</context>
+          <context context-type="linenumber">1384</context>
         </context-group>
         <target>导航栏</target>
       </trans-unit>
@@ -3026,7 +3058,7 @@
         <source>Caption first naming</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1382</context>
+          <context context-type="linenumber">1393</context>
         </context-group>
         <target>标题优先命名</target>
       </trans-unit>
@@ -3034,7 +3066,7 @@
         <source>Show the caption (IPTC 120) tags from the EXIF data instead of the filenames.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1385</context>
+          <context context-type="linenumber">1396</context>
         </context-group>
         <target>显示 EXIF 数据中的标题 (IPTC 120) 标签而不是文件名.</target>
       </trans-unit>
@@ -3042,7 +3074,7 @@
         <source>Lightbox</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1393</context>
+          <context context-type="linenumber">1404</context>
         </context-group>
         <target>灯箱</target>
       </trans-unit>
@@ -3050,7 +3082,7 @@
         <source>Photo and video preview window.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1397</context>
+          <context context-type="linenumber">1408</context>
         </context-group>
         <target>照片和视频预览窗口。.</target>
       </trans-unit>
@@ -3058,7 +3090,7 @@
         <source>Themes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1404</context>
+          <context context-type="linenumber">1415</context>
         </context-group>
         <target>主题</target>
       </trans-unit>
@@ -3066,7 +3098,7 @@
         <source>Pigallery2 uses Bootstrap 5.3 (https://getbootstrap.com/docs/5.3) for design (css, layout). In dark mode it sets 'data-bs-theme="dark"' to the &lt;html&gt; to take advantage bootstrap's color modes. For theming, read more at: https://getbootstrap.com/docs/5.3/customize/color-modes/</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1408</context>
+          <context context-type="linenumber">1419</context>
         </context-group>
         <target>Pigallery2 使用 Bootstrap 5.3 (https://getbootstrap.com/docs/5.3) 设计 (css, 布局). 在黑暗模式下它设置 'data-bs-theme="dark"' 到 &lt;html&gt; 充分利用 Bootstrap 的颜色模式.有关主题的更多信息,请参阅: https://getbootstrap.com/docs/5.3/customize/color-modes/</target>
       </trans-unit>
@@ -3074,7 +3106,7 @@
         <source>Inline blog starts open</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1414</context>
+          <context context-type="linenumber">1425</context>
         </context-group>
         <target>内联博客开始开放</target>
       </trans-unit>
@@ -3082,7 +3114,7 @@
         <source>Makes inline blog (*.md files content) auto-open.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1418</context>
+          <context context-type="linenumber">1429</context>
         </context-group>
         <target>自动展开内嵌博客（*.md 文件内容）。.</target>
       </trans-unit>
@@ -3090,7 +3122,7 @@
         <source>Top blog starts open</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1425</context>
+          <context context-type="linenumber">1436</context>
         </context-group>
         <target>顶级博客开始开放</target>
       </trans-unit>
@@ -3098,7 +3130,7 @@
         <source>Makes top blog (*.md files content) auto-open.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1429</context>
+          <context context-type="linenumber">1440</context>
         </context-group>
         <target>自动展开顶部博客（*.md 文件内容）。.</target>
       </trans-unit>
@@ -3106,7 +3138,7 @@
         <source>Auto update</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1436</context>
+          <context context-type="linenumber">1447</context>
         </context-group>
         <target>自动更新</target>
       </trans-unit>
@@ -3114,7 +3146,7 @@
         <source>makes the gallery poll the backend for new photos in the given directory or search</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1439</context>
+          <context context-type="linenumber">1450</context>
         </context-group>
         <target>让图库向后端轮询指定目录或搜索中的新照片</target>
       </trans-unit>
@@ -3122,7 +3154,7 @@
         <source>Supported formats with transcoding</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1459</context>
+          <context context-type="linenumber">1470</context>
         </context-group>
         <target>转码支持的格式</target>
       </trans-unit>
@@ -3130,7 +3162,7 @@
         <source>Video formats that are supported after transcoding (with the built-in ffmpeg support).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1464</context>
+          <context context-type="linenumber">1475</context>
         </context-group>
         <target>转码后支持的视频格式（使用内置的 ffmpeg）。.</target>
       </trans-unit>
@@ -3138,7 +3170,7 @@
         <source>Supported formats without transcoding</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1473</context>
+          <context context-type="linenumber">1484</context>
         </context-group>
         <target>无需转码即可支持的格式</target>
       </trans-unit>
@@ -3146,7 +3178,7 @@
         <source>Video formats that are supported also without transcoding. Browser supported formats: https://www.w3schools.com/html/html5_video.asp</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1478</context>
+          <context context-type="linenumber">1489</context>
         </context-group>
         <target>无需转码即可支持的视频格式.浏览器支持的格式: https://www.w3schools.com/html/html5_video.asp</target>
       </trans-unit>
@@ -3154,7 +3186,7 @@
         <source>Map Icon size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1491</context>
+          <context context-type="linenumber">1502</context>
         </context-group>
         <target>地图图标大小</target>
       </trans-unit>
@@ -3162,7 +3194,7 @@
         <source>Icon size (used on maps).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1495</context>
+          <context context-type="linenumber">1506</context>
         </context-group>
         <target>图标大小(用于地图).</target>
       </trans-unit>
@@ -3170,7 +3202,7 @@
         <source>Person thumbnail size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1501</context>
+          <context context-type="linenumber">1512</context>
         </context-group>
         <target>人物缩略图大小</target>
       </trans-unit>
@@ -3178,7 +3210,7 @@
         <source>Person (face) thumbnail size.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1505</context>
+          <context context-type="linenumber">1516</context>
         </context-group>
         <target>人物(脸部)缩略图大小.</target>
       </trans-unit>
@@ -3186,7 +3218,7 @@
         <source>Thumbnail and photo preview sizes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1512</context>
+          <context context-type="linenumber">1523</context>
         </context-group>
         <target>缩略图和照片预览尺寸</target>
       </trans-unit>
@@ -3194,7 +3226,7 @@
         <source>Size of the thumbnails and photo previews. The best matching size will be used (smaller for photo and video thumbnail, bigger for photo preview). More sizes give better quality, but use more storage and CPU to render. If size is 240, that shorter side of the thumbnail will be 240 pixels.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1516</context>
+          <context context-type="linenumber">1527</context>
         </context-group>
         <target>缩略图和照片预览的尺寸。会使用最匹配的尺寸（照片和视频缩略图用较小的，照片预览用较大的）。尺寸越多质量越好，但会占用更多存储空间和 CPU。如果尺寸为 240，缩略图的短边将为 240 像素。.</target>
       </trans-unit>
@@ -3202,7 +3234,7 @@
         <source>Concurrent photo generation limit</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1532</context>
+          <context context-type="linenumber">1543</context>
         </context-group>
         <target>同时生成照片的数量上限</target>
       </trans-unit>
@@ -3210,7 +3242,7 @@
         <source>Supported photo formats</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1544</context>
+          <context context-type="linenumber">1555</context>
         </context-group>
         <target>支持的照片格式</target>
       </trans-unit>
@@ -3218,7 +3250,7 @@
         <source>Photo formats that are supported. Browser needs to support these formats natively. Also sharp (libvips) package should be able to convert these formats.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1548</context>
+          <context context-type="linenumber">1559</context>
         </context-group>
         <target>支持的照片格式.浏览器需要原生支持这些格式.sharp (libvips) 软件包也应该能够转换这些格式..</target>
       </trans-unit>
@@ -3226,7 +3258,7 @@
         <source>Enable GPX compressing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1576</context>
+          <context context-type="linenumber">1587</context>
         </context-group>
         <target>启用 GPX 压缩</target>
       </trans-unit>
@@ -3234,7 +3266,7 @@
         <source>Enables lossy (based on delta time and distance. Too frequent points are removed) GPX compression.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1581</context>
+          <context context-type="linenumber">1592</context>
         </context-group>
         <target>启用有损（基于增量时间和距离.过于频繁的点将被删除）GPX 压缩.</target>
       </trans-unit>
@@ -3242,7 +3274,7 @@
         <source>Pairs Apple Live Photo still images with their companion video clips using Content Identifier metadata.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1595</context>
+          <context context-type="linenumber">1606</context>
         </context-group>
         <target>使用 Content Identifier 元数据将 Apple 实况照片的静态图片与对应的视频配对。.</target>
       </trans-unit>
@@ -3250,7 +3282,7 @@
         <source>Live Photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1621</context>
+          <context context-type="linenumber">1632</context>
         </context-group>
         <target>实况照片</target>
       </trans-unit>
@@ -3258,7 +3290,7 @@
         <source>*.gpx files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1633</context>
+          <context context-type="linenumber">1644</context>
         </context-group>
         <target>*.gpx 文件</target>
       </trans-unit>
@@ -3266,7 +3298,7 @@
         <source>Reads *.gpx files and renders them on the map.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1638</context>
+          <context context-type="linenumber">1649</context>
         </context-group>
         <target>读取 *.gpx 文件并将它们渲染在地图上.</target>
       </trans-unit>
@@ -3274,7 +3306,7 @@
         <source>Markdown files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1655</context>
+          <context context-type="linenumber">1666</context>
         </context-group>
         <target>Markdown 文件</target>
       </trans-unit>
@@ -3282,7 +3314,7 @@
         <source>Reads *.md files in a directory and shows the next to the map.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1659</context>
+          <context context-type="linenumber">1670</context>
         </context-group>
         <target>读取目录中的 *.md 文件并在地图旁边显示.</target>
       </trans-unit>
@@ -3290,7 +3322,7 @@
         <source>*.pg2conf files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1666</context>
+          <context context-type="linenumber">1677</context>
         </context-group>
         <target>*.pg2conf 文件</target>
       </trans-unit>
@@ -3298,7 +3330,7 @@
         <source>Reads *.pg2conf files (You can use it for custom sorting and saved search (albums)).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1670</context>
+          <context context-type="linenumber">1681</context>
         </context-group>
         <target>读取 *.pg2conf 文件（您可以使用它进行自定义排序和保存的搜索（相册））.</target>
       </trans-unit>
@@ -3306,7 +3338,7 @@
         <source>Supported formats</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1677</context>
+          <context context-type="linenumber">1688</context>
         </context-group>
         <target>支持的格式</target>
       </trans-unit>
@@ -3314,7 +3346,7 @@
         <source>The app will read and process these files.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1681</context>
+          <context context-type="linenumber">1692</context>
         </context-group>
         <target>该应用程序将读取并处理这些文件.</target>
       </trans-unit>
@@ -3322,7 +3354,7 @@
         <source>Default sorting on the faces page</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1705</context>
+          <context context-type="linenumber">1716</context>
         </context-group>
         <target>人脸页面的默认排序</target>
       </trans-unit>
@@ -3330,7 +3362,7 @@
         <source>Override keywords</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1712</context>
+          <context context-type="linenumber">1723</context>
         </context-group>
         <target>覆盖关键字</target>
       </trans-unit>
@@ -3338,7 +3370,7 @@
         <source>If a photo has the same face (person) name and keyword, the app removes the duplicate, keeping the face only.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1716</context>
+          <context context-type="linenumber">1727</context>
         </context-group>
         <target>如果照片具有相同的面部(人)名称和关键字, 应用程序将删除重复项, 仅保留面部.</target>
       </trans-unit>
@@ -3346,7 +3378,7 @@
         <source>Face starring right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1721</context>
+          <context context-type="linenumber">1732</context>
         </context-group>
         <target>朝向右边的人脸</target>
       </trans-unit>
@@ -3354,7 +3386,7 @@
         <source>Required minimum right to star (favourite) a face.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1726</context>
+          <context context-type="linenumber">1737</context>
         </context-group>
         <target>为(最喜欢的)人脸加注星标所需的最低权限.</target>
       </trans-unit>
@@ -3362,7 +3394,7 @@
         <source>Face listing right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1731</context>
+          <context context-type="linenumber">1742</context>
         </context-group>
         <target>面孔列表朝右</target>
       </trans-unit>
@@ -3370,7 +3402,7 @@
         <source>Required minimum right to show the faces tab.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1736</context>
+          <context context-type="linenumber">1747</context>
         </context-group>
         <target>显示“面孔”选项卡所需的最低权限.</target>
       </trans-unit>
@@ -3378,7 +3410,7 @@
         <source>Page title</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1747</context>
+          <context context-type="linenumber">1758</context>
         </context-group>
         <target>页面标题</target>
       </trans-unit>
@@ -3386,7 +3418,7 @@
         <source>If you access the page from local network it's good to know the public url for creating sharing link.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1754</context>
+          <context context-type="linenumber">1765</context>
         </context-group>
         <target>如果你从局域网访问页面，需要知道公网地址才能创建分享链接。.</target>
       </trans-unit>
@@ -3394,7 +3426,7 @@
         <source>Page public url</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1756</context>
+          <context context-type="linenumber">1767</context>
         </context-group>
         <target>页面公共url地址</target>
       </trans-unit>
@@ -3402,7 +3434,7 @@
         <source>If you access the gallery under a sub url (like: https://mydomain.com/myGallery), set it here. If it is not working you might miss the '/' from the beginning of the url.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1765</context>
+          <context context-type="linenumber">1776</context>
         </context-group>
         <target>如果你通过子路径访问图库（例如：https://mydomain.com/myGallery），请在此设置。如果不起作用，可能是缺少开头的 '/'。.</target>
       </trans-unit>
@@ -3410,7 +3442,7 @@
         <source>Url Base</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1767</context>
+          <context context-type="linenumber">1778</context>
         </context-group>
         <target>基础url地址</target>
       </trans-unit>
@@ -3418,7 +3450,7 @@
         <source>Api path</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1781</context>
+          <context context-type="linenumber">1792</context>
         </context-group>
         <target>Api 路径</target>
       </trans-unit>
@@ -3426,7 +3458,7 @@
         <source>Injects the content of this between the &lt;head&gt;&lt;/head&gt; HTML tags of the app. (You can use it to add analytics or custom code to the app).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1793</context>
+          <context context-type="linenumber">1804</context>
         </context-group>
         <target>将这里的内容插入应用 &lt;head&gt;&lt;/head&gt; HTML 标签之间。（可用于添加统计代码或自定义代码。）.</target>
       </trans-unit>
@@ -3434,7 +3466,7 @@
         <source>Custom HTML Head</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1795</context>
+          <context context-type="linenumber">1806</context>
         </context-group>
         <target>自定义 HTML 头</target>
       </trans-unit>
@@ -3442,7 +3474,7 @@
         <source>Sets the icon of the app. Rendered icons are cached in the tmp folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1813</context>
+          <context context-type="linenumber">1824</context>
         </context-group>
         <target>设置应用图标。渲染后的图标缓存在 tmp 文件夹中。.</target>
       </trans-unit>
@@ -3450,7 +3482,7 @@
         <source>Reload client on server update</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1822</context>
+          <context context-type="linenumber">1833</context>
         </context-group>
         <target>服务器更新后重新加载客户端</target>
       </trans-unit>
@@ -3458,7 +3490,7 @@
         <source>If set the UI will auto reload when client related config changed or the app was restarted (except when the UI shows the settings page).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1826</context>
+          <context context-type="linenumber">1837</context>
         </context-group>
         <target>启用后，当客户端相关配置更改或应用重启时，界面会自动重新加载（显示设置页面时除外）。.</target>
       </trans-unit>
@@ -3466,7 +3498,7 @@
         <source>Hide sponsor links</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1833</context>
+          <context context-type="linenumber">1844</context>
         </context-group>
         <target>隐藏赞助链接</target>
       </trans-unit>
@@ -3474,7 +3506,7 @@
         <source>Hides the links that ask for supporting the development of PiGallery2 (on the about page and in the release notes).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1836</context>
+          <context context-type="linenumber">1847</context>
         </context-group>
         <target>隐藏请求支持 PiGallery2 开发的链接（在关于页面和更新说明中）。.</target>
       </trans-unit>
@@ -3482,7 +3514,7 @@
         <source>Display name</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1890</context>
+          <context context-type="linenumber">1901</context>
         </context-group>
         <target>显示名称</target>
       </trans-unit>
@@ -3490,7 +3522,7 @@
         <source>Shown on the login button (client-visible).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1896</context>
+          <context context-type="linenumber">1907</context>
         </context-group>
         <target>显示在登录按钮上（客户端可见）。.</target>
       </trans-unit>
@@ -3498,7 +3530,7 @@
         <source>Password protection</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1913</context>
+          <context context-type="linenumber">1924</context>
         </context-group>
         <target>密码保护</target>
       </trans-unit>
@@ -3506,7 +3538,7 @@
         <source>Enables user management with login to password protect the gallery.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1915</context>
+          <context context-type="linenumber">1926</context>
         </context-group>
         <target>启用用户管理,通过登录密码保护图库.</target>
       </trans-unit>
@@ -3514,7 +3546,7 @@
         <source>Default user right</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1921</context>
+          <context context-type="linenumber">1932</context>
         </context-group>
         <target>默认用户权限</target>
       </trans-unit>
@@ -3522,7 +3554,7 @@
         <source>Default user right when password protection is disabled.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1926</context>
+          <context context-type="linenumber">1937</context>
         </context-group>
         <target>密码保护禁用时的默认用户权限.</target>
       </trans-unit>
@@ -3530,7 +3562,7 @@
         <source>Minimum user role</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1970</context>
+          <context context-type="linenumber">1981</context>
         </context-group>
         <target>最低用户角色</target>
       </trans-unit>
@@ -3538,7 +3570,7 @@
         <source>Minimum user role to enable file upload.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1974</context>
+          <context context-type="linenumber">1985</context>
         </context-group>
         <target>允许上传文件的最低用户角色。.</target>
       </trans-unit>
@@ -3546,7 +3578,7 @@
         <source>Require uploader.pg2conf</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1981</context>
+          <context context-type="linenumber">1992</context>
         </context-group>
         <target>需要 uploader.pg2conf</target>
       </trans-unit>
@@ -3554,7 +3586,7 @@
         <source>Only enable upload in folder where an ".uploader.pg2conf" is present in the folder.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1983</context>
+          <context context-type="linenumber">1994</context>
         </context-group>
         <target>只在包含 ".uploader.pg2conf" 文件的文件夹中允许上传。.</target>
       </trans-unit>
@@ -3562,7 +3594,7 @@
         <source>Maximum file size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1990</context>
+          <context context-type="linenumber">2001</context>
         </context-group>
         <target>最大文件大小</target>
       </trans-unit>
@@ -3570,7 +3602,7 @@
         <source>Larger files are not uploaded. A reverse proxy in front of the gallery has its own limit (e.g. client_max_body_size of nginx): set it at least this high.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">1995</context>
+          <context context-type="linenumber">2006</context>
         </context-group>
         <target>更大的文件不会被上传。图库前面的反向代理有自己的限制（例如 nginx 的 client_max_body_size）：请将其设为至少这么大。.</target>
       </trans-unit>
@@ -3578,7 +3610,7 @@
         <source>Blocked extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2003</context>
+          <context context-type="linenumber">2014</context>
         </context-group>
         <target>禁止的扩展名</target>
       </trans-unit>
@@ -3586,7 +3618,7 @@
         <source>Files with these extensions cannot be uploaded, even if they are supported. *.pg2conf files control sorting, saved searches and upload permission of a folder, *.svg files can contain scripts.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2006</context>
+          <context context-type="linenumber">2017</context>
         </context-group>
         <target>即使受支持，也不能上传这些扩展名的文件。*.pg2conf 文件控制文件夹的排序、已保存的搜索和上传权限，*.svg 文件可能包含脚本。.</target>
       </trans-unit>
@@ -3594,7 +3626,7 @@
         <source>Gallery</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2023</context>
+          <context context-type="linenumber">2034</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -3614,7 +3646,7 @@
         <source>Album</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2038</context>
+          <context context-type="linenumber">2049</context>
         </context-group>
         <target>相册</target>
       </trans-unit>
@@ -3622,7 +3654,7 @@
         <source>Search</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2051</context>
+          <context context-type="linenumber">2062</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -3654,7 +3686,7 @@
         <source>Map</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2063</context>
+          <context context-type="linenumber">2074</context>
         </context-group>
         <target>地图</target>
       </trans-unit>
@@ -3662,7 +3694,7 @@
         <source>Faces</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2072</context>
+          <context context-type="linenumber">2083</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -3698,7 +3730,7 @@
         <source>Random photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2081</context>
+          <context context-type="linenumber">2092</context>
         </context-group>
         <target>随机图片</target>
       </trans-unit>
@@ -3706,7 +3738,7 @@
         <source>This feature enables you to generate 'random photo' urls. That URL returns a photo random selected from your gallery. You can use the url with 3rd party application like random changing desktop background. Note: With the current implementation, random link also requires login.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
-          <context context-type="linenumber">2085</context>
+          <context context-type="linenumber">2096</context>
         </context-group>
         <target>此功能允许您生成“随机照片”网址.该网址会返回从您的图库中随机选择的照片.您可以将该网址与第三方应用程序（例如随机更改桌面背景）一起使用.注意：在当前实现中,随机链接也需要登录.</target>
       </trans-unit>
@@ -4323,7 +4355,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">59</context>
         </context-group>
-        <target>relevance</target>
+        <target>相关性</target>
       </trans-unit>
       <trans-unit id="2838693330548032903" datatype="html">
         <source>don't group</source>
@@ -4391,7 +4423,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">75</context>
         </context-group>
-        <target>Extension page</target>
+        <target>扩展页面</target>
       </trans-unit>
       <trans-unit id="6252070156626006029" datatype="html">
         <source>None</source>
@@ -4450,6 +4482,10 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
           <context context-type="linenumber">84</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
+          <context context-type="linenumber">112</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -4661,7 +4697,7 @@
         <source>Orientation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">112</context>
+          <context context-type="linenumber">113</context>
         </context-group>
         <target>方向</target>
       </trans-unit>
@@ -4669,7 +4705,7 @@
         <source>Date pattern</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">113</context>
+          <context context-type="linenumber">115</context>
         </context-group>
         <target>日期模式</target>
       </trans-unit>
@@ -4677,7 +4713,7 @@
         <source>Position</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">114</context>
+          <context context-type="linenumber">116</context>
         </context-group>
         <target>位置</target>
       </trans-unit>
@@ -4685,7 +4721,7 @@
         <source>Person</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">115</context>
+          <context context-type="linenumber">117</context>
         </context-group>
         <target>人物</target>
       </trans-unit>
@@ -4693,7 +4729,7 @@
         <source>Keyword</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
-          <context context-type="linenumber">116</context>
+          <context context-type="linenumber">118</context>
         </context-group>
         <target>关键词</target>
       </trans-unit>
@@ -4902,7 +4938,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">309</context>
+          <context context-type="linenumber">322</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
@@ -5292,7 +5328,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
           <context context-type="linenumber">125,126</context>
         </context-group>
-        <target>Action failed: <x id="INTERPOLATION" equiv-text="{{ error }}"/></target>
+        <target>操作失败：<x id="INTERPOLATION" equiv-text="{{ error }}"/></target>
       </trans-unit>
       <trans-unit id="2516783068638677548" datatype="html">
         <source>Media: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
@@ -5300,7 +5336,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
           <context context-type="linenumber">27,28</context>
         </context-group>
-        <target>Media: <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
+        <target>媒体：<x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ texts.mediaName }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
       </trans-unit>
       <trans-unit id="4814285799071780083" datatype="html">
         <source>Remove</source>
@@ -5312,7 +5348,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
           <context context-type="linenumber">65</context>
         </context-group>
-        <target>Remove</target>
+        <target>移除</target>
       </trans-unit>
       <trans-unit id="3319009272890819388" datatype="html">
         <source>+ Add keyword</source>
@@ -5320,7 +5356,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.html</context>
           <context context-type="linenumber">70,71</context>
         </context-group>
-        <target>+ Add keyword</target>
+        <target>+ 添加关键词</target>
       </trans-unit>
       <trans-unit id="8282018551586977212" datatype="html">
         <source>Camera Data</source>
@@ -5384,7 +5420,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">107</context>
         </context-group>
-        <target>Make</target>
+        <target>品牌</target>
       </trans-unit>
       <trans-unit id="1141886420788473147" datatype="html">
         <source>Model</source>
@@ -5392,7 +5428,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">108</context>
         </context-group>
-        <target>Model</target>
+        <target>型号</target>
       </trans-unit>
       <trans-unit id="5392482057506331601" datatype="html">
         <source>ISO</source>
@@ -5412,7 +5448,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">111</context>
         </context-group>
-        <target>F-stop</target>
+        <target>光圈值</target>
       </trans-unit>
       <trans-unit id="2757591144872178577" datatype="html">
         <source>Exposure</source>
@@ -5420,7 +5456,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">112</context>
         </context-group>
-        <target>Exposure</target>
+        <target>曝光</target>
       </trans-unit>
       <trans-unit id="516176798986294299" datatype="html">
         <source>Country</source>
@@ -5476,7 +5512,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">120</context>
         </context-group>
-        <target>Longitude</target>
+        <target>经度</target>
       </trans-unit>
       <trans-unit id="2018922024247045709" datatype="html">
         <source>Width</source>
@@ -5484,7 +5520,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">123</context>
         </context-group>
-        <target>Width</target>
+        <target>宽度</target>
       </trans-unit>
       <trans-unit id="3033623772164647792" datatype="html">
         <source>Height</source>
@@ -5492,7 +5528,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">124</context>
         </context-group>
-        <target>Height</target>
+        <target>高度</target>
       </trans-unit>
       <trans-unit id="6560281329999108838" datatype="html">
         <source>Execute</source>
@@ -5500,7 +5536,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
           <context context-type="linenumber">137</context>
         </context-group>
-        <target>Execute</target>
+        <target>执行</target>
       </trans-unit>
       <trans-unit id="7457459059481434339" datatype="html">
         <source>This part of the extension could not be loaded.</source>
@@ -5508,7 +5544,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/element/element.component.html</context>
           <context context-type="linenumber">2,4</context>
         </context-group>
-        <target>This part of the extension could not be loaded.</target>
+        <target>无法加载扩展的这一部分。</target>
       </trans-unit>
       <trans-unit id="5669499511212079684" datatype="html">
         <source>Action failed: <x id="message" equiv-text="errorMessage(e)"/></source>
@@ -5516,7 +5552,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/extension-action.service.ts</context>
           <context context-type="linenumber">60</context>
         </context-group>
-        <target>Action failed: <x id="message" equiv-text="errorMessage(e)"/></target>
+        <target>操作失败：<x id="message" equiv-text="errorMessage(e)"/></target>
       </trans-unit>
       <trans-unit id="2069125519776358850" datatype="html">
         <source>Action completed successfully</source>
@@ -5532,7 +5568,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/extension-module.service.ts</context>
           <context context-type="linenumber">119</context>
         </context-group>
-        <target>The browser code of the extension <x id="extensionId" equiv-text="extensionId"/> failed. The rest of the app works; the details are in the browser console.</target>
+        <target>扩展 <x id="extensionId" equiv-text="extensionId"/> 的浏览器代码出错。应用的其他部分仍可正常使用；详细信息见浏览器控制台。</target>
       </trans-unit>
       <trans-unit id="2813613212189354833" datatype="html">
         <source>Select a page</source>
@@ -5540,7 +5576,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/page-link-select/page-link-select.component.html</context>
           <context context-type="linenumber">4,5</context>
         </context-group>
-        <target>Select a page</target>
+        <target>选择页面</target>
       </trans-unit>
       <trans-unit id="4050107960965769772" datatype="html">
         <source>Missing page: <x id="INTERPOLATION" equiv-text="{{ missing.extensionId }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ missing.extensionPageId }}"/></source>
@@ -5548,7 +5584,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/page-link-select/page-link-select.component.html</context>
           <context context-type="linenumber">7,9</context>
         </context-group>
-        <target>Missing page: <x id="INTERPOLATION" equiv-text="{{ missing.extensionId }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ missing.extensionPageId }}"/></target>
+        <target>缺少页面：<x id="INTERPOLATION" equiv-text="{{ missing.extensionId }}"/> / <x id="INTERPOLATION_1" equiv-text="{{ missing.extensionPageId }}"/></target>
       </trans-unit>
       <trans-unit id="5712047694252060952" datatype="html">
         <source>The page could not be loaded. Please reload the app.</source>
@@ -5556,7 +5592,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/extension/page/page.component.html</context>
           <context context-type="linenumber">13,14</context>
         </context-group>
-        <target>The page could not be loaded. Please reload the app.</target>
+        <target>无法加载页面。请重新加载应用。</target>
       </trans-unit>
       <trans-unit id="1262530507063329624" datatype="html">
         <source>No faces to show.</source>
@@ -5764,7 +5800,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/contentLoader.service.ts</context>
           <context context-type="linenumber">209</context>
         </context-group>
-        <target>This search is too large for the database. Use fewer items or a lower minimum in its "some of" parts.</target>
+        <target>此搜索对数据库来说过大。请在其“一些”部分中使用更少的条目或更低的最小值。</target>
       </trans-unit>
       <trans-unit id="5840392863722695952" datatype="html">
         <source>This search link is broken</source>
@@ -5780,7 +5816,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.gallery.component.html</context>
           <context context-type="linenumber">41</context>
         </context-group>
-        <target>Number of photos over time</target>
+        <target>照片数量随时间变化</target>
       </trans-unit>
       <trans-unit id="1146494050504614738" datatype="html">
         <source>Select only this</source>
@@ -5804,7 +5840,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.gallery.component.html</context>
           <context context-type="linenumber">135,136</context>
         </context-group>
-        <target><x id="INTERPOLATION" equiv-text="{{shownCount()}}"/> of <x id="INTERPOLATION_1" equiv-text="{{allCount()}}"/> items shown</target>
+        <target>已显示 <x id="INTERPOLATION" equiv-text="{{shownCount()}}"/> / <x id="INTERPOLATION_1" equiv-text="{{allCount()}}"/> 项</target>
       </trans-unit>
       <trans-unit id="7808756054397155068" datatype="html">
         <source>Reset</source>
@@ -5844,7 +5880,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/filter/filter.service.ts</context>
           <context context-type="linenumber">79</context>
         </context-group>
-        <target>Number of faces</target>
+        <target>人脸数量</target>
       </trans-unit>
       <trans-unit id="7871095434511949009" datatype="html">
         <source>Aperture</source>
@@ -5894,7 +5930,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">271,272</context>
+          <context context-type="linenumber">284,285</context>
         </context-group>
         <target>天</target>
       </trans-unit>
@@ -5956,7 +5992,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/gallery.component.ts</context>
           <context context-type="linenumber">142</context>
         </context-group>
-        <target>Upload some photos: drop them here or use the button below.</target>
+        <target>上传一些照片：将它们拖放到这里，或使用下方的按钮。</target>
       </trans-unit>
       <trans-unit id="5920553521143471222" datatype="html">
         <source>info key: i</source>
@@ -6004,7 +6040,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">50</context>
         </context-group>
-        <target>Exit full screen</target>
+        <target>退出全屏</target>
       </trans-unit>
       <trans-unit id="4088802997354529592" datatype="html">
         <source>Full screen</source>
@@ -6012,7 +6048,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">60</context>
         </context-group>
-        <target>Full screen</target>
+        <target>全屏</target>
       </trans-unit>
       <trans-unit id="8110367050267853536" datatype="html">
         <source>More options</source>
@@ -6020,7 +6056,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.html</context>
           <context context-type="linenumber">70</context>
         </context-group>
-        <target>More options</target>
+        <target>更多选项</target>
       </trans-unit>
       <trans-unit id="3099741642167775297" datatype="html">
         <source>Download</source>
@@ -6152,7 +6188,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/lightbox/controls/controls.lightbox.gallery.component.ts</context>
           <context context-type="linenumber">84</context>
         </context-group>
-        <target>Jump to the last photo (key: left arrow)</target>
+        <target>跳到最后一张照片（按键：左方向键）</target>
       </trans-unit>
       <trans-unit id="4866232808329812257" datatype="html">
         <source>key: left arrow</source>
@@ -6818,7 +6854,7 @@
         <source>Insert</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/autocomplete-list/autocomplete-list.search.gallery.component.html</context>
-          <context context-type="linenumber">43</context>
+          <context context-type="linenumber">46</context>
         </context-group>
         <target>插入</target>
       </trans-unit>
@@ -6860,7 +6896,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/TextSearchMatchingTypes.ts</context>
           <context context-type="linenumber">57</context>
         </context-group>
-        <target>Negative open and start match</target>
+        <target>部分排除</target>
       </trans-unit>
       <trans-unit id="4418103546924666303" datatype="html">
         <source>glob match (supports wildcards: * and ?)</source>
@@ -7050,7 +7086,7 @@
         <source>Last</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">273,274</context>
         </context-group>
         <target>过去</target>
       </trans-unit>
@@ -7058,7 +7094,7 @@
         <source>Last N Days</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">263,264</context>
+          <context context-type="linenumber">276,277</context>
         </context-group>
         <target>过去 N 天</target>
       </trans-unit>
@@ -7066,7 +7102,7 @@
         <source>Ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">279</context>
+          <context context-type="linenumber">292</context>
         </context-group>
         <target>先前</target>
       </trans-unit>
@@ -7074,7 +7110,7 @@
         <source>Day(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">294,295</context>
+          <context context-type="linenumber">307,308</context>
         </context-group>
         <target>天前</target>
       </trans-unit>
@@ -7082,7 +7118,7 @@
         <source>Week(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">295,296</context>
+          <context context-type="linenumber">308,309</context>
         </context-group>
         <target>周前</target>
       </trans-unit>
@@ -7090,7 +7126,7 @@
         <source>Month(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">296,297</context>
+          <context context-type="linenumber">309,310</context>
         </context-group>
         <target>月前</target>
       </trans-unit>
@@ -7098,7 +7134,7 @@
         <source>Year(s) ago</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">297,298</context>
+          <context context-type="linenumber">310,311</context>
         </context-group>
         <target>年前</target>
       </trans-unit>
@@ -7106,7 +7142,7 @@
         <source>Every week</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">298,299</context>
+          <context context-type="linenumber">311,312</context>
         </context-group>
         <target>每周</target>
       </trans-unit>
@@ -7114,7 +7150,7 @@
         <source>Every Month</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">299,300</context>
+          <context context-type="linenumber">312,313</context>
         </context-group>
         <target>每月</target>
       </trans-unit>
@@ -7122,7 +7158,7 @@
         <source>Every year</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/search/query-enrty/query-entry.search.gallery.component.html</context>
-          <context context-type="linenumber">300,301</context>
+          <context context-type="linenumber">313,314</context>
         </context-group>
         <target>每年</target>
       </trans-unit>
@@ -7644,7 +7680,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">18,19</context>
         </context-group>
-        <target>Access denied. Ask the administrator to give you access.</target>
+        <target>拒绝访问。请向管理员申请访问权限。</target>
       </trans-unit>
       <trans-unit id="2902626910172810468" datatype="html">
         <source>Login with the provider failed. Please try again later.</source>
@@ -7652,7 +7688,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/login/login.component.html</context>
           <context context-type="linenumber">20,21</context>
         </context-group>
-        <target>Login with the provider failed. Please try again later.</target>
+        <target>通过提供商登录失败。请稍后再试。</target>
       </trans-unit>
       <trans-unit id="1017981018329755208" datatype="html">
         <source>Login with</source>
@@ -7824,7 +7860,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/extension-installer/extension-installer.component.ts</context>
           <context context-type="linenumber">61</context>
         </context-group>
-        <target>Extension "<x id="NAME" equiv-text="extension.name"/>" is installed, but not loaded: it supports the app versions <x id="RANGE" equiv-text="mismatch.range"/>, this is <x id="VERSION" equiv-text="mismatch.appVersion"/>. You can load it anyway in its settings.</target>
+        <target>扩展“<x id="NAME" equiv-text="extension.name"/>”已安装但未加载：它支持的应用版本为 <x id="RANGE" equiv-text="mismatch.range"/>，当前版本为 <x id="VERSION" equiv-text="mismatch.appVersion"/>。您可以在其设置中强制加载。</target>
       </trans-unit>
       <trans-unit id="3466167636009088678" datatype="html">
         <source> Statistic: </source>
@@ -8005,7 +8041,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/settings-entry/settings-entry.component.html</context>
           <context context-type="linenumber">446</context>
         </context-group>
-        <target>Name (default: the page's own)</target>
+        <target>名称（默认：页面自身的名称）</target>
       </trans-unit>
       <trans-unit id="3138682220834083018" datatype="html">
         <source>Add Link</source>
@@ -8145,7 +8181,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
           <context context-type="linenumber">157,158</context>
         </context-group>
-        <target>The urls of this extension start with <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code class=&quot;user-select-all&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ extensionUrl }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></target>
+        <target>此扩展的网址以 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code class=&quot;user-select-all&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ extensionUrl }}"/><x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 开头</target>
       </trans-unit>
       <trans-unit id="1167814139360386006" datatype="html">
         <source>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</source>
@@ -8153,7 +8189,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
           <context context-type="linenumber">162,163</context>
         </context-group>
-        <target>Loaded on any app version: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>.</target>
+        <target>已在任何应用版本上加载：此扩展支持的应用版本为 <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>，当前版本为 <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>。</target>
       </trans-unit>
       <trans-unit id="5551070818524280952" datatype="html">
         <source>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</source>
@@ -8161,7 +8197,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/template/template.component.html</context>
           <context context-type="linenumber">164,165</context>
         </context-group>
-        <target>Not loaded: this extension supports the app versions <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>, this is <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>. To load it anyway, turn on "Load on any app version" and save.</target>
+        <target>未加载：此扩展支持的应用版本为 <x id="INTERPOLATION" equiv-text="{{ appVersion.range }}"/>，当前版本为 <x id="INTERPOLATION_1" equiv-text="{{ appVersion.appVersion }}"/>。如需强制加载，请启用“在任何应用版本上加载”并保存。</target>
       </trans-unit>
       <trans-unit id="530701245868286843" datatype="html">
         <source>Can't save: invalid form.</source>
@@ -8725,7 +8761,7 @@
           <context context-type="sourcefile">src/frontend/app/ui/settings/workflow/workflow.component.html</context>
           <context context-type="linenumber">18,19</context>
         </context-group>
-        <target>This job is missing, e.g. its extension is switched off. The schedule runs again once the job is back.</target>
+        <target>此任务不存在，例如因为其扩展已关闭。任务恢复后，计划会再次运行。</target>
       </trans-unit>
       <trans-unit id="8293670171001042991" datatype="html">
         <source>every</source>
