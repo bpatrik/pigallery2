@@ -299,6 +299,71 @@ describe('GalleryRouter', (sqlHelper: DBTestHelper) => {
     });
   });
 
+  // opened with their direct link, the files of the gallery are pages of the app's own origin
+  describe('scripts in the served files', async () => {
+
+    const mediaFolder = path.join(TestHelper.TMP_DIR, 'scripts');
+
+    beforeEach(async () => {
+      await setUp();
+      await fs.promises.mkdir(mediaFolder, {recursive: true});
+      for (const name of ['drawing.svg', 'track.gpx', 'notes.md']) {
+        await fs.promises.writeFile(path.join(mediaFolder, name), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+      }
+      await fs.promises.copyFile(path.join(__dirname, '../../assets/wild-1-small.jpg'), path.join(mediaFolder, 'photo.jpg'));
+      await fs.promises.copyFile(path.join(__dirname, '../../assets/video.mp4'), path.join(mediaFolder, 'video.mp4'));
+      Config.Media.folder = mediaFolder;
+      ProjectPath.reset();
+    });
+    afterEach(async () => {
+      await tearDown();
+      await fs.promises.rm(mediaFolder, {recursive: true, force: true});
+    });
+
+    const get = (url: string, headers: Record<string, string> = {}) => (request.execute(server.Server) as SuperAgentStatic)
+      .get(Config.Server.apiPath + '/gallery/content/' + url).set(headers);
+
+    const expectNoScripts = (headers: Record<string, string>, message: string): void => {
+      expect(headers['content-security-policy'], message).to.equal('sandbox allow-same-origin');
+      expect(headers['x-content-type-options'], message).to.equal('nosniff');
+    };
+
+    for (const [name, type] of [
+      ['drawing.svg', 'image/svg+xml'],
+      ['track.gpx', 'application/gpx+xml'],
+      ['notes.md', 'text/markdown; charset=utf-8'],
+      ['photo.jpg', 'image/jpeg'],
+      ['video.mp4', 'video/mp4']
+    ]) {
+      it('should not let scripts run in ' + name, async () => {
+        const result = await get(name);
+        (result.should as any).have.status(200);
+        expect(result.headers['content-type']).to.equal(type);
+        expect(result.headers['cache-control']).to.equal('private, max-age=86400');
+        expectNoScripts(result.headers, name);
+      });
+    }
+
+    it('should not let scripts run in a bestFit file', async () => {
+      for (const name of ['track.gpx', 'video.mp4']) {
+        const result = await get(name + '/bestFit');
+        (result.should as any).have.status(200);
+        expectNoScripts(result.headers, name);
+      }
+    });
+
+    it('should keep the headers on a revalidated file and on a range', async () => {
+      const etag = (await get('drawing.svg')).headers['etag'];
+      const notModified = await get('drawing.svg', {'If-None-Match': etag}).ok(() => true);
+      (notModified.should as any).have.status(304);
+      expectNoScripts(notModified.headers, '304');
+
+      const range = await get('video.mp4', {Range: 'bytes=0-99'});
+      (range.should as any).have.status(206);
+      expectNoScripts(range.headers, '206');
+    });
+  });
+
   describe('/GET /api/gallery/zip/', async () => {
 
     beforeEach(setUp);
