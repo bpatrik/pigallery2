@@ -265,18 +265,19 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
     const like = (value: string): DirectorySearch => dq(value, TextSearchQueryMatchTypes.like);
     const dirs = [
       'secret*dir', 'secret-other-dir', 'secret', 'what?', 'whats', '50%_off', '50 is off', '[ab]', 'a',
-      'Árvíz*tűrő', 'Árvíz-tűrő', 'two  spaces*', 'two  spaces', 'trip', 'trip/day*1', 'trip/day*1/deep', 'trip/day-1', 'trip*', 'other/trip'
+      'Árvíz*tűrő', 'Árvíz-tűrő', 'two  spaces*', 'two  spaces', 'trip', 'trip/day*1', 'trip/day*1/deep', 'trip/day-1', 'trip*', 'other/trip',
+      '.', 'trip/sub', 'trip/sub/deep', 'other/trip/sub', 'strip'
     ];
 
     before(async () => {
       await sqlHelper.initDB();
       const entries: Record<string, DirectoryBaseDTO> = {'.': TestHelper.getDirectoryEntry(null, '.')};
       for (const d of ['other', ...dirs]) {
-        entries[d] = TestHelper.getDirectoryEntry(entries[path.posix.dirname(d)], path.posix.basename(d));
+        entries[d] ??= TestHelper.getDirectoryEntry(entries[path.posix.dirname(d)], path.posix.basename(d));
         TestHelper.getRandomizedPhotoEntry(entries[d], 'photo').name = 'photo.jpg';
       }
       // subdirectories are only saved with their parents
-      for (const d of ['.', 'trip', 'trip/day*1', 'other']) {
+      for (const d of ['.', 'trip', 'trip/day*1', 'trip/sub', 'other', 'other/trip']) {
         await ObjectManagers.getInstance().IndexingManager.saveToDB(entries[d] as ParentDirectoryDTO);
       }
     });
@@ -291,6 +292,7 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
       return ret;
     };
 
+    const anyTrip = dirs.filter(d => d.includes('trip'));
     const tests: { search: DirectorySearch, matches: string[] }[] = [
       {search: dq('secret*dir'), matches: ['secret*dir']},
       {search: dq('/secret*dir/'), matches: ['secret*dir']},
@@ -314,15 +316,39 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
       {search: like('trip\\day*'), matches: ['trip/day*1', 'trip/day*1/deep']},
       {search: glob('trip/day*1/*'), matches: ['trip/day*1', 'trip/day*1/deep']},
       // '\\' is a separator in the lists, not an escape character
-      {search: glob('trip\\*'), matches: ['trip', 'trip/day*1', 'trip/day*1/deep', 'trip/day-1']},
+      {search: glob('trip\\*'), matches: ['trip', 'trip/day*1', 'trip/day*1/deep', 'trip/day-1', 'trip/sub', 'trip/sub/deep']},
       {search: glob('trip\\day?1'), matches: ['trip/day*1', 'trip/day-1']},
       {search: glob('trip\\?ay-1'), matches: ['trip/day-1']},
-      {search: dq('trip*'), matches: ['trip*']}
+      {search: dq('trip*'), matches: ['trip*']},
+      // only the slashes inside the value count
+      ...['trip/sub', 'trip/sub/', 'trip\\sub\\', '/trip/sub', './trip/sub', '//trip//sub//', 'trip/./sub', '.\\trip/\\sub/.'].flatMap(value => [
+        {search: dq(value), matches: ['trip/sub']},
+        {search: glob(value), matches: ['trip/sub']},
+        {search: like(value), matches: ['trip/sub', 'trip/sub/deep', 'other/trip/sub']}
+      ]),
+      ...['/trip/sub/*', 'trip//sub\\*', './trip/sub/*/'].map(value => ({search: glob(value), matches: ['trip/sub', 'trip/sub/deep']})),
+      ...['trip', 'trip/', 'trip\\', '/trip', '\\trip', './trip', './/trip/./'].map(value => ({search: like(value), matches: anyTrip})),
+      {search: {type: SearchQueryTypes.directory, value: '/trip/'}, matches: anyTrip},
+      {search: {type: SearchQueryTypes.directory, value: '/trip/', matchType: null!}, matches: anyTrip},
+      // a like value can start and end inside a folder name
+      ...['trip/su', 'ip/sub', 'rip/su', '/rip/su/'].map(value => ({search: like(value), matches: ['trip/sub', 'trip/sub/deep', 'other/trip/sub']})),
+      ...['other/tr', 'her/trip', '/other/trip/'].map(value => ({search: like(value), matches: ['other/trip', 'other/trip/sub']})),
+      {search: like('ip/sub/de'), matches: ['trip/sub/deep']},
+      {search: like('er/trip/s'), matches: ['other/trip/sub']},
+      // nothing but slashes is the root: every path contains it
+      ...['/', '\\', '//', '.', './', '/./'].flatMap(value => [
+        {search: dq(value), matches: ['.']},
+        {search: glob(value), matches: ['.']},
+        {search: like(value), matches: dirs}
+      ]),
+      ...['*', '/*', './*', '\\*', '//*/'].map(value => ({search: glob(value), matches: dirs})),
+      // no path contains '..'
+      ...['..', '../trip', 'trip/..'].flatMap(value => [dq(value), glob(value), like(value)]).map(search => ({search, matches: []}))
     ];
 
     for (const {search, matches} of tests) {
       for (const negate of [false, true]) {
-        it(`${negate ? 'not ' : ''}${TextSearchQueryMatchTypes[search.matchType!]}: ${search.value}`, async () => {
+        it(`${negate ? 'not ' : ''}${TextSearchQueryMatchTypes[search.matchType!] ?? `matchType ${search.matchType}`}: ${search.value}`, async () => {
           const list = [{...search, negate}];
           const matching = dirs.filter(d => matches.includes(d) !== negate);
           const others = dirs.filter(d => matches.includes(d) === negate);
