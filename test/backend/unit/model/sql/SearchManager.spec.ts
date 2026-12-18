@@ -33,6 +33,7 @@ import {VideoDTO} from '../../../../../src/common/entities/VideoDTO';
 import {AutoCompleteItem} from '../../../../../src/common/entities/AutoCompleteItem';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SearchQueryParser} from '../../../../../src/common/SearchQueryParser';
+import {SearchQueryUtils} from '../../../../../src/common/SearchQueryUtils';
 import {FileDTO} from '../../../../../src/common/entities/FileDTO';
 import {SortByTypes} from '../../../../../src/common/entities/SortingMethods';
 import {SessionUser, SessionContext} from '../../../../../src/backend/model/SessionContext';
@@ -1126,6 +1127,23 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
 
     });
 
+
+    it('should hide the square photos too when an orientation is blocked', async () => {
+      const find = async (query: SearchQueryDTO): Promise<string[]> =>
+        (await new SearchManager().search(DBTestHelper.defaultSession, query)).media.map(m => m.name).sort();
+      const all = [p, p2, pFaceLess, p4, v].map(m => m.name).sort();
+      const landscape = {type: SearchQueryTypes.orientation, landscape: true} as OrientationSearch;
+      const portrait = {type: SearchQueryTypes.orientation, landscape: false} as OrientationSearch;
+      const portraits = await find(portrait);
+      expect((await find(landscape)).filter(n => portraits.includes(n)), 'square ones').to.not.deep.equal([]);
+
+      for (const query of [landscape, portrait]) {
+        const found = await find(query);
+        const negated = SearchQueryUtils.negate(query);
+        expect(await find(negated)).to.deep.equal(all.filter(n => !found.includes(n)));
+        expect(await find(SearchQueryUtils.negate(negated))).to.deep.equal(found);
+      }
+    });
 
     it('should search orientation', async () => {
       const sm = new SearchManager();

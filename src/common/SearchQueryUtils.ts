@@ -3,7 +3,6 @@ import {
   ListSearchQueryTypes,
   NegatableSearchQuery,
   MediaTypeSearch,
-  OrientationSearch,
   RangeSearchQueryTypes,
   SearchListQuery,
   SearchQueryDTO,
@@ -33,12 +32,10 @@ export const SearchQueryUtils = {
           (q) => SearchQueryUtils.negate(q)
         );
         return query;
-      case SearchQueryTypes.orientation:
-        (query as OrientationSearch).landscape = !(query as OrientationSearch).landscape;
-        return query;
       case SearchQueryTypes.media_type:
         (query as MediaTypeSearch).mediaType = (query as MediaTypeSearch).mediaType === 'video' ? 'photo' : 'video';
         return query;
+      case SearchQueryTypes.orientation: // not flipped to the other one: a square photo is both
       case SearchQueryTypes.date:
       case SearchQueryTypes.rating:
       case SearchQueryTypes.resolution:

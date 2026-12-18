@@ -806,11 +806,9 @@ export class SearchManager {
           throw new Error('not supported in directoryOnly mode');
         }
         return new Brackets((q): unknown => {
-          if ((query as OrientationSearch).landscape) {
-            q.where('media.metadata.size.width >= media.metadata.size.height');
-          } else {
-            q.where('media.metadata.size.width <= media.metadata.size.height');
-          }
+          const {landscape, negate} = query as OrientationSearch;
+          const relation = landscape ? (negate ? '<' : '>=') : (negate ? '>' : '<=');
+          q.where(`media.metadata.size.width ${relation} media.metadata.size.height`);
           return q;
         });
 
