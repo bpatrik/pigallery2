@@ -1,3 +1,6 @@
+import {Request, Response} from 'express';
+import {PersonMWs} from '../../../../../src/backend/middlewares/PersonMWs';
+import {ErrorDTO} from '../../../../../src/common/entities/Error';
 import {expect} from 'chai';
 import {PersonManager} from '../../../../../src/backend/model/database/PersonManager';
 import {DBTestHelper} from '../../../DBTestHelper';
@@ -138,23 +141,43 @@ describe('PersonManager', (sqlHelper: DBTestHelper) => {
       expect(count).to.be.equal(10);
     });
 
-    it('should update person', async () => {
-      const pm = new PersonManager();
-      const originalPerson = await pm.get(DBTestHelper.defaultSession, 'Boba Fett');
-      expect(originalPerson).to.not.be.undefined;
+    describe('starring', () => {
+      const star = async (name: string, body: unknown): Promise<{ person?: PersonEntry, err?: unknown }> => {
+        const req = {params: {name}, body, session: {context: DBTestHelper.defaultSession}} as unknown as Request;
+        let err: unknown;
+        await PersonMWs.updatePerson(req, {} as Response, (e?: unknown) => {
+          err = e;
+        });
+        return {person: req.resultPipe as PersonEntry, err};
+      };
 
-      await pm.updatePerson('Boba Fett', {
-        id: originalPerson!.id,
-        name: 'Updated Boba Fett',
-        isFavourite: !originalPerson!.isFavourite
+      it('should star and unstar a person', async () => {
+        for (const isFavourite of [true, false]) {
+          const {person, err} = await star('Boba Fett', {isFavourite});
+          expect(err).to.be.undefined;
+          expect(person!.isFavourite).to.equal(isFavourite);
+          expect((await new PersonManager().get(DBTestHelper.defaultSession, 'Boba Fett'))!.isFavourite).to.equal(isFavourite);
+        }
       });
 
+      it('should only change the star, not the name or the id', async () => {
+        const original = (await new PersonManager().get(DBTestHelper.defaultSession, 'Boba Fett'))!;
 
-      // Verify the person was actually updated in the database
-      const fetchedPerson = await pm.get(DBTestHelper.defaultSession, 'Updated Boba Fett');
-      expect(fetchedPerson).to.not.be.undefined;
-      expect(fetchedPerson!.name).to.equal('Updated Boba Fett');
-      expect(fetchedPerson!.isFavourite).to.equal(!originalPerson!.isFavourite);
+        const {err} = await star('Boba Fett', {id: original.id + 100, name: 'Renamed', isFavourite: true});
+
+        expect(err).to.be.undefined;
+        expect(await new PersonManager().get(DBTestHelper.defaultSession, 'Renamed')).to.be.undefined;
+        const person = (await new PersonManager().get(DBTestHelper.defaultSession, 'Boba Fett'))!;
+        expect(person.id).to.equal(original.id);
+        expect(person.isFavourite).to.equal(true);
+      });
+
+      it('should refuse a request without a star', async () => {
+        for (const body of [undefined, {}, {name: 'Renamed'}, {isFavourite: 'yes'}, {isFavourite: null}]) {
+          expect((await star('Boba Fett', body)).err, JSON.stringify(body)).to.be.instanceOf(ErrorDTO);
+        }
+        expect(await new PersonManager().get(DBTestHelper.defaultSession, 'Renamed')).to.be.undefined;
+      });
     });
 
     it('should save new persons', async () => {

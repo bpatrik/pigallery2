@@ -19,11 +19,14 @@ export class PersonMWs {
       return next();
     }
 
+    // Faces.writeAccessMinRole is the right to star: nothing else of the person can be changed
+    const isFavourite = (req.body as Partial<PersonDTO> | undefined)?.isFavourite;
+    if (typeof isFavourite !== 'boolean') {
+      return next(new ErrorDTO(ErrorCodes.INPUT_ERROR, 'isFavourite is needed'));
+    }
+
     try {
-      await ObjectManagers.getInstance().PersonManager.updatePerson(
-        name,
-        (req.body ?? {}) as PersonDTO
-      );
+      await ObjectManagers.getInstance().PersonManager.setFavourite(name, isFavourite);
       req.resultPipe = await ObjectManagers.getInstance().PersonManager.get(RequestSession.getContext(req), name);
       return next();
     } catch (err) {
