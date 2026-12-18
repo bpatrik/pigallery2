@@ -92,6 +92,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.11-edge]
 - A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.11-edge]
 - Security: the `.saved_searches.pg2conf` file of a folder is only used by the server and can no longer be downloaded [3.9.12-edge]
+- Security: unlinking a user from their OIDC account logs them out right away. Before, they stayed logged in until another user or sharing link was changed [3.9.12-edge]
 - Blocking `orientation:landscape` or `orientation:portrait` also hides square photos, as both searches find them [3.9.12-edge]
 - Security: the directory allow and block lists, sharing and the search handle folders with a `*` or `?` in their name correctly. Slashes at the start or end of a list entry (e.g. `trip/`) no longer make a difference [3.9.12-edge]
 - A "some of" search (e.g. `2-of:(cat dog bird)`) works as a block query, for a user and for everyone: it made the login fail [3.9.12-edge]

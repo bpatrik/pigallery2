@@ -296,6 +296,18 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       await expectEnded(toCookie(session));
     });
 
+    it('ends the sessions of a user that got linked to or unlinked from an OIDC account', async () => {
+      const um = ObjectManagers.getInstance().UserManager;
+      const grace = await createUser('grace');
+      for (const subject of ['https://idp|123', null]) {
+        const session = await login('grace');
+        await expectAlive(toCookie(session));
+        await um.setOidcSubject(grace.id, subject);
+        await expectEnded(toCookie(session));
+      }
+      await expectAlive(await login('grace'));
+    });
+
     it('ends the sessions of a user whose settings or password changed', async () => {
       const dave = await createUser('dave');
       const session = await login('dave');

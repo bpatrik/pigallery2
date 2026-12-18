@@ -110,7 +110,9 @@ export class UserManager {
       throw new Error('User not found');
     }
     user.oidcSubject = oidcSubject;
-    return userRepository.save(user);
+    const ret = await userRepository.save(user);
+    ObjectManagers.getInstance().SessionManager.invalidateSessionCache();
+    return ret;
   }
 
   /**
