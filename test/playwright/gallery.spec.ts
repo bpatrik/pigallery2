@@ -357,3 +357,34 @@ test.describe('Gallery - dont wait for content load', () => {
     await expect(page.locator('app-lightbox-controls .faces-container > .face')).toHaveCount(0);
   });
 });
+
+// the original files are served from the app's own origin: a script in them would run with the session of the user
+test.describe('Direct link of a file', () => {
+  const directLink = (path: string): string => '/pgapi/gallery/content/' + path.split('/').map(encodeURIComponent).join('/');
+  // not in a folder of the root: one more folder card there would move the photos that other tests scroll to
+  const SVG = 'extension actions/drawing/drawing with script.svg';
+
+  test('should show an svg without running its script', async ({page}) => {
+    await page.goto(directLink(SVG));
+
+    await expect(page.locator('circle')).toBeVisible();
+    await expect(page.locator('svg')).not.toHaveAttribute('data-script');
+  });
+
+  test('should play a video', async ({page}) => {
+    await page.goto(directLink('bunny.mp4'));
+
+    // the browser's own player requests the video again, with the session cookie
+    await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThan(0);
+  });
+
+  test('should not change how the lightbox shows the svg', async ({page}) => {
+    const original = page.waitForResponse(res => new URL(res.url()).pathname === directLink(SVG));
+    await page.goto('/gallery/' + encodeURIComponent('extension actions/drawing') + '?p=' + encodeURIComponent('drawing with script.svg'));
+    await page.locator('app-lightbox-controls #rightArrow, app-lightbox-controls button#button-basic').first().waitFor();
+    await page.keyboard.press('+');
+
+    expect((await original).headers()['content-type']).toBe('image/svg+xml');
+    await expectLightboxPhoto(page, 'drawing with script.svg');
+  });
+});

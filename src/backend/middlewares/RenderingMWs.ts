@@ -29,6 +29,16 @@ export class RenderingMWs {
     noStore: 'no-store'
   } as const;
 
+  /**
+   * The files of the gallery are not trusted, but come from the app's own origin: a script in them (e.g. in an svg) must not run when their direct link is opened.
+   * For every type, so it also covers formats that an admin adds. allow-same-origin only keeps the session cookie:
+   * without it, the browser's own video player can't load a directly opened video.
+   */
+  private static readonly NO_SCRIPT_HEADERS = {
+    'Content-Security-Policy': 'sandbox allow-same-origin',
+    'X-Content-Type-Options': 'nosniff'
+  } as const;
+
   public static renderResult(
     req: Request,
     res: Response,
@@ -158,7 +168,7 @@ export class RenderingMWs {
     return res.sendFile(req.resultPipe as string, {
       cacheControl: false,
       // only set on a successful transfer, so errors are not cached
-      headers: {'Cache-Control': cacheControl},
+      headers: {...RenderingMWs.NO_SCRIPT_HEADERS, 'Cache-Control': cacheControl},
       dotfiles: 'allow',
     });
   }
