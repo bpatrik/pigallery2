@@ -61,6 +61,10 @@ class SearchManagerTest extends SearchManager {
     return super.flattenSameOfQueries(query);
   }
 
+  public override checkFlattenedSize(query: SearchQueryDTO): number {
+    return super.checkFlattenedSize(query);
+  }
+
 }
 
 
@@ -1339,6 +1343,96 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
       expect(error).to.be.instanceOf(SearchQueryTooLargeException);
       expect((error as Error).message).to.contain('too large');
     }) as any).timeout(40000);
+
+    describe('SOME_OF size limit', () => {
+      const items = (n: number, type: SearchQueryTypes = SearchQueryTypes.file_name): SearchQueryDTO[] =>
+        Array.from({length: n}, (_, i) => ({type, value: 'item ' + i} as TextSearch));
+      const someOf = (min: number | undefined, list: SearchQueryDTO[]): SomeOfSearchQuery =>
+        ({type: SearchQueryTypes.SOME_OF, min, list} as SomeOfSearchQuery);
+      const prepare = async (query: SearchQueryDTO): Promise<{ error: unknown, flattened: boolean }> => {
+        let flattened = false;
+        const sm = new class extends SearchManagerTest {
+          public override flattenSameOfQueries(q: SearchQueryDTO): SearchQueryDTO {
+            flattened = true;
+            return super.flattenSameOfQueries(q);
+          }
+        }();
+        try {
+          await sm.prepareQuery(query);
+        } catch (error) {
+          return {error, flattened};
+        }
+        return {error: null, flattened};
+      };
+
+      // The sizes are over the limit, but small enough to be harmless without it
+      const tooLarge: Record<string, SearchQueryDTO> = {
+        'one SOME_OF': someOf(4, items(40)),
+        'items with many SQL parameters': someOf(4, items(22, SearchQueryTypes.any_text)),
+        'nested SOME_OF': someOf(3, Array.from({length: 12}, () => someOf(3, items(12)))),
+        'SOME_OF siblings': {
+          type: SearchQueryTypes.AND,
+          list: Array.from({length: 5}, () => someOf(4, items(22)))
+        } as ANDSearchQuery,
+        'items with an empty list': someOf(4, Array.from({length: 40}, () => ({type: SearchQueryTypes.AND, list: []} as SearchListQuery))),
+      };
+      for (const [name, query] of Object.entries(tooLarge)) {
+        it('should reject before flattening: ' + name, async () => {
+          const {error, flattened} = await prepare(query);
+          expect(error).to.be.instanceOf(SearchQueryTooLargeException);
+          expect(flattened).to.equal(false);
+        });
+      }
+
+      it('should reject an invalid min or list', async () => {
+        for (const min of [-1, 1.5, '2']) {
+          const {error, flattened} = await prepare(someOf(min as number, items(3)));
+          expect((error as Error)?.message).to.contain('Invalid search query', 'min: ' + min);
+          expect(flattened).to.equal(false);
+        }
+        for (const list of ['abcd', {length: 4}]) {
+          const {error, flattened} = await prepare(someOf(2, list as unknown as SearchQueryDTO[]));
+          expect((error as Error)?.message).to.contain('Invalid search query', 'list: ' + JSON.stringify(list));
+          expect(flattened).to.equal(false);
+        }
+      });
+
+      it('should accept a missing min or list, and a min above the length of the list', async () => {
+        for (const query of [someOf(undefined, items(3)), someOf(0, items(3)), someOf(1e9, items(3)), someOf(2, []),
+          someOf(undefined, undefined as unknown as SearchQueryDTO[])]) {
+          expect((await prepare(query)).error).to.equal(null, JSON.stringify(query));
+        }
+      });
+
+      it('should count the conditions of the flattened query', () => {
+        const sm = new SearchManagerTest();
+        const conditions = (q: SearchQueryDTO): number => (q as SearchListQuery).list ?
+          (q as SearchListQuery).list.reduce((sum, l) => sum + conditions(l), 0) : 1;
+        for (let n = 1; n <= 9; ++n) {
+          for (let min = 1; min <= n; ++min) {
+            const size = sm.checkFlattenedSize(someOf(min, items(n)));
+            // +1 for the list itself
+            expect(size).to.equal(conditions(sm.flattenSameOfQueries(someOf(min, items(n)))) + 1, `${min} of ${n}`);
+          }
+        }
+      });
+
+      it('should check a huge query fast', () => {
+        const sm = new SearchManagerTest();
+        // would be ~1e299 combinations
+        expect(() => sm.checkFlattenedSize(someOf(500, items(1000)))).to.throw(SearchQueryTooLargeException);
+        // leaving out 1 of many: few combinations, but long ones
+        expect(() => sm.checkFlattenedSize(someOf(30000, items(30001)))).to.throw(SearchQueryTooLargeException);
+      });
+
+      it('should still run a realistic SOME_OF query', async () => {
+        const sm = new SearchManager();
+        const query = someOf(3, [...items(17, SearchQueryTypes.any_text),
+          ...'jpg'.split('').map(value => ({type: SearchQueryTypes.any_text, value} as TextSearch))]);
+        const result = await sm.search(DBTestHelper.defaultSession, query);
+        expect(result.media.map(m => m.name)).to.include(p.name);
+      }).timeout(40000);
+    });
 
     it('search result should return directory', async () => {
       Config.Search.listDirectories = true;

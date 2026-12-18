@@ -14,6 +14,7 @@ import {SessionContext} from '../../../../src/backend/model/SessionContext';
 import {ErrorCodes, ErrorDTO} from '../../../../src/common/entities/Error';
 import {DirectorySearch, SearchQueryTypes, TextSearchQueryMatchTypes} from '../../../../src/common/entities/SearchQueryDTO';
 import {TestHelper} from '../../../TestHelper';
+import {SearchQueryTooLargeException} from '../../../../src/backend/exceptions/SearchQueryTooLargeException';
 
 declare const before: any;
 declare const beforeEach: any;
@@ -242,6 +243,27 @@ describe('GalleryMWs', () => {
       };
       GalleryMWs.cleanUpGalleryResults(req, null!, next);
     });
+  });
+
+  describe('too large search query', () => {
+    afterEach(async () => {
+      await ObjectManagers.reset();
+    });
+
+    for (const name of ['search', 'zipDirectory', 'getRandomImage'] as const) {
+      it('should have its own error: ' + name, async () => {
+        const tooLarge = (): Promise<never> => Promise.reject(new SearchQueryTooLargeException());
+        ObjectManagers.getInstance().SearchManager = {search: tooLarge, getNMedia: tooLarge} as any;
+        const context = new SessionContext();
+        context.user = {} as any;
+        let error: ErrorDTO | undefined;
+        await GalleryMWs[name]({
+          resultPipe: {type: SearchQueryTypes.any_text, value: 'a'}, session: {context}, params: {}, query: {}
+        } as any, {} as any, ((err: ErrorDTO) => error = err) as any);
+        expect(error?.code).to.equal(ErrorCodes.SEARCH_QUERY_TOO_LARGE);
+        expect(error?.message).to.contain('too large');
+      });
+    }
   });
 
   describe('listDirectory - directory access', () => {

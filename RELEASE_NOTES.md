@@ -75,6 +75,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - `Server.Log.logServerTiming` also shows the total time, the number of listed photos and videos, the time and size of the JSON, and the time a folder waits for its covers and for indexing [3.9.10-edge]
 
 ## Bug fixes
+- Very large "some of" searches (many items with a high minimum) are rejected with an error right away instead of overloading the server. Zip downloads and random links now show that error too [3.9.12-edge]
 - The faces page shows a thumbnail for a person whose best rated face is on a video or has no face region (e.g. only a person tag): it is cut out of their best photo that has a region. A person without such a photo shows the person icon. The DB is rebuilt on the first start after the update (users are kept) [#1438](https://github.com/bpatrik/pigallery2/pull/1438) [3.9.12-edge]
 - A face without a region (e.g. added by an extension) no longer breaks the folder, search or faces page that shows it [#1438](https://github.com/bpatrik/pigallery2/pull/1438) [3.9.12-edge]
 - A typo in `orientation:` (e.g. `orientation:landscap`) no longer searches for portrait photos, upper case works (`orientation:Landscape`), and the search bar suggests both values [#1438](https://github.com/bpatrik/pigallery2/pull/1438) [3.9.12-edge]

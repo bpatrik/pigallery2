@@ -202,9 +202,7 @@ export class GalleryMWs {
       await archive.finalize();
       return next();
     } catch (err) {
-      return next(
-        new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error creating search results zip', err)
-      );
+      return next(GalleryMWs.toSearchError(err, 'Error creating search results zip'));
     }
   }
 
@@ -433,13 +431,15 @@ export class GalleryMWs {
           )
         );
       }
-      if (err instanceof SearchQueryTooLargeException) {
-        return next(new ErrorDTO(ErrorCodes.SEARCH_QUERY_TOO_LARGE, err.message, err.dbError));
-      }
-      return next(
-        new ErrorDTO(ErrorCodes.GENERAL_ERROR, 'Error during searching', err)
-      );
+      return next(GalleryMWs.toSearchError(err, 'Error during searching'));
     }
+  }
+
+  private static toSearchError(err: unknown, message: string): ErrorDTO {
+    const e = SearchQueryTooLargeException.fromDBError(err);
+    return e instanceof SearchQueryTooLargeException
+      ? new ErrorDTO(ErrorCodes.SEARCH_QUERY_TOO_LARGE, e.message, e.dbError)
+      : new ErrorDTO(ErrorCodes.GENERAL_ERROR, message, err);
   }
 
   @ServerTime('1.db', 'Autocomplete')
@@ -507,13 +507,7 @@ export class GalleryMWs {
       );
       return next();
     } catch (e) {
-      return next(
-        new ErrorDTO(
-          ErrorCodes.GENERAL_ERROR,
-          'Can\'t get random photo',
-          e
-        )
-      );
+      return next(GalleryMWs.toSearchError(e, 'Can\'t get random photo'));
     }
   }
 
