@@ -1,4 +1,5 @@
 import * as crypto from 'node:crypto';
+import {Brackets} from 'typeorm';
 import {SessionUser, SessionContext} from '../SessionContext';
 import {DirectoryAccess, DirectoryFilter} from '../DirectoryAccess';
 import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
@@ -16,10 +17,14 @@ const LOG_TAG = '[SessionManager]';
 export class SessionManager {
 
   public static readonly NO_PROJECTION_KEY = crypto.createHash('sha256').update('No Key').digest('hex').slice(0, 32);
+  // Projection of the sessions whose allow / block lists can't be used: they see an empty gallery
+  public static readonly NOTHING_PROJECTION_KEY = crypto.createHash('sha256').update('Nothing').digest('hex').slice(0, 32);
 
   // Session stamps by user id or sharing key (see getSessionStamp), so they do not need a DB query per request.
   private stamps = new Map<string, { stamp: string | null, expires?: number }>();
   private stampGeneration = 0;
+  // The context is built for every request: log the same problem only once
+  private loggedInvalidLists = new Set<string>();
 
   private static andQueries(...queries: (SearchQueryDTO | null | undefined)[]): SearchQueryDTO | null {
     const list = queries.filter((q): q is SearchQueryDTO => !SearchQueryUtils.isQueryEmpty(q));
@@ -149,10 +154,34 @@ export class SessionManager {
     return this.createProjectionKey(this.getQueryForUser(user));
   }
 
+  /**
+   * The allow and block lists only hide folders and media, they never block the login.
+   * If they can't be used (invalid, or temporarily: the extension of a search term fails or a place can't be looked up),
+   * the session sees an empty gallery: showing everything would not be safe.
+   */
   public async buildContext(user: SessionUser): Promise<SessionContext> {
     if (ObjectManagers.isReady()) {
       await ObjectManagers.getInstance().onDayChangeIfNeeded();
     }
+    try {
+      return await this.buildContextFromLists(user);
+    } catch (e) {
+      const msg = 'The allow and block lists of the user ' + JSON.stringify(user.name) + ' can\'t be used, so the gallery is empty for them: '
+        + ((e as Error)?.message ?? e);
+      if (!this.loggedInvalidLists.has(msg)) {
+        this.loggedInvalidLists.add(msg);
+        Logger.error(LOG_TAG, msg);
+      }
+      const context = new SessionContext();
+      context.user = Object.assign(user, {projectionKey: SessionManager.NOTHING_PROJECTION_KEY});
+      // not built by the SearchManager: a failing extension could break that too
+      context.projectionQuery = new Brackets((q): unknown => q.where('FALSE'));
+      context.directoryAccess = new DirectoryAccess(context, {nothing: true});
+      return context;
+    }
+  }
+
+  private async buildContextFromLists(user: SessionUser): Promise<SessionContext> {
     const context = new SessionContext();
     const finalQuery = this.getQueryForUser(user);
     context.user = Object.assign(user, {projectionKey: this.createProjectionKey(finalQuery)});

@@ -1294,7 +1294,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
 
     it('should show nothing to the guest when the extension fails or is off', async () => {
       fail = true;
-      expect((await searchWith(guest, everything)).body.error).to.not.equal(null);
+      expect(await names(guest, everything)).to.deep.equal([]);
       expect((await searchWith(agents[admin.name], term)).body.error).to.not.equal(null);
       expect(await names(agents[admin.name], everything), 'other searches').to.include('visible.jpg');
       fail = false;

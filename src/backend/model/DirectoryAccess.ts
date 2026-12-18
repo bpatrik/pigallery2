@@ -37,6 +37,7 @@ export interface DirectoryFilter {
  * - Sharing users can't open parents.
  * - Sharing without directory query: only directories with visible photos are available,
  *   directories with visible photos below them are parents.
+ * - Lists that can't be used: only the root can be opened, and it is empty.
  */
 export class DirectoryAccess {
   // Plain lists for checking a single directory without DB access.
@@ -45,6 +46,8 @@ export class DirectoryAccess {
   blockList?: DirectorySearch[];
   // Sharing without directory query: only directories with visible photos are available
   byPhotos?: boolean;
+  // The lists of the session can't be used: no directory is available, the root only opens to show an empty gallery
+  nothing?: boolean;
   // The same lists as SQL filters for listing directories
   allowQuery?: DirectoryFilter;
   notBlockedQuery?: DirectoryFilter; // this is the negated block list
@@ -53,7 +56,7 @@ export class DirectoryAccess {
   declare private readonly context: SessionContext;
 
   constructor(context: SessionContext, init: Partial<Pick<DirectoryAccess,
-    'allowLists' | 'blockList' | 'byPhotos' | 'allowQuery' | 'notBlockedQuery'>> = {}) {
+    'allowLists' | 'blockList' | 'byPhotos' | 'nothing' | 'allowQuery' | 'notBlockedQuery'>> = {}) {
     Object.defineProperty(this, 'context', {value: context, enumerable: false});
     Object.assign(this, init);
   }
@@ -82,6 +85,9 @@ export class DirectoryAccess {
   }
 
   public async getAccess(dirPath: string): Promise<DirectoryAccessTypes> {
+    if (this.nothing) {
+      return SearchQueryUtils.normalizeDirectoryPath(dirPath) === '' ? DirectoryAccessTypes.parent : DirectoryAccessTypes.none;
+    }
     if (this.isBlocked(dirPath)) {
       return DirectoryAccessTypes.none;
     }
@@ -147,6 +153,9 @@ export class DirectoryAccess {
                                                                subDirs: T[]): Promise<T[]> {
     if (!subDirs || subDirs.length === 0) {
       return subDirs;
+    }
+    if (this.nothing) {
+      return [];
     }
     if (!this.blockList && !this.allowLists && !this.byPhotos) {
       return subDirs;

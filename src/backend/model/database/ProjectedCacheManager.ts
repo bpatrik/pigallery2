@@ -55,6 +55,8 @@ export class ProjectedCacheManager implements IObjectManager {
 
     // Always include default projection key
     activeKeys.add(SessionManager.NO_PROJECTION_KEY);
+    // SessionManager.NOTHING_PROJECTION_KEY is left out on purpose: its cache only has zero counts and no covers,
+    // so it can be deleted any time and is cheap to calculate again
 
     // Unauthenticated session when authentication is disabled
     if (Config.Users.authenticationRequired === false) {
