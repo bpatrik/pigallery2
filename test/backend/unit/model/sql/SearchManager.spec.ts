@@ -33,6 +33,7 @@ import {VideoDTO} from '../../../../../src/common/entities/VideoDTO';
 import {AutoCompleteItem} from '../../../../../src/common/entities/AutoCompleteItem';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SearchQueryParser} from '../../../../../src/common/SearchQueryParser';
+import {SearchQueryUtils} from '../../../../../src/common/SearchQueryUtils';
 import {FileDTO} from '../../../../../src/common/entities/FileDTO';
 import {SortByTypes} from '../../../../../src/common/entities/SortingMethods';
 import {SessionUser, SessionContext} from '../../../../../src/backend/model/SessionContext';
@@ -1157,6 +1158,30 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
       } as SearchResultDTO));
 
 
+    });
+
+    it('should find exactly the other media with a negated "some of" query', async () => {
+      const find = async (query: SearchQueryDTO): Promise<string[]> =>
+        (await new SearchManager().search(DBTestHelper.defaultSession, query)).media.map(m => m.name).sort();
+      const all = [p, p2, pFaceLess, p4, v].map(m => m.name).sort();
+      const someOf = (min: number | undefined, ...list: SearchQueryDTO[]): SomeOfSearchQuery =>
+        ({type: SearchQueryTypes.SOME_OF, min, list} as SomeOfSearchQuery);
+      const items = [
+        {type: SearchQueryTypes.keyword, value: 'wookiee'} as TextSearch,
+        {type: SearchQueryTypes.person, value: 'R2'} as TextSearch,
+        {type: SearchQueryTypes.person, value: 'Han', negate: true} as TextSearch,
+        {type: SearchQueryTypes.directory, value: 'Jedi'} as TextSearch
+      ];
+      const queries = [
+        ...[undefined, 1, 2, 3, 4, 5].map(min => someOf(min, ...items)), // 5: can't match
+        someOf(2, someOf(2, ...items), someOf(5, ...items), items[1])
+      ];
+      for (const query of queries) {
+        const found = await find(query);
+        const negated = SearchQueryUtils.negate(query);
+        expect(await find(negated), JSON.stringify(query)).to.deep.equal(all.filter(n => !found.includes(n)));
+        expect(await find(SearchQueryUtils.negate(negated)), 'twice ' + JSON.stringify(query)).to.deep.equal(found);
+      }
     });
 
     it('should search media type', async () => {

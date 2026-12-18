@@ -55,8 +55,24 @@ export const SearchQueryUtils = {
       case SearchQueryTypes.directory:
         (query as NegatableSearchQuery).negate = !(query as NegatableSearchQuery).negate;
         return query;
-      case SearchQueryTypes.SOME_OF:
-        throw new Error('Some of not supported');
+      case SearchQueryTypes.SOME_OF: {
+        // not (at least min of n items) = at least n - min + 1 of the n items do not match
+        const sq = query as SomeOfSearchQuery;
+        const min = sq.list.length - (sq.min || 1) + 1;
+        if (min < 1) {
+          // The query can't match, so this matches everything: every media is a photo or a video.
+          return {
+            type: SearchQueryTypes.OR,
+            list: [
+              {type: SearchQueryTypes.media_type, mediaType: 'photo'} as MediaTypeSearch,
+              {type: SearchQueryTypes.media_type, mediaType: 'video'} as MediaTypeSearch
+            ]
+          } as SearchListQuery;
+        }
+        sq.min = min;
+        sq.list = sq.list.map((q) => SearchQueryUtils.negate(q));
+        return query;
+      }
       default:
         throw new Error('Unknown type' + (query).type);
     }
