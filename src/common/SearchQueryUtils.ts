@@ -367,9 +367,11 @@ export const SearchQueryUtils = {
     }
     // plain copies, so config objects do not end up in the query
     const queries = list.map(d => {
+      // the same value as in matchDirectorySearch, or the SQL search would also look for the slashes at the ends of a like value
+      const value = SearchQueryUtils.normalizeDirectoryPath(d.value);
       // these are full paths (see matchDirectorySearch): './' tells it to the SQL search, or 'trip' would also match 'other/trip'
       const isFullPath = d.matchType === TextSearchQueryMatchTypes.exact_match || d.matchType === TextSearchQueryMatchTypes.globMatch;
-      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: (isFullPath ? './' : '') + d.value};
+      const q: DirectorySearch = {type: SearchQueryTypes.directory, value: (isFullPath ? './' : '') + value};
       if (typeof d.matchType !== 'undefined' && d.matchType !== null) {
         q.matchType = d.matchType;
       }
