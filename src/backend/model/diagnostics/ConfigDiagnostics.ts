@@ -607,6 +607,16 @@ export class ConfigDiagnostics {
     }
 
     try {
+      ConfigDiagnostics.testUsersConfig(Config);
+    } catch (ex) {
+      const err = String(ex);
+      // The lists are kept: without them, everyone would see everything. So no adjustConfigWarn, that suggests to delete config.json.
+      const errorText = 'The global allow or block lists are not valid. Users without their own lists may see an empty gallery until you fix them in the Users settings or in config.json.';
+      NotificationManager.error(errorText, err);
+      Logger.error(LOG_TAG, errorText, err);
+    }
+
+    try {
       ConfigDiagnostics.testRandomPhotoConfig(
         Config.Sharing,
         Config

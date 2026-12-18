@@ -97,7 +97,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - A "some of" search (e.g. `2-of:(cat dog bird)`) works as a block query, for a user and for everyone: it made the login fail [3.9.12-edge]
 - Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.11-edge]
 - MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]
-- Allow and block lists that can't be used (e.g. an invalid folder in them) no longer block the login: the user sees an empty gallery until they are fixed, and the log tells why [3.9.12-edge]
+- Allow and block lists that can't be used (e.g. an invalid folder in them) no longer block the login: the user sees an empty gallery until they are fixed, and the log tells why. Admins get a notification if the global lists are broken [3.9.12-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]
 - A search result that is too big for the browser's storage no longer empties the whole client side cache and resets settings stored in the browser (e.g. the theme mode) [3.9.10-edge]
 - Security: the search field drops empty brackets (e.g. `cat or ()`), and the server no longer saves a query with them (allow and block lists, albums, sharing links, settings): they matched everything. With an allow or block list or a sharing link that was already saved with them, the gallery is empty until you fix it, and the log tells why [3.9.12-edge]

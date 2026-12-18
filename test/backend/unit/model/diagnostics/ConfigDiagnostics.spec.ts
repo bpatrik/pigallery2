@@ -8,11 +8,13 @@ import {SearchListQuery, SearchQueryDTO, SearchQueryTypes, TextSearch} from '../
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {MediaRendererInput, PhotoWorker} from '../../../../../src/backend/model/fileaccess/PhotoWorker';
+import {NotificationDTO} from '../../../../../src/common/entities/NotificationDTO';
 import {DefaultsJobs} from '../../../../../src/common/entities/job/JobDTO';
-import {JobScheduleConfig, NeverJobTriggerConfig} from '../../../../../src/common/config/private/PrivateConfig';
+import {DirectorySearchConfig, JobScheduleConfig, NeverJobTriggerConfig} from '../../../../../src/common/config/private/PrivateConfig';
 import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {ProjectPath} from '../../../../../src/backend/ProjectPath';
 import {TestHelper} from '../../../../TestHelper';
+import {NotificationManager} from '../../../../../src/backend/model/NotifocationManager';
 
 declare const describe: any;
 declare const it: any;
@@ -128,7 +130,7 @@ describe('ConfigDiagnostics', () => {
     });
   });
 
-  describe('scheduled jobs', () => {
+  describe('app start', () => {
 
     beforeEach(() => {
       TestHelper.resetConfig();
@@ -143,6 +145,36 @@ describe('ConfigDiagnostics', () => {
       fs.rmSync(TestHelper.TMP_DIR, {recursive: true, force: true});
       TestHelper.resetConfig();
       ProjectPath.reset();
+    });
+
+    it('should keep the broken global allow and block lists and notify the admins', async () => {
+      const listNotifications = (): NotificationDTO[] =>
+        NotificationManager.notifications.filter(n => n.message.includes('allow or block lists'));
+      const before = listNotifications().length;
+      await ConfigDiagnostics.runDiagnostics();
+      expect(listNotifications().length).to.equal(before);
+
+      const query: SearchListQuery = {type: SearchQueryTypes.OR, list: [validQuery, {type: SearchQueryTypes.AND, list: []} as SearchListQuery]};
+      for (const [key, value, name] of [
+        ['allowQuery', query, 'Media allow list'],
+        ['blockQuery', query, 'Media block list'],
+        ['allowDirectoryList', [new DirectorySearchConfig('')], 'Directory allow list'],
+        ['blockDirectoryList', [new DirectorySearchConfig('')], 'Directory block list']
+      ] as const) {
+        TestHelper.resetConfig();
+        Config.Database.dbFolder = TestHelper.TMP_DIR;
+        Config.Media.tempFolder = path.join(TestHelper.TMP_DIR, 'tmp');
+        Object.assign(Config.Users, {[key]: value});
+        const saved = JSON.stringify(Config.Users[key]);
+        const count = listNotifications().length;
+
+        await ConfigDiagnostics.runDiagnostics();
+
+        // without the list, everyone would see everything
+        expect(JSON.stringify(Config.Users[key]), key).to.equal(saved);
+        expect(listNotifications().length, key).to.equal(count + 1);
+        expect(listNotifications().pop()!.details, key).to.contain(name);
+      }
     });
 
     it('should keep all schedules at start, also a second one of a job and one of a missing job', async () => {
