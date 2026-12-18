@@ -72,6 +72,17 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
   // the guest of a sharing of SHARED_DIR, without its subfolders; logs in with the password of the sharing (name: only the key of its agent)
   const sharingGuest: TestUser = {name: 'sharing guest', password: 'sharing-password', role: UserRoles.LimitedGuest};
 
+  // metafiles of SHARED_DIR: the first one is only for the server, nobody gets it
+  const SERVER_SIDE_NAME = '.saved_searches.pg2conf';
+  const SERVER_SIDE_FILE: Record<string, string> = {
+    [SERVER_SIDE_NAME]: JSON.stringify([{name: 'saved by file', searchQuery: {type: SearchQueryTypes.any_text, value: 'server side text'}}])
+  };
+  const CLIENT_META_FILES: Record<string, string> = {
+    'info.md': '# Hello',
+    '.order_descending_name.pg2conf': 'order',
+    '.uploader.pg2conf': 'uploader'
+  };
+
   // a query that matches every hidden media
   const hiddenQuery: ORSearchQuery = {
     type: SearchQueryTypes.OR,
@@ -95,6 +106,9 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
     fs.writeFileSync(path.join(folder, HIDDEN_DIR, 'track.gpx'),
       '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="test"><trk><trkseg>' +
       '<trkpt lat="37.7" lon="-122.4"></trkpt><trkpt lat="34.0" lon="-118.2"></trkpt></trkseg></trk></gpx>');
+    for (const [name, content] of Object.entries({...SERVER_SIDE_FILE, ...CLIENT_META_FILES})) {
+      fs.writeFileSync(path.join(folder, SHARED_DIR, name), content);
+    }
   };
 
   let server: Server;
@@ -264,6 +278,46 @@ describe('Projection leak', (sqlHelper: DBTestHelper) => {
       expect(await check.leaks(sharingGuest), 'what the sharing guest sees').to.be.empty;
     });
   }
+
+  describe('server side only metafile', () => {
+    const sharedUrl = '/gallery/content/' + encodeURIComponent(SHARED_DIR);
+
+    for (const user of [admin, restricted, sharingGuest]) {
+      for (const suffix of ['', '/bestFit']) {
+        it(`should not be served to the ${user.name}${suffix && ' with ' + suffix}`, async () => {
+          for (const file of [
+            SERVER_SIDE_NAME,
+            // the same file on a case-insensitive file system
+            '.SAVED_SEARCHES.pg2conf', '.saved_searches.PG2CONF',
+            // other spellings of the same path
+            '%2Esaved%5Fsearches%2Epg2conf', 'x%2F..%2F' + SERVER_SIDE_NAME, '%2F' + SERVER_SIDE_NAME, '.%5C' + SERVER_SIDE_NAME
+          ]) {
+            const res = await get(user, sharedUrl + '/' + file + suffix);
+            expect(res.body.toString('utf8'), file).to.not.contain('server side text');
+            expect(res.status, file).to.equal(404);
+          }
+        });
+
+        it(`should not block the other metafiles for the ${user.name}${suffix && ' with ' + suffix}`, async () => {
+          for (const [file, content] of Object.entries(CLIENT_META_FILES)) {
+            const res = await get(user, sharedUrl + '/' + file + suffix);
+            expect(res.status, file).to.equal(200);
+            expect(res.body.toString('utf8'), file).to.equal(content);
+          }
+        });
+      }
+
+      it('should not be in the listing, search and zip of the ' + user.name, async () => {
+        const query = q({type: SearchQueryTypes.directory, value: SHARED_DIR, matchType: TextSearchQueryMatchTypes.exact_match} as TextSearch);
+        const names = [SERVER_SIDE_NAME, ...Object.keys(CLIENT_META_FILES)];
+        expect(hiddenInResult(await get(user, sharedUrl), names), 'listing').to.deep.equal(Object.keys(CLIENT_META_FILES));
+        const search = await get(user, '/search/' + query);
+        expect(hiddenInResult(search, ['shared.jpg', SERVER_SIDE_NAME]), 'search').to.deep.equal(['shared.jpg']);
+        const zip = await get(user, '/gallery/zip/' + query);
+        expect(new AdmZip(zip.body).getEntries().map(e => e.entryName), 'zip').to.deep.equal(['shared.jpg']);
+      });
+    }
+  });
 
   describe('sharing guest', () => {
     // so the checks above can't pass because the guest's session does not work

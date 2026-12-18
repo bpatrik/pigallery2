@@ -504,6 +504,27 @@ describe('GalleryManager', (sqlHelper: DBTestHelper) => {
         const root = sqlHelper.testGalleyEntities.dir;
         expect(await gm.authoriseMetaFile(session, path.join(root.path, root.name, 'README.md'))).to.equal(true);
       });
+
+      it('denies server side only files', async () => {
+        const session = new SessionContext();
+        for (const name of [
+          '.saved_searches.pg2conf',
+          '.SAVED_SEARCHES.pg2conf',
+          '.saved_searches.PG2CONF',
+          '.\u017faved_searches.pg2conf', // long s: equals 's' on APFS
+          '.saved\u200c_searches.pg2conf' // zero width character: ignored by HFS+
+        ]) {
+          expect(await gm.authoriseMetaFile(session, name), name).to.equal(false);
+          expect(await gm.authoriseMetaFile(session, path.join('sub dir', name)), 'sub dir/' + name).to.equal(false);
+        }
+      });
+
+      it('allows the other .pg2conf files', async () => {
+        const session = new SessionContext();
+        for (const name of ['.order_random.pg2conf', '.uploader.pg2conf', 'saved_searches.pg2conf', 'constructor']) {
+          expect(await gm.authoriseMetaFile(session, path.join('sub dir', name)), name).to.equal(true);
+        }
+      });
     });
   });
 
