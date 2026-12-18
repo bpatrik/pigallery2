@@ -257,6 +257,20 @@ describe('AlbumManager', (sqlHelper: DBTestHelper) => {
     }
   });
 
+  it('should have an empty album for a search that can not match', async () => {
+    const am = new AlbumManager();
+    await am.addSavedSearch('Never', {
+      type: SearchQueryTypes.SOME_OF,
+      min: 5,
+      list: [{type: SearchQueryTypes.any_text, value: 'photo1'} as TextSearch, {type: SearchQueryTypes.any_text, value: 'jpg'} as TextSearch]
+    } as SomeOfSearchQuery);
+
+    const cache = (await am.getAll(DBTestHelper.defaultSession))[0].cache!;
+    expect(cache.itemCount).to.equal(0);
+    expect(cache.cover ?? null).to.equal(null);
+    expect(cache.oldestMedia ?? null).to.equal(null);
+  });
+
   it('should list the albums when the search of one is too large', async () => {
     const am = new AlbumManager();
     const query: TextSearch = {value: 'photo1', type: SearchQueryTypes.any_text};

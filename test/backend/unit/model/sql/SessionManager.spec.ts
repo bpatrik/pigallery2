@@ -8,6 +8,7 @@ import {
   DatePatternSearch,
   DirectorySearch,
   SearchQueryTypes,
+  SomeOfSearchQuery,
   TextSearch,
   TextSearchQueryMatchTypes
 } from '../../../../../src/common/entities/SearchQueryDTO';
@@ -727,6 +728,49 @@ describe('SessionManager', (sqlHelper: DBTestHelper) => {
       const trips = ['trip', 'trip/sub/trip', 'other/trip'];
       expect(await searchedFolders(DBTestHelper.defaultSession, trip)).to.deep.equal(trips);
       expect(await searchedFolders(await sharingContext({searchQuery: trip}))).to.deep.equal(trips);
+    });
+  });
+
+  describe('allow query and sharing that can not match', () => {
+    const fileName = (value: string): TextSearch => ({type: SearchQueryTypes.file_name, value} as TextSearch);
+    // both items match every photo, but only 2 items can't give 5 matches
+    const never = {type: SearchQueryTypes.SOME_OF, min: 5, list: [fileName('Photo'), fileName('.jpg')]} as SomeOfSearchQuery;
+
+    before(async () => {
+      await sqlHelper.initDB();
+      await sqlHelper.setUpNestedTestGallery();
+    });
+
+    after(sqlHelper.clearDB);
+
+    const expectNothing = async (context: SessionContext): Promise<void> => {
+      const om = ObjectManagers.getInstance();
+      const photo = (await om.SearchManager.search(DBTestHelper.defaultSession, fileName('privatePhoto'))).media[0];
+      expect((await om.SearchManager.search(context, fileName('Photo'))).media).to.deep.equal([]);
+      expect(await om.GalleryManager.authoriseMedia(context, 'private/' + photo.name)).to.equal(false);
+      const root = await om.GalleryManager.listDirectory(context, '.');
+      expect(root!.media).to.deep.equal([]);
+      expect(root!.cache!.recursiveMediaCount).to.equal(0);
+      expect(await om.PersonManager.getAll(context)).to.deep.equal([]);
+    };
+
+    it('the test gallery has the photo', async () => {
+      const om = ObjectManagers.getInstance();
+      const photo = (await om.SearchManager.search(DBTestHelper.defaultSession, fileName('privatePhoto'))).media[0];
+      expect(await om.GalleryManager.authoriseMedia(DBTestHelper.defaultSession, 'private/' + photo.name)).to.equal(true);
+    });
+
+    it('an allow query shows nothing', async () => {
+      await expectNothing(await ObjectManagers.getInstance().SessionManager.buildContext({
+        id: 1, name: 'user', role: UserRoles.User, overrideAllowBlockList: true, allowQuery: never
+      } as unknown as UserEntity));
+    });
+
+    it('a sharing shows nothing', async () => {
+      const sm = ObjectManagers.getInstance().SessionManager;
+      await expectNothing(await sm.buildContext(sm.createSharingUser({
+        sharingKey: 'key', searchQuery: never, creator: {id: 1, name: 'creator', role: UserRoles.Admin}
+      } as unknown as SharingEntity)));
     });
   });
 
