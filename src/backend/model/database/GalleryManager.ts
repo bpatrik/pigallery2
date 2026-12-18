@@ -17,6 +17,7 @@ import {DiskManager} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
 import {FileEntity} from './enitites/FileEntity';
 import {Utils} from '../../../common/Utils';
+import {ServerPG2ConfMap} from '../../../common/PG2ConfMap';
 
 const LOG_TAG = '[GalleryManager]';
 
@@ -463,8 +464,14 @@ export class GalleryManager {
 
   /**
    * Metafiles belong to their directory: they are available if the directory is available (see DirectoryAccess).
+   * The server side only files are never available.
    */
   async authoriseMetaFile(session: SessionContext, p: string): Promise<boolean> {
+    // Some file systems open the same file with other cases or with invisible characters in its name: localeCompare ignores these too
+    const fileName = path.basename(p);
+    if (Object.keys(ServerPG2ConfMap).some(name => name.localeCompare(fileName, 'en', {sensitivity: 'base'}) === 0)) {
+      return false;
+    }
     return session.directoryAccess.isAvailable(path.dirname(p));
   }
 
