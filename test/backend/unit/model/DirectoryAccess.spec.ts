@@ -9,6 +9,7 @@ import {DirectorySearch, SearchQueryTypes, TextSearch, TextSearchQueryMatchTypes
 import {UserRoles} from '../../../../src/common/entities/UserDTO';
 import {SharingEntity} from '../../../../src/backend/model/database/enitites/SharingEntity';
 import {UserEntity} from '../../../../src/backend/model/database/enitites/UserEntity';
+import {DirectoryBaseDTO, ParentDirectoryDTO} from '../../../../src/common/entities/DirectoryDTO';
 import {TestHelper} from '../../../TestHelper';
 import {Config} from '../../../../src/common/config/private/Config';
 
@@ -256,5 +257,88 @@ describe('DirectoryAccess', (sqlHelper: DBTestHelper) => {
       expect(sharing.directoryAccess.isListedInSearch({mediaCount: 0, recursiveMediaCount: 1})).to.be.false;
       expect(sharing.directoryAccess.isListedInSearch({mediaCount: 1, recursiveMediaCount: 1})).to.be.true;
     });
+  });
+
+  // Folders are checked in JS, their photos in SQL: if the two do not agree, a hidden folder still serves its photos.
+  // keep it last: it replaces the test gallery
+  describe('special characters in directory names', () => {
+    const like = (value: string): DirectorySearch => dq(value, TextSearchQueryMatchTypes.like);
+    const dirs = [
+      'secret*dir', 'secret-other-dir', 'secret', 'what?', 'whats', '50%_off', '50 is off', '[ab]', 'a',
+      'Árvíz*tűrő', 'Árvíz-tűrő', 'two  spaces*', 'two  spaces', 'trip', 'trip/day*1', 'trip/day*1/deep', 'trip/day-1', 'trip*', 'other/trip'
+    ];
+
+    before(async () => {
+      await sqlHelper.initDB();
+      const entries: Record<string, DirectoryBaseDTO> = {'.': TestHelper.getDirectoryEntry(null, '.')};
+      for (const d of ['other', ...dirs]) {
+        entries[d] = TestHelper.getDirectoryEntry(entries[path.posix.dirname(d)], path.posix.basename(d));
+        TestHelper.getRandomizedPhotoEntry(entries[d], 'photo').name = 'photo.jpg';
+      }
+      // subdirectories are only saved with their parents
+      for (const d of ['.', 'trip', 'trip/day*1', 'other']) {
+        await ObjectManagers.getInstance().IndexingManager.saveToDB(entries[d] as ParentDirectoryDTO);
+      }
+    });
+
+    const withPhoto = async (s: SessionContext): Promise<string[]> => {
+      const ret: string[] = [];
+      for (const d of dirs) {
+        if (await ObjectManagers.getInstance().GalleryManager.authoriseMedia(s, path.join(d, 'photo.jpg'))) {
+          ret.push(d);
+        }
+      }
+      return ret;
+    };
+
+    const tests: { search: DirectorySearch, matches: string[] }[] = [
+      {search: dq('secret*dir'), matches: ['secret*dir']},
+      {search: dq('/secret*dir/'), matches: ['secret*dir']},
+      {search: like('secret*'), matches: ['secret*dir']},
+      {search: glob('secret*dir'), matches: ['secret*dir', 'secret-other-dir']},
+      {search: dq('what?'), matches: ['what?']},
+      {search: like('hat?'), matches: ['what?']},
+      {search: glob('what?'), matches: ['what?', 'whats']},
+      {search: dq('50%_off'), matches: ['50%_off']},
+      {search: like('%_'), matches: ['50%_off']},
+      {search: glob('50%_*'), matches: ['50%_off']},
+      {search: dq('[ab]'), matches: ['[ab]']},
+      {search: glob('[ab]*'), matches: ['[ab]']},
+      {search: dq('Árvíz*tűrő'), matches: ['Árvíz*tűrő']},
+      {search: like('víz*'), matches: ['Árvíz*tűrő']},
+      {search: dq('two  spaces*'), matches: ['two  spaces*']},
+      {search: like('two spaces*'), matches: ['two  spaces*']},
+      {search: dq('trip/day*1'), matches: ['trip/day*1']},
+      {search: dq('trip\\day*1'), matches: ['trip/day*1']},
+      {search: like('trip/day*'), matches: ['trip/day*1', 'trip/day*1/deep']},
+      {search: like('trip\\day*'), matches: ['trip/day*1', 'trip/day*1/deep']},
+      {search: glob('trip/day*1/*'), matches: ['trip/day*1', 'trip/day*1/deep']},
+      // '\\' is a separator in the lists, not an escape character
+      {search: glob('trip\\*'), matches: ['trip', 'trip/day*1', 'trip/day*1/deep', 'trip/day-1']},
+      {search: glob('trip\\day?1'), matches: ['trip/day*1', 'trip/day-1']},
+      {search: glob('trip\\?ay-1'), matches: ['trip/day-1']},
+      {search: dq('trip*'), matches: ['trip*']}
+    ];
+
+    for (const {search, matches} of tests) {
+      for (const negate of [false, true]) {
+        it(`${negate ? 'not ' : ''}${TextSearchQueryMatchTypes[search.matchType!]}: ${search.value}`, async () => {
+          const list = [{...search, negate}];
+          const matching = dirs.filter(d => matches.includes(d) !== negate);
+          const others = dirs.filter(d => matches.includes(d) === negate);
+
+          const blocked = await userSession({blockDirectoryList: list});
+          expect(dirs.filter(d => !blocked.directoryAccess.isBlocked(d)), 'not blocked directories').to.deep.equal(others);
+          expect(await withPhoto(blocked), 'not blocked photos').to.deep.equal(others);
+
+          const allowed = await userSession({allowDirectoryList: list});
+          expect(dirs.filter(d => allowed.directoryAccess.isAllowed(d)), 'allowed directories').to.deep.equal(matching);
+          expect(await withPhoto(allowed), 'allowed photos').to.deep.equal(matching);
+
+          const shared = await sharingSession({directoryQuery: list[0]});
+          expect(await withPhoto(shared), 'shared photos').to.deep.equal(matching);
+        });
+      }
+    }
   });
 });

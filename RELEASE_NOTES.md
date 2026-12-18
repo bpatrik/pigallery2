@@ -89,6 +89,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - A second schedule of the same job (e.g. "Indexing 2") no longer blocks saving the settings, and no longer resets all schedules at the next start [3.9.11-edge]
 - A job with "Allow parallel run" always starts while another job runs. It was refused if the running job had that setting on, too [3.9.11-edge]
 - Security: the `.saved_searches.pg2conf` file of a folder is only used by the server and can no longer be downloaded [3.9.12-edge]
+- Security: the directory allow and block lists, sharing and the search handle folders with a `*` or `?` in their name correctly [3.9.12-edge]
 - Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.11-edge]
 - MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]
 - The Album Cover Filling job also prepares the covers of folders that nobody opened yet. It skipped them, so their first opening was slow [3.9.10-edge]
