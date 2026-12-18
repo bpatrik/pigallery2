@@ -22,6 +22,27 @@ test.describe('Search', () => {
     await expect(searchBar).toHaveValue('a');
   });
 
+  test('Search builder should keep the typed text with its empty brackets', async ({page}) => {
+    await page.goto('/gallery/');
+    const searchBar = page.locator('app-gallery-search .search-text');
+    const builder = page.locator('app-gallery-search-query-builder');
+    const builderText = builder.locator('app-gallery-search-field-base input.search-text').first();
+    const openBuilder = page.locator('app-gallery-search ng-icon[name="ionChevronDownOutline"]');
+    await searchBar.fill('abb and ()');
+    await openBuilder.click();
+    await expect(builder.locator('app-gallery-search-query-entry')).toHaveCount(1);
+    await expect(builderText).toHaveValue('abb and ()');
+
+    // the brackets can be filled later, and the search bar follows
+    await builderText.fill('abb and (cat or ())');
+    await page.locator('modal-container .btn-close').click();
+    await expect(page.locator('modal-container')).toHaveCount(0);
+    await expect(searchBar).toHaveValue('abb and (cat or ())');
+    await openBuilder.click();
+    await expect(builder.locator('.delete-button')).not.toHaveCount(0);
+    await expect(builderText).toHaveValue('abb and (cat or ())');
+  });
+
   test('Search should find the photos of a typed text with accents', async ({page}) => {
     await page.goto('/gallery/');
     const searchBar = page.locator('app-gallery-search .search-text');

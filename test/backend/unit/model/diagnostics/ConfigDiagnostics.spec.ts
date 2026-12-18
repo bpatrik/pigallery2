@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {ConfigDiagnostics} from '../../../../../src/backend/model/diagnostics/ConfigDiagnostics';
 import {NavBarConfig, NavigationLinkConfig} from '../../../../../src/common/config/public/ClientConfig';
-import {SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
+import {SearchListQuery, SearchQueryDTO, SearchQueryTypes, TextSearch} from '../../../../../src/common/entities/SearchQueryDTO';
 import {Config} from '../../../../../src/common/config/private/Config';
 import {SupportedFormats} from '../../../../../src/common/SupportedFormats';
 import {MediaRendererInput, PhotoWorker} from '../../../../../src/backend/model/fileaccess/PhotoWorker';
@@ -97,6 +97,34 @@ describe('ConfigDiagnostics', () => {
       }
       expect(error).to.not.equal(null);
       expect(error.message).to.contain('NavBar link #2');
+    });
+  });
+
+  describe('testUsersConfig', () => {
+    beforeEach(TestHelper.resetConfig);
+    afterEach(TestHelper.resetConfig);
+
+    const empty = {type: SearchQueryTypes.any_text, value: ''} as TextSearch;
+    const or = (...list: SearchQueryDTO[]): SearchListQuery => ({type: SearchQueryTypes.OR, list});
+
+    it('should accept the default, an empty and a valid allow and block query', () => {
+      expect(() => ConfigDiagnostics.testUsersConfig(Config)).to.not.throw();
+      for (const key of ['allowQuery', 'blockQuery'] as const) {
+        for (const q of [empty, validQuery, or(validQuery, {type: SearchQueryTypes.keyword, value: 'dog'} as TextSearch)]) {
+          Config.Users[key] = q;
+          expect(() => ConfigDiagnostics.testUsersConfig(Config), key + JSON.stringify(q)).to.not.throw();
+        }
+      }
+    });
+
+    it('should refuse an allow or block query with empty brackets', () => {
+      for (const [key, name] of [['allowQuery', 'Media allow list'], ['blockQuery', 'Media block list']] as const) {
+        for (const q of [or(), or(validQuery, empty), or(validQuery, or())]) {
+          Config.Users[key] = q;
+          expect(() => ConfigDiagnostics.testUsersConfig(Config), key + JSON.stringify(q)).to.throw(name);
+        }
+        Config.Users[key] = empty;
+      }
     });
   });
 

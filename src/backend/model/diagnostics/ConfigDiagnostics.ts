@@ -275,6 +275,8 @@ export class ConfigDiagnostics {
 
   static testUsersConfig(config: PrivateConfigClass): void {
     Logger.debug(LOG_TAG, 'Testing users config');
+    SearchQueryUtils.validateSearchQuery(config.Users.allowQuery, 'Media allow list');
+    SearchQueryUtils.validateSearchQuery(config.Users.blockQuery, 'Media block list');
     SearchQueryUtils.validateDirectoryList(config.Users.allowDirectoryList, 'Directory allow list');
     SearchQueryUtils.validateDirectoryList(config.Users.blockDirectoryList, 'Directory block list');
   }

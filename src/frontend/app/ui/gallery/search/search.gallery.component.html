@@ -34,6 +34,7 @@
     <div class="modal-body">
       <app-gallery-search-query-builder name="search-query-builder"
         [(ngModel)]="searchQueryDTO"
+        [(rawSearchText)]="rawSearchText"
         (ngModelChange)="onQueryChange()"
         enterKeyHint="search"
         (searchSubmit)="searchFromModal()" />

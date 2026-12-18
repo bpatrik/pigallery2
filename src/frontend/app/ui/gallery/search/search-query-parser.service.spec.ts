@@ -52,6 +52,11 @@ describe('SearchQueryParserService', () => {
       expect(service.parse('Árvíztűrő')).toEqual({type: SearchQueryTypes.any_text, value: 'Árvíztűrő'} as TextSearch);
     });
 
+    it('should drop empty brackets', () => {
+      expect(service.parse('abba or ()')).toEqual({type: SearchQueryTypes.any_text, value: 'abba'} as TextSearch);
+      expect(service.parse('()')).toEqual({type: SearchQueryTypes.any_text, value: ''} as TextSearch);
+    });
+
     it('should search the words of free text with accents together', () => {
       expect(service.parse('Árvíztűrő tükörfúrógép')).toEqual({
         type: SearchQueryTypes.AND,
