@@ -287,11 +287,20 @@ export const SearchQueryUtils = {
     }
   },
   /**
+   * Replaces the '\' separators of a Windows server with '/'.
+   * Elsewhere '\' is a normal character of a folder name, so it is kept.
+   */
+  withSlashSeparators: (dirPath: string): string => {
+    // not path.sep or a plain process: this file is also compiled for the browser
+    const platform = (globalThis as { process?: { platform?: string } }).process?.platform;
+    return platform === 'win32' ? dirPath.replace(/\\/g, '/') : dirPath;
+  },
+  /**
    * Normalizes a relative directory path for matching:
    * '/' separators, no leading './' or '/', no trailing '/'. Root is ''.
    */
   normalizeDirectoryPath: (dirPath: string): string => {
-    const parts = (dirPath || '').replace(/\\/g, '/').split('/')
+    const parts = SearchQueryUtils.withSlashSeparators(dirPath || '').split('/')
       .filter(p => p !== '' && p !== '.');
     return parts.join('/');
   },

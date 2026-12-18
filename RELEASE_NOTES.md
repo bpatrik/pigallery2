@@ -95,6 +95,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Security: the `.saved_searches.pg2conf` file of a folder is only used by the server and can no longer be downloaded [3.9.12-edge]
 - Blocking `orientation:landscape` or `orientation:portrait` also hides square photos, as both searches find them [3.9.12-edge]
 - Security: the directory allow and block lists, sharing and the search handle folders with a `*` or `?` in their name correctly. Slashes at the start or end of a list entry (e.g. `trip/`) no longer make a difference [3.9.12-edge]
+- Security: on Linux and macOS, the directory allow and block lists, sharing and the search handle folders with a `\` in their name correctly. It was read as a `/`, so use `/` between folders in these lists (e.g. `trip/*`, not `trip\*`). On Windows both still work [3.9.12-edge]
 - A "some of" search (e.g. `2-of:(cat dog bird)`) works as a block query, for a user and for everyone: it made the login fail [3.9.12-edge]
 - Choosing the default sorting or grouping of a folder or search again removes your saved choice, so it follows the settings again [3.9.11-edge]
 - MySQL/MariaDB: the cover and the photo count of a folder also consider the photos that are more than one level below it. Already calculated ones are corrected when the folder changes, or after a DB reset [3.9.10-edge]

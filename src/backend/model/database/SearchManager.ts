@@ -32,6 +32,7 @@ import {
 } from '../../../common/entities/SearchQueryDTO';
 import {ObjectManagers} from '../ObjectManagers';
 import {Utils} from '../../../common/Utils';
+import {SearchQueryUtils} from '../../../common/SearchQueryUtils';
 import {FileEntity} from './enitites/FileEntity';
 import {foldText, sqlFoldsText, SQL_COLLATE} from './enitites/EntityUtils';
 import {GroupSortByTypes, SortByTypes, SortingMethod} from '../../../common/entities/SortingMethods';
@@ -1121,8 +1122,8 @@ export class SearchManager {
         query.type === SearchQueryTypes.any_text ||
         query.type === SearchQueryTypes.directory
       ) {
-        // '\' is also a path separator here, except where it escapes a wildcard ('\*', '\?', see convertMatchTypeToGlob)
-        const dirPathStr = textValue.replace(/\\([*?])|\\\\?/g, (escape: string, wildcard: string | undefined) => wildcard ? escape : '/');
+        // On Windows '\' is also a path separator here, except where it escapes a wildcard ('\*', '\?', see convertMatchTypeToGlob)
+        const dirPathStr = path.sep === '/' ? textValue : textValue.replace(/\\([*?])|\\\\?/g, (escape: string, wildcard: string | undefined) => wildcard ? escape : '/');
         const alias = aliases['directory'] ?? 'directory';
         // Glob conversion uses '\' as escape character, so the path is processed with '/' separators,
         // and only the final LIKE pattern is converted to the OS specific separator that is stored in the DB.
@@ -1459,10 +1460,11 @@ export class SearchManager {
       typeof tq.value !== 'string') {
       return query;
     }
-    // '\' is a separator in a directory glob, like in SearchQueryUtils.matchDirectorySearch.
-    // It has to be replaced before convertMatchTypeToGlob escapes the wildcards of the other match types with it.
-    const value = tq.value.replace(/\\/g, '/');
-    tq.value = value;
+    // '\' is not an escape character in a directory glob, like in SearchQueryUtils.matchDirectorySearch:
+    // it is a separator on Windows, and a normal character of the name elsewhere (so it gets escaped for the SQL glob).
+    // This has to run before convertMatchTypeToGlob escapes the wildcards of the other match types with it.
+    const value = SearchQueryUtils.withSlashSeparators(tq.value);
+    tq.value = value.replace(/\\/g, '\\\\');
     if (!value.endsWith('/*')) {
       return query;
     }

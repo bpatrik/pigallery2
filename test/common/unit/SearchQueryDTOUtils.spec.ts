@@ -446,13 +446,41 @@ describe('SearchQueryDTOUtils.matchDirectorySearch', () => {
   it('should match exact directory', () => {
     expect(match('photos/public', '/photos/public', TextSearchQueryMatchTypes.exact_match)).to.be.true;
     expect(match('/photos/public/', 'photos/public', TextSearchQueryMatchTypes.exact_match)).to.be.true;
-    expect(match('photos\\public', 'photos/public', TextSearchQueryMatchTypes.exact_match)).to.be.true;
     expect(match('photos/public/sub', 'photos/public', TextSearchQueryMatchTypes.exact_match)).to.be.false;
     expect(match('photos/publicity', 'photos/public', TextSearchQueryMatchTypes.exact_match)).to.be.false;
   });
 
+  describe('backslash', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const setPlatform = (value: string): void => {
+      Object.defineProperty(process, 'platform', {...platform, value});
+    };
+    const {exact_match, globMatch} = TextSearchQueryMatchTypes;
+
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', platform);
+    });
+
+    it('should separate folders on Windows', () => {
+      setPlatform('win32');
+      expect(match('photos\\public', 'photos/public', exact_match)).to.be.true;
+      expect(match('photos/public', 'photos\\public', exact_match)).to.be.true;
+      expect(match('photos\\public', 'photos/*', globMatch)).to.be.true;
+      expect(match('\\', '/', exact_match)).to.be.true;
+    });
+
+    it('should be a normal character of a folder name elsewhere', () => {
+      setPlatform('linux');
+      expect(match('photos\\public', 'photos\\public', exact_match)).to.be.true;
+      expect(match('photos\\public', 'photos/public', exact_match)).to.be.false;
+      expect(match('photos/public', 'photos\\public', exact_match)).to.be.false;
+      expect(match('photos\\public', 'photos/*', globMatch)).to.be.false;
+      expect(match('\\', '/', exact_match)).to.be.false;
+    });
+  });
+
   it('should match root', () => {
-    for (const root of ['', '.', '/', './', '\\']) {
+    for (const root of ['', '.', '/', './']) {
       expect(match(root, '/', TextSearchQueryMatchTypes.exact_match), root).to.be.true;
       expect(match(root, '.', TextSearchQueryMatchTypes.exact_match), root).to.be.true;
     }
