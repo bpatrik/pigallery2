@@ -81,7 +81,7 @@ test.describe('Docs generation', () => {
   test('lightbox', async ({page}) => {
     await openFolder(page, '/gallery/?p=IMG_1148.jpg');
     await expect(page.locator('.photo-link > img[alt="IMG_1148.jpg"]')).toBeAttached(); // the main photo should be visible
-    await page.locator('div[title="info key: i"]').click();
+    await page.locator('button[title="info key: i"]').click();
     await expectLightboxPhoto(page, 'IMG_1148.jpg', LOAD_TIMEOUT);
     await lightboxScreenshot(page, 'lightbox');
   });
@@ -91,8 +91,8 @@ test.describe('Docs generation', () => {
     await openFolder(page, '/gallery/');
     await page.locator('app-gallery-map').click();
     await page.waitForTimeout(1000); // the markers move until the map is zoomed to the photos
-    // the popup of the Grand Teton photo
-    await page.locator('img.photo-icon[src="/pgapi/gallery/content/./IMG_7925.jpg/icon"]').click();
+    // the popup of the Lake Tahoe photo: one that is not in a cluster on this zoom level
+    await page.locator('img.photo-icon[src="/pgapi/gallery/content/./IMG_6590.jpg/icon"]').click();
     await expect(page.locator('.leaflet-popup')).toBeVisible();
     await screenshot(page, 'map');
   });
@@ -124,7 +124,7 @@ test.describe('Docs generation', () => {
 
   test('video', async ({page}) => {
     await openFolder(page, '/gallery/?p=bunny.mp4');
-    await page.locator('div[title="info key: i"]').click();
+    await page.locator('button[title="info key: i"]').click();
     await page.locator('#swipeable-container').click();
     // seeking needs the length of the video
     await expect.poll(() => page.locator('video').evaluate((v: HTMLVideoElement) => v.duration > 0), {timeout: LOAD_TIMEOUT}).toBe(true);
@@ -352,7 +352,7 @@ const tour = async (page: Page, record: boolean, recordingStarted: number): Prom
   await glideAndClick(page, page.locator('app-gallery-grid-photo').nth(await firstOnScreen()));
   await expect(page.locator('app-lightbox-controls #rightArrow')).toBeAttached({timeout: LOAD_TIMEOUT});
   await hold(1500);
-  await glideAndClick(page, page.locator('div[title="info key: i"]'));
+  await glideAndClick(page, page.locator('button[title="info key: i"]'));
   await hold(1500);
   for (let i = 0; i < 3; i++) {
     await glideAndClick(page, page.locator('app-lightbox-controls #rightArrow'), 100);
