@@ -86,7 +86,6 @@ interface RendererInput {
 
 export interface MediaRendererInput extends RendererInput {
   mediaPath: string;
-  smartSubsample: boolean;
   sharpOptions: SharpOptions;
   animate: boolean; // animates the output. Used for Gifs
 }
@@ -197,7 +196,7 @@ export class ImageRendererFactory {
       processedImg = image.webp({
         effort: 6,
         quality: input.quality,
-        smartSubsample: (input as MediaRendererInput).smartSubsample
+        smartSubsample: true // sharper color edges for a bit more encoding time
       });
     } else {
       if (!(input as SvgRendererInput).svgString) {

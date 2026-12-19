@@ -15,7 +15,7 @@ describe('PhotoProcessing', () => {
   it('should generate converted gif file path', async () => {
 
     TestHelper.resetConfig();
-    Config.Media.Photo.thumbnailSizes = [];
+    Config.Media.Photo.thumbnailSizes = [10, 20];
     ProjectPath.ImageFolder = path.join(__dirname, './../../../assets');
     const gifPath = path.join(ProjectPath.ImageFolder, 'earth.gif');
 
@@ -59,6 +59,17 @@ describe('PhotoProcessing', () => {
       .isValidConvertedPath(PhotoProcessing.generateConvertedPath(photoPath, 30)))
       .to.be.false;
 
+  });
+
+  it('should keep the thumbnails valid that were generated with the default settings of older versions', async () => {
+    TestHelper.resetConfig();
+    ProjectPath.ImageFolder = path.join(__dirname, './../../../assets');
+    ProjectPath.TranscodedFolder = path.join(TestHelper.TMP_DIR, 'tc');
+    const valid = (name: string): Promise<boolean> => PhotoProcessing.isValidConvertedPath(path.join(ProjectPath.TranscodedFolder, name));
+    expect(await valid('test_png.png_320q80cs.webp')).to.be.true;
+    expect(await valid('earth.gif_320q80animcs.webp')).to.be.true;
+    // generated with the removed smartSubsample setting off
+    expect(await valid('test_png.png_320q80.webp')).to.be.false;
   });
 
   describe('person thumbnail', () => {

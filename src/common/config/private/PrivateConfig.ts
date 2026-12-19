@@ -577,16 +577,6 @@ export class ServerPhotoConfig extends ClientPhotoConfig {
     description: $localize`Between 0-100.`
   })
   quality = 80;
-  @ConfigProperty({
-    type: 'boolean',
-    tags:
-      {
-        name: $localize`Use chroma subsampling`,
-        priority: ConfigPriority.underTheHood
-      },
-    description: $localize`Use high quality chroma subsampling in webp. See: https://sharp.pixelplumbing.com/api-output#webp.`
-  })
-  smartSubsample = true;
 
   @ConfigProperty({
     type: 'object',

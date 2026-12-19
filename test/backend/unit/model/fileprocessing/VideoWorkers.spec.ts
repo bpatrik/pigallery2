@@ -44,7 +44,6 @@ describe('Video workers (ffmpeg)', () => {
       makeSquare,
       quality: 80,
       useLanczos3: true,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false
     });
