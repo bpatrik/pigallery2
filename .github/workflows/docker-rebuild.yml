@@ -23,8 +23,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: echo "tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" >> "$GITHUB_OUTPUT"
 
+  # Every platform builds on its own native runner and pushes only by digest (no tag), see ci.yml
   rebuild-docker:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.platform.runner }}
     needs: [latest-release]
     # a hanging build would otherwise take 6 hours
     timeout-minutes: 120
@@ -32,11 +33,9 @@ jobs:
       fail-fast: false
       matrix:
         container: [alpine, debian-trixie]
-        include:
-          - container: alpine
-            platforms: linux/amd64,linux/arm64
-          - container: debian-trixie
-            platforms: linux/amd64,linux/arm64
+        platform:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
     env:
       TAG: ${{ needs.latest-release.outputs.tag }}
     steps:
@@ -51,8 +50,6 @@ jobs:
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern pigallery2-release.zip
           unzip -q pigallery2-release.zip -d pigallery2-release
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -63,18 +60,75 @@ jobs:
           password: ${{ secrets.REGISTRY_PASSWORD }}
 
       # The build runs the app's diagnostics (e.g. the sharp check), so a broken image fails here
-      # and nothing is pushed: buildx pushes only after every platform built.
-      - name: Rebuild and push
+      # and no tag moves: tag-docker runs only after every platform built.
+      - name: Rebuild
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/${{ matrix.container }}/Dockerfile.build
-          platforms: ${{ matrix.platforms }}
-          push: true
+          platforms: linux/${{ matrix.platform.arch }}
+          outputs: type=image,name=${{ secrets.REGISTRY_NAMESPACE }}/pigallery2,push-by-digest=true,name-canonical=true,push=true
           # no cache: a cached layer would keep the old OS packages
           no-cache: true
           pull: true
+
+      - name: Save the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir digests
+          touch "digests/${DIGEST#sha256:}"
+      - name: Upload the digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-digest-${{ matrix.container }}-${{ matrix.platform.arch }}
+          path: digests/*
+          if-no-files-found: error
+          overwrite: true # for re-runs
+          retention-days: 1
+
+  # Joins the platform images into one multi-platform image and overwrites the release's tags
+  tag-docker:
+    runs-on: ubuntu-latest
+    needs: [latest-release, rebuild-docker]
+    strategy:
+      fail-fast: false
+      matrix:
+        container: [alpine, debian-trixie]
+    steps:
+      - name: Download the digests
+        uses: actions/download-artifact@v8
+        with:
+          pattern: docker-digest-${{ matrix.container }}-*
+          path: digests
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Tag the images
+        working-directory: digests
+        env:
+          IMAGE: ${{ secrets.REGISTRY_NAMESPACE }}/pigallery2
+          CONTAINER: ${{ matrix.container }}
+          TAG: ${{ needs.latest-release.outputs.tag }}
+        run: |
           # the release's tags, without edge-*: those follow master
-          tags: |
-            ${{ matrix.container == 'debian-trixie' && format('{0}/pigallery2:{1},{0}/pigallery2:latest', secrets.REGISTRY_NAMESPACE, env.TAG) || '' }}
-            ${{ matrix.container != 'debian-trixie' && format('{0}/pigallery2:{1}-{2},{0}/pigallery2:latest-{2}', secrets.REGISTRY_NAMESPACE, env.TAG, matrix.container) || '' }}
+          if [ "$CONTAINER" = debian-trixie ]; then
+            tags=("$TAG" latest)
+          else
+            tags=("$TAG-$CONTAINER" "latest-$CONTAINER")
+          fi
+          digests=(*)
+          if [ "${#digests[@]}" -ne 2 ]; then
+            echo "::error::Expected the digests of 2 platforms, got ${#digests[@]}"
+            exit 1
+          fi
+          docker buildx imagetools create "${tags[@]/#/--tag=$IMAGE:}" "${digests[@]/#/$IMAGE@sha256:}"
