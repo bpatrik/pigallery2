@@ -88,9 +88,17 @@ export class TempFolderCleaningJob extends Job {
       this.Progress.Left = 0;
       return false;
     }
-    const stat = await fs.promises.stat(filePath);
-
     this.Progress.Left = this.directoryQueue.length;
+    let stat: fs.Stats;
+    try {
+      stat = await fs.promises.stat(filePath);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw e;
+      }
+      // it was listed, but it is gone by now, e.g. the temporary file of a finished thumbnail
+      return true;
+    }
     if (stat.isDirectory()) {
       if ((await this.isValidDirectory(filePath)) === false) {
         this.Progress.log('processing: ' + filePath);
