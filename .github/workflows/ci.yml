@@ -216,20 +216,23 @@ jobs:
           name: pigallery2-release
           path: release
 
-  # --- MULTI-PLATFORM DOCKER VERIFICATION ---
+  # --- DOCKER BUILD AND VERIFICATION ---
+  # Every platform builds on its own native runner: node randomly crashes under QEMU (illegal instruction).
+  # Branch merges and tags also push the image, but only by digest (no tag): users don't get it before push-docker tags it.
   build-verify-docker:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.platform.runner }}
     # Docker images are only built when all tests pass, the e2e tests included
     needs: [test, e2e, create-release]
     strategy:
       fail-fast: false # Ensures one platform failure doesn't stop others from testing
       matrix:
         container: [alpine, debian-trixie]
-        include:
-          - container: alpine
-            platforms: linux/amd64,linux/arm64
-          - container: debian-trixie
-            platforms: linux/amd64,linux/arm64
+        platform:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    env:
+      # Only push on branch merges or tags, never on plain PRs
+      PUSH: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/experimental' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -239,46 +242,63 @@ jobs:
           name: pigallery2-release
           path: pigallery2-release
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build and Verify Platforms
+      - name: Login to DockerHub
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
+
+      - name: Build and Verify
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/${{ matrix.container }}/Dockerfile.build
-          platforms: ${{ matrix.platforms }}
-          push: false # Do not push yet
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          platforms: linux/${{ matrix.platform.arch }}
+          outputs: ${{ env.PUSH == 'true' && format('type=image,name={0}/pigallery2,push-by-digest=true,name-canonical=true,push=true', secrets.REGISTRY_NAMESPACE) || 'type=cacheonly' }}
+          # own scope per image, otherwise the builds overwrite each other's cache
+          cache-from: type=gha,scope=${{ matrix.container }}-${{ matrix.platform.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.container }}-${{ matrix.platform.arch }}
 
-  # --- DOCKER LOGIN AND PUSH ---
+      - name: Save the digest
+        if: env.PUSH == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir digests
+          touch "digests/${DIGEST#sha256:}"
+      - name: Upload the digest
+        if: env.PUSH == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-digest-${{ matrix.container }}-${{ matrix.platform.arch }}
+          path: digests/*
+          if-no-files-found: error
+          overwrite: true # for re-runs
+          retention-days: 1
+
+  # --- TAG THE VERIFIED IMAGES ---
+  # Joins the platform images of build-verify-docker into one multi-platform image and tags it
   push-docker:
     runs-on: ubuntu-latest
     needs: [build-verify-docker]
-    # Only push on branch merges or tags, never on plain PRs
+    # Same condition as PUSH in build-verify-docker
     if: github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/experimental'
     strategy:
       matrix:
         container: [alpine, debian-trixie]
-        include:
-          - container: alpine
-            platforms: linux/amd64,linux/arm64
-          - container: debian-trixie
-            platforms: linux/amd64,linux/arm64
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Download Release Artifact
+      - name: Download the digests
         uses: actions/download-artifact@v8
         with:
-          name: pigallery2-release
-          path: pigallery2-release
+          pattern: docker-digest-${{ matrix.container }}-*
+          path: digests
+          merge-multiple: true
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -288,20 +308,26 @@ jobs:
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
 
-      - name: Push Verified Images
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: docker/${{ matrix.container }}/Dockerfile.build
-          platforms: ${{ matrix.platforms }}
-          push: true
-          cache-from: type=gha # Pulls from the cache created in Job 1
-          tags: |
-            ${{ (github.ref == 'refs/heads/master' && matrix.container == 'debian-trixie') && format('{0}/pigallery2:edge,{0}/pigallery2:edge-{1}', secrets.REGISTRY_NAMESPACE, matrix.container) || '' }}
-            ${{ (github.ref == 'refs/heads/master' && matrix.container != 'debian-trixie') && format('{0}/pigallery2:edge-{1}', secrets.REGISTRY_NAMESPACE, matrix.container) || '' }}
-            ${{ (github.ref == 'refs/heads/experimental') && format('{0}/pigallery2:experimental-{1}', secrets.REGISTRY_NAMESPACE, matrix.container) || '' }}
-            ${{ (startsWith(github.ref, 'refs/tags/') && matrix.container == 'debian-trixie') && format('{0}/pigallery2:{1},{0}/pigallery2:latest,{0}/pigallery2:edge-{2}', secrets.REGISTRY_NAMESPACE, github.ref_name, matrix.container) || '' }}
-            ${{ (startsWith(github.ref, 'refs/tags/') && matrix.container != 'debian-trixie') && format('{0}/pigallery2:{1}-{2},{0}/pigallery2:latest-{2},{0}/pigallery2:edge-{2}', secrets.REGISTRY_NAMESPACE, github.ref_name, matrix.container) || '' }}
+      - name: Tag Verified Images
+        working-directory: digests
+        env:
+          IMAGE: ${{ secrets.REGISTRY_NAMESPACE }}/pigallery2
+          CONTAINER: ${{ matrix.container }}
+        run: |
+          # debian-trixie is the default image: it also gets the tags without suffix
+          case "$GITHUB_REF:$CONTAINER" in
+            refs/heads/master:debian-trixie) tags=(edge "edge-$CONTAINER") ;;
+            refs/heads/master:*) tags=("edge-$CONTAINER") ;;
+            refs/heads/experimental:*) tags=("experimental-$CONTAINER") ;;
+            refs/tags/*:debian-trixie) tags=("$GITHUB_REF_NAME" latest "edge-$CONTAINER") ;;
+            refs/tags/*) tags=("$GITHUB_REF_NAME-$CONTAINER" "latest-$CONTAINER" "edge-$CONTAINER") ;;
+          esac
+          digests=(*)
+          if [ "${#digests[@]}" -ne 2 ]; then
+            echo "::error::Expected the digests of 2 platforms, got ${#digests[@]}"
+            exit 1
+          fi
+          docker buildx imagetools create "${tags[@]/#/--tag=$IMAGE:}" "${digests[@]/#/$IMAGE@sha256:}"
 
   # --- PUBLISH THE EXTENSION KIT TO NPM ---
   # Publishes pigallery2-extension-kit with the app's version (package.json), once per version:
