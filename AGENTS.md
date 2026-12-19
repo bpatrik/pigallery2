@@ -31,6 +31,8 @@ Existing photos are never modified; the optional upload (`Upload` config, off by
   and the app drops and rebuilds the DB on startup (users are kept). No migrations needed.
 - **Config breaking changes: avoid if easy.** Keep existing config keys working when that's cheap,
   but don't let config compatibility block a good feature.
+  The minimum: the app starts with the default config and the DB of the last two releases, and going back one release works,
+  or the docs tell how to fix it (release checklist, step 5a). So don't rename or remove a config key or enum value without trying it.
 - **Avoid new dependencies.** Prefer a simpler feature without one; what needs a library for a niche case can be an extension.
 - **Keep the core small.** PiGallery2 is a hobby project, done in the maintainer's free time next to a day job and a family:
   about 1-2 releases and 4-5 medium features a year. Every new setting or code path is maintenance work for one person,

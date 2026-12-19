@@ -17,7 +17,7 @@ Release candidate (since 3.8.0): do steps 0-5b with the version `X.Y.Z-rc.1` ins
 and merge it without a tag. Its master CI run pushes Docker `edge` and publishes the kit `X.Y.Z-rc.1` with the npm dist-tag `edge`
 (every prerelease version is published once, from master). The maintainer runs it for about a week; fixes land on master as usual
 (bump to `-rc.2` only if the kit should be republished). Then the release itself is only step 4 with `X.Y.Z`
-(rerun step 2/3 if strings changed since the RC, and step 3b if anything landed), then steps 6-9.
+(rerun step 2/3 if strings changed since the RC, step 3b if anything landed, and step 5a if the config or the DB changed), then steps 6-9.
 
 ## 0. Preconditions **(ask)**
 
@@ -114,6 +114,27 @@ Save the output to the scratchpad and read only the summaries (see AGENTS.md "Bu
 - The maintainer may skip the local runs: then open the release PR and let its CI run the full suite (backend incl. MySQL,
   frontend, e2e, Docker builds) and merge it once green. A red `coverage/coveralls` status of a few hundredths of a percent
   on a PR without code changes is noise.
+
+## 5a. Upgrade and downgrade
+
+The app must start with the default config and the DB of the last two releases, and going back one release should work too.
+`compat-check.mjs` next to this file runs the real versions one after the other on the same config and DB, and saves
+every settings section in between (a config.json gets the new values only when an admin saves).
+
+- Get the last two releases (`gh release list`) into the scratchpad: `gh release download <version> --pattern '*.zip'`, unzip,
+  `npm install --omit=dev` with a Node version of its `engines`. For an older Node: `npm install --ignore-scripts node-win-x64@22`
+  has the `node.exe`; put its folder first in the `PATH` for the install, and give it to the script.
+- Run these three (at the same time, each with its own `--port`), where `new` is the version to release, built:
+  - last release → new → last release → new
+  - the one before → new → last release
+  - new → last release (a config that was created by the new version)
+  - `node .claude/skills/release/compat-check.mjs --out <scratchpad>/compat --media demo/images --app 3.8.0=<dir> --app new=. 3.8.0 new 3.8.0 new`
+- It must say `All passed`. Read the changed config values it lists too: a setting that loses its value is a bug.
+  It uses SQLite and no extensions; the upgrade code is the same for MySQL.
+- An upgrade that fails blocks the release: fix it (usually a config key or enum value that was renamed or removed).
+  If going back fails and the fix isn't easy, write down what the user has to do, in the "Breaking changes" of the release notes
+  and in `docs/setup/docker.md` ("Go back to the previous version").
+- Check that section of `docs/setup/docker.md` is still right.
 
 ## 5b. Docs screenshots **(ask)**
 

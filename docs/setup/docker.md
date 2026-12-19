@@ -88,6 +88,29 @@ docker system prune # from time to time its nice to clean up docker
 docker-compose up -d # start containers
 ```
 
+Before a bigger upgrade, stop the container and copy your `config` and `db` folders. With this backup you can go back to exactly what you had.
+
+When a new version changes the database, the app rebuilds it at the first start. Your photos are not touched and the users are kept,
+but **saved albums and sharing links are lost**, and the photos get indexed again, which takes a while.
+
+### I.3 Go back to the previous version
+
+If the new version does not work for you, you can go back one release:
+
+1. In `docker-compose.yml`, replace the tag of the image with the previous version, e.g. `bpatrik/pigallery2:3.8.0` ([all versions](https://github.com/bpatrik/pigallery2/releases)).
+2. Run `docker-compose down`. If you have a backup of the `config` and `db` folders from before the upgrade, put it back now.
+3. Run `docker-compose up -d`.
+
+Without a backup the app keeps your settings and users, and rebuilds the database as described above.
+
+If something is wrong afterwards, look at the log with `docker-compose logs`:
+
+- **The app does not start, and the log mentions an extension**: the extension needs the newer version. Delete its folder from `config/extensions`.
+- **Many settings are back to their defaults**: `config.json` has a value that the older version does not know. The log names it, e.g.
+  `Gallery.NavBar.showScrollLabel should be an Enum from values: ...`. Stop the container, change it in `config.json` to one of the values that the log lists, and start it again.
+  Do this before you save anything on the settings page: saving writes the defaults over your own settings.
+- **Nothing helps**: rename `config.json` and start the app. It creates a new one with the default settings, and you can copy your own values over from the old file.
+
 ## II. Without Docker Compose
 If you want to run the container by yourself, here you go:
 
