@@ -1,5 +1,6 @@
 import {DatabaseType} from '../../../../../src/common/config/Enums';
 import {LocationManager} from '../../../../../src/backend/model/database/LocationManager';
+import {SQLConnection} from '../../../../../src/backend/model/database/SQLConnection';
 import {SearchManager} from '../../../../../src/backend/model/database/SearchManager';
 import {SearchResultDTO} from '../../../../../src/common/entities/SearchResultDTO';
 import {Utils} from '../../../../../src/common/Utils';
@@ -73,11 +74,11 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
   before(TestHelper.resetConfig);
   describe = tmpDescribe;
 
-  // The "now" of the test photos: 12:00 in the photos' local time (+02:00) on today's UTC date.
+  // The "now" of the test photos: 12:00 in the photos' local time (+02:00) on the DB's current date.
   // The date patterns read the photos' local time; with the real clock, "now" would already be tomorrow there
-  // in the last 2 hours of the UTC day. The every-year patterns compare with today's UTC date (SQLite 'now').
-  const today = new Date();
-  const testNow = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12) - 2 * 60 * 60 * 1000;
+  // in the last 2 hours of the UTC day. The every-year patterns compare with the DB's date (SQLite: UTC, MySQL: its time zone),
+  // so setUpSqlDB() asks the DB for it. Not set on load: midnight can pass until the tests run.
+  let testNow: number;
   /**
    * dir  <-- root: '.'
    * |- v
@@ -150,8 +151,13 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
     pFaceLess.directory = dir.directories[0];
   };
 
+  // CURRENT_DATE or CURRENT_TIME of the DB as text
+  const getDBClock = async (what: 'DATE' | 'TIME'): Promise<string> =>
+    (await (await SQLConnection.getConnection()).query(`SELECT CAST(CURRENT_${what} AS CHAR) AS val`))[0].val;
+
   const setUpSqlDB = async () => {
     await sqlHelper.initDB();
+    testNow = Date.parse(await getDBClock('DATE') + 'T12:00:00+02:00');
     await setUpTestGallery();
   };
 
@@ -2213,9 +2219,14 @@ describe('SearchManager', (sqlHelper: DBTestHelper) => {
       let p7: PhotoDTO;
       let sm: SearchManager;
 
-      before(async () => {
+      before(async function(this: Mocha.Context): Promise<void> {
+        this.timeout(60000);
         sqlHelper.resetConfig();
         await sqlHelper.clearDB();
+        // the DB's date must not change during these tests
+        while (await getDBClock('TIME') >= '23:59:40') {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
         await setUpSqlDB();
         p5 = TestHelper.getBasePhotoEntry(subDir2, 'p5-23h-ago.jpg');
         p5.metadata.creationDate = testNow - 60 * 60 * 24 * 1000 - 1000;
