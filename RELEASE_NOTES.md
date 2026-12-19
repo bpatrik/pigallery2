@@ -16,7 +16,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ## Before you update
 - The DB is rebuilt on the first start, so the first indexing takes a while. Users are kept.
 - MySQL has to be 8.0 or newer, MariaDB 10.6 or newer. SQLite is not affected.
-- Extensions written for 3.x need an update. The app skips what it can't use, and the log says why.
+- Extensions written for 3.x need an update. The app skips what it can't use, and the log says why. Extension authors: [how to update](https://bpatrik.github.io/pigallery2/development/extensions/migrate-to-4/).
 - OIDC: existing users are linked to their account by stricter rules. If your provider sends no user name (e.g. Google), set "Allowed email domains" before the update.
 - If you block photos from some users with a search, check what they see now: blocking a text or a place no longer also hides all photos without a caption or location.
 

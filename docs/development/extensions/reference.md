@@ -4,6 +4,8 @@ Everything an extension can do, with its rules. New to extensions? Start with [Y
 and the pictures in [How an extension fits in](index.md#how-an-extension-fits-in).
 The same is in the code comments of the [extension kit](#typescript-and-the-extension-kit), so your editor shows it too.
 
+Your extension was written for 3.x? See [Update an extension from 3.x to 4.0](migrate-to-4.md).
+
 ## At a glance
 
 `init(extension)` gets the extension object. Its members:

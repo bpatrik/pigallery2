@@ -26,6 +26,10 @@ keep the extension small, and prefer plain JavaScript with no build step unless 
 3. **Examples:** https://github.com/bpatrik/pigallery2-sample-extension (TypeScript, almost every API) and the app's
    e2e extension `test/playwright/fixtures/extensions/e2e-ui` (a form action, an own popup, a gallery section, a client module, routes).
 
+4. **Updating an extension from 3.x** (`addMediaButton`, callbacks with separate arguments, `body.media`):
+   https://github.com/bpatrik/pigallery2/blob/master/docs/development/extensions/migrate-to-4.md has every old call next to its new one,
+   and the changes that the log doesn't show.
+
 Use only what the typings declare. If the API can't do what the user wants, say so and name what is missing;
 don't reach into `extension._app` or the DB unless the user agrees to the risk (it breaks between app versions).
 

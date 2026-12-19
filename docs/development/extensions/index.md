@@ -37,6 +37,10 @@ You don't need to know Angular, Express or how PiGallery2 works inside. A little
     Every API, option and rule is in the [Reference](reference.md). The code comments of the
     [extension kit](https://www.npmjs.com/package/pigallery2-extension-kit) say the same, right in your editor.
 
+- **My extension was written for 3.x**
+
+    [Update an extension from 3.x to 4.0](migrate-to-4.md) shows each old call next to its new one.
+
 </div>
 
 ## Installing extensions

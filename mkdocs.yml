@@ -114,6 +114,7 @@ nav:
           - Your first extension: development/extensions/first-extension.md
           - Build with an AI agent: development/extensions/ai-agents.md
           - Reference: development/extensions/reference.md
+          - Update from 3.x to 4.0: development/extensions/migrate-to-4.md
   - Blog:
       - From Zero To Hero (2025): blog/from-zero-to-hero-2025.md
       - The future of PiGallery2 (2023): blog/future-of-pigallery2-2023.md
