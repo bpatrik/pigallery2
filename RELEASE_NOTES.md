@@ -91,6 +91,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - The search field drops empty brackets (e.g. `cat or ()`), and the server no longer saves a query with them (allow and block lists, albums, sharing links, settings): they matched everything. With an allow or block list or a sharing link that was already saved with them, the gallery is empty until you fix it, and the log tells why
 
 ### Bug fixes
+- A thumbnail that is requested again while it is still being generated (e.g. by two extensions) is no longer sent half-written, and a crash no longer leaves a broken thumbnail behind [4.0.0-rc.1]
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it
 - Searching for words that start with "and" or "or" works: `cat orange` was read as `cat or ange`, and `Anna Orsi` as `Anna or si`
 - Open pages no longer reload once after the server (re)started, and the smallest thumbnail size stays the default one: the first loaded thumbnail mixed up the order of the configured thumbnail sizes
