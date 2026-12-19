@@ -155,7 +155,6 @@
   "Media.Photo.personThumbnailSize": "unsignedInt",
   "Media.Photo.quality": "unsignedInt",
   "Media.Photo.sharpOptions": "object",
-  "Media.Photo.smartSubsample": "boolean",
   "Media.Photo.supportedFormats": "array<string>",
   "Media.Photo.thumbnailSizes": "array<unsignedInt>",
   "Media.Photo.useLanczos3": "boolean",

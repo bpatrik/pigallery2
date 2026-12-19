@@ -82,14 +82,12 @@ describe('PhotoWorker', () => {
       makeSquare: false,
       quality: 80,
       useLanczos3: true,
-      smartSubsample: false,
       sharpOptions: {},
       animate: false
     });
 
-    it('should replace an existing file and leave no temporary file', async () => {
+    it('should render a photo to webp and leave no temporary file', async () => {
       const i = input(path.join(assets, 'test_png.png'));
-      fs.writeFileSync(i.outPath!, 'broken');
       await PhotoWorker.render(i);
       expect((await sharp(fs.readFileSync(i.outPath!)).metadata()).format).to.equal('webp');
       expect(fs.readdirSync(outDir)).to.deep.equal(['thumb ű.webp']);

@@ -23,6 +23,8 @@ export class PhotoProcessing {
     return this.taskQueInstance;
   }
   private static readonly CONVERTED_EXTENSION = '.webp';
+  /** cs: smart chroma subsampling. Always on, it stays in the name to keep the already generated files valid. */
+  private static readonly CONVERTED_POSTFIX = 'cs' + PhotoProcessing.CONVERTED_EXTENSION;
 
   public static init(): void {
     if (this.initDone === true) {
@@ -126,7 +128,6 @@ export class PhotoProcessing {
       cut,
       useLanczos3: Config.Media.Photo.useLanczos3,
       quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
     } as MediaRendererInput;
 
     await fsp.mkdir(ProjectPath.FacesFolder, {recursive: true});
@@ -155,8 +156,7 @@ export class PhotoProcessing {
     const animated = Config.Media.Photo.animateGif && path.extname(mediaName).toLowerCase() == '.gif';
     return mediaName + '_' + size + 'q' + Config.Media.Photo.quality +
       (animated ? 'anim' : '') +
-      (Config.Media.Photo.smartSubsample ? 'cs' : '') +
-      PhotoProcessing.CONVERTED_EXTENSION;
+      PhotoProcessing.CONVERTED_POSTFIX;
   }
 
   public static generatePersonThumbnailPath(
@@ -250,19 +250,7 @@ export class PhotoProcessing {
     }
 
 
-    if (Config.Media.Photo.smartSubsample) {
-      if (convertedPath.substring(
-        nextIndex,
-        nextIndex + 2
-      ) != 'cs') {
-        return false;
-      }
-      nextIndex += 2;
-    }
-
-    if (convertedPath.substring(
-      nextIndex
-    ).toLowerCase() !== path.extname(convertedPath)) {
+    if (convertedPath.substring(nextIndex) !== PhotoProcessing.CONVERTED_POSTFIX) {
       return false;
     }
 
@@ -333,7 +321,6 @@ export class PhotoProcessing {
       makeSquare,
       useLanczos3: Config.Media.Photo.useLanczos3,
       quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
       sharpOptions: Config.Media.Photo.sharpOptions,
       animate: Config.Media.Photo.animateGif
     } as MediaRendererInput;
@@ -398,7 +385,6 @@ viewBox="${svgIcon.viewBox || '0 0 512 512'}">d="${svgIcon.items}</svg>`, size, 
       animate: false,
       useLanczos3: Config.Media.Photo.useLanczos3,
       quality: Config.Media.Photo.quality,
-      smartSubsample: Config.Media.Photo.smartSubsample,
     } as SvgRendererInput;
 
     const outDir = path.dirname(hashedOutPath);
