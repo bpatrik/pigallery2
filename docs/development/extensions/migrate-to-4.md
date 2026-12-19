@@ -205,7 +205,11 @@ If another program calls your urls, tell your users: the extension's card in the
 ## Users who stay on 3.x
 
 The app installs the zip of your row in the [extension list](https://github.com/bpatrik/pigallery2/blob/master/extension/REPOSITORY.md),
-and a 3.x app doesn't check `engines`. So someone on 3.x who installs your extension gets the new version too. You can:
+and a 3.x app doesn't check `engines`. So someone on 3.x who installs your extension gets the new version too.
+
+!!! warning
+    On 3.x, an error in `init` stops the whole app: it doesn't start any more until the extension's folder is deleted.
+    A call that only 4.0 has is such an error. So always check for 4.0 first, with one of these:
 
 - **Support both.** Good for a few buttons. Set `engines` to `>=3.0.0-0 <5` and check which call exists:
 
@@ -217,7 +221,16 @@ and a 3.x app doesn't check `engines`. So someone on 3.x who installs your exten
     }
     ```
 
-- **Support only 4.0.** Keep the old code in a `3.x` branch, and link its zip in your README for people who stay on 3.x.
+- **Support only 4.0.** Stop at the top of `init` on an older app:
+
+    ```js
+    if (typeof extension.ui.addAction !== 'function') {
+      extension.Logger.error('This version needs PiGallery2 4.0 or newer.');
+      return;
+    }
+    ```
+
+    Keep the old code in a `3.x` branch, and link its zip in your README for people who stay on 3.x.
 
 ## Check it
 
