@@ -10,6 +10,7 @@ import {NavigationLinkConfig} from '../../../../common/config/public/ClientConfi
 import {SearchQueryDTO} from '../../../../common/entities/SearchQueryDTO';
 import {Utils} from '../../../../common/Utils';
 import {PageHelper} from '../../model/page.helper';
+import {PageScrollService} from '../../model/page-scroll.service';
 import {BsDropdownDirective, BsDropdownMenuDirective, BsDropdownToggleDirective} from 'ngx-bootstrap/dropdown';
 import {LanguageComponent} from '../language/language.component';
 import {ThemeService} from '../../model/theme.service';
@@ -67,6 +68,7 @@ export class FrameComponent {
   notificationService = inject(NotificationService);
   queryService = inject(QueryService);
   private navigationService = inject(NavigationService);
+  private pageScroll = inject(PageScrollService);
   private extensionService = inject(ExtensionService);
   themeService = inject(ThemeService);
   galleryService = inject(GalleryService);
@@ -175,10 +177,16 @@ export class FrameComponent {
 
   onScroll(): void {
     const scrollPosition = PageHelper.ScrollY;
+    const shift = this.pageScroll.takeShift();
+    this.lastScroll.any += shift;
+    this.lastScroll.up += shift;
+    this.lastScroll.down += shift;
+    // a drag goes up and down to find a photo: the navbar would come and go
+    const dragged = this.pageScroll.handleDragged;
     const up = this.lastScroll.any > scrollPosition;
     const down = this.lastScroll.any < scrollPosition;
-    const upDelay = up && this.lastScroll.down > scrollPosition + window.innerHeight * Config.Gallery.NavBar.NavbarShowDelay;
-    const downDelay = down && this.lastScroll.up < scrollPosition - window.innerHeight * Config.Gallery.NavBar.NavbarHideDelay;
+    const upDelay = !dragged && up && this.lastScroll.down > scrollPosition + window.innerHeight * Config.Gallery.NavBar.NavbarShowDelay;
+    const downDelay = dragged || (down && this.lastScroll.up < scrollPosition - window.innerHeight * Config.Gallery.NavBar.NavbarHideDelay);
     // We are the top where the navbar by default lives
     if (this.navContainer().nativeElement.offsetHeight > scrollPosition) {
       // do not force move navbar up when we are scrolling up from bottom
@@ -206,7 +214,10 @@ export class FrameComponent {
       this.shouldHideNavbar = true;
     }
 
-    if (up) { //scroll up
+    if (dragged) { // the next scroll starts from here
+      this.lastScroll.up = scrollPosition;
+      this.lastScroll.down = scrollPosition;
+    } else if (up) { //scroll up
       this.lastScroll.up = scrollPosition;
     } else if (down) { // scroll down
       this.lastScroll.down = scrollPosition;

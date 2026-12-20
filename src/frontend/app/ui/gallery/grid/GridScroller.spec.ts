@@ -12,6 +12,7 @@ describe('GridScroller', () => {
   let gridHeight: number;
   let afterRender: (() => void)[];
   let scroller: GridScroller;
+  let shifted: number[];
   let scrollTo: ReturnType<typeof vi.spyOn>;
   let scrollBy: ReturnType<typeof vi.spyOn>;
 
@@ -27,6 +28,7 @@ describe('GridScroller', () => {
     scrollY = 0;
     gridHeight = 20 * SCREEN;
     afterRender = [];
+    shifted = [];
     vi.spyOn(PageHelper, 'ScrollY', 'get').mockImplementation(() => scrollY);
     scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation((options) => {
       scrollY = (options as ScrollToOptions).top!;
@@ -37,7 +39,8 @@ describe('GridScroller', () => {
     scroller = new GridScroller({
       height: () => gridHeight,
       top: () => GRID_TOP,
-      afterRender: cb => afterRender.push(cb)
+      afterRender: cb => afterRender.push(cb),
+      shifted: px => shifted.push(px)
     });
   });
 
@@ -118,6 +121,7 @@ describe('GridScroller', () => {
     // the lines above the screen got 120px higher
     scroller.restoreScreenTop(3120);
     expect(scrollBy).toHaveBeenCalledWith({left: 0, top: 120, behavior: 'instant'});
+    expect(shifted).toEqual([120]);
     expect(scroller.screenTop()).toBe(3120);
 
     scrollBy.mockClear();
@@ -182,6 +186,7 @@ describe('GridScroller', () => {
       scrollY += 20;
       render();
       expect(scrollBy).toHaveBeenCalledWith({left: 0, top: -offset, behavior: 'instant'});
+      expect(shifted).toEqual([-offset]);
       expect(scroller.screenTop()).toBeCloseTo(gridHeight / 4 + SCREEN + 30);
     });
 

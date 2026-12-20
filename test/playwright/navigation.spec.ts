@@ -179,8 +179,15 @@ test.describe('Navigation', () => {
     await expect(handle).toBeVisible();
     const end = (await handle.boundingBox())!;
     const endX = end.x + end.width / 2;
-    await touchDrag(page, {x: endX, y: end.y + end.height / 2}, {x: endX, y: 0});
+    // the navbar does not come back while the handle goes up, only at the top of the page
+    const middle = page.viewportSize()!.height / 2;
+    await touchDrag(page, {x: endX, y: end.y + end.height / 2}, {x: endX, y: middle});
+    await expect.poll(toBottom, {message: 'scrolled up'}).toBeGreaterThan(page.viewportSize()!.height);
+    await expect(page.locator('.navbar-container')).toHaveClass(/hide-navbar/);
+    await expect(page.locator('.navbar-container')).not.toBeInViewport();
+    await touchDrag(page, {x: endX, y: middle}, {x: endX, y: 0});
     await expect.poll(() => page.evaluate(() => window.scrollY), {message: 'scrolled to the top'}).toBeLessThan(5);
+    await expect(page.locator('.navbar-container')).toBeInViewport();
   });
 });
 

@@ -18,6 +18,9 @@ export interface ScrolledGrid {
 
   /** Runs the callback after the next render of the grid; never after the grid is removed. */
   afterRender(callback: () => void): void;
+
+  /** The page was scrolled by px to keep the screen where it is: not a scroll of the user. */
+  shifted(px: number): void;
 }
 
 /**
@@ -140,7 +143,7 @@ export class GridScroller {
     if (Math.abs(shift) < 0.5 || this.pendingTarget !== null) {
       return;
     }
-    window.scrollBy({left: 0, top: shift, behavior: 'instant'});
+    this.shiftPage(shift);
     this.followedScrollY += shift;
   }
 
@@ -169,6 +172,12 @@ export class GridScroller {
       return this.grid.top() + gridY;
     }
     return this.grid.top() + this.scrollWindow.bigJumpPageY(this.grid.height(), gridY, window.innerHeight);
+  }
+
+  /** Scrolls the page by px to keep the screen where it is in the grid. */
+  private shiftPage(px: number): void {
+    window.scrollBy({left: 0, top: px, behavior: 'instant'});
+    this.grid.shifted(px);
   }
 
   /** The scroll position of the page, also with the scroll that waits for the render of a new offset. */
@@ -213,7 +222,7 @@ export class GridScroller {
       const pending = this.pendingShift;
       this.pendingShift = 0;
       if (pending !== 0) {
-        window.scrollBy({left: 0, top: pending, behavior: 'instant'});
+        this.shiftPage(pending);
       }
     });
   }
