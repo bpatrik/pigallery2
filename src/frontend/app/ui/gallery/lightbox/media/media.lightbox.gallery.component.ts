@@ -103,12 +103,7 @@ export class GalleryLightboxMediaComponent {
         if (prev.src !== null) {
           return prev;
         }
-        // Check if the preview size is adequate for lightbox display
-        // If not, load the original instead of a tiny preview
-        if (this.isPreviewAdequateForLightbox(gridMedia)) {
-          return {src: gridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight), isBestFit: true};
-        }
-        return {src: gridMedia.getOriginalMediaPath(), isBestFit: false};
+        return this.getUnzoomedPhoto(gridMedia);
       }
       // on zoom load high res photo
       if (prev.isBestFit === true || prev.src === null) {
@@ -347,10 +342,20 @@ export class GalleryLightboxMediaComponent {
       console.error('Cant preload:' + image.src);
       done();
     };
-    image.src = nextGridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight);
+    image.src = this.getUnzoomedPhoto(nextGridMedia).src;
     if (image.complete) {
       done();
     }
+  }
+
+  /**
+   * The photo to show (and to preload) without zoom: the best fitting preview, or the original if that is too small.
+   */
+  private getUnzoomedPhoto(gridMedia: GridMedia): { src: string, isBestFit: boolean } {
+    if (this.isPreviewAdequateForLightbox(gridMedia)) {
+      return {src: gridMedia.getBestSizedMediaPath(window.innerWidth, window.innerHeight), isBestFit: true};
+    }
+    return {src: gridMedia.getOriginalMediaPath(), isBestFit: false};
   }
 
   /**
