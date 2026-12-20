@@ -629,6 +629,55 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
   }
 
 
+  /**
+   * The name, author, description and stats of a GPX track.
+   * The texts come from the file (not trusted), so they are only set as text (GHSA-mm2c-wvwj-2g5g)
+   */
+  private getGpxPopup(fileName: string, gpx: Awaited<ReturnType<MapService['getMapCoordinates']>>): HTMLElement {
+    const popup = document.createElement('div');
+    const addLine = (text: string): void => {
+      if (popup.childNodes.length > 0) {
+        popup.append(document.createElement('br'));
+      }
+      popup.append(text);
+    };
+    addLine(`${fileName}: ${gpx.name}`);
+    if (gpx.author) {
+      addLine('Author: ' + gpx.author);
+    }
+    if (gpx.description) {
+      addLine('Description: ' + gpx.description);
+    }
+
+    const stats: { title: string, icon: string, text: string }[] = [];
+    const {distance = 0, duration = 0, averageSpeed = 0} = gpx.stats ?? {};
+    if (distance > 0) {
+      stats.push({title: 'Distance', icon: ionTrailSignOutline, text: this.formatDistance(distance)});
+    }
+    if (duration > 0) {
+      stats.push({title: 'Duration', icon: ionTimeOutline, text: formatDuration(duration * 1000)}); // it takes ms
+    }
+    if (averageSpeed > 0) {
+      stats.push({title: 'Average Speed', icon: ionSpeedometerOutline, text: averageSpeed.toFixed(1) + ' km/h'});
+    }
+    if (stats.length > 0) {
+      const row = document.createElement('div');
+      row.style.cssText = 'margin-top: 8px; display: flex; gap: 12px; align-items: center;';
+      for (const stat of stats) {
+        const span = document.createElement('span');
+        span.title = stat.title;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 512 512');
+        svg.setAttribute('style', 'width: 16px; height: 16px; vertical-align: middle;');
+        svg.innerHTML = stat.icon; // a static icon of the app
+        span.append(svg, ' ' + stat.text);
+        row.append(span);
+      }
+      popup.append(row);
+    }
+    return popup;
+  }
+
   private async loadGPXFiles(): Promise<void> {
     this.clearPath();
     const gpxFiles = this.gpxFiles();
@@ -674,25 +723,9 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
         startMarker.setIcon(pathLayer.icon);
         pathLayer.tracks.addPin(startMarker);
 
-        // Setting popup info with improved formatting and stats
-        let statsHtml = '';
-        if (parsedGPX.stats) {
-          const stats = [];
-          if (parsedGPX.stats.distance > 0) {
-            stats.push(`<span title="Distance"><svg style="width: 16px; height: 16px; vertical-align: middle;" viewBox="0 0 512 512">${ionTrailSignOutline}</svg> ${this.formatDistance(parsedGPX.stats.distance)}</span>`);
-          }
-          if (parsedGPX.stats.duration > 0) {
-            stats.push(`<span title="Duration"><svg style="width: 16px; height: 16px; vertical-align: middle;" viewBox="0 0 512 512">${ionTimeOutline}</svg> ${formatDuration(parsedGPX.stats.duration)}</span>`);
-          }
-          if (parsedGPX.stats.averageSpeed > 0) {
-            stats.push(`<span title="Average Speed"><svg style="width: 16px; height: 16px; vertical-align: middle;" viewBox="0 0 512 512">${ionSpeedometerOutline}</svg> ${parsedGPX.stats.averageSpeed.toFixed(1)} km/h</span>`);
-          }
-          if (stats.length > 0) {
-            statsHtml = `<div style="margin-top: 8px; display: flex; gap: 12px; align-items: center;">${stats.join('')}</div>`;
-          }
-        }
-        const popupText = `${file.name}: ${parsedGPX.name}${parsedGPX.author ? '<br/>Author: ' + parsedGPX.author : ''}${parsedGPX.description ? '<br/>Description: ' + parsedGPX.description : ''}${statsHtml}`;
-        startMarker.bindPopup(popupText);
+        // a new element for each popup: the GPX file is not trusted, its texts never become html
+        const popup = (): HTMLElement => this.getGpxPopup(file.name, parsedGPX);
+        startMarker.bindPopup(popup);
 
         const lines: Path[] = [];
         //add arch for long paths
@@ -717,7 +750,7 @@ export class GalleryMapLightboxComponent implements OnChanges, OnDestroy, OnInit
             });
 
             // at the click: the pin can be off the screen or in a cluster
-            line.bindPopup(popupText);
+            line.bindPopup(popup);
             lines.push(line);
           }
         });
