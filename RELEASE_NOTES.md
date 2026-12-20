@@ -82,6 +82,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ### Security fixes
 - A "some of" search that needs more matches than it has items (e.g. `5-of:(cat dog)`) finds nothing, instead of everything. A user's allow query or a sharing link with such a search showed the whole gallery, and now shows nothing. Albums with it can show their old count and cover until the photos change
 - Photos and other files of the gallery can no longer run scripts when you open their direct link
+- The name, author and description of a GPX track are shown as text on the map, so a GPX file can no longer run scripts [4.0.0-rc.1]
 - Sharing a top-level folder (e.g. `trip`) no longer also gives access to the photos of other folders with the same name (e.g. `other/trip`) through the search or a direct link. Existing sharing links are fixed too. The directory allow and block lists had the same problem: they now only apply to the folder you set
 - Adding a user always creates a new one and never changes an existing user
 - The "Face starring right" only allows starring a face. The server also accepted a new name for the person
@@ -92,6 +93,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - The search field drops empty brackets (e.g. `cat or ()`), and the server no longer saves a query with them (allow and block lists, albums, sharing links, settings): they matched everything. With an allow or block list or a sharing link that was already saved with them, the gallery is empty until you fix it, and the log tells why
 
 ### Bug fixes
+- The duration of a GPX track on the map is right (it showed seconds instead of minutes) [4.0.0-rc.1]
 - The "Use chroma subsampling" setting (`Media.Photo.smartSubsample`) is gone, it is always on now (the default): turning it off saved little, and made the Temp Folder Cleaning job delete all thumbnails. If you had it off, the thumbnails are generated again [4.0.0-rc.1]
 - A thumbnail that is requested again while it is still being generated (e.g. by two extensions) is no longer sent half-written, and a crash no longer leaves a broken thumbnail behind [4.0.0-rc.1]
 - The full-size view preloads the original of the next photo when the previews are too small for the screen. It preloaded the small preview, so every photo had to load from scratch [#1192](https://github.com/bpatrik/pigallery2/issues/1192) [4.0.0-rc.1]

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="pigallery2 test" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata>
+    <name><![CDATA[<img src="invalid://probe" onerror="window.gpxScriptRan=true">Track with html]]></name>
+    <author><name><![CDATA[<b>Author</b>]]></name></author>
+    <desc><![CDATA[<i>Description</i>]]></desc>
+  </metadata>
+  <trk>
+    <trkseg>
+      <trkpt lat="47.4979" lon="19.0402"><time>2024-01-01T00:00:00Z</time></trkpt>
+      <trkpt lat="47.5079" lon="19.0502"><time>2024-01-01T00:30:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

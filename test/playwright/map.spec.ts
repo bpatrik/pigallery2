@@ -116,6 +116,21 @@ test.describe('Map', () => {
     await expect.poll(scrollY, {message: 'the page did not scroll'}).toBe(startY);
   });
 
+  // GHSA-mm2c-wvwj-2g5g: the GPX file is not trusted, its texts are shown as text, its html does not run
+  test('GPX popup should show the html of the file as text', async ({page}) => {
+    await page.goto('/gallery/' + encodeURIComponent('extension actions/drawing') + '?map=true');
+    const bigMap = page.locator('app-gallery-map-lightbox');
+    await bigMap.locator('path.gpx-line').first().click();
+
+    const popup = bigMap.locator('.leaflet-popup-content');
+    await expect(popup).toContainText('track with html.gpx: <img src="invalid://probe" onerror="window.gpxScriptRan=true">Track with html');
+    await expect(popup).toContainText('<b>Author</b>');
+    await expect(popup).toContainText('<i>Description</i>');
+    await expect(popup.getByTitle('Duration'), 'the track took 30 minutes').toHaveText(/30m/);
+    await expect(popup.locator('img, b, i')).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { gpxScriptRan?: boolean }).gpxScriptRan)).toBeUndefined();
+  });
+
   test('Info panel should show the place of a photo on the map', async ({page}) => {
     // IMG_5910.jpg was taken in Berkeley
     await page.goto('/gallery/?p=IMG_5910.jpg');
