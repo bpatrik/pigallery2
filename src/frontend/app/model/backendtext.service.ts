@@ -26,6 +26,10 @@ export class BackendtextService {
         return $localize`Index changes only`;
       case backendTexts.indexChangesOnly.description:
         return $localize`Only indexes a folder if it got changed.`;
+      case backendTexts.indexingFolder.name:
+        return $localize`Folder`;
+      case backendTexts.indexingFolder.description:
+        return $localize`Only indexes this folder (relative to the images folder) and its subfolders. Leave it empty to index everything.`;
       case backendTexts.mediaPick.name:
         return $localize`Media selectors`;
       case backendTexts.mediaPick.description:

@@ -315,6 +315,63 @@ describe('JobManager (#1315)', () => {
     expect(progress.state).to.equal(JobProgressStates.finished);
     expect(progress.logs.map(l => l.comment).join('\n')).to.contain('Indexing failed for: ' + path.join('/', 'unreadable'));
   });
+
+  describe('Indexing job with a folder #1508', () => {
+    const indexingName = DefaultsJobs[DefaultsJobs.Indexing];
+    let indexed: string[];
+
+    beforeEach(() => {
+      indexed = [];
+      // indexes the real folder structure of the image folder
+      (ObjectManagers.getInstance() as unknown as Record<string, unknown>)['IndexingManager'] = {
+        IsSavingInProgress: false,
+        indexDirectory: async (dir: string) => {
+          indexed.push(path.normalize(dir));
+          return {
+            directories: fs.readdirSync(path.join(imageDir, dir), {withFileTypes: true})
+              .filter(d => d.isDirectory())
+              .map(d => ({path: dir, name: d.name}))
+          };
+        }
+      };
+      for (const name of ['2010/Holidays/beach', '2010/Party', 'Árvíztűrő tükörfúrógép']) {
+        fs.mkdirSync(path.join(imageDir, name), {recursive: true});
+      }
+      fs.mkdirSync(path.join(TestHelper.TMP_DIR, 'outside'), {recursive: true});
+    });
+
+    it('should index only the folder and its subfolders', async () => {
+      await jobManager.run(indexingName, {indexChangesOnly: false, folder: '2010/Holidays'}, true, false);
+      await waitForJob(indexingName);
+
+      expect(indexed.sort()).to.deep.equal([path.join('/', '2010/Holidays'), path.join('/', '2010/Holidays/beach')].sort());
+      expect(progressOf(indexingName).state).to.equal(JobProgressStates.finished);
+    });
+
+    it('should index a folder with accents', async () => {
+      await jobManager.run(indexingName, {indexChangesOnly: false, folder: '/Árvíztűrő tükörfúrógép/'}, true, false);
+      await waitForJob(indexingName);
+
+      expect(indexed).to.deep.equal([path.join('/', 'Árvíztűrő tükörfúrógép/')]);
+    });
+
+    it('should index everything without a folder', async () => {
+      await jobManager.run(indexingName, {indexChangesOnly: false, folder: ''}, true, false);
+      await waitForJob(indexingName);
+
+      expect(indexed.length).to.equal(6);
+    });
+
+    it('should skip a folder outside of the image folder', async () => {
+      await jobManager.run(indexingName, {indexChangesOnly: false, folder: '../outside'}, true, false);
+      await waitForJob(indexingName);
+
+      expect(indexed).to.deep.equal([]);
+      const progress = progressOf(indexingName);
+      expect(progress.steps.skipped).to.equal(1);
+      expect(progress.logs.map(l => l.comment).join('\n')).to.contain('outside of the image folder');
+    });
+  });
 });
 
 // a job with a name given in the constructor, that records when it runs
