@@ -1,0 +1,30 @@
+/* inline between the app's own buttons of the bar, which look the same (see navigator.gallery.component.css) */
+:host {
+  display: contents;
+}
+
+.btn-navigator {
+  border: none;
+  line-height: 0;
+}
+
+.btn-navigator:not(:hover) {
+  --bs-text-opacity: 1;
+  color: rgba(var(--bs-body-color-rgb), var(--bs-text-opacity)) !important;
+}
+
+.indicator {
+  cursor: default;
+}
+
+.divider {
+  margin-left: 5px;
+  border-left: 1px solid var(--separator-color);
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* as big as the app's icons (ng-icon) */
+app-extension-action-icon {
+  font-size: 1.15em;
+}

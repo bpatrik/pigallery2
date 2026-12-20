@@ -2,6 +2,7 @@
 // a form action ('Add a note', for users), one with a custom element popup ('Write a note', for users)
 // and an indicator (for everyone), all only on the photo of 'extension actions'; and a client module (client/start.mts, for users)
 // that marks every page with the user it started for. The popup shows an image and data from the extension's media routes.
+// Its gallery action ('Note the page', for users, with its own popup) is in the gallery navbar on every page of it.
 // Its gallery sections (for users) show which page is open: above the folders on every gallery page, above the photos in folders;
 // its media section (after the file row of the test photo's info panel, and under its caption) has a text field whose keys are its own.
 // On the tiles: a badge on every photo (for users) with its own button on the test photo, and a layer while the test photo is hovered.
@@ -147,6 +148,45 @@ test.describe('Extension actions', () => {
     await notePopup(page).getByRole('button', {name: 'Cancel'}).click();
     await expect(modal(page)).toHaveCount(0);
     expect(popupModule()).toHaveLength(1);
+  });
+
+  test('Admin should run a gallery action from the gallery navbar on the open folder or search, with its element popup', async ({page}) => {
+    const pageNote = page.locator('app-gallery-navbar').getByRole('button', {name: 'Note the page'});
+    const pagePopup = modal(page).locator('e2e-ui-page-popup');
+
+    // on the start page, left of the app's own buttons
+    await page.goto('/gallery/');
+    await expect(pageNote).toBeVisible();
+    expect(await isBefore(pageNote, 'app-gallery-navbar a[href*="/gallery/zip/"]')).toBe(true);
+    await pageNote.click();
+    await expect(modal(page).locator('.modal-title')).toHaveText('Note the page');
+    // the element got the page: its media, folders and other files
+    await expect(pagePopup.locator('.where')).toHaveText(/^Start page: \d+ media, \d+ folders$/);
+    await expect(pagePopup.locator('.other-files')).toContainText('index.md');
+    await expect(pagePopup.locator('.other-files')).toContainText('SF- LA flight.gpx');
+    await pagePopup.getByRole('button', {name: 'Cancel'}).click();
+    await expect(modal(page)).toHaveCount(0);
+
+    // in a folder it runs on that folder
+    await openDir(page);
+    await pageNote.click();
+    await expect(pagePopup.locator('.where')).toHaveText('Folder ' + DIR + ': 1 media, 2 folders');
+    const folderNote = 'Árvíztűrő folder note ' + Date.now();
+    await pagePopup.getByLabel('Page note').fill(folderNote);
+    await pagePopup.getByRole('button', {name: 'Save the page note'}).click();
+    await expect(modal(page)).toHaveCount(0);
+    expect(await runs(page)).toContainEqual({user: 'admin', media: 'folder:' + DIR, note: folderNote});
+
+    // and on a search
+    await page.goto('/search/' + encodeURIComponent('wild'));
+    await expect(page.locator('app-gallery-grid-photo').first()).toBeVisible();
+    await pageNote.click();
+    await expect(pagePopup.locator('.where')).toHaveText(/^Search: [1-9]\d* media/);
+    const searchNote = 'search note ' + Date.now();
+    await pagePopup.getByLabel('Page note').fill(searchNote);
+    await pagePopup.getByRole('button', {name: 'Save the page note'}).click();
+    await expect(modal(page)).toHaveCount(0);
+    expect(await runs(page)).toContainEqual({user: 'admin', media: 'search', note: searchNote});
   });
 
   test('Admin should see the sections of the gallery in their places, following the page that is open', async ({page}) => {
@@ -351,6 +391,8 @@ test.describe('Extension actions', () => {
       await tile(page).hover();
       await expect(noteButton(page)).toHaveCount(0);
       await expect(popupButton(page)).toHaveCount(0);
+      // nor the gallery action, which is for users
+      await expect(page.locator('app-gallery-navbar').getByRole('button', {name: 'Note the page'})).toHaveCount(0);
       // nor the sections, which are for users: in the gallery and on the tiles
       await expect(page.locator('e2e-ui-folder-section')).toHaveCount(0);
       await expect(page.locator('app-extension-tile-sections')).toHaveCount(0);

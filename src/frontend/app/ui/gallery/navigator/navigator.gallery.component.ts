@@ -23,6 +23,7 @@ import {StringifySortingMethod} from '../../../pipes/StringifySortingMethod';
 import {StringifySearchQuery} from '../../../pipes/StringifySearchQuery';
 import {StringifyGridSize} from '../../../pipes/StringifyGridSize';
 import {ContentWrapperWithError} from '../../../../../common/entities/ContentWrapper';
+import {GalleryNavbarComponent} from '../../extension/gallery-navbar/gallery-navbar.component';
 
 @Component({
   selector: 'app-gallery-navbar',
@@ -44,7 +45,8 @@ import {ContentWrapperWithError} from '../../../../../common/entities/ContentWra
     GalleryFilterComponent,
     StringifySortingMethod,
     StringifySearchQuery,
-    StringifyGridSize
+    StringifyGridSize,
+    GalleryNavbarComponent
 ]
 })
 export class GalleryNavigatorComponent {

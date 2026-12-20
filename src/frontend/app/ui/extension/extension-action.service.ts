@@ -1,6 +1,6 @@
 import {Injectable, Injector, inject, signal} from '@angular/core';
 import {MediaDTO} from '../../../../common/entities/MediaDTO';
-import {UIActionRequestBody, UIFormData} from '../../../../common/entities/extension/IClientUIConfig';
+import {UIActionRequestBody, UIFormData, UIGalleryActionRequestBody, UIGallerySectionData} from '../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionActionUtils} from '../../../../common/ExtensionActionUtils';
 import {Utils} from '../../../../common/Utils';
 import {errorMessage} from '../../../../common/entities/Error';
@@ -8,12 +8,15 @@ import {NetworkService} from '../../model/network/network.service';
 import {NotificationService} from '../../model/notification.service';
 import {ContentLoaderService} from '../gallery/contentLoader.service';
 import {NavigationService} from '../../model/navigation.service';
-import {ClientExtensionAction} from './extension.service';
+import {ClientExtensionAction, ClientExtensionGalleryAction} from './extension.service';
+import {ExtensionActionHelper} from './extension-action.helper';
 
-export interface ExtensionActionModalData {
-  action: ClientExtensionAction;
-  media: MediaDTO;
-}
+/**
+ * The action whose popup is open, with what it runs on: one media, or the page of the gallery.
+ */
+export type ExtensionActionModalData =
+  { action: ClientExtensionAction, media: MediaDTO } |
+  { action: ClientExtensionGalleryAction, content: UIGallerySectionData };
 
 type FieldValue = string | number | boolean;
 
@@ -38,7 +41,7 @@ export class ExtensionActionService {
   // the values of the keepValue fields, per extension, action and field
   private readonly keptValues = new Map<string, FieldValue>();
 
-  private static keepKey(action: ClientExtensionAction, fieldId: string): string {
+  private static keepKey(action: ExtensionActionModalData['action'], fieldId: string): string {
     return JSON.stringify([action.extensionId, action.id, fieldId]);
   }
 
@@ -46,16 +49,28 @@ export class ExtensionActionService {
    * Opens the popup, or runs the action straight away if it has none. An indicator (no action) does nothing.
    */
   public async click(action: ClientExtensionAction, media: MediaDTO): Promise<void> {
-    if (!action.action) {
+    await this.open({action, media});
+  }
+
+  /**
+   * Like {@link click}, for a gallery action: it runs on the folder or search that is open.
+   */
+  public async clickGallery(action: ClientExtensionGalleryAction, content: UIGallerySectionData): Promise<void> {
+    await this.open({action, content});
+  }
+
+  private async open(modal: ExtensionActionModalData): Promise<void> {
+    const run = modal.action.action;
+    if (!run) {
       return;
     }
-    if (action.action.form || action.action.element) {
+    if (run.form || run.element) {
       this.error.set(null);
-      this.modalData.set({action, media});
+      this.modalData.set(modal);
       return;
     }
     try {
-      await this.run(action, media, {});
+      await this.run(modal, {});
     } catch (e) {
       this.notificationService.error($localize`Action failed: ${errorMessage(e)}:message:`);
     }
@@ -81,7 +96,7 @@ export class ExtensionActionService {
     this.running.set(true);
     this.error.set(null);
     try {
-      await this.run(modal.action, modal.media, data);
+      await this.run(modal, data);
       this.modalData.set(null);
     } catch (e) {
       const message = errorMessage(e);
@@ -97,18 +112,19 @@ export class ExtensionActionService {
     this.error.set(null);
   }
 
-  public getKeptValue(action: ClientExtensionAction, fieldId: string): FieldValue | undefined {
+  public getKeptValue(action: ExtensionActionModalData['action'], fieldId: string): FieldValue | undefined {
     return this.keptValues.get(ExtensionActionService.keepKey(action, fieldId));
   }
 
   /**
    * Calls the handler on the server; then `after`. Throws on an error, and nothing reloads.
    */
-  private async run(action: ClientExtensionAction, media: MediaDTO, data: unknown): Promise<void> {
-    const body: UIActionRequestBody = {
-      items: [Utils.concatUrls(media.directory.path, media.directory.name, media.name)],
+  private async run(modal: ExtensionActionModalData, data: unknown): Promise<void> {
+    const action = modal.action;
+    const body: UIActionRequestBody | UIGalleryActionRequestBody = 'media' in modal ? {
+      items: [Utils.concatUrls(modal.media.directory.path, modal.media.directory.name, modal.media.name)],
       data
-    };
+    } : ExtensionActionHelper.galleryRequestBody(modal.content, data);
     await this.networkService.postJson(ExtensionActionUtils.actionPath(action.extensionId, action.id), body);
     this.notificationService.success($localize`Action completed successfully`);
     switch (action.action?.after) {

@@ -1,6 +1,6 @@
 ---
 name: pigallery2-extension
-description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos (ui.addAction), own elements in the gallery page, the info panel, under the lightbox caption or on the photo tiles, or in the place of a photo or video (ui.addSection), own pages with a navbar tab (ui.addPage), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
+description: Write, fix or explain a PiGallery2 extension (a server.js loaded by the PiGallery2 photo gallery): buttons and popups on photos or in the gallery navbar (ui.addAction), own elements in the gallery page, the info panel, under the lightbox caption or on the photo tiles, or in the place of a photo or video (ui.addSection), own pages with a navbar tab (ui.addPage), REST routes, gallery data, indexing/thumbnail events, DB tables, settings, browser modules. Use whenever the task touches a PiGallery2 extension or pigallery2-extension-kit.
 ---
 
 # Developing a PiGallery2 extension
@@ -75,6 +75,10 @@ extensions/<name>/
 - **`when` only hides a button:** the server enforces `when.minRole`, but `when.media` and `when.metadata` are checked in the
   browser only. If the handler relies on them (e.g. photos only), it checks them again. The same action may be in several
   `placements` (an object: `{mediaTile: {show?}, lightbox: {smallScreen?, bigScreen?}, infoPanel: {after?}}` (`after`: a row of the info panel, e.g. `'keywords'`; default its top)): one handler serves all of them.
+- **Folder or search buttons:** `target: 'gallery'` with `placements: {galleryNavbar: {views?}}` puts the button in the gallery navbar.
+  Its `when` has only `minRole`, its form only `customFields`, no `invalidateDirectory`. The handler (`GalleryActionArgs`) runs once with
+  `directory` (checked by the server) or `searchQuery` (from the browser: search only with `session`); a popup element gets `content`
+  (`UIGalleryActionElementEnvironment`: the page's media, `directories` and `metaFiles`).
 - **Input:** `data`, `body`, `query` and `params` come from the browser. Validate them. Never use a param as a file path:
   `extension.paths.resolveInside(folder, file)` returns `null` if it would leave `folder`.
 - **Errors for users:** `throw new ExtensionError(status, message)` (kit). Plain JS without the kit:

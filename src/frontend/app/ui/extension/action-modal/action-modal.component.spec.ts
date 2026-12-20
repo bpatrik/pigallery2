@@ -5,16 +5,19 @@ import {ExtensionActionService} from '../extension-action.service';
 import {NetworkService} from '../../../model/network/network.service';
 import {NotificationService} from '../../../model/notification.service';
 import {ContentLoaderService} from '../../gallery/contentLoader.service';
-import {ClientExtensionAction} from '../extension.service';
+import {ClientExtensionAction, ClientExtensionGalleryAction} from '../extension.service';
 import {MediaDTO} from '../../../../../common/entities/MediaDTO';
 import {
   ExtensionClientContext,
   ExtensionElement,
   UIActionElementEnvironment,
-  UIFormDTO
+  UIFormDTO,
+  UIGalleryActionElementEnvironment,
+  UIGallerySectionData
 } from '../../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionModuleService} from '../extension-module.service';
 import {ExtensionContextService} from '../extension-context.service';
+import {SearchQueryTypes, TextSearch} from '../../../../../common/entities/SearchQueryDTO';
 
 type TagsEnvironment = UIActionElementEnvironment<{ tags: string[] }>;
 
@@ -356,5 +359,66 @@ describe('ActionModalComponent', () => {
     await service.click({...action('indicator', {}), action: undefined}, media);
     expect(network.postJson).not.toHaveBeenCalled();
     expect(service.modal()).toBeNull();
+  });
+
+  describe('gallery action', () => {
+    const galleryAction = (id: string, run: ClientExtensionGalleryAction['action']): ClientExtensionGalleryAction => ({
+      extensionId: 'ext', id, key: 'ext/' + id, label: 'Label of ' + id, svgIcon: {items: ''}, target: 'gallery',
+      placements: {galleryNavbar: {}}, action: run
+    });
+    const folder = (directory: string): UIGallerySectionData => ({
+      view: directory === '' ? 'root' : 'folder', directory, searchQuery: null, media: [media], directories: [], metaFiles: []
+    });
+    const searchQuery = {type: SearchQueryTypes.keyword, value: 'lake'} as TextSearch;
+    const search: UIGallerySectionData = {view: 'search', directory: null, searchQuery, media: [media], directories: [], metaFiles: []};
+    const openGallery = async (a: ClientExtensionGalleryAction, content: UIGallerySectionData): Promise<void> => {
+      await service.clickGallery(a, content);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('should show the form with the folder, post the folder with the data and reload', async () => {
+      await openGallery(galleryAction('reindex', {form: noteForm, after: 'reloadContent'}), folder('2024/Árvíztűrő tükörfúrógép'));
+      expect(el().querySelector('.modal-title')!.textContent).toBe('Label of reindex');
+      expect(el().querySelector('.media-info')!.textContent).toContain('Folder: Árvíztűrő tükörfúrógép');
+      await type('#action-custom-note', 'again');
+      await submit();
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/reindex',
+        {directory: '2024/Árvíztűrő tükörfúrógép', data: {customFields: {note: 'again'}}});
+      expect(contentLoader.reloadCurrentContent).toHaveBeenCalled();
+      expect(el().querySelector('.modal')).toBeNull();
+    });
+
+    it('should call the start page Home, and post it as an empty path', async () => {
+      await openGallery(galleryAction('reindex', {form: {}}), folder(''));
+      expect(el().querySelector('.media-info')!.textContent).toContain('Folder: Home');
+      await submit();
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/reindex', {directory: '', data: {}});
+    });
+
+    it('should run on a search straight away without a form, with its query', async () => {
+      await service.clickGallery(galleryAction('count', {after: 'none'}), search);
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/count', {searchQuery, data: {}});
+      expect(service.modal()).toBeNull();
+    });
+
+    it('should not name a search in the form', async () => {
+      await openGallery(galleryAction('count', {form: noteForm}), search);
+      expect(el().querySelector('.media-info')).toBeNull();
+    });
+
+    it('should give the element the page, and post what it submits with the folder', async () => {
+      const content = folder('2024/trip');
+      await openGallery(galleryAction('tags', {element: 'client/tags.js'}), content);
+      // the element is created after its module loaded
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const ui = ModalTestPopup.last!.ui as unknown as UIGalleryActionElementEnvironment<{ tags: string[] }>;
+      expect(ui.content).toBe(content);
+      expect('items' in ui).toBe(false);
+
+      await ui.submit({tags: ['lake']});
+      expect(network.postJson).toHaveBeenCalledWith('/extension/ext/ui/action/tags', {directory: '2024/trip', data: {tags: ['lake']}});
+    });
   });
 });

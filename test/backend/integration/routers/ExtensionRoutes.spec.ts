@@ -30,8 +30,8 @@ import {SQLConnection} from '../../../../src/backend/model/database/SQLConnectio
 import {MediaEntity} from '../../../../src/backend/model/database/enitites/MediaEntity';
 import {SavedSearchEntity} from '../../../../src/backend/model/database/enitites/album/SavedSearchEntity';
 import {PersonJunctionTable} from '../../../../src/backend/model/database/enitites/person/PersonJunctionTable';
-import {UIActionDTO, UIExtensionDTO, UIPageDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
-import {ClientElementRef, UIAction, UIPage, UISection} from '../../../../src/backend/model/extension/IExtension';
+import {UIActionDTO, UIExtensionDTO, UIFormDTO, UIPageDTO, UISectionDTO} from '../../../../src/common/entities/extension/IClientUIConfig';
+import {ClientElementRef, UIAction, UIGalleryAction, UIMediaAction, UIPage, UISection} from '../../../../src/backend/model/extension/IExtension';
 import {ExtensionListItem} from '../../../../src/common/entities/extension/ExtensionListItem';
 import AdmZip from 'adm-zip';
 import {ConfigClassBuilder} from 'typeconfig/node';
@@ -103,7 +103,7 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
   };
 
   const icon = {viewBox: '0 0 10 10', items: '<path d="M0 0h10v10z"/>'};
-  const action = (id: string, extra: Partial<UIAction> = {}): UIAction => ({
+  const action = (id: string, extra: Partial<UIMediaAction> = {}): UIMediaAction => ({
     id, label: id, svgIcon: icon, target: 'media', placements: {mediaTile: {}}, ...extra
   });
   const registerActions = (): void => {
@@ -118,14 +118,14 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
       },
       // anything else on the object stays on the server
       secret: 'not for the browser'
-    } as Partial<UIAction>));
+    } as Partial<UIMediaAction>));
     ext.ui.addAction(action('for-guests', {
       when: {minRole: UserRoles.LimitedGuest},
       action: {invalidateDirectory: false, handler: ({media, session}) => actionCalls.push(session.user.name + ': ' + media.name)}
     }));
     ext.ui.addAction(action('for-admins', {
       // a later version's placement is dropped, the others stay
-      placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {after: 'camera'}} as UIAction['placements'],
+      placements: {mediaTile: {show: 'always'}, lightbox: {smallScreen: 'topBar', bigScreen: 'menu'}, folder: {}, infoPanel: {after: 'camera'}} as UIMediaAction['placements'],
       when: {minRole: UserRoles.Admin},
       action: {handler: ({media}) => actionCalls.push(media.name)}
     }));
@@ -617,22 +617,22 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         [action('bad id'), 'id must be'],
         [action('tag'), 'already exists'],
         [action('no-label', {label: ' '}), 'label'],
-        [action('no-icon', {svgIcon: {} as UIAction['svgIcon']}), 'svgIcon'],
+        [action('no-icon', {svgIcon: {} as UIMediaAction['svgIcon']}), 'svgIcon'],
         [action('bad-target', {target: 'directory' as 'media'}), 'target'],
         [action('no-placements', {placements: {}}), 'placements'],
-        [action('bad-placement', {placements: {folder: {}} as UIAction['placements']}), 'placements'],
+        [action('bad-placement', {placements: {folder: {}} as UIMediaAction['placements']}), 'placements'],
         // the list of earlier versions
-        [action('old-placements', {placements: ['mediaTile'] as unknown as UIAction['placements']}), 'placements must be an object'],
+        [action('old-placements', {placements: ['mediaTile'] as unknown as UIMediaAction['placements']}), 'placements must be an object'],
         [action('bad-tile', {placements: {mediaTile: true as unknown as object}}), 'placements.mediaTile must be an object'],
         [action('bad-show', {placements: {mediaTile: {show: 'never' as 'always'}}}), 'placements.mediaTile.show'],
         [action('bad-small-screen', {placements: {lightbox: {smallScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.smallScreen'],
         [action('bad-big-screen', {placements: {lightbox: {bigScreen: 'hidden' as 'menu'}}}), 'placements.lightbox.bigScreen'],
         [action('bad-row', {placements: {infoPanel: {after: 'lens' as 'camera'}}}), 'placements.infoPanel.after must be one of title, folder'],
-        [action('old-visible', {alwaysVisible: true} as Partial<UIAction>), 'alwaysVisible was replaced'],
+        [action('old-visible', {alwaysVisible: true} as Partial<UIMediaAction>), 'alwaysVisible was replaced'],
         [action('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
         [action('bad-media', {when: {media: 'image' as 'photo'}}), 'when.media'],
         [action('bad-filter', {when: {metadata: [{field: 'rating', comparator: '>', value: 4} as never]}}), 'when.metadata'],
-        [action('no-handler', {action: {} as UIAction['action']}), 'handler'],
+        [action('no-handler', {action: {} as UIMediaAction['action']}), 'handler'],
         [action('bad-after', {action: {after: 'reload' as 'none', handler: () => undefined}}), 'after'],
         [action('bad-fields', {action: {form: {fields: ['rating' as 'title']}, handler: () => undefined}}), 'form.fields'],
         [action('bad-custom', {action: {form: {customFields: [{id: 'x', label: 'x', type: 'date' as 'string'}]}, handler: () => undefined}}), 'customFields'],
@@ -658,6 +658,130 @@ describe('Extension routes', (sqlHelper: DBTestHelper) => {
         .addMediaButton({name: 'old button', apiPath: '/old'}, () => undefined);
       expect(extErrors).to.have.lengthOf(1);
       expect(extErrors[0]).to.contain('addMediaButton was removed in 4.0, use addAction').and.to.contain('old button');
+    });
+
+    describe('gallery actions', () => {
+      const galleryAction = (id: string, extra: Partial<UIGalleryAction> = {}): UIGalleryAction => ({
+        id, label: id, svgIcon: icon, target: 'gallery', placements: {galleryNavbar: {}}, ...extra
+      });
+      const runGallery = (user: TestUser, id: string, body: object) => post(user, '/ui/action/' + id, body);
+      const galleryActions = (configs: UIExtensionDTO[]): UIActionDTO[] =>
+        configs.find(c => c.extensionId === 'route-test')?.actions.filter(a => a.target === 'gallery') ?? [];
+      const search: TextSearch = {type: SearchQueryTypes.any_text, value: 'árvíztűrő', matchType: TextSearchQueryMatchTypes.like};
+
+      before(() => {
+        ext.ui.addAction(galleryAction('folder-tool', {
+          label: 'Folder tool',
+          // a later version's placement is dropped
+          placements: {galleryNavbar: {views: ['root', 'folder']}, sidebar: {}} as UIGalleryAction['placements'],
+          action: {
+            after: 'reloadContent',
+            form: {customFields: [{id: 'note', label: 'Note', type: 'string'}]},
+            handler: ({directory, searchQuery, data, session}) => {
+              actionCalls.push(session.user.name + ': ' + JSON.stringify({directory, searchQuery, data}));
+            }
+          }
+        }));
+        ext.ui.addAction(galleryAction('gallery-for-guests', {
+          when: {minRole: UserRoles.LimitedGuest},
+          action: {handler: ({directory, session}) => actionCalls.push(session.user.name + ': ' + directory)}
+        }));
+        // writes through the repository invalidate the folder they changed
+        ext.ui.addAction(galleryAction('gallery-writer', {
+          action: {
+            handler: async ({session, repository}) => {
+              const media = await ext.gallery.getMedia(session, SHARED_DIR + '/shared.jpg');
+              media.metadata.caption = 'from the gallery bar';
+              await repository.save(media);
+            }
+          }
+        }));
+        ext.ui.addAction(galleryAction('gallery-indicator', {when: {minRole: UserRoles.LimitedGuest}}));
+      });
+
+      it('should run the handler once with the open folder and the form data', async () => {
+        const res = await runGallery(admin, 'folder-tool', {directory: SHARED_DIR, data: {customFields: {note: 'árvíztűrő'}}});
+        expect(res.status).to.equal(200);
+        expect(res.body.result).to.equal('ok');
+        expect((await runGallery(admin, 'folder-tool', {directory: ''})).status).to.equal(200);
+        expect(actionCalls).to.deep.equal([
+          'test-admin: ' + JSON.stringify({directory: SHARED_DIR, searchQuery: null, data: {customFields: {note: 'árvíztűrő'}}}),
+          'test-admin: ' + JSON.stringify({directory: '', searchQuery: null, data: {}})
+        ]);
+        // the handler changed nothing through the repository
+        expect(invalidated).to.deep.equal([]);
+      });
+
+      it('should run the handler with the open search', async () => {
+        expect((await runGallery(restricted, 'folder-tool', {searchQuery: search})).status).to.equal(200);
+        expect(actionCalls).to.deep.equal(['restricted: ' + JSON.stringify({directory: null, searchQuery: search, data: {}})]);
+      });
+
+      it('should only run on a folder the user may open', async () => {
+        expect((await runGallery(restricted, 'folder-tool', {directory: HIDDEN_DIR})).status).to.equal(404);
+        expect((await runGallery(admin, 'folder-tool', {directory: '../' + SHARED_DIR})).status).to.equal(404);
+        expect((await runGallery(sharingGuest, 'gallery-for-guests', {directory: HIDDEN_DIR})).status).to.equal(404);
+        expect(actionCalls).to.deep.equal([]);
+        expect((await runGallery(sharingGuest, 'gallery-for-guests', {directory: SHARED_DIR})).status).to.equal(200);
+        expect(actionCalls).to.deep.equal(['Guest: ' + SHARED_DIR]);
+      });
+
+      it('should answer 400 without exactly one of a folder and a search', async () => {
+        for (const body of [{}, {directory: 1}, {searchQuery: 'x'}, {searchQuery: {}}, {directory: '', searchQuery: search}]) {
+          expect((await runGallery(admin, 'folder-tool', body)).status, JSON.stringify(body)).to.equal(400);
+        }
+        expect(actionCalls).to.deep.equal([]);
+      });
+
+      it('should need User by default and when.minRole otherwise, and no route for an indicator', async () => {
+        expect((await runGallery(sharingGuest, 'folder-tool', {directory: SHARED_DIR})).status).to.equal(403);
+        expect((await runGallery(admin, 'gallery-indicator', {directory: SHARED_DIR})).status).to.equal(404);
+        expect(actionCalls).to.deep.equal([]);
+      });
+
+      it('should invalidate the folders that the handler changed through the repository', async () => {
+        expect((await runGallery(admin, 'gallery-writer', {directory: ''})).status).to.equal(200);
+        expect(invalidated).to.deep.equal([SHARED_DIR]);
+      });
+
+      it('should send each user only the gallery actions of their role, with only the fields the browser needs', async () => {
+        const forAdmin = galleryActions(await uiConfig(agents[admin.name]));
+        expect(forAdmin.map(a => a.id)).to.deep.equal(['folder-tool', 'gallery-for-guests', 'gallery-writer', 'gallery-indicator']);
+        expect(forAdmin[0]).to.deep.equal({
+          id: 'folder-tool', label: 'Folder tool', svgIcon: icon, target: 'gallery', placements: {galleryNavbar: {views: ['root', 'folder']}},
+          when: {minRole: UserRoles.User},
+          action: {after: 'reloadContent', form: {customFields: [{id: 'note', label: 'Note', type: 'string'}]}}
+        } as UIActionDTO);
+        expect(extWarnings.filter(w => w.includes('folder-tool'))).to.deep.equal(
+          ['Action folder-tool: skipping the placements this version doesn\'t know: sidebar']);
+        expect(galleryActions(await uiConfig(agents[sharingGuest.name])).map(a => a.id)).to.deep.equal(['gallery-for-guests', 'gallery-indicator']);
+      });
+
+      it('should log and skip invalid gallery actions', async () => {
+        const invalid: [unknown, string][] = [
+          // ids are unique across both targets
+          [galleryAction('tag'), 'already exists'],
+          [galleryAction('media-place', {placements: {mediaTile: {}} as UIGalleryAction['placements']}), 'at least one of galleryNavbar'],
+          [action('gallery-place', {placements: {galleryNavbar: {}} as UIMediaAction['placements']}), 'at least one of mediaTile'],
+          [galleryAction('bad-bar', {placements: {galleryNavbar: true as unknown as object}}), 'placements.galleryNavbar must be an object'],
+          [galleryAction('bad-views', {placements: {galleryNavbar: {views: ['album' as 'root']}}}), 'placements.galleryNavbar.views'],
+          [galleryAction('empty-views', {placements: {galleryNavbar: {views: []}}}), 'placements.galleryNavbar.views'],
+          [galleryAction('media-when', {when: {media: 'photo'} as UIGalleryAction['when']}), 'only has when.minRole'],
+          [galleryAction('bad-role', {when: {minRole: 42 as UserRoles}}), 'when.minRole'],
+          [galleryAction('no-handler', {action: {} as UIGalleryAction['action']}), 'handler'],
+          [galleryAction('invalidate', {action: {invalidateDirectory: false as never, handler: () => undefined}}), 'only for media actions'],
+          [galleryAction('form-fields', {action: {form: {fields: ['title']} as UIFormDTO, handler: () => undefined}}), 'action.form.fields'],
+        ];
+        for (const [a, message] of invalid) {
+          extErrors.length = 0;
+          ext.ui.addAction(a as UIAction);
+          expect(extErrors, message).to.have.lengthOf(1);
+          expect(extErrors[0], message).to.contain('Skipping action').and.to.contain(message);
+        }
+        expect(galleryActions(await uiConfig(agents[admin.name])).map(a => a.id)).to.deep.equal(
+          ['folder-tool', 'gallery-for-guests', 'gallery-writer', 'gallery-indicator']);
+        expect((await runGallery(admin, 'invalidate', {directory: ''})).status).to.equal(404);
+      });
     });
   });
 

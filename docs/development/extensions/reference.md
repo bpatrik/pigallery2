@@ -12,7 +12,7 @@ Your extension was written for 3.x? See [Update an extension from 3.x to 4.0](mi
 
 | Member | What it does | Section |
 |---|---|---|
-| `ui.addAction()` | A button (or badge) on the photos, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
+| `ui.addAction()` | A button (or badge) on the photos or in the gallery navbar, with an optional popup; its handler runs on the server. | [UI actions](#ui-actions-extensionuiaddaction) |
 | `ui.addSection()` | Your own element in a fixed place of the app, e.g. a text above the folders of the gallery, or a badge on the photos of the grid. It can also show a photo or video itself, in the place of the app's, e.g. a video the browser can't play. | [Sections](#sections-extensionuiaddsection) |
 | `ui.addPage()` | Your own page in the app, with its own url and a tab in the navbar, e.g. a timeline. | [Pages](#pages-extensionuiaddpage) |
 | `ui.addClientModule()`, `addClientElement()`, `addClientAssets()` | Your own code and files in the browser, e.g. your own popup. | [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement) |
@@ -193,7 +193,7 @@ returns what that user may see. The handlers of UI actions and media routes get 
 
 An action is a button on the media tiles of the gallery, in the lightbox (the full-size view) or in its info panel.
 The app draws it, opens the popup, sends the request, checks the role and what the user may see, calls your handler
-once per media, and refreshes the folder.
+once per media, and refreshes the folder. A button about the whole folder or search is a [gallery action](#buttons-in-the-gallery-navbar-target-gallery).
 
 ```ts
 extension.ui.addAction({
@@ -455,6 +455,52 @@ The app's e2e extension (`test/playwright/fixtures/extensions/e2e-ui`) is a comp
 - The route that runs the action is `POST /pgapi/extension/<extensionId>/ui/action/<id>` with `{items: [<media paths>], data}`.
   You don't need to call it yourself.
 
+### Buttons in the gallery navbar: `target: 'gallery'`
+
+With `target: 'gallery'`, the button is about the folder or search that is open, not about one media.
+It shows in the gallery navbar (the bar above the folders and photos, with the breadcrumb), left of the app's own buttons (zip download, all subfolders, filters).
+It has the same `id`, `label`, `svgIcon`, indicator, popup (`form` or `element`) and `after` as a media action, with these differences:
+
+| | Media action | Gallery action |
+|---|---|---|
+| `placements` | `mediaTile`, `lightbox`, `infoPanel` | `galleryNavbar`, with `views`: the pages it shows on, `'root'` (the start page), `'folder'` and `'search'`; default: all of them. |
+| `when` | `minRole`, `media`, `metadata`, `fileExtensions` | Only `minRole` (default: `User`, or `LimitedGuest` for an indicator). |
+| `form` | `fields` and `customFields` | Only `customFields`: `fields` are the metadata of one media. |
+| The handler gets | `MediaActionArgs`, once per media | `GalleryActionArgs`, once per click |
+| Your popup element gets | `UIActionElementEnvironment`: `items` | `UIGalleryActionElementEnvironment`: `content`, the page that is open |
+| `invalidateDirectory` | Refreshes the folders of the media (default) | Not there: only writes through `repository` refresh their folders. |
+
+```ts
+extension.ui.addAction({
+  id: 'reindex',
+  label: 'Index this folder again',
+  svgIcon: {items: '<path d="..."/>'},
+  target: 'gallery',
+  placements: {galleryNavbar: {views: ['root', 'folder']}},  // not on a search
+  when: {minRole: UserRoles.Admin},
+  action: {
+    after: 'reloadContent',
+    handler: async ({directory}: GalleryActionArgs) => {
+      // DANGEROUS: an internal API, see "Other APIs"
+      await extension._app.objectManagers.IndexingManager.indexDirectory(directory!, true);
+    }
+  }
+});
+```
+
+The handler gets (`GalleryActionArgs`) `directory`: the open folder relative to the media folder, with `/` separators
+(`''` on the start page), or `searchQuery`: the open search; the other one is `null`. The server checks that the user may open
+the folder; a `searchQuery` comes from the browser, so only search through `extension.gallery` with `session`.
+`data`, `user`, `session` and `repository` are the same as for a media action.
+
+A popup element (`action.element`) gets `content` (`UIGallerySectionData`, the same that a [gallery section](#sections-extensionuiaddsection) gets):
+`view`, `directory`, `searchQuery`, and what the page lists: `media`, `directories` (the sub-folders, or the folders a search found)
+and `metaFiles` (e.g. `.gpx` and `.md` files). It is the app's own data: read it, don't change it.
+The element may also do its work in the browser only, e.g. with your own routes through `context.api`, and `close()` the popup
+without submitting it.
+
+The route is the same as a media action's, with `{directory, data}` or `{searchQuery, data}`.
+
 ## Sections: `extension.ui.addSection()`
 
 A section shows your own client element (see [Client code](#client-code-extensionuiaddclientmodule-and-addclientelement))
@@ -524,6 +570,8 @@ What the `onChange` of a gallery section gets (`UIGallerySectionData`):
 | `directory` | The open folder, relative to the media folder with `/` separators, e.g. `'2024/trip'`; `''` on the start page, `null` on a search. The same path that `extension.gallery.getDirectory()` takes. |
 | `searchQuery` | The open search, `null` on a folder. |
 | `media` | The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. |
+| `directories` | The sub-folders of the folder (not deeper ones), or the folders the search found. The path of one is its `path` followed by its `name`. |
+| `metaFiles` | The other files of the folder or the search that the app reads, e.g. `.gpx` tracks, `.md` notes and `.pg2conf` settings. |
 
 What the `onChange` of a section in the lightbox, its info panel or on a tile gets (`UIMediaSectionData`); in the lightbox it changes on next and previous, and when the photo reloads (e.g. after an action):
 

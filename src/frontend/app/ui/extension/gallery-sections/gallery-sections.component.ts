@@ -10,7 +10,7 @@ import {
   UIGalleryView
 } from '../../../../../common/entities/extension/IClientUIConfig';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
-import {Utils} from '../../../../../common/Utils';
+import {ExtensionActionHelper} from '../extension-action.helper';
 
 /**
  * The sections of extensions at one position of the gallery page, for the folder or search that is open.
@@ -29,19 +29,7 @@ export class GallerySectionsComponent {
   private extensionService = inject(ExtensionService);
 
   // what the sections' onChange gets: the page and the folder or search that is open; null while nothing is
-  readonly data = computed((): UIGallerySectionData | null => {
-    const content = this.contentLoader.content();
-    if (content?.searchResult) {
-      return {view: 'search', directory: null, searchQuery: content.searchResult.searchQuery, media: content.searchResult.media ?? []};
-    }
-    if (!content?.directory) {
-      return null;
-    }
-    // relative to the media folder with '/', '' for the root (it comes as './' and '.', or '.' and '')
-    const directory = Utils.concatUrls(content.directory.path, content.directory.name).split('/')
-      .filter(s => s !== '' && s !== '.').join('/');
-    return {view: directory === '' ? 'root' : 'folder', directory, searchQuery: null, media: content.directory.media ?? []};
-  });
+  readonly data = computed((): UIGallerySectionData | null => ExtensionActionHelper.galleryContent(this.contentLoader.content()));
 
   // the sections of this position, for the page that is open and the user's role
   readonly sections = computed((): ClientExtensionSection[] => {

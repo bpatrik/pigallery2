@@ -20,7 +20,15 @@ import {PersonDTO} from '../../../common/entities/PersonDTO';
 import {AlbumBaseDTO} from '../../../common/entities/album/AlbumBaseDTO';
 import {DirectoryScanSettings} from '../fileaccess/DiskManager';
 import {SessionContext} from '../SessionContext';
-import {UIActionAfter, UIActionBase, UIFormData, UIFormDTO, UIPageBase, UISectionBase} from '../../../common/entities/extension/IClientUIConfig';
+import {
+  UIActionAfter,
+  UIFormData,
+  UIFormDTO,
+  UIGalleryActionBase,
+  UIMediaActionBase,
+  UIPageBase,
+  UISectionBase
+} from '../../../common/entities/extension/IClientUIConfig';
 import {MediaEntity} from '../database/enitites/MediaEntity';
 import {VideoConverterInput} from '../fileaccess/VideoConverterWorker';
 import {ProjectedDirectoryCacheEntity} from '../database/enitites/ProjectedDirectoryCacheEntity';
@@ -654,17 +662,21 @@ export interface IExtensionObject<C = void> {
   jobs: IExtensionJobs;
 
   /**
-   * What the extension adds to the app's pages: buttons on the photos, and its own code and files for the browser.
+   * What the extension adds to the app's pages: buttons on the photos and in the gallery navbar, and its own code and files for the browser.
    */
   ui: IUIExtension<C>;
 }
 
 export interface IUIExtension<_C> {
   /**
-   * Adds a button to the UI: on the media tiles of the grid, in the lightbox's top bar, in its info panel, see `UIActionPlacements`.
+   * Adds a button to the UI. By its `target`:
+   * - `'media'`: about one photo or video, on the media tiles of the grid, in the lightbox's top bar, in its info panel, see `UIActionPlacements`.
+   * - `'gallery'`: about the folder or search that is open, in the gallery navbar (the bar above the folders and photos, next to the zip download),
+   *   see `UIGalleryActionPlacements`. Its popup element gets what the page lists: media, sub-folders and other files.
+   *
    * With `action.handler`, a click (after the form popup, if it has `action.form`) runs the handler on the server,
    * on a route that the app generates (one for all placements). Without `action`, the button is only an indicator (not clickable).
-   * `when` only hides the button: the server checks the role and that the user may see the media, the handler the rest.
+   * `when` only hides the button: the server checks the role and that the user may see the media or the folder, the handler the rest.
    * An invalid action is logged and skipped; an unknown placement is logged and dropped.
    */
   addAction<D = UIFormData>(action: UIAction<D>): void;
@@ -859,7 +871,36 @@ export interface MediaActionArgs<D = UIFormData> {
 }
 
 /**
- * A button of an extension, see {@link IUIExtension.addAction}.
+ * What the handler of a gallery action gets, once per click. One of `directory` and `searchQuery` is set.
+ */
+export interface GalleryActionArgs<D = UIFormData> {
+  /**
+   * The folder that was open, relative to the media folder with '/' separators (`''` on the start page); null on a search.
+   * Already checked: the user may open it. Load it with `extension.gallery.getDirectory(session, directory)`.
+   */
+  directory: string | null;
+  /**
+   * The search that was open; null on a folder. It comes from the browser: only search with `session`,
+   * so the result has only what the user may see.
+   */
+  searchQuery: SearchQueryDTO | null;
+  /** What the form popup sent (`{}` without a form). Check it: it comes from the browser. */
+  data: D;
+  /** Who clicked. */
+  user: UserDTO;
+  /** Pass it to `extension.gallery`: it only returns what this user may see. */
+  session: ExtensionSession;
+  /** Writes through it only touch media the user may see, see {@link IExtensionMediaRepository}. */
+  repository: IExtensionMediaRepository;
+}
+
+/**
+ * A button of an extension, see {@link IUIExtension.addAction}: a media action or a gallery action, by its `target`.
+ */
+export type UIAction<D = UIFormData> = UIMediaAction<D> | UIGalleryAction<D>;
+
+/**
+ * A button about one photo or video (`target: 'media'`), see {@link IUIExtension.addAction}.
  * Example:
  * ```ts
  * extension.ui.addAction({
@@ -879,12 +920,40 @@ export interface MediaActionArgs<D = UIFormData> {
  * });
  * ```
  */
-export interface UIAction<D = UIFormData> extends UIActionBase {
+export interface UIMediaAction<D = UIFormData> extends UIMediaActionBase {
   /**
    * What a click does: the built-in form popup (or none), or your own element as the popup. Never both.
    * Without it, the button is only an indicator.
    */
   action?: UIFormActionRun<D> | UIElementActionRun<D>;
+}
+
+/**
+ * A button about the folder or search that is open (`target: 'gallery'`), see {@link IUIExtension.addAction}.
+ * Example, a button that indexes the open folder again:
+ * ```ts
+ * extension.ui.addAction({
+ *   id: 'reindex',
+ *   label: 'Index this folder again',
+ *   svgIcon: {viewBox: '0 0 512 512', items: '<path d="…"/>'},
+ *   target: 'gallery',
+ *   placements: {galleryNavbar: {views: ['root', 'folder']}},
+ *   when: {minRole: UserRoles.Admin},
+ *   action: {
+ *     after: 'reloadContent',
+ *     handler: async ({directory}) => {
+ *       await extension._app.objectManagers.IndexingManager.indexDirectory(directory!, true); // DANGEROUS: internal API
+ *     }
+ *   }
+ * });
+ * ```
+ */
+export interface UIGalleryAction<D = UIFormData> extends UIGalleryActionBase {
+  /**
+   * What a click does: the built-in form popup (or none), or your own element as the popup. Never both.
+   * Without it, the button is only an indicator.
+   */
+  action?: UIGalleryFormActionRun<D> | UIGalleryElementActionRun<D>;
 }
 
 /**
@@ -926,5 +995,43 @@ export interface UIElementActionRun<D = unknown> extends UIActionRunBase<D> {
    */
   element: ClientElementRef;
   /** Not with `element`: see {@link UIFormActionRun}. */
+  form?: never;
+}
+
+/**
+ * What a click of a gallery action does, the same for both kinds of popup.
+ */
+interface UIGalleryActionRunBase<D> {
+  /** What the app does after the handler succeeded. Default: 'none'. */
+  after?: UIActionAfter;
+  /** Only for media actions: writes through `repository` invalidate their folders; for anything else, see `ObjectManagers.onDataChange`. */
+  invalidateDirectory?: never;
+  /**
+   * Runs on the server once per click. Throw an {@link ExtensionError} to show its message in the popup.
+   * The default `when.minRole` is `User`.
+   */
+  handler: (args: GalleryActionArgs<D>) => unknown;
+}
+
+/**
+ * A click of a gallery action runs the handler after the built-in form popup, or straight away without `form`.
+ */
+export interface UIGalleryFormActionRun<D = UIFormData> extends UIGalleryActionRunBase<D> {
+  /** A form popup that collects `data` first; only your own fields: the metadata `fields` are about one media. */
+  form?: Omit<UIFormDTO, 'fields'>;
+  /** Not with `form`: see {@link UIGalleryElementActionRun}. */
+  element?: never;
+}
+
+/**
+ * A click of a gallery action shows your element as the popup; what it submits arrives as `data`.
+ */
+export interface UIGalleryElementActionRun<D = unknown> extends UIGalleryActionRunBase<D> {
+  /**
+   * The element: what {@link IUIExtension.addClientElement} returned. Its default export is an
+   * `ExtensionElement<UIGalleryActionElementEnvironment<D>>`. Users who see the action must reach the element's `minRole`.
+   */
+  element: ClientElementRef;
+  /** Not with `element`: see {@link UIGalleryFormActionRun}. */
   form?: never;
 }

@@ -1,4 +1,4 @@
-import {IClientSVGIconConfig, MetadataFilterComparator, UIWhen} from '../../../../../common/entities/extension/IClientUIConfig';
+import {IClientSVGIconConfig, MetadataFilterComparator, UIGalleryView, UIWhen} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {Utils} from '../../../../../common/Utils';
 
@@ -6,6 +6,8 @@ const COMPARATORS: MetadataFilterComparator[] = ['>=', '<=', '==', 'contains', '
 const ID = /^[A-Za-z0-9_-]+$/;
 // a file extension without the dot, e.g. 'mkv' or 'tar.gz': letters (also accented), digits, '_' and '-'
 const FILE_EXTENSION = /^[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)*$/u;
+// the pages of the gallery, see UIGalleryView
+export const GALLERY_VIEWS: readonly UIGalleryView[] = ['root', 'folder', 'search'];
 
 // the types say what a valid value is, but it comes from an extension (maybe plain JS): check everything
 export const isString = (v: unknown): v is string => typeof v === 'string';

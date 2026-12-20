@@ -8,6 +8,7 @@ export interface PopupNote {
 /** A run of a note action, as the /runs route lists it. */
 export interface NoteRun {
   user: string;
+  /** The name of the media; of a gallery action 'folder:<path>' or 'search'. */
   media: string;
   note: string;
 }

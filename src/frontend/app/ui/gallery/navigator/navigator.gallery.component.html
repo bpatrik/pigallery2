@@ -34,6 +34,8 @@
         <div class="divider">&nbsp;</div>
       }
 
+      <app-extension-gallery-navbar />
+
       @if (config.Gallery.NavBar.enableDownloadZip && authService.canDownload() && itemCount() > 0) {
         <a [href]="downloadZipLink()"
           class="btn  btn-outline-secondary btn-navigator">
