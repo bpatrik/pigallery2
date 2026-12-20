@@ -94,6 +94,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 ### Bug fixes
 - The "Use chroma subsampling" setting (`Media.Photo.smartSubsample`) is gone, it is always on now (the default): turning it off saved little, and made the Temp Folder Cleaning job delete all thumbnails. If you had it off, the thumbnails are generated again [4.0.0-rc.1]
 - A thumbnail that is requested again while it is still being generated (e.g. by two extensions) is no longer sent half-written, and a crash no longer leaves a broken thumbnail behind [4.0.0-rc.1]
+- The full-size view preloads the original of the next photo when the previews are too small for the screen. It preloaded the small preview, so every photo had to load from scratch [#1192](https://github.com/bpatrik/pigallery2/issues/1192) [4.0.0-rc.1]
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it
 - Searching for words that start with "and" or "or" works: `cat orange` was read as `cat or ange`, and `Anna Orsi` as `Anna or si`
 - Open pages no longer reload once after the server (re)started, and the smallest thumbnail size stays the default one: the first loaded thumbnail mixed up the order of the configured thumbnail sizes

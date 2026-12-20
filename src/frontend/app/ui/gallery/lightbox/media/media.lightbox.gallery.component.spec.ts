@@ -57,7 +57,10 @@ describe('GalleryLightboxMediaComponent - Live Photo', () => {
   let component: GalleryLightboxMediaComponent;
   let fixture: ComponentFixture<GalleryLightboxMediaComponent>;
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -210,6 +213,33 @@ describe('GalleryLightboxMediaComponent - Live Photo', () => {
     };
     expect(load(1)).toBe('best');
     expect(load(2)).toBe('original');
+  });
+
+  it('should preload the same url of the next photo that it will show', () => {
+    const preload = (sizeRatio: number): string[] => {
+      const preloaded: string[] = [];
+      vi.stubGlobal('Image', class {
+        complete = false;
+        set src(value: string) {
+          preloaded.push(value);
+        }
+      });
+      const next = makeGridMedia({name: 'next_' + sizeRatio + '.jpg'});
+      next.getMediaSize = () => Math.min(window.innerWidth, window.innerHeight) * sizeRatio;
+      next.getBestSizedMediaPath = () => 'best';
+      next.getOriginalMediaPath = () => 'original';
+      fixture.componentRef.setInput('gridMedia', makeGridMedia({name: 'current_' + sizeRatio + '.jpg'}));
+      fixture.componentRef.setInput('nextGridMedia', next);
+      fixture.componentRef.setInput('loadMedia', true);
+      component.onImageLoad();
+
+      fixture.componentRef.setInput('gridMedia', next);
+      expect(preloaded).toEqual([component.photoSrc()]);
+      return preloaded;
+    };
+    vi.spyOn(window, 'devicePixelRatio', 'get').mockReturnValue(1);
+    expect(preload(1)).toEqual(['best']);
+    expect(preload(0.3)).toEqual(['original']);
   });
 
   it('should compute the image transform from the zoom and the drag', () => {
