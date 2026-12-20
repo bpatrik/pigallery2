@@ -125,6 +125,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - The slideshow moves on from a video that can't be played instead of stopping there
 - Going back to the gallery from another page (e.g. the albums) shows the same photos again: content above them that shows up later (e.g. of an extension) no longer moves the page down
 - Behind a reverse proxy (e.g. nginx), requests no longer fail now and then with a 502 when the proxy reuses a connection that the server just closed
+- The example nginx configs (Docker compose and the Nginx Proxy Manager guide) no longer rate limit thumbnails: scrolling fast through a big folder broke them with 429 errors. If you copied a config with rate limiting, add the new thumbnail `location` block to yours [4.0.0-rc.2]
 - Reindexing clears what was removed from a photo or video (or its sidecar file): its caption, title, keywords, rating, faces, camera and GPS data, place and time zone stayed in the gallery and in searches before
 - MySQL/MariaDB keep the GPS coordinates and the camera data (f-stop, exposure, focal length) exactly; they were rounded to 6 digits, which moved a photo on the map by up to about 10 m.
 - The search suggestions show up while typing on keyboards that send no key events (e.g. Samsung's), not only now and then

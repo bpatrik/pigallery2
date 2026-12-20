@@ -158,7 +158,7 @@ Create `~/configs/nginx-proxy-manager/data/nginx/custom/http_top.conf` with:
 # The limits are per client IP. Raise them if many users share one IP (e.g. an office behind a NAT).
 # login attempts (password guessing): 1 per second on average
 limit_req_zone $binary_remote_addr zone=pigallery2_login:10m rate=1r/s;
-# everything else. Opening a folder loads many thumbnails at once, so keep it generous.
+# everything else but the thumbnails (see their location in the Advanced tab)
 limit_req_zone $binary_remote_addr zone=pigallery2_api:10m rate=50r/s;
 limit_req_status 429;
 ```
@@ -201,6 +201,16 @@ location ~* ^/pgapi/(user|share)/login/?$ {
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     # the client IP for PiGallery2's logs (e.g. failed logins), see Server.trustProxy
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+# Thumbnails and icons: scrolling through a big folder loads hundreds of them in a few seconds,
+# so they are not rate limited (a limit breaks them as 429 errors). They need a logged-in user anyway.
+location ~ ^/pgapi/gallery/content/.+\.[^/]+/([0-9]+|icon)/?$ {
+    proxy_pass http://pigallery2:80;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto $scheme;
 }
