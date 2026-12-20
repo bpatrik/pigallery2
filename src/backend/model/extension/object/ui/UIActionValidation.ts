@@ -3,15 +3,20 @@ import {
   UIActionAfter,
   UIActionPlacement,
   UIActionPlacements,
+  UIActionTarget,
   UIFormDTO,
-  UIFormField
+  UIFormField,
+  UIGalleryActionPlacement,
+  UIGalleryActionPlacements
 } from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
-import {UIAction} from '../../IExtension';
+import {UIAction, UIGalleryAction, UIMediaAction} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
-import {isOptional, isString, UIValidation} from './UIValidation';
+import {GALLERY_VIEWS, isOptional, isString, UIValidation} from './UIValidation';
 
 const PLACEMENTS: UIActionPlacement[] = ['mediaTile', 'lightbox', 'infoPanel'];
+const GALLERY_PLACEMENTS: UIGalleryActionPlacement[] = ['galleryNavbar'];
+const TARGETS: UIActionTarget[] = ['media', 'gallery'];
 const AFTER: UIActionAfter[] = ['none', 'reloadContent', 'reloadSite'];
 const FORM_FIELDS: IClientMediaFields[] = ['title', 'caption', 'cameraData', 'positionData', 'faces', 'keywords', 'size',
   'creationDate', 'creationDateOffset', 'bitRate', 'duration', 'fileSize', 'fps'];
@@ -33,11 +38,22 @@ export class UIActionValidation {
    * The placements of the action that this version doesn't know (e.g. of a later version): they are dropped with a warning.
    */
   public static unknownPlacements(action: UIAction<unknown>): string[] {
-    return UIValidation.unknownPlacements(action?.placements, PLACEMENTS);
+    return UIValidation.unknownPlacements(action?.placements, action?.target === 'gallery' ? GALLERY_PLACEMENTS : PLACEMENTS);
   }
 
   /**
-   * The placements of a valid action without the unknown ones, as a copy with only the known options.
+   * The placements of a valid gallery action without the unknown ones, as a copy with only the known options.
+   */
+  public static knownGalleryPlacements(placements: UIGalleryActionPlacements): UIGalleryActionPlacements {
+    const known: UIGalleryActionPlacements = {};
+    if (placements.galleryNavbar) {
+      known.galleryNavbar = {views: placements.galleryNavbar.views ? [...placements.galleryNavbar.views] : undefined};
+    }
+    return known;
+  }
+
+  /**
+   * The placements of a valid media action without the unknown ones, as a copy with only the known options.
    */
   public static knownPlacements(placements: UIActionPlacements): UIActionPlacements {
     const known: UIActionPlacements = {};
@@ -74,14 +90,51 @@ export class UIActionValidation {
     if (iconError) {
       return iconError;
     }
-    if (action.target !== 'media') {
-      return 'target must be \'media\'';
+    if (!TARGETS.includes(action.target)) {
+      return 'target must be one of ' + TARGETS.map(t => `'${t}'`).join(', ');
+    }
+    if (action.target === 'gallery') {
+      return UIActionValidation.validateGalleryPlacements(action) ?? UIActionValidation.validateGalleryWhen(action) ??
+        (action.action === undefined ? null : UIActionValidation.validateAction(action.action) ?? UIActionValidation.validateGalleryRun(action.action));
     }
     return UIActionValidation.validatePlacements(action) ?? UIValidation.validateWhen(action.when) ??
       (action.action === undefined ? null : UIActionValidation.validateAction(action.action));
   }
 
-  private static validatePlacements(action: UIAction<unknown>): string | null {
+  private static validateGalleryPlacements(action: UIGalleryAction<unknown>): string | null {
+    const error = UIValidation.validatePlacements(action.placements, GALLERY_PLACEMENTS, '{galleryNavbar: {}}');
+    if (error) {
+      return error;
+    }
+    if (!isOptional(action.placements.galleryNavbar?.views, v => Array.isArray(v) && v.length > 0 && v.every(view => GALLERY_VIEWS.includes(view)))) {
+      return 'placements.galleryNavbar.views must be a non-empty list of ' + GALLERY_VIEWS.join(', ');
+    }
+    return null;
+  }
+
+  private static validateGalleryWhen(action: UIGalleryAction<unknown>): string | null {
+    const error = UIValidation.validateWhen(action.when);
+    if (error) {
+      return error;
+    }
+    const when = action.when as Record<string, unknown> | undefined;
+    if (when && ['media', 'metadata', 'fileExtensions'].some(k => when[k] !== undefined)) {
+      return 'when.media, when.metadata and when.fileExtensions are about one media: a gallery action only has when.minRole';
+    }
+    return null;
+  }
+
+  private static validateGalleryRun(action: NonNullable<UIGalleryAction<unknown>['action']>): string | null {
+    if ((action as { invalidateDirectory?: unknown }).invalidateDirectory !== undefined) {
+      return 'action.invalidateDirectory is only for media actions';
+    }
+    if (action.form && 'fields' in action.form && action.form.fields !== undefined) {
+      return 'action.form.fields are the metadata of one media: a gallery action\'s form only has customFields';
+    }
+    return null;
+  }
+
+  private static validatePlacements(action: UIMediaAction<unknown>): string | null {
     if ('alwaysVisible' in action) {
       return 'alwaysVisible was replaced by placements.mediaTile.show and placements.lightbox.smallScreen / bigScreen';
     }

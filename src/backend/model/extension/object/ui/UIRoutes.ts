@@ -2,12 +2,14 @@ import * as express from 'express';
 import {NextFunction, Request, Response} from 'express';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {RenderingMWs} from '../../../../middlewares/RenderingMWs';
-import {MediaActionArgs} from '../../IExtension';
+import {GalleryActionArgs, MediaActionArgs} from '../../IExtension';
 import {ILogger} from '../../../../Logger';
 import {RequestSession} from '../../../../middlewares/RequestSession';
 import {ExtensionSessions} from '../ExtensionSessions';
 import {ExtensionGallery, ExtensionMediaRepository} from '../ExtensionGallery';
-import {UIActionRequestBody} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIActionRequestBody, UIGalleryActionRequestBody} from '../../../../../common/entities/extension/IClientUIConfig';
+import {ProjectPath} from '../../../../ProjectPath';
+import {DirectoryAccessTypes} from '../../../DirectoryAccess';
 import {MediaEntity} from '../../../database/enitites/MediaEntity';
 import {ExtensionError} from '../../../../../common/entities/extension/ExtensionError';
 import {ExtensionRouteRegistrar} from '../ExtensionRouteRegistrar';
@@ -25,10 +27,10 @@ export class UIRoutes {
   }
 
   /**
-   * The route of a UI action (see UIExtension.addAction): loads the media of `body.items` that the user may see
+   * The route of a media action (see UIExtension.addAction with `target: 'media'`): loads the media of `body.items` that the user may see
    * and calls the handler once per media, one after the other.
    */
-  public action(actionId: string, minRole: UserRoles, invalidateDirectory: boolean, handler: (args: MediaActionArgs<unknown>) => unknown): string {
+  public mediaAction(actionId: string, minRole: UserRoles, invalidateDirectory: boolean, handler: (args: MediaActionArgs<unknown>) => unknown): string {
     const paths = ['/ui/action/' + actionId];
     return this.registrar.register('post', paths,
       ...this.registrar.authMWs(minRole),
@@ -52,6 +54,53 @@ export class UIRoutes {
           } finally {
             // once per folder: writes through the repository, and the folders of the handled media if asked
             await repository.invalidateChanged(...(invalidateDirectory ? done.map(m => m.directory) : []));
+          }
+          req.resultPipe = 'ok';
+          next();
+        } catch (e) {
+          this.registrar.handleError(e, 'post', paths, res, next);
+        }
+      },
+      RenderingMWs.renderResult
+    );
+  }
+
+  /**
+   * The route of a gallery action (see UIExtension.addAction with `target: 'gallery'`): calls the handler once,
+   * with the folder (if the user may open it) or the search of `body`.
+   */
+  public galleryAction(actionId: string, minRole: UserRoles, handler: (args: GalleryActionArgs<unknown>) => unknown): string {
+    const paths = ['/ui/action/' + actionId];
+    return this.registrar.register('post', paths,
+      ...this.registrar.authMWs(minRole),
+      async (req: Request, res: Response, next: NextFunction) => {
+        try {
+          const body = (req.body ?? {}) as Partial<UIGalleryActionRequestBody>;
+          const isDirectory = typeof body.directory === 'string';
+          const isSearch = !!body.searchQuery && typeof body.searchQuery === 'object' && typeof body.searchQuery.type === 'number';
+          if (isDirectory === isSearch) {
+            throw new ExtensionError(400, 'the body must have either a directory (string) or a searchQuery');
+          }
+          const context = RequestSession.getContext(req);
+          if (isDirectory) {
+            const dirPath = ProjectPath.normalizeRequestPath(body.directory);
+            // outside the media folder and not available look the same, so paths can't be probed
+            if (dirPath === null || await context.directoryAccess.getAccess(dirPath) === DirectoryAccessTypes.none) {
+              throw new ExtensionError(404, 'Directory not found: ' + body.directory);
+            }
+          }
+          const repository = new ExtensionMediaRepository(context, true);
+          try {
+            await handler({
+              directory: isDirectory ? body.directory! : null,
+              searchQuery: isSearch ? body.searchQuery! : null,
+              data: body.data ?? {},
+              user: context.user,
+              session: ExtensionSessions.wrap(context),
+              repository
+            });
+          } finally {
+            await repository.invalidateChanged();
           }
           req.resultPipe = 'ok';
           next();

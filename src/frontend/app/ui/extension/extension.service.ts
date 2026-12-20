@@ -3,9 +3,10 @@ import {toObservable} from '@angular/core/rxjs-interop';
 import {firstValueFrom} from 'rxjs';
 import {filter} from 'rxjs/operators';
 import {
-  UIActionDTO,
   UIActionPlacement,
   UIClientModuleDTO,
+  UIGalleryActionDTO,
+  UIMediaActionDTO,
   UIExtensionDTO,
   UIPageDTO,
   UISectionDTO,
@@ -19,10 +20,19 @@ import {UserRoles} from '../../../../common/entities/UserDTO';
 import {ExtensionContextService} from './extension-context.service';
 
 /**
- * An action with the extension it belongs to.
+ * A media action with the extension it belongs to.
  */
-export interface ClientExtensionAction extends UIActionDTO {
+export interface ClientExtensionAction extends UIMediaActionDTO {
   extensionId: string;
+}
+
+/**
+ * A gallery action (about the folder or search that is open) with the extension it belongs to.
+ */
+export interface ClientExtensionGalleryAction extends UIGalleryActionDTO {
+  extensionId: string;
+  /** Unique across the extensions, for `track`. */
+  key: string;
 }
 
 /**
@@ -80,6 +90,11 @@ export class ExtensionService {
   public readonly lightboxActions = this.mediaActionsAt('lightbox');
   /** The actions in the lightbox's info panel. */
   public readonly infoPanelActions = this.mediaActionsAt('infoPanel');
+  /** The actions in the gallery navbar, in the order of the extensions and their actions. */
+  public readonly galleryNavbarActions = computed((): ClientExtensionGalleryAction[] =>
+    this.configs().flatMap(c => c.actions
+      .filter((a): a is UIGalleryActionDTO => a.target === 'gallery' && a.placements.galleryNavbar !== undefined)
+      .map(a => ({...a, extensionId: c.extensionId, key: c.extensionId + '/' + a.id}))));
 
   /** The sections in the gallery, in the order of the extensions and their sections. */
   public readonly gallerySections = this.sectionsAt('gallery');
@@ -122,7 +137,7 @@ export class ExtensionService {
   private mediaActionsAt(placement: UIActionPlacement): Signal<ClientExtensionAction[]> {
     return computed((): ClientExtensionAction[] =>
       this.configs().flatMap(c => c.actions
-        .filter(a => a.target === 'media' && a.placements[placement] !== undefined)
+        .filter((a): a is UIMediaActionDTO => a.target === 'media' && a.placements[placement] !== undefined)
         .map(a => ({...a, extensionId: c.extensionId}))));
   }
 

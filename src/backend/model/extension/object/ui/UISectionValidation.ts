@@ -1,6 +1,5 @@
 import {
   UIGallerySectionPosition,
-  UIGalleryView,
   UILightboxSectionPosition,
   UIMediaContentPlacements,
   UIMediaContentTrigger,
@@ -11,7 +10,7 @@ import {
 } from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {UISection} from '../../IExtension';
-import {isOptional, UIValidation} from './UIValidation';
+import {GALLERY_VIEWS, isOptional, UIValidation} from './UIValidation';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
 
 const PLACEMENTS: UISectionPlacement[] = ['gallery', 'infoPanel', 'lightbox', 'mediaTile', 'lightboxContent', 'mediaTileContent'];
@@ -20,7 +19,6 @@ const MEDIA_PLACEMENTS: UISectionPlacement[] = ['infoPanel', 'lightbox', 'mediaT
 const CONTENT_PLACEMENTS: ('lightboxContent' | 'mediaTileContent')[] = ['lightboxContent', 'mediaTileContent'];
 const TRIGGERS: UIMediaContentTrigger[] = ['always', 'error'];
 const GALLERY_POSITIONS: UIGallerySectionPosition[] = ['aboveFolders', 'belowFolders', 'abovePhotos'];
-const GALLERY_VIEWS: UIGalleryView[] = ['root', 'folder', 'search'];
 const LIGHTBOX_POSITIONS: UILightboxSectionPosition[] = ['caption'];
 const TILE_POSITIONS: UIMediaTileSectionPosition[] = ['cover'];
 

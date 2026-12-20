@@ -1,6 +1,8 @@
 import {UserRoles} from '../UserDTO';
 import {CameraMetadata, FaceRegion, PositionMetaData} from '../PhotoDTO';
 import {MediaDimension, MediaDTO} from '../MediaDTO';
+import {FileDTO} from '../FileDTO';
+import {SubDirectoryDTO} from '../DirectoryDTO';
 import {SearchQueryDTO} from '../SearchQueryDTO';
 import {IAutoCompleteItem} from '../AutoCompleteItem';
 import {IExtensionEvent} from './IExtensionEvent';
@@ -129,10 +131,14 @@ export interface UIFormData {
   customFields?: Record<string, string | number | boolean>;
 }
 
-/** What an action works on. Later releases add more. */
-export type UIActionTarget = 'media';
 /**
- * Where an action's button appears, with the options of each place. A place that is not listed shows nothing.
+ * What an action works on. Later releases add more.
+ * - `media`: one photo or video; its buttons are on the tiles and in the lightbox, see {@link UIActionPlacements}.
+ * - `gallery`: the folder or search that is open; its button is in the gallery navbar, see {@link UIGalleryActionPlacements}.
+ */
+export type UIActionTarget = 'media' | 'gallery';
+/**
+ * Where the button of a media action (`target: 'media'`) appears, with the options of each place. A place that is not listed shows nothing.
  * | place       | where                                                                       | `when` is checked against                 |
  * |-------------|-----------------------------------------------------------------------------|-------------------------------------------|
  * | `mediaTile` | an icon on the photo's tile in the grid                                     | the media of the tile                     |
@@ -183,8 +189,34 @@ export interface UIInfoPanelPlacement {
   after?: UIInfoPanelRow;
 }
 
-/** A place a button can be in: a key of {@link UIActionPlacements}. */
+/** A place a button of a media action can be in: a key of {@link UIActionPlacements}. */
 export type UIActionPlacement = keyof UIActionPlacements;
+
+/**
+ * Where the button of a gallery action (`target: 'gallery'`) appears. A place that is not listed shows nothing.
+ * | place        | where                                                                                   |
+ * |--------------|-----------------------------------------------------------------------------------------|
+ * | `galleryNavbar` | an icon in the gallery navbar (the bar above the folders and photos, with the breadcrumb), left of the app's own buttons (zip download, all subfolders) |
+ *
+ * An unknown place (e.g. of a later version) is logged and dropped; the action needs at least one known place.
+ */
+export interface UIGalleryActionPlacements {
+  galleryNavbar?: UIGalleryNavbarPlacement;
+}
+
+export interface UIGalleryNavbarPlacement {
+  /** The pages it shows on. Default: all of them. */
+  views?: UIGalleryView[];
+}
+
+/** A place a button of a gallery action can be in: a key of {@link UIGalleryActionPlacements}. */
+export type UIGalleryActionPlacement = keyof UIGalleryActionPlacements;
+
+/**
+ * When the button of a gallery action shows: only the role counts, the rest of {@link UIWhen} is about one media.
+ * Where it shows is `placements.galleryNavbar.views`.
+ */
+export type UIGalleryActionWhen = Pick<UIWhen, 'minRole'>;
 /**
  * What the app does after the action succeeded:
  * - `none`: nothing more (a success message shows anyway).
@@ -195,20 +227,41 @@ export type UIActionPlacement = keyof UIActionPlacements;
 export type UIActionAfter = 'none' | 'reloadContent' | 'reloadSite';
 
 /**
- * The parts of an action that the browser gets too.
+ * What every action has, whatever it works on.
  */
-export interface UIActionBase {
-  /** Unique within the extension; letters, digits, '-' and '_'. */
+interface UIActionCommon {
+  /** Unique within the extension (across both targets); letters, digits, '-' and '_'. */
   id: string;
   /** Tooltip and screen-reader label of the button; the header of the popup, if it has none. */
   label: string;
   /** Icon of the button, e.g. from https://fontawesome.com */
   svgIcon: IClientSVGIconConfig;
-  target: UIActionTarget;
+}
+
+/**
+ * The parts of a media action that the browser gets too: its button is on one photo or video.
+ */
+export interface UIMediaActionBase extends UIActionCommon {
+  target: 'media';
   /** Where the button appears, and how in each place; nothing appears where the action doesn't ask for it. */
   placements: UIActionPlacements;
   when?: UIWhen;
 }
+
+/**
+ * The parts of a gallery action that the browser gets too: its button is about the folder or search that is open.
+ */
+export interface UIGalleryActionBase extends UIActionCommon {
+  target: 'gallery';
+  /** Where the button appears; nothing appears where the action doesn't ask for it. */
+  placements: UIGalleryActionPlacements;
+  when?: UIGalleryActionWhen;
+}
+
+/**
+ * The parts of an action that the browser gets too: a media action or a gallery action, by its `target`.
+ */
+export type UIActionBase = UIMediaActionBase | UIGalleryActionBase;
 
 /**
  * What a click on an action does, as the browser gets it: the built-in form popup (or none), see {@link UIFormActionRunDTO},
@@ -218,6 +271,7 @@ export type UIActionRunDTO = UIFormActionRunDTO | UIElementActionRunDTO;
 
 /**
  * A click runs the handler after the form popup, or straight away without `form`.
+ * A gallery action's form has no `fields`: they are the metadata of one media.
  */
 export interface UIFormActionRunDTO {
   form?: UIFormDTO;
@@ -236,11 +290,23 @@ export interface UIElementActionRunDTO {
 }
 
 /**
- * An action as the browser gets it. Without `action`, it is only an indicator (not clickable).
+ * A media action as the browser gets it. Without `action`, it is only an indicator (not clickable).
  */
-export interface UIActionDTO extends UIActionBase {
+export interface UIMediaActionDTO extends UIMediaActionBase {
   action?: UIActionRunDTO;
 }
+
+/**
+ * A gallery action as the browser gets it. Without `action`, it is only an indicator (not clickable).
+ */
+export interface UIGalleryActionDTO extends UIGalleryActionBase {
+  action?: UIActionRunDTO;
+}
+
+/**
+ * An action as the browser gets it, by its `target`.
+ */
+export type UIActionDTO = UIMediaActionDTO | UIGalleryActionDTO;
 
 /**
  * Where a section shows, with the options of each place. A place that is not listed shows nothing.
@@ -446,9 +512,11 @@ export interface UIMediaContentEnvironment extends ExtensionElementEnvironment {
 }
 
 /**
- * The data of a section in the gallery: the page that is open. The element gets it through `onChange`: first right after
- * `onInit`, then again when another folder or search opens, and when the open one reloads (e.g. after an action).
- * The element is removed on a page that doesn't show it, and when the user leaves the gallery.
+ * The page of the gallery that is open: the folder or the search, and what it lists.
+ * A section in the gallery gets it through `onChange`: first right after `onInit`, then again when another folder or search opens,
+ * and when the open one reloads (e.g. after an action). The element is removed on a page that doesn't show it, and when the user leaves the gallery.
+ * The popup of a gallery action gets it as `content` ({@link UIGalleryActionElementEnvironment}).
+ * It is the app's own data, not a copy: read it, don't change it.
  */
 export interface UIGallerySectionData {
   /** The page it is on. */
@@ -462,6 +530,15 @@ export interface UIGallerySectionData {
   searchQuery: SearchQueryDTO | null;
   /** The media of the folder (not of its sub-folders) or of the search, as the server sent them, before the user's filters. */
   media: MediaDTO[];
+  /**
+   * The sub-folders of the folder (not deeper ones), or the folders the search found, as the server sent them.
+   * The path of one, as `directory` has it, is its `path` followed by its `name`.
+   */
+  directories: SubDirectoryDTO[];
+  /**
+   * The other files of the folder or the search that the app reads (not photos or videos), e.g. `.gpx` tracks, `.md` notes and `.pg2conf` settings.
+   */
+  metaFiles: FileDTO[];
 }
 
 /**
@@ -833,13 +910,11 @@ export interface ExtensionElement<E extends ExtensionElementEnvironment = Extens
 }
 
 /**
- * What the element of an action's popup gets besides the shared context. The popup closes when the app opens another page.
+ * What the element of an action's popup gets, whatever the action works on. The popup closes when the app opens another page.
  * It doesn't change while the popup is open: the element's `onChange` is never called.
  * @typeParam D - what the element submits; the handler gets it as `data`
  */
-export interface UIActionElementEnvironment<D = unknown> extends ExtensionElementEnvironment {
-  /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel. */
-  items: MediaDTO[];
+interface UIActionElementEnvironmentBase<D> extends ExtensionElementEnvironment {
   /**
    * Runs the action's handler on the server with `data`, then the action's `after`, and closes the popup.
    * On an error the popup stays open and shows it, and the promise rejects with the server's message.
@@ -850,7 +925,27 @@ export interface UIActionElementEnvironment<D = unknown> extends ExtensionElemen
 }
 
 /**
- * The body of the route that runs an action: `POST <apiPath>/extension/<extensionId>/ui/action/<actionId>`.
+ * What the element of a media action's popup gets besides the shared context.
+ * @typeParam D - what the element submits; the handler gets it as `data`
+ */
+export interface UIActionElementEnvironment<D = unknown> extends UIActionElementEnvironmentBase<D> {
+  /** The media the action runs on. Always a list: one item from a media tile, the lightbox or the info panel. */
+  items: MediaDTO[];
+}
+
+/**
+ * What the element of a gallery action's popup gets besides the shared context: the page it was opened on.
+ * The element may also work in the browser only (e.g. with the extension's own routes through `context.api`)
+ * and `close()` the popup without submitting.
+ * @typeParam D - what the element submits; the handler gets it as `data`
+ */
+export interface UIGalleryActionElementEnvironment<D = unknown> extends UIActionElementEnvironmentBase<D> {
+  /** The folder or search that is open, with its media, sub-folders and other files. */
+  content: UIGallerySectionData;
+}
+
+/**
+ * The body of the route that runs a media action: `POST <apiPath>/extension/<extensionId>/ui/action/<actionId>`.
  * The app sends it after a click (and the popup); extensions don't call the route themselves.
  */
 export interface UIActionRequestBody {
@@ -866,5 +961,18 @@ export interface UIActionRequestBody {
    * What the popup sent, the same for every item: the form's {@link UIFormData}, what the element submitted,
    * or `{}` without a popup. It comes from the browser: the handler must check it.
    */
+  data: unknown;
+}
+
+/**
+ * The body of the route that runs a gallery action: `POST <apiPath>/extension/<extensionId>/ui/action/<actionId>`.
+ * The app sends it after a click (and the popup); extensions don't call the route themselves. One of `directory` and `searchQuery` is set.
+ */
+export interface UIGalleryActionRequestBody {
+  /** The folder that is open, relative to the media folder with '/' separators; `''` on the start page. */
+  directory?: string;
+  /** The search that is open. */
+  searchQuery?: SearchQueryDTO;
+  /** What the popup sent, see {@link UIActionRequestBody.data}. */
   data: unknown;
 }

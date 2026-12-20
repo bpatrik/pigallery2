@@ -3,7 +3,13 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {NavigationEnd, Router} from '@angular/router';
 import {filter} from 'rxjs';
-import {IClientMediaFields, UIActionElementEnvironment, UIFormData, UIFormField} from '../../../../../common/entities/extension/IClientUIConfig';
+import {
+  IClientMediaFields,
+  UIActionElementEnvironment,
+  UIFormData,
+  UIFormField,
+  UIGalleryActionElementEnvironment
+} from '../../../../../common/entities/extension/IClientUIConfig';
 import {FaceRegion} from '../../../../../common/entities/PhotoDTO';
 import {ExtensionActionModalData, ExtensionActionService} from '../extension-action.service';
 import {Utils} from '../../../../../common/Utils';
@@ -125,37 +131,48 @@ export class ActionModalComponent {
     ]
   };
 
-  readonly texts = computed((): { header: string, body: string, submitLabel: string, mediaName: string } | null => {
+  readonly texts = computed((): {
+    header: string, body: string, submitLabel: string,
+    /** What the action runs on: a media or a folder by its name; null on a search (the page above shows it). */
+    subject: { kind: 'media' | 'folder', name: string } | null
+  } | null => {
     const modal = this.modal();
     if (!modal) {
       return null;
     }
     const form = modal.action.action?.form;
+    let subject: { kind: 'media' | 'folder', name: string } | null = null;
+    if ('media' in modal) {
+      subject = {kind: 'media', name: modal.media.name};
+    } else if (modal.content.directory !== null) {
+      subject = {kind: 'folder', name: modal.content.directory.split('/').pop() || $localize`Home`};
+    }
     return {
       header: form?.header || modal.action.label,
       body: form?.body ?? '',
       submitLabel: form?.submitLabel || $localize`Execute`,
-      mediaName: modal.media.name
+      subject
     };
   });
 
   /** The element of the open action, with what it gets besides its root; null for a form popup. */
   readonly elementPopup = computed((): {
-    extensionId: string, module: string, environment: Omit<UIActionElementEnvironment, 'root'>
+    extensionId: string, module: string,
+    environment: Omit<UIActionElementEnvironment, 'root'> | Omit<UIGalleryActionElementEnvironment, 'root'>
   } | null => {
     const modal = this.modal();
     const module = modal?.action.action?.element;
     if (!modal || !module) {
       return null;
     }
+    const run = {
+      submit: (data: unknown) => this.extensionActionService.submit(data),
+      close: () => this.close()
+    };
     return {
       extensionId: modal.action.extensionId,
       module,
-      environment: {
-        items: [modal.media],
-        submit: (data: unknown) => this.extensionActionService.submit(data),
-        close: () => this.close()
-      }
+      environment: 'media' in modal ? {...run, items: [modal.media]} : {...run, content: modal.content}
     };
   });
 
@@ -327,7 +344,8 @@ export class ActionModalComponent {
   private initFormData(modal: ExtensionActionModalData): UIFormData {
     const form = modal.action.action?.form;
     const data: UIFormData = {};
-    if (form?.fields) {
+    // only a media action has the metadata fields (the server rejects them on a gallery action)
+    if (form?.fields && 'media' in modal) {
       // a copy: editing must not change the media of the grid
       const metadata = structuredClone(modal.media.metadata) as unknown as FormFields & { faces?: FaceRegion[] };
       data.fields = Object.fromEntries(form.fields.map(f => [f,

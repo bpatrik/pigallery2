@@ -1,0 +1,15 @@
+@for (action of actions(); track action.key) {
+  @if (action.action) {
+    <button type="button" class="btn btn-outline-secondary btn-navigator extension-action"
+      [title]="action.label" [attr.aria-label]="action.label"
+      (click)="onClick(action)">
+      <app-extension-action-icon [svgIcon]="action.svgIcon" />
+    </button>
+  } @else {
+    <span class="btn btn-navigator extension-action indicator" role="img"
+      [title]="action.label" [attr.aria-label]="action.label">
+      <app-extension-action-icon [svgIcon]="action.svgIcon" />
+    </span>
+  }
+  <div class="divider">&nbsp;</div>
+}

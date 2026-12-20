@@ -3,6 +3,7 @@
 // (a real extension gets them from pigallery2-extension-kit).
 // It has a form action (also in the lightbox's top bar), an action with its own element popup (client/note-popup.mts and its assets folder;
 // also in the info panel), a client module (client/start.mts), an indicator (everywhere), a REST route and two media routes that the popup uses,
+// a gallery action in the gallery navbar, on every gallery page, with its own element popup (client/page-popup.mts, for users),
 // and two gallery sections with one element (client/folder-section.mts, for users): above the folders on every gallery page,
 // and above the photos only in folders; and an info panel section (client/media-section.mts) after the file row of the test photo.
 // On the tiles of the grid: a badge on every photo (client/tile-badge.mts, for users), and a layer while the test photo is hovered
@@ -126,6 +127,26 @@ export const init = async (extension: IExtensionObject): Promise<void> => {
       handler: async ({media, repository}) => {
         media.metadata.keywords = (media.metadata.keywords ?? []).filter(k => k !== MARKED);
         await repository.save(media);
+      }
+    }
+  });
+
+  // in the gallery navbar, on every page of it, so all e2e tests run with one more button there (layout on a phone);
+  // not for sharing links (minRole User is the default)
+  extension.ui.addAction<PopupNote>({
+    id: 'page-note',
+    label: 'Note the page',
+    svgIcon: icon,
+    target: 'gallery',
+    placements: {galleryNavbar: {}},
+    action: {
+      element: extension.ui.addClientElement('client/page-popup.mjs'),
+      handler: ({directory, data, user}) => {
+        // it comes from the browser: check it
+        if (typeof data?.note !== 'string') {
+          throw new ExtensionError(400, 'No note');
+        }
+        runs.push({user: user.name, media: directory === null ? 'search' : 'folder:' + directory, note: data.note});
       }
     }
   });

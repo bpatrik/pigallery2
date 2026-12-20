@@ -64,7 +64,7 @@ describe('GallerySectionsComponent', () => {
     show('aboveFolders');
     openFolder('./', '.');
     expect(ids()).toEqual(['top', 'root-only']);
-    expect(slot()!.data()).toEqual({view: 'root', directory: '', searchQuery: null, media: [photo]});
+    expect(slot()!.data()).toEqual({view: 'root', directory: '', searchQuery: null, media: [photo], directories: [], metaFiles: []});
     expect(slot()!.place()).toBe('gallery');
     show('belowFolders');
     expect(ids()).toEqual(['middle']);
@@ -76,7 +76,17 @@ describe('GallerySectionsComponent', () => {
     show('abovePhotos');
     openFolder('2024/', 'Árvíztűrő tükörfúrógép');
     expect(ids()).toEqual(['photos', 'folders-and-search']);
-    expect(slot()!.data()).toEqual({view: 'folder', directory: '2024/Árvíztűrő tükörfúrógép', searchQuery: null, media: [photo]});
+    expect(slot()!.data()).toEqual({view: 'folder', directory: '2024/Árvíztűrő tükörfúrógép', searchQuery: null, media: [photo], directories: [], metaFiles: []});
+  });
+
+  it('should give the sub-folders and the other files of the folder', () => {
+    show('aboveFolders');
+    const directories = [{name: 'lake', path: '2024/trip/'}];
+    const metaFile = [{name: 'track.gpx'}];
+    content.set({directory: {path: '2024/', name: 'trip', directories, media: [photo], metaFile}} as unknown as ContentWrapperWithError);
+    fixture.detectChanges();
+    expect((slot()!.data() as UIGallerySectionData).directories).toBe(directories);
+    expect((slot()!.data() as UIGallerySectionData).metaFiles).toBe(metaFile);
   });
 
   it('should know the start page in either form', () => {
@@ -92,7 +102,7 @@ describe('GallerySectionsComponent', () => {
     content.set({searchResult: {searchQuery, media: [photo], directories: [], metaFile: [], resultOverflow: false}} as unknown as ContentWrapperWithError);
     fixture.detectChanges();
     expect(ids()).toEqual(['photos', 'folders-and-search']);
-    expect(slot()!.data()).toEqual({view: 'search', directory: null, searchQuery, media: [photo]});
+    expect(slot()!.data()).toEqual({view: 'search', directory: null, searchQuery, media: [photo], directories: [], metaFiles: []});
   });
 
   it('should show the sections of a higher role only to it', () => {

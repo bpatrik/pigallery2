@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {ExtensionObject} from '../ExtensionObject';
-import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO, UIPageDTO, UISectionDTO} from '../../../../../common/entities/extension/IClientUIConfig';
+import {UIActionDTO, UIActionRunDTO, UIClientModuleDTO, UIPageDTO, UISectionDTO, UIFormDTO} from '../../../../../common/entities/extension/IClientUIConfig';
 import {UserRoles} from '../../../../../common/entities/UserDTO';
 import {ClientElementRef, IUIExtension, UIAction, UIPage, UISection} from '../../IExtension';
 import {ExtensionActionUtils} from '../../../../../common/ExtensionActionUtils';
@@ -48,14 +48,25 @@ export class UIExtension<C> implements IUIExtension<C> {
    * Only the fields the browser needs: no handler, nor anything else the extension put on the object.
    */
   private static toDTO(action: UIAction<unknown>): UIActionDTO {
-    return {
+    const base = {
       id: action.id,
       label: action.label,
       svgIcon: UIValidation.toIconDTO(action.svgIcon),
+      action: action.action ? UIExtension.toRunDTO(action.action) : undefined
+    };
+    if (action.target === 'gallery') {
+      return {
+        ...base,
+        target: action.target,
+        placements: UIActionValidation.knownGalleryPlacements(action.placements),
+        when: {minRole: UIActionValidation.minRole(action)}
+      };
+    }
+    return {
+      ...base,
       target: action.target,
       placements: UIActionValidation.knownPlacements(action.placements),
-      when: UIValidation.toWhenDTO(action.when, UIActionValidation.minRole(action)),
-      action: action.action ? UIExtension.toRunDTO(action.action) : undefined
+      when: UIValidation.toWhenDTO(action.when, UIActionValidation.minRole(action))
     };
   }
 
@@ -80,7 +91,7 @@ export class UIExtension<C> implements IUIExtension<C> {
         header: form.header,
         body: form.body,
         submitLabel: form.submitLabel,
-        fields: form.fields ? [...form.fields] : undefined,
+        fields: (form as UIFormDTO).fields ? [...(form as UIFormDTO).fields!] : undefined,
         customFields: form.customFields?.map(c => ({
           id: c.id, type: c.type, label: c.label, defaultValue: c.defaultValue, keepValue: c.keepValue, required: c.required
         }))
@@ -102,8 +113,10 @@ export class UIExtension<C> implements IUIExtension<C> {
     }
     // toDTO() sends only the known placements
     this.actions.push(a);
-    if (a.action) {
-      this.routes.action(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
+    if (a.target === 'gallery' && a.action) {
+      this.routes.galleryAction(a.id, UIActionValidation.minRole(a), a.action.handler);
+    } else if (a.target === 'media' && a.action) {
+      this.routes.mediaAction(a.id, UIActionValidation.minRole(a), a.action.invalidateDirectory !== false, a.action.handler);
     }
   }
 
