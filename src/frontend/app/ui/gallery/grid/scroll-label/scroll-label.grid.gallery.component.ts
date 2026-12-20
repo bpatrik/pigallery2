@@ -7,6 +7,7 @@ import {GallerySortingService, ScrollLabelFn} from '../../navigator/sorting.serv
 import {GroupByTypes} from '../../../../../../common/entities/SortingMethods';
 import {PageHelper} from '../../../../model/page.helper';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
+import {PageScrollService} from '../../../../model/page-scroll.service';
 import {RailTick, ScrollTimeline, TimelineGroup} from './ScrollTimeline';
 
 /**
@@ -27,6 +28,7 @@ import {RailTick, ScrollTimeline, TimelineGroup} from './ScrollTimeline';
 export class GalleryGridScrollLabelComponent implements OnDestroy {
   private sortingService = inject(GallerySortingService);
   private scrollRestoration = inject(ScrollRestorationService);
+  private pageScroll = inject(PageScrollService);
   private locale = inject(LOCALE_ID);
 
   readonly layout = input.required<GridLayout | null>();
@@ -67,6 +69,7 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
   private removeTimer: number | null = null;
 
   ngOnDestroy(): void {
+    this.pageScroll.handleDragged = false;
     if (this.frame !== null) {
       cancelAnimationFrame(this.frame);
       this.frame = null;
@@ -107,6 +110,7 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
     const startTop = Math.min(window.innerHeight - handle.offsetHeight, Math.max(label.navbarBottom, top));
     // the drag is a big jump of the page: it starts from where a big jump shows what the screen shows
     this.drag = {pointerId: event.pointerId, offset: event.clientY - top, startTop, startScrollY: this.scroller().bigJumpStart()};
+    this.pageScroll.handleDragged = true;
     this.dragTop.set(startTop);
     this.dragChange.emit(true);
     // the timeline at once: the handle is grabbed to seek
@@ -121,12 +125,14 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
     }
     event.preventDefault();
     const handle = event.currentTarget as HTMLElement;
-    const track = {top: label.navbarBottom, bottom: window.innerHeight - handle.offsetHeight};
+    // the drag hides the navbar: the whole screen is the track, also until it is hidden
+    const track = {top: 0, bottom: window.innerHeight - handle.offsetHeight};
     if (track.bottom <= track.top) {
       return;
     }
     const top = Math.min(track.bottom, Math.max(track.top, event.clientY - this.drag.offset));
-    this.dragTop.set(top);
+    // at the top of the page the navbar is shown: the handle stays below it
+    this.dragTop.set(Math.max(top, label.navbarBottom));
     this.scroller().bigJumpTo(GalleryGridScrollLabelComponent.dragScrollY(top, track, this.drag, PageHelper.MaxScrollY));
   }
 
@@ -137,6 +143,12 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
     this.drag = null;
     this.dragTop.set(null);
     this.dragChange.emit(false);
+    // the scroll event of the last move comes with the next frame, before this
+    window.requestAnimationFrame((): void => {
+      if (!this.drag) {
+        this.pageScroll.handleDragged = false;
+      }
+    });
     this.hideLater();
   }
 
@@ -191,7 +203,9 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
     }
     const order = labelFn?.order ?? null;
     const rating = text && order === GroupByTypes.Rating ? parseInt(text, 10) : null;
-    const railY = this.railY(maxScrollY, navbarBottom);
+    // the top of the track of the handle, see onHandlePointerMove()
+    const trackTop = this.drag ? 0 : navbarBottom;
+    const railY = this.railY(maxScrollY, trackTop);
     // the dragged handle is a big jump: on a touch screen it is where a big jump to the screen would put it, like the timeline
     const thumbCenter = this.touchOnly ? railY(this.scroller().bigJumpStart() / maxScrollY) :
       GalleryGridScrollLabelComponent.thumbCenter(PageHelper.ScrollY, maxScrollY);
@@ -217,15 +231,15 @@ export class GalleryGridScrollLabelComponent implements OnDestroy {
    * Where the scrollbar thumb (or on a touch screen the handle) is, when the page is at this ratio (0-1) of its scroll:
    * px from the top of the screen, its middle.
    */
-  private railY(maxScrollY: number, navbarBottom: number): (ratio: number) => number {
+  private railY(maxScrollY: number, trackTop: number): (ratio: number) => number {
     const ratio = (r: number): number => Math.min(1, Math.max(0, r));
     if (!this.touchOnly) {
       return (r: number): number => GalleryGridScrollLabelComponent.thumbCenter(ratio(r) * maxScrollY, maxScrollY);
     }
     // the track of the dragged handle, see onHandlePointerMove()
     const handle = HANDLE_HEIGHT_REM * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
-    const length = Math.max(0, window.innerHeight - navbarBottom - handle);
-    return (r: number): number => navbarBottom + handle / 2 + ratio(r) * length;
+    const length = Math.max(0, window.innerHeight - trackTop - handle);
+    return (r: number): number => trackTop + handle / 2 + ratio(r) * length;
   }
 
   /**

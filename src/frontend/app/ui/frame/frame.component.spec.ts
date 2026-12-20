@@ -24,6 +24,8 @@ import {LanguageComponent} from '../language/language.component';
 import {NgIconComponent} from '@ng-icons/core';
 import {NetworkService} from '../../model/network/network.service';
 import {ToastService} from '../toast/toast.service';
+import {PageHelper} from '../../model/page.helper';
+import {PageScrollService} from '../../model/page-scroll.service';
 import {NotificationType} from '../../../../common/entities/NotificationDTO';
 
 describe('FrameComponent', () => {
@@ -84,6 +86,61 @@ describe('FrameComponent', () => {
   afterEach(() => {
     Config.Gallery.NavBar.links = originalLinks;
     vi.restoreAllMocks();
+  });
+
+  describe('hiding the navbar', () => {
+    let pageScroll: PageScrollService;
+    let scrollY: number;
+    const scroll = (y: number): void => {
+      scrollY = y;
+      component.onScroll();
+    };
+    const hidden = (): boolean => !component.navbarKeepTop && component.shouldHideNavbar;
+
+    beforeEach(() => {
+      pageScroll = TestBed.inject(PageScrollService);
+      scrollY = 0;
+      vi.spyOn(PageHelper, 'ScrollY', 'get').mockImplementation(() => scrollY);
+      (component as unknown as { navContainer: () => unknown }).navContainer = () => ({nativeElement: {offsetHeight: 56}});
+      scroll(5000);
+      scroll(10000);
+    });
+
+    it('should hide it on a scroll down and show it on a scroll up', () => {
+      expect(hidden()).toBe(true);
+      scroll(10000 - window.innerHeight);
+      expect(hidden()).toBe(false);
+    });
+
+    it('should keep it hidden while the scroll handle is dragged up, and after it', () => {
+      pageScroll.handleDragged = true;
+      scroll(5000);
+      expect(hidden()).toBe(true);
+      pageScroll.handleDragged = false;
+      scroll(4990);
+      expect(hidden(), 'only a small scroll after the drag').toBe(true);
+      scroll(4990 - window.innerHeight);
+      expect(hidden(), 'a scroll up').toBe(false);
+    });
+
+    it('should hide it when the handle is dragged while it is shown', () => {
+      scroll(10000 - window.innerHeight);
+      pageScroll.handleDragged = true;
+      scroll(5000);
+      expect(hidden()).toBe(true);
+    });
+
+    it('should show it at the top of the page, also while the handle is dragged', () => {
+      pageScroll.handleDragged = true;
+      scroll(0);
+      expect(hidden()).toBe(false);
+    });
+
+    it('should ignore the scrolls that keep the photos on the screen', () => {
+      pageScroll.shifted(-5000);
+      scroll(5010); // the user scrolled 10px down
+      expect(hidden()).toBe(true);
+    });
   });
 
   it('should mark the link of the current page active and follow the url', () => {

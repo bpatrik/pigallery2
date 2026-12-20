@@ -145,6 +145,8 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - When the OIDC provider denies the access or the OIDC login fails, the login page says so instead of showing a raw error [#1422](https://github.com/bpatrik/pigallery2/issues/1422)
 - Error messages no longer tell normal users where the photos are on the server or what the database error was (only the server log and developers see that)
 - A new install with an empty photo folder shows an empty gallery instead of "Error during listing the directory" (the folder still has to stay non-empty once photos are indexed, so an unmounted drive can't wipe the gallery)
+- On a phone, the top bar stays hidden while you drag the scroll handle (it came and went, which made it hard to stop at a photo) [4.0.0-rc.1]
+- The timeline next to the scrollbar marks round years (e.g. 2010) where that year starts. With the newest photos first, the mark was at the end of 2014, so 2012 showed up below 2010 [4.0.0-rc.1]
 
 </details>
 

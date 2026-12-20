@@ -12,6 +12,7 @@ import {PhotoDTO} from '../../../../../../common/entities/PhotoDTO';
 import {MediaDTO} from '../../../../../../common/entities/MediaDTO';
 import {PageHelper} from '../../../../model/page.helper';
 import {ScrollRestorationService} from '../../../../model/scroll-restoration.service';
+import {PageScrollService} from '../../../../model/page-scroll.service';
 import {appIcons} from '../../../../icons';
 
 class MockGallerySortingService {
@@ -84,7 +85,7 @@ describe('GalleryGridScrollLabelComponent', () => {
     layout = new GridLayout([{name: '', media: photos}], {
       width: 1000, screenHeight: window.innerHeight, targetColCount: 5, minRowCount: 2, maxRowCount: 5, imageMargin: 2, headerHeight: 56
     });
-    scroller = new GridScroller({height: () => layout.totalHeight, top: () => 0, afterRender: () => undefined});
+    scroller = new GridScroller({height: () => layout.totalHeight, top: () => 0, afterRender: () => undefined, shifted: () => undefined});
 
     fixture = TestBed.createComponent(GalleryGridScrollLabelComponent);
     component = fixture.componentInstance;
@@ -283,6 +284,34 @@ describe('GalleryGridScrollLabelComponent', () => {
       scrollTo.mockClear();
       component.onHandlePointerMove(pointer(300));
       expect(scrollTo, 'released').not.toHaveBeenCalled();
+    });
+
+    it('should tell that it is dragged until the last scroll of the drag', () => {
+      const pageScroll = TestBed.inject(PageScrollService);
+      scroll(250);
+      frames.splice(0);
+      component.onHandlePointerDown(pointer(110));
+      expect(pageScroll.handleDragged).toBe(true);
+      component.onHandlePointerUp(pointer(110));
+      expect(pageScroll.handleDragged, 'the scroll event of the last move comes after the release').toBe(true);
+      frames.splice(0).forEach(cb => cb(0));
+      expect(pageScroll.handleDragged).toBe(false);
+
+      component.onHandlePointerDown(pointer(110));
+      fixture.destroy();
+      expect(pageScroll.handleDragged, 'removed while dragged').toBe(false);
+    });
+
+    it('should not scroll differently when the navbar hides or shows while dragged', () => {
+      const navbarBottom = vi.spyOn(PageHelper, 'NavbarBottom', 'get').mockReturnValue(56);
+      scroll(250);
+      component.onHandlePointerDown(pointer(110));
+      component.onHandlePointerMove(pointer(90));
+      const before = scrollTo.mock.lastCall;
+      navbarBottom.mockReturnValue(0);
+      scroll(251);
+      component.onHandlePointerMove(pointer(90));
+      expect(scrollTo.mock.lastCall).toEqual(before);
     });
 
     it('should follow only the finger that grabbed it', () => {

@@ -61,6 +61,46 @@ describe('ScrollTimeline', () => {
       expect(ticks.filter(t => !t.main).length, 'the years').toBe(70 - 7);
     });
 
+    it('should have the dot of a round year where that year starts, not where its 5 years start', () => {
+      // newest first: 2014 is the first of 2010-2014
+      const p = points(2000, 2024, 300);
+      const ticks = ScrollTimeline.dateTicks(p, 300, noAvoid, monthName);
+      const mains = ticks.filter(t => t.main);
+      expect(mains.map(t => t.label)).toEqual(['2020', '2015', '2010', '2005', '2000']);
+      const start = (year: number): number => p.find(g => Math.floor(g.key / 12) === year)!.y;
+      expect(mains.map(t => t.y)).toEqual([2020, 2015, 2010, 2005, 2000].map(start));
+      // all labels of the rail are in order
+      const years = ticks.filter(t => t.label).sort((a, b) => a.y - b.y).map(t => +t.label);
+      expect(years).toEqual([...years].sort((a, b) => b - a));
+    });
+
+    it('should have the dot of a round year at the start also with the oldest first', () => {
+      const p = points(2000, 2024, 300).reverse().map((g, i) => ({...g, y: i}));
+      const mains = ScrollTimeline.dateTicks(p, 300, noAvoid, monthName).filter(t => t.main);
+      expect(mains.map(t => [t.label, t.y])).toEqual([['2000', 0], ['2005', 60], ['2010', 120], ['2015', 180], ['2020', 240]]);
+    });
+
+    it('should label the oldest year there is if the round one has no photos', () => {
+      const p = points(2000, 2024, 300).filter(g => Math.floor(g.key / 12) !== 2010);
+      const mains = ScrollTimeline.dateTicks(p, 300, noAvoid, monthName).filter(t => t.main);
+      expect(mains.map(t => t.label)).toEqual(['2020', '2015', '2011', '2005', '2000']);
+    });
+
+    it('should never show the same year twice', () => {
+      for (const from of [1890, 1950, 1985, 2003, 2012, 2021]) {
+        for (const length of [100, 300, 600, 1000]) {
+          const newestFirst = points(from, 2024, length);
+          const oldestFirst = [...newestFirst].reverse().map((p, i) => ({...p, y: newestFirst[i].y}));
+          for (const p of [newestFirst, oldestFirst]) {
+            // the labels of the months are names
+            const years = ScrollTimeline.dateTicks(p, length, noAvoid, monthName).map(t => t.label).filter(l => /^\d+$/.test(l));
+            expect(years.length).toBeGreaterThan(0);
+            expect(new Set(years).size, from + ' on ' + length + 'px: ' + years).toBe(years.length);
+          }
+        }
+      }
+    });
+
     it('should leave out the small dots when they do not fit', () => {
       const ticks = ScrollTimeline.dateTicks(points(2016, 2025, 300), 300, noAvoid, monthName);
       expect(ticks.filter(t => t.main).length).toBe(10);

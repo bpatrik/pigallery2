@@ -37,6 +37,7 @@ import {GalleryBlogComponent} from '../blog/blog.gallery.component';
 import {BlogService} from '../blog/blog.service';
 import {ParseIntPipe} from '../../../pipes/ParseIntPipe';
 import {ScrollRestorationService} from '../../../model/scroll-restoration.service';
+import {PageScrollService} from '../../../model/page-scroll.service';
 import {NavigationEnd, Router, RouterLink} from '@angular/router';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
@@ -65,6 +66,7 @@ export class GalleryGridComponent
   sortingService = inject(GallerySortingService);
   navigatorService = inject(GalleryNavigatorService);
   private scrollRestoration = inject(ScrollRestorationService);
+  private pageScroll = inject(PageScrollService);
   private router = inject(Router);
   private blogService = inject(BlogService);
 
@@ -121,7 +123,8 @@ export class GalleryGridComponent
       if (!this.destroyed) {
         callback();
       }
-    }, {injector: this.injector})
+    }, {injector: this.injector}),
+    shifted: px => this.pageScroll.shifted(px)
   });
   // the lines on and near the screen, only these are rendered
   private readonly range = computed((): { first: number, last: number } => {

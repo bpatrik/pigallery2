@@ -43,7 +43,9 @@ const YEAR_STEPS = [1, 5, 10, 50, 100];
 /**
  * The timeline next to the scrollbar: a dot where a group of the order starts (e.g. a letter of the names), as big as how many media it has.
  * Where they are follows the media, not the values: a group with many media is long.
- * The dates get years (or decades, centuries) as the main dots and their months (or years) as the small ones, the finest that have room.
+ * The dates get years as the main dots and their months as the small ones. If there are too many years, only the round ones
+ * (e.g. 2010, 2015) are main dots, like on a ruler: their dot is where that year starts, not where e.g. its decade does
+ * (with the newest first, 2019 starts the 2010s: 2012 would be below the dot of 2010).
  * A label goes where it has room: the main ones first, the small ones fill the gaps.
  */
 export class ScrollTimeline {
@@ -79,16 +81,14 @@ export class ScrollTimeline {
     const year = (p: TimelinePoint<number>): number => Math.floor(p.key / 12);
     const step = YEAR_STEPS.find(s => length / ScrollTimeline.merge(points, p => ScrollTimeline.floor(year(p), s)).length >= MIN_MAIN_PX) ??
       YEAR_STEPS[YEAR_STEPS.length - 1];
-    const mainKey = (p: TimelinePoint<number>): number => ScrollTimeline.floor(year(p), step);
-    const mains = ScrollTimeline.merge(points, mainKey).map(g => ({y: g.y, count: g.count, label: '' + mainKey(g.first)}));
-    // the finest smaller step that has room: months, years, ...
-    const subSteps = [0, ...YEAR_STEPS.slice(0, YEAR_STEPS.indexOf(step))];
+    const mains = ScrollTimeline.yearDots(points, step);
+    // the finest smaller step that has room: the months of the years, or the years between the round ones
+    const subSteps = step === 1 ? [0] : YEAR_STEPS.slice(0, YEAR_STEPS.indexOf(step));
     let subs: RailGroup[] = [];
     for (const s of subSteps) {
-      const subKey = (p: TimelinePoint<number>): number => s === 0 ? p.key : ScrollTimeline.floor(year(p), s);
-      const groups = ScrollTimeline.merge(points, p => subKey(p) + ':' + mainKey(p));
+      const groups = s === 0 ? points.map(p => ({y: p.y, count: p.count, label: monthName(p.key)})) : ScrollTimeline.yearDots(points, s);
       if (length / groups.length >= MIN_DOT_PX) {
-        subs = groups.map(g => ({y: g.y, count: g.count, label: s === 0 ? monthName(g.first.key) : '' + subKey(g.first)}));
+        subs = groups;
         break;
       }
     }
@@ -131,6 +131,21 @@ export class ScrollTimeline {
     const maxSub = Math.max(1, ...subs.map(s => s.count));
     const subTicks = subs.map(s => ({y: s.y, r: 0.75 + 1.5 * Math.sqrt(s.count / maxSub), main: false, label: label(s, MIN_SUB_LABEL_PX)}));
     return [...subTicks, ...mainTicks];
+  }
+
+  /** A dot for the first year of every step (e.g. 2010 of 2010-2014) that has media, where that year starts on the rail. */
+  private static yearDots(points: TimelinePoint<number>[], step: number): RailGroup[] {
+    const dots: { step: number, year: number, y: number, count: number }[] = [];
+    ScrollTimeline.merge(points, p => Math.floor(p.key / 12)).forEach(({key: year, y, count}) => {
+      const dot = {step: ScrollTimeline.floor(year, step), year, y, count};
+      const last = dots[dots.length - 1];
+      if (last?.step !== dot.step) {
+        dots.push(dot);
+      } else if (year < last.year) {
+        dots[dots.length - 1] = dot;
+      }
+    });
+    return dots.map(d => ({y: d.y, count: d.count, label: '' + d.year}));
   }
 
   /** The start of the step of the year, e.g. 1990 for 1994 in decades. */
