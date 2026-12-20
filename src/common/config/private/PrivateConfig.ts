@@ -974,7 +974,7 @@ export class ServerJobConfig {
       DefaultsJobs[DefaultsJobs.Indexing],
       DefaultsJobs[DefaultsJobs.Indexing],
       new NeverJobTriggerConfig(),
-      {indexChangesOnly: true} // set config explicitly, so it is not undefined on the UI
+      {indexChangesOnly: true, folder: ''} // set config explicitly, so it is not undefined on the UI
     ),
     new JobScheduleConfig(
       DefaultsJobs[DefaultsJobs['Album Cover Filling']],

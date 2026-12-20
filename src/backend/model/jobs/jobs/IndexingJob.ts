@@ -13,7 +13,7 @@ import {DynamicConfig} from '../../../../common/entities/DynamicConfig';
 
 
 export class IndexingJob<
-  S extends { indexChangesOnly: boolean } = { indexChangesOnly: boolean }
+  S extends { indexChangesOnly: boolean, folder?: string } = { indexChangesOnly: boolean, folder?: string }
 > extends Job<S> {
   public readonly Name = DefaultsJobs[DefaultsJobs.Indexing];
   directoriesToIndex: string[] = [];
@@ -24,6 +24,13 @@ export class IndexingJob<
       name: backendTexts.indexChangesOnly.name,
       description: backendTexts.indexChangesOnly.description,
       defaultValue: true,
+    },
+    {
+      id: 'folder',
+      type: 'string',
+      name: backendTexts.indexingFolder.name,
+      description: backendTexts.indexingFolder.description,
+      defaultValue: '',
     },
   ];
 
@@ -37,7 +44,13 @@ export class IndexingJob<
 
   protected async init(): Promise<void> {
     this.directoriesToIndex = [];
-    this.directoriesToIndex.push('/');
+    const folder = this.config.folder || '';
+    if (!ProjectPath.resolveInImageFolder(folder)) {
+      this.Progress.log('Skipping. Folder is outside of the image folder: ' + folder);
+      this.Progress.Skipped++;
+      return;
+    }
+    this.directoriesToIndex.push(path.join('/', folder));
   }
 
   protected async step(): Promise<boolean> {

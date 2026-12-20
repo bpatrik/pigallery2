@@ -76,6 +76,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - New `Server.Log.file` setting: PiGallery2 can also write its log to a file (ISO dates, no colours, rotated at 10 MB), e.g. for Fail2Ban on hosts without journald like Unraid [#519](https://github.com/bpatrik/pigallery2/issues/519)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)
 - PiGallery2 warns (in the log and on the admin page) when a login comes through a reverse proxy that `Server.trustProxy` doesn't trust, as failed logins then show the proxy's IP
+- The *Indexing* job can index a single folder and its subfolders: set its new *Folder* option (relative to the images folder), in a schedule or when starting it through the API. Handy after editing photos in place in another tool, which PiGallery2 doesn't notice on its own [#1508](https://github.com/bpatrik/pigallery2/issues/1508) [4.0.0-rc.1]
 - E-mails can be sent through an SMTP server that needs no login: the SMTP user and password can be left empty in the settings [#1433](https://github.com/bpatrik/pigallery2/pull/1433)
 
 ### Security fixes
