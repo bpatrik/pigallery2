@@ -170,12 +170,11 @@ before publishing (the zip and the in-app "What's new" ship the tag's file). The
 ## 7. Release notes **(ask)**
 
 - Start from `RELEASE_NOTES.md` of the tag (step 3b), without its comments (the top one, `TODO`s, the contributor list at the end). Add **New Contributors**
-  (first-time contributors of the merged PRs since the last release) and
-  `**Full Changelog**: https://github.com/bpatrik/pigallery2/compare/<last-tag>...X.Y.Z`,
-  with a `## ❤️ Support` section right before it: the sponsor line of `README.md` (GitHub Sponsors and Ko-fi).
-- Above `## Highlights` (GitHub release only, not `RELEASE_NOTES.md`): leave room for a 2-3 sentence intro that the
-  maintainer writes in their own words (what the release is about), and one image of the headline feature
-  (a `docs/assets/` screenshot, or a GIF).
+  and `**Full Changelog**: https://github.com/bpatrik/pigallery2/compare/<last-tag>...X.Y.Z` as GitHub generates them
+  (the end of `gh api repos/bpatrik/pigallery2/releases/generate-notes -f tag_name=X.Y.Z -f previous_tag_name=<last-tag> --jq .body`),
+  with a `## ❤️ Support` section right before them, after the closed `<details>` so it shows without opening anything:
+  only the one sponsor line of the last release (GitHub Sponsors and Ko-fi), nothing more.
+- The notes start right with `## Highlights`: no intro text and no image.
 - Write the draft to a file in the scratchpad (give the full path) and let the maintainer edit it.
   These notes are written by the maintainer about their own project; don't add an AI footer unless they want one.
 
