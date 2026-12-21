@@ -93,7 +93,8 @@ zip, and admins see it in the app ("What's new" popup once per version, about pa
   and the contributors (`by @name in [#1234](...)`). Drop empty sections. Resolve the `TODO` comments with the maintainer.
   Keep the comment at the top. The maintainer edits it in the IDE.
 - Remove the edge version tags at the end of the lines (` [3.9.4-edge]`, see the top comment), also for an RC:
-  `perl -pi -e 's/ \[\d+\.\d+\.\d+-edge\][ \t]*$//' RELEASE_NOTES.md`. They only tell edge admins which lines are new.
+  `perl -pi -e 's/ \[\d+\.\d+\.\d+-(edge|rc\.\d+)\][ \t]*$//' RELEASE_NOTES.md` (for the release after an RC also the
+  `[X.Y.Z-rc.N]` tags of lines added since). They only tell edge admins which lines are new.
 - For a release after its RC, rerun this step if anything landed since the RC.
 
 ## 4. Version bump

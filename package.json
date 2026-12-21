@@ -1,6 +1,6 @@
 {
   "name": "pigallery2",
-  "version": "4.0.0-rc.2",
+  "version": "4.0.0",
   "description": "This is a photo gallery optimised for running low resource servers (especially on raspberry pi)",
   "author": "Patrik J. Braun",
   "homepage": "https://github.com/bpatrik/pigallery2",

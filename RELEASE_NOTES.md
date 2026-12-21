@@ -34,7 +34,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - Extensions: the callbacks of `jsonResponse` and `mediaJsonResponse` get one object (`({params, query, body, user}) => ...`) instead of separate arguments. A route with an old callback is logged and skipped until the extension is updated [#1318](https://github.com/bpatrik/pigallery2/issues/1318)
 
 ### Extensions
-- **Buttons and popups**: buttons on the photos of the grid, in the full-size view and in its info panel, and in the gallery navbar for the open folder or search, with a popup of the extension's own. So long-requested buttons can now be extensions: copy a link [#257](https://github.com/bpatrik/pigallery2/issues/257), share [#243](https://github.com/bpatrik/pigallery2/issues/243), rate [#805](https://github.com/bpatrik/pigallery2/issues/805), use as the folder thumbnail [#679](https://github.com/bpatrik/pigallery2/issues/679), open the folder [#1167](https://github.com/bpatrik/pigallery2/issues/1167), index this folder again [#1508](https://github.com/bpatrik/pigallery2/issues/1508) or delete [#76](https://github.com/bpatrik/pigallery2/issues/76) [#1273](https://github.com/bpatrik/pigallery2/issues/1273) [4.0.0-rc.1]
+- **Buttons and popups**: buttons on the photos of the grid, in the full-size view and in its info panel, and in the gallery navbar for the open folder or search, with a popup of the extension's own. So long-requested buttons can now be extensions: copy a link [#257](https://github.com/bpatrik/pigallery2/issues/257), share [#243](https://github.com/bpatrik/pigallery2/issues/243), rate [#805](https://github.com/bpatrik/pigallery2/issues/805), use as the folder thumbnail [#679](https://github.com/bpatrik/pigallery2/issues/679), open the folder [#1167](https://github.com/bpatrik/pigallery2/issues/1167), index this folder again [#1508](https://github.com/bpatrik/pigallery2/issues/1508) or delete [#76](https://github.com/bpatrik/pigallery2/issues/76) [#1273](https://github.com/bpatrik/pigallery2/issues/1273)
 - **Pages and content**: own pages with a tab in the navbar, and own content on the gallery page, on the photos of the grid, in the info panel and under the caption of the full-size view, e.g. an "about" text, a keyword cloud or a rating [#940](https://github.com/bpatrik/pigallery2/issues/940) [#747](https://github.com/bpatrik/pigallery2/issues/747) [#1047](https://github.com/bpatrik/pigallery2/issues/1047)
 - **Photos and videos**: an extension can show a photo or video itself, e.g. convert a video that your browser can't play, and send files for it. Users only reach the files of the media they may see
 - **Search**: own search terms (e.g. `similar:(red car)`) with suggestions, and own photos in the result, sorted by the new "relevance" sorting
@@ -76,13 +76,13 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - New `Server.Log.file` setting: PiGallery2 can also write its log to a file (ISO dates, no colours, rotated at 10 MB), e.g. for Fail2Ban on hosts without journald like Unraid [#519](https://github.com/bpatrik/pigallery2/issues/519)
 - New [Fail2Ban guide](https://bpatrik.github.io/pigallery2/setup/advanced/fail2ban/) (also in the Portainer & NPM guide) to ban IPs that keep failing to log in [#519](https://github.com/bpatrik/pigallery2/issues/519)
 - PiGallery2 warns (in the log and on the admin page) when a login comes through a reverse proxy that `Server.trustProxy` doesn't trust, as failed logins then show the proxy's IP
-- The *Indexing* job can index a single folder and its subfolders: set its new *Folder* option (relative to the images folder), in a schedule or when starting it through the API. Handy after editing photos in place in another tool, which PiGallery2 doesn't notice on its own [#1508](https://github.com/bpatrik/pigallery2/issues/1508) [4.0.0-rc.1]
+- The *Indexing* job can index a single folder and its subfolders: set its new *Folder* option (relative to the images folder), in a schedule or when starting it through the API. Handy after editing photos in place in another tool, which PiGallery2 doesn't notice on its own [#1508](https://github.com/bpatrik/pigallery2/issues/1508)
 - E-mails can be sent through an SMTP server that needs no login: the SMTP user and password can be left empty in the settings [#1433](https://github.com/bpatrik/pigallery2/pull/1433)
 
 ### Security fixes
 - A "some of" search that needs more matches than it has items (e.g. `5-of:(cat dog)`) finds nothing, instead of everything. A user's allow query or a sharing link with such a search showed the whole gallery, and now shows nothing. Albums with it can show their old count and cover until the photos change
 - Photos and other files of the gallery can no longer run scripts when you open their direct link
-- The name, author and description of a GPX track are shown as text on the map, so a GPX file can no longer run scripts [4.0.0-rc.1]
+- The name, author and description of a GPX track are shown as text on the map, so a GPX file can no longer run scripts
 - Sharing a top-level folder (e.g. `trip`) no longer also gives access to the photos of other folders with the same name (e.g. `other/trip`) through the search or a direct link. Existing sharing links are fixed too. The directory allow and block lists had the same problem: they now only apply to the folder you set
 - Adding a user always creates a new one and never changes an existing user
 - The "Face starring right" only allows starring a face. The server also accepted a new name for the person
@@ -93,10 +93,10 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - The search field drops empty brackets (e.g. `cat or ()`), and the server no longer saves a query with them (allow and block lists, albums, sharing links, settings): they matched everything. With an allow or block list or a sharing link that was already saved with them, the gallery is empty until you fix it, and the log tells why
 
 ### Bug fixes
-- The duration of a GPX track on the map is right (it showed seconds instead of minutes) [4.0.0-rc.1]
-- The "Use chroma subsampling" setting (`Media.Photo.smartSubsample`) is gone, it is always on now (the default): turning it off saved little, and made the Temp Folder Cleaning job delete all thumbnails. If you had it off, the thumbnails are generated again [4.0.0-rc.1]
-- A thumbnail that is requested again while it is still being generated (e.g. by two extensions) is no longer sent half-written, and a crash no longer leaves a broken thumbnail behind [4.0.0-rc.1]
-- The full-size view preloads the original of the next photo when the previews are too small for the screen. It preloaded the small preview, so every photo had to load from scratch [#1192](https://github.com/bpatrik/pigallery2/issues/1192) [4.0.0-rc.1]
+- The duration of a GPX track on the map is right (it showed seconds instead of minutes)
+- The "Use chroma subsampling" setting (`Media.Photo.smartSubsample`) is gone, it is always on now (the default): turning it off saved little, and made the Temp Folder Cleaning job delete all thumbnails. If you had it off, the thumbnails are generated again
+- A thumbnail that is requested again while it is still being generated (e.g. by two extensions) is no longer sent half-written, and a crash no longer leaves a broken thumbnail behind
+- The full-size view preloads the original of the next photo when the previews are too small for the screen. It preloaded the small preview, so every photo had to load from scratch [#1192](https://github.com/bpatrik/pigallery2/issues/1192)
 - Keys typed into a text field in the full-size view (e.g. one of an extension) no longer page or close it
 - Searching for words that start with "and" or "or" works: `cat orange` was read as `cat or ange`, and `Anna Orsi` as `Anna or si`
 - Open pages no longer reload once after the server (re)started, and the smallest thumbnail size stays the default one: the first loaded thumbnail mixed up the order of the configured thumbnail sizes
@@ -125,7 +125,7 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - The slideshow moves on from a video that can't be played instead of stopping there
 - Going back to the gallery from another page (e.g. the albums) shows the same photos again: content above them that shows up later (e.g. of an extension) no longer moves the page down
 - Behind a reverse proxy (e.g. nginx), requests no longer fail now and then with a 502 when the proxy reuses a connection that the server just closed
-- The example nginx configs (Docker compose and the Nginx Proxy Manager guide) no longer rate limit thumbnails: scrolling fast through a big folder broke them with 429 errors. If you copied a config with rate limiting, add the new thumbnail `location` block to yours [4.0.0-rc.2]
+- The example nginx configs (Docker compose and the Nginx Proxy Manager guide) no longer rate limit thumbnails: scrolling fast through a big folder broke them with 429 errors. If you copied a config with rate limiting, add the new thumbnail `location` block to yours
 - Reindexing clears what was removed from a photo or video (or its sidecar file): its caption, title, keywords, rating, faces, camera and GPS data, place and time zone stayed in the gallery and in searches before
 - MySQL/MariaDB keep the GPS coordinates and the camera data (f-stop, exposure, focal length) exactly; they were rounded to 6 digits, which moved a photo on the map by up to about 10 m.
 - The search suggestions show up while typing on keyboards that send no key events (e.g. Samsung's), not only now and then
@@ -149,8 +149,8 @@ newer than the version the admin confirmed. The app hides these tags; the releas
 - When the OIDC provider denies the access or the OIDC login fails, the login page says so instead of showing a raw error [#1422](https://github.com/bpatrik/pigallery2/issues/1422)
 - Error messages no longer tell normal users where the photos are on the server or what the database error was (only the server log and developers see that)
 - A new install with an empty photo folder shows an empty gallery instead of "Error during listing the directory" (the folder still has to stay non-empty once photos are indexed, so an unmounted drive can't wipe the gallery)
-- On a phone, the top bar stays hidden while you drag the scroll handle (it came and went, which made it hard to stop at a photo) [4.0.0-rc.1]
-- The timeline next to the scrollbar marks round years (e.g. 2010) where that year starts. With the newest photos first, the mark was at the end of 2014, so 2012 showed up below 2010 [4.0.0-rc.1]
+- On a phone, the top bar stays hidden while you drag the scroll handle (it came and went, which made it hard to stop at a photo)
+- The timeline next to the scrollbar marks round years (e.g. 2010) where that year starts. With the newest photos first, the mark was at the end of 2014, so 2012 showed up below 2010
 
 </details>
 
