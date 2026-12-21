@@ -1,4 +1,9 @@
-app-gallery-directory {
-  margin: 2px;
-  display: inline-block;
+/* #1515: square tiles of about the same physical size on every screen (a CSS px already is).
+   Their minimum width and how many fit into a row at least come from the grid size (directories.component.ts). */
+:host {
+  --tile-gap: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tile-min-width),
+  calc((100% - (var(--tiles-min-per-row) - 1) * var(--tile-gap)) / var(--tiles-min-per-row))), 1fr));
+  gap: var(--tile-gap);
 }

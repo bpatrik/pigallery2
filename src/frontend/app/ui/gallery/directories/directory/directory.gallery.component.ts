@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, input } from '@angular/core';
+import {Component, computed, effect, inject, input, signal, untracked} from '@angular/core';
 import {SubDirectoryDTO} from '../../../../../../common/entities/DirectoryDTO';
 import {RouterLink} from '@angular/router';
 import {Utils} from '../../../../../../common/Utils';
@@ -20,13 +20,13 @@ import {CssUrlPipe} from '../../../../pipes/CssUrlPipe';
     CssUrlPipe
 ]
 })
-export class GalleryDirectoryComponent implements OnInit, OnDestroy {
+export class GalleryDirectoryComponent {
   private thumbnailService = inject(ThumbnailManagerService);
   queryService = inject(QueryService);
 
   readonly directory = input.required<SubDirectoryDTO>();
-  readonly size = input.required<number>();
-  thumbnail: Thumbnail | null = null;
+  readonly coverSize = input.required<number>(); // the width of the tile in CSS px, to pick the thumbnail
+  readonly thumbnail = signal<Thumbnail | null>(null);
 
   public get SamplePhoto(): CoverPhotoDTO | undefined {
     return this.directory().cache?.cover ?? undefined;
@@ -40,19 +40,20 @@ export class GalleryDirectoryComponent implements OnInit, OnDestroy {
 
   public readonly directoryPath = computed((): string => Utils.concatUrls(this.directory().path, this.directory().name));
 
-  ngOnDestroy(): void {
-    if (this.thumbnail != null) {
-      this.thumbnail.destroy();
-    }
-  }
-
-  ngOnInit(): void {
-    const cover = this.SamplePhoto;
-    if (cover) {
-      this.thumbnail = this.thumbnailService.getThumbnail(
-          new Media(cover, this.size(), this.size())
-      );
-    }
+  constructor() {
+    // a new grid size changes the size of the tile: load the cover in the size that fits.
+    // Only the size: a refresh of the content (e.g. opening the lightbox) must not load the covers again.
+    effect((onCleanup) => {
+      const size = this.coverSize();
+      const cover = untracked(() => this.SamplePhoto);
+      if (!cover) {
+        this.thumbnail.set(null);
+        return;
+      }
+      const thumbnail = untracked(() => this.thumbnailService.getThumbnail(new Media(cover, size, size)));
+      this.thumbnail.set(thumbnail);
+      onCleanup(() => thumbnail.destroy());
+    });
   }
 }
 

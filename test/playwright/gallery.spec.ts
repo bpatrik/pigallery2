@@ -1,4 +1,4 @@
-import {expect, Page, test} from '@playwright/test';
+import {devices, expect, Page, test} from '@playwright/test';
 import {
   asNormalUser,
   desktopViewport,
@@ -386,5 +386,68 @@ test.describe('Direct link of a file', () => {
 
     expect((await original).headers()['content-type']).toBe('image/svg+xml');
     await expectLightboxPhoto(page, 'drawing with script.svg');
+  });
+});
+
+// #1515: a folder tile has about the same physical size on every screen. A CSS pixel already is about the same physical size
+// everywhere, so only the width of the screen counts, not the device or its orientation (an iPad in portrait showed 2 huge tiles per row).
+// The grid size of the folder scales them, like the photos.
+test.describe('Folder tiles', () => {
+  const phone = devices['Pixel 7'];
+  const tablet = devices['iPad Mini'];
+  for (const {name, device, viewport, perRow} of [
+    {name: 'a phone in portrait', device: phone, viewport: phone.viewport, perRow: 2},
+    {name: 'a tablet in portrait', device: tablet, viewport: {width: 768, height: 1024}, perRow: 4},
+    {name: 'a tablet in landscape', device: tablet, viewport: {width: 1024, height: 768}, perRow: 5},
+  ]) {
+    test.describe('on ' + name, () => {
+      // a touch screen like the device, in Chromium
+      test.use({viewport, userAgent: device.userAgent, deviceScaleFactor: device.deviceScaleFactor, isMobile: true, hasTouch: true});
+
+      test(`should show ${perRow} folders per row with sharp but not oversized covers`, async ({page}) => {
+        const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
+        await page.goto('/gallery/');
+        await content;
+        const folders = page.locator('app-gallery-directory .photo-container');
+        await expect(folders.nth(perRow)).toBeVisible(); // the root has more folders than fit into a row
+        const tops = await folders.evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().top)));
+        expect(tops.filter(top => top === tops[0]).length, 'folders in the first row').toBe(perRow);
+
+        // the tiles are about 200 CSS px wide on all of these (2-2.6x screens): the 540 px thumbnail is sharp enough, 1080 is a waste
+        const cover = page.locator('app-gallery-directory .photo-container .photo').first();
+        await expect.poll(() => cover.evaluate(el => getComputedStyle(el).backgroundImage), {message: 'the cover thumbnail'})
+          .toMatch(/\/540"\)$/);
+      });
+    });
+  }
+
+  test.describe('on a desktop', () => {
+    test.use(desktopViewport({width: 1400, height: 800}));
+
+    test('should follow the grid size of the folder', async ({page}) => {
+      const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
+      await page.goto('/gallery/');
+      await content;
+      const tile = page.locator('app-gallery-directory .photo-container').first();
+      const cover = page.locator('app-gallery-directory .photo-container .photo').first();
+      const tileWidth = async (): Promise<number> => (await tile.boundingBox())?.width ?? 0;
+      await expect(cover).toBeVisible();
+      const mediumWidth = await tileWidth();
+
+      // the menu lists the sizes from extra small to extra large
+      const widths: number[] = [];
+      for (let i = 0; i < 5; ++i) {
+        await page.locator('app-gallery-navbar #button-grid-size').click();
+        await page.locator('#grid-size-dropdown .sorting-grouping-item').nth(i).click();
+        await page.locator('body').click({position: {x: 0, y: 0}});
+        widths.push(await tileWidth());
+      }
+      expect(widths[2], 'medium is the default').toBeCloseTo(mediumWidth, 0);
+      expect(widths, 'from extra small to extra large').toEqual([...widths].sort((a, b) => a - b));
+      expect(new Set(widths).size, 'each size differs').toBe(5);
+      // the bigger tiles of extra large (about 460 px) load a bigger cover than the 320 px one of medium (about 200 px)
+      await expect.poll(() => cover.evaluate(el => getComputedStyle(el).backgroundImage), {message: 'the cover thumbnail'})
+        .toMatch(/\/540"\)$/);
+    });
   });
 });

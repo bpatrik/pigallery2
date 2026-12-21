@@ -42,9 +42,7 @@ app-gallery-map, .gallery-map-placeholder {
 
 
 .directories {
-  margin-right: 2px;
-  margin-left: 2px;
-  display: block;
+  margin: 2px 4px;
 }
 
 /* #1313: a photo frame with nothing to show, full screen */

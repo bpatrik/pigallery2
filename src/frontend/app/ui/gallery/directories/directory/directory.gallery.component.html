@@ -1,18 +1,14 @@
 <a class="button btn btn-secondary"
   [routerLink]="['/gallery', directoryPath()]"
-  [queryParams]="queryService.params()"
-  style="display: inline-block;">
+  [queryParams]="queryService.params()">
 
 
-  <div class="photo-container rounded overflow-hidden"
-    [style.width.px]="size()"
-    [style.height.px]="size()">
-    @if (thumbnail && thumbnail.Available) {
+  <div class="photo-container rounded overflow-hidden">
+    @let cover = thumbnail();
+    @if (cover && cover.Available) {
       <div class="photo"
-      [style.background-image]="thumbnail.Src | cssUrl"></div>
-    }
-
-    @if (!thumbnail || !thumbnail.Available) {
+      [style.background-image]="cover.Src | cssUrl"></div>
+    } @else {
       <app-icon class="no-image" />
     }
   </div>

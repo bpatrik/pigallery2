@@ -1,4 +1,5 @@
 :host {
+  display: block;
   --bs-border-radius: var(--item-radius);
   transition: scale var(--transition-duration) var(--transition-easing);
 }
@@ -13,8 +14,7 @@ a {
 
 .photo-container {
   border: var(--item-border);
-  width: 180px;
-  height: 180px;
+  aspect-ratio: 1;
   background-color: var(--item-background);
 }
 
@@ -42,6 +42,7 @@ a:hover .photo {
 }
 
 .button {
+  display: block;
   border: 0;
   padding: 0;
   text-align: left;
@@ -69,6 +70,5 @@ a:hover .photo-container {
 }
 
 .directory-name {
-  width: 180px;
   white-space: normal;
 }
