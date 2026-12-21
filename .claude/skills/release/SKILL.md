@@ -1,6 +1,6 @@
 ---
 name: release
-description: Walk the maintainer through releasing a new PiGallery2 version (man page, translations, Hungarian review, tests, docs screenshots, tag, GitHub release with notes and the CI zip, sample extension update, announcement post reminder). Use when the maintainer asks to do / prepare / cut a release.
+description: Walk the maintainer through releasing a new PiGallery2 version (man page, translations, Hungarian review, tests, docs screenshots, tag, GitHub release with notes and the CI zip, official extensions update, announcement post reminder). Use when the maintainer asks to do / prepare / cut a release.
 ---
 
 # PiGallery2 release checklist
@@ -11,7 +11,7 @@ and pushing a tag or publishing a release is outward-facing, so confirm it first
 
 Versions: `master` carries `X.Y.Z-edge` in `package.json`; a release is `X.Y.Z` with a git tag of exactly that name.
 The extension kit (`pigallery2-extension-kit`) needs no publish step: the tag's CI run publishes it with the app's version.
-The sample extension that uses it is updated in step 8b.
+The official extensions that use it (sample, Smart search) are updated in step 8b.
 
 Release candidate (since 3.8.0): do steps 0-5b with the version `X.Y.Z-rc.1` instead of `X.Y.Z` (branch `release-X.Y.Z-rc.1`)
 and merge it without a tag. Its master CI run pushes Docker `edge` and publishes the kit `X.Y.Z-rc.1` with the npm dist-tag `edge`
@@ -197,14 +197,19 @@ before publishing (the zip and the in-app "What's new" ship the tag's file). The
 - In a cloud session: download the artifact (or give its link from the tag's run page), check it, and send it to the
   maintainer to attach as `pigallery2-release.zip` with "Edit release".
 
-## 8b. Sample extension **(ask)**
+## 8b. Official extensions **(ask)**
 
-The [sample extension](https://github.com/bpatrik/pigallery2-sample-extension) (listed in `extension/REPOSITORY.md`)
-must work with the new release. Its local checkout is `extensions/pigallery2-sample-extension` (its own git repo, branch `main`).
+We maintain two official extensions (since 4.0), both listed in `extension/REPOSITORY.md`, and both must work with the new release:
+
+- the [sample extension](https://github.com/bpatrik/pigallery2-sample-extension), checkout `extensions/pigallery2-sample-extension`,
+- [Smart search](https://github.com/bpatrik/pigallery2-smart-search-extension), checkout `extensions/pigallery2-smart-search-extension`.
+
+Each is its own git repo (branch `main`). Do every step below for both.
 
 - Wait until the tag's CI run has published the kit: `npm view pigallery2-extension-kit@X.Y.Z version`.
-- In the sample's `package.json`: set `version` and `pigallery2-extension-kit` to `X.Y.Z`, and the devDependencies that the
-  app also has (`typescript`, `typeconfig`, `typeorm`, `@types/node`, `@types/express`) to the app's versions. Bump `lodash` to its latest.
+- In its `package.json`: set `version` and `pigallery2-extension-kit` to `X.Y.Z`, and the devDependencies that the
+  app also has (`typescript`, `typeconfig`, `typeorm`, `@types/node`, `@types/express`, `sharp`, `better-sqlite3`) to the app's versions.
+  Sample: bump `lodash` to its latest. Check that `engines.pigallery2` takes `X.Y.Z` and the next edge (e.g. `<5`).
 - `npm install`, then `npm run build`. Fix compile errors against the new kit and TypeScript (keep its `tsconfig.json`
   close to the app's: `module: nodenext`, CommonJS output). `server.js` / `server.js.map` / `config.js` are committed there, so rebuild them.
 - Its CI (`.github/workflows/ci.yml`) builds on the Node versions of the app's `ci.yml` matrix; keep that matrix and the
@@ -212,7 +217,9 @@ must work with the new release. Its local checkout is `extensions/pigallery2-sam
 - Try it in the real app (see AGENTS.md "Running the app"), with `--Extensions-folder=<abs path>/extensions` and a throwaway config/DB:
   the log should show `Running init on extension: pigallery2-sample-extension`, its routes and `SampleMessenger`, and no errors;
   after logging in as `admin`, `GET /pgapi/extension/pigallery2-sample-extension/sample` returns the saved rows.
-- Leave the changes for review; the maintainer commits and pushes them in that repo.
+- Smart search: `npm test` passes; in the app (`--Media-folder=demo/images`) the log says `... photos and videos are analysed`, and
+  after indexing `GET /pgapi/search/<{"type":100,"value":"similarity:squirrel"} URL-encoded>` returns the squirrel photos.
+- Leave the changes for review; the maintainer commits and pushes them in each repo.
 
 ## 8c. App stores **(ask)**
 
