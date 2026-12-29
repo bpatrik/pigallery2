@@ -135,6 +135,12 @@
   font-size: .6em;
 }
 
+/* captions can have line breaks */
+.controls-title-text,
+.controls-subtitle-text {
+  white-space: pre-line;
+}
+
 .controls-top-left-title {
   top: env(safe-area-inset-top);
 }

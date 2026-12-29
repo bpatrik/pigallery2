@@ -102,4 +102,11 @@ describe('Utils', () => {
     expect(Utils.compareVersions('3.9.0-rc.10', '3.9.0-rc.2')).to.be.greaterThan(0);
     expect(Utils.compareVersions('3.9.0', '3.9.0-rc.1')).to.be.greaterThan(0);
   });
+
+  it('should decode character references once', () => {
+    expect(Utils.decodeHTMLChars('a&#10;b&#xA;c &#8217; A &#x26; B &amp; C')).to.equal('a\nb\nc \u2019 A & B & C');
+    expect(Utils.decodeHTMLChars('&amp;#xA; &#x26;lt;')).to.equal('&#xA; &lt;');
+    expect(Utils.decodeHTMLChars('it&apos;s')).to.equal('it\'s');
+    expect(Utils.decodeHTMLChars(2024 as any)).to.equal(2024);
+  });
 });

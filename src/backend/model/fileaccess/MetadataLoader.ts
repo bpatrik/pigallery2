@@ -447,11 +447,11 @@ export class MetadataLoader {
   }
 
   private static mapTitle(metadata: PhotoMetadata, exif: ExifData) {
-    metadata.title = exif.dc?.title?.value || Utils.asciiToUTF8(exif.iptc?.ObjectName) || metadata.title || exif.photoshop?.Headline || exif.acdsee?.caption; //acdsee caption holds the title when data is saved by digikam. Used as last resort if iptc and dc do not contain the data
+    metadata.title = Utils.decodeHTMLChars(exif.dc?.title?.value) || Utils.asciiToUTF8(exif.iptc?.ObjectName) || metadata.title || Utils.decodeHTMLChars(exif.photoshop?.Headline) || Utils.decodeHTMLChars(exif.acdsee?.caption); //acdsee caption holds the title when data is saved by digikam. Used as last resort if iptc and dc do not contain the data
   }
 
   private static mapCaption(metadata: PhotoMetadata, exif: ExifData) {
-    metadata.caption = exif.dc?.description?.value || Utils.asciiToUTF8(exif.iptc?.Caption) || metadata.caption || exif.ifd0?.ImageDescription || exif.exif?.UserComment?.value || exif.Iptc4xmpCore?.ExtDescrAccessibility?.value || exif.acdsee?.notes;
+    metadata.caption = Utils.decodeHTMLChars(exif.dc?.description?.value) || Utils.asciiToUTF8(exif.iptc?.Caption) || metadata.caption || exif.ifd0?.ImageDescription || exif.exif?.UserComment?.value || Utils.decodeHTMLChars(exif.Iptc4xmpCore?.ExtDescrAccessibility?.value) || Utils.decodeHTMLChars(exif.acdsee?.notes);
   }
 
   private static mapCameraData(metadata: PhotoMetadata, exif: ExifData) {

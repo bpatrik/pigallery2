@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import {DatabaseType} from '../../../../../src/common/config/Enums';
 import {expect} from 'chai';
 import {MetadataLoader} from '../../../../../src/backend/model/fileaccess/MetadataLoader';
@@ -684,5 +685,37 @@ describe('MetadataLoader', () => {
       expect(mapGPS({exif: {GPSLatitude: '47,30N', GPSLongitude: '19,3W'}}))
         .to.deep.equal({positionData: {GPSData: {latitude: 47.5, longitude: -19.05}}});
     });
+  });
+
+  const loadWithXmp = async (description: string, title: string) => {
+    const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">' +
+      '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+      `<dc:description><rdf:Alt><rdf:li xml:lang="x-default">${description}</rdf:li></rdf:Alt></dc:description>` +
+      `<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${title}</rdf:li></rdf:Alt></dc:title>` +
+      '</rdf:Description></rdf:RDF></x:xmpmeta>';
+    const jpg = await sharp({create: {width: 8, height: 8, channels: 3, background: '#000'}}).jpeg().toBuffer();
+    const body = Buffer.concat([Buffer.from('http://ns.adobe.com/xap/1.0/\0'), Buffer.from(xmp)]);
+    const header = Buffer.from([0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 255]);
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'pg2-xmp-'));
+    const file = path.join(dir, 'a.jpg');
+    await fs.promises.writeFile(file, Buffer.concat([jpg.subarray(0, 2), header, body, jpg.subarray(2)]));
+    try {
+      return await MetadataLoader.loadPhotoMetadata(file);
+    } finally {
+      await fs.promises.rm(dir, {recursive: true});
+    }
+  };
+
+  it('should decode character references in XMP caption and title', async () => {
+    const metadata = await loadWithXmp('line one&#xA;line two', 'Tom &amp; Jerry');
+    expect(metadata.caption).to.equal('line one\nline two');
+    expect(metadata.title).to.equal('Tom & Jerry');
+  });
+
+  it('should keep numeric XMP values', async () => {
+    const metadata = await loadWithXmp('2024', '1999');
+    expect(String(metadata.caption)).to.equal('2024');
+    expect(String(metadata.title)).to.equal('1999');
+    expect(metadata.size).to.deep.equal({width: 8, height: 8});
   });
 });

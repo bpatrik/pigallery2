@@ -3,6 +3,7 @@ type HTMLCharDictionary = Record<string, string>;
 export const HTMLChar: HTMLCharDictionary = {
   "&quot;": "\"",
   "&amp;": "&",
+  "&apos;": "'",
   "&lt;": "<",
   "&gt;": ">",
   "&nbsp;": " ",

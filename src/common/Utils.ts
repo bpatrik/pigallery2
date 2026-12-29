@@ -325,17 +325,18 @@ export class Utils {
 
 
   public static decodeHTMLChars(text: string): string {
-    if (text) {
-      const newtext = text.replace(/&#([0-9]{1,3});/gi, function(match, numStr: string) {
-        return String.fromCharCode(parseInt(numStr, 10));
-      });
-      return newtext.replace(/&[^;]+;/g, function(match) {
-        const char = HTMLChar[match];
-        return char ? char : match;
-      });
-    } else {
+    // the XMP parser turns values like "2024" or "true" into numbers and booleans
+    if (!text || typeof text !== 'string') {
       return text;
     }
+    // one pass, so that decoded text is not decoded again
+    return text.replace(/&(?:#([0-9]{1,7})|#x([0-9a-f]{1,6})|[^&;#]+);/gi, function(match, dec: string, hex: string) {
+      if (dec === undefined && hex === undefined) {
+        return HTMLChar[match] || match;
+      }
+      const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    });
   }
 
 
