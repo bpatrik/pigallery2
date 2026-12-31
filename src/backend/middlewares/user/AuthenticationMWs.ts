@@ -475,7 +475,13 @@ export class AuthenticationMWs {
     if (typeof context === 'undefined') {
       return false;
     }
-    if (AuthenticationMWs.isSessionRevoked(req.session.sessionId) ||
+    // A cookie from before session ids existed ends here instead of
+    // getting an id now: parallel requests carrying it would each mint a
+    // different id, and a logout could only revoke the one it was shown,
+    // so a late response with another would log the user back in. The
+    // user logs in once after the update and gets an id then.
+    if (typeof req.session.sessionId !== 'string' || req.session.sessionId === '' ||
+      AuthenticationMWs.isSessionRevoked(req.session.sessionId) ||
       !context?.user || !(req.session.expires > Date.now()) || !req.session.stamp ||
       req.session.stamp !== await ObjectManagers.getInstance().SessionManager.getSessionStamp(context.user)) {
       delete req.session.context;
@@ -483,11 +489,6 @@ export class AuthenticationMWs {
       delete req.session.rememberMe;
       delete req.session.sessionId;
       return false;
-    }
-    // sessions from before session ids existed get one now, so that a
-    // later logout can revoke them
-    if (typeof req.session.sessionId !== 'string' || req.session.sessionId === '') {
-      req.session.sessionId = crypto.randomUUID();
     }
     // fix context. projectionQuery gets lost in the session between calls
     // Brackets do not survive serialization, so rebuild the context if they are not real Brackets anymore (fail closed)
