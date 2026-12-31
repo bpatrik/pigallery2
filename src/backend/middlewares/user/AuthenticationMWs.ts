@@ -446,9 +446,19 @@ export class AuthenticationMWs {
     const sm = ObjectManagers.getInstance().SessionManager;
     const sessionUser = Utils.clone(user);
     delete sessionUser.password;
-    // the cookie of the session this login replaces must not come back
-    AuthenticationMWs.revokeSession(req);
-    req.session.sessionId = crypto.randomUUID();
+    // Starting the same session again (a sharing link on every request, a
+    // refreshed session, logging in as the same user) keeps its id:
+    // revoking it would end the parallel requests that still carry the
+    // cookie from before. Only a different user or sharing replaces it,
+    // and then the old cookie must not come back.
+    const identity = (u: SessionUser): string => u.usedSharingKey ? 'sharing:' + u.usedSharingKey : 'user:' + u.id;
+    const current = req.session.context?.user;
+    if (!current || identity(current) !== identity(sessionUser) ||
+      typeof req.session.sessionId !== 'string' || req.session.sessionId === '' ||
+      AuthenticationMWs.isSessionRevoked(req.session.sessionId)) {
+      AuthenticationMWs.revokeSession(req);
+      req.session.sessionId = crypto.randomUUID();
+    }
     req.session.context = await sm.buildContext(sessionUser);
     req.session.stamp = await sm.getSessionStamp(sessionUser);
     req.session.rememberMe = rememberMe;

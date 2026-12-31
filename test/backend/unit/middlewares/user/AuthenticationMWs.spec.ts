@@ -294,6 +294,31 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       await expectAlive(await login('judy'));
     });
 
+    it('keeps the session id when the same user or sharing starts again', async () => {
+      // a sharing link starts its session on every request, and parallel
+      // requests still carry the cookie from before: revoking the id on
+      // every start would end them
+      const judy = await createUser('judy2');
+      const session = await login('judy2');
+      const relogin: any = {
+        session: toCookie(session), sessionOptions: {}, query: {}, params: {},
+        body: {loginCredential: {username: 'judy2', password: 'pass', rememberMe: false}}
+      };
+      await AuthenticationMWs.login(relogin, null!, (): void => undefined);
+      expect(relogin.session.sessionId).to.equal(session.sessionId);
+      await expectAlive(toCookie(session));
+
+      const sharingKey = await createSharing(judy);
+      const guest = await shareLogin(sharingKey);
+      const again: any = {
+        session: toCookie(guest), sessionOptions: {}, params: {},
+        query: {[QueryParams.gallery.sharingKey_query]: sharingKey}
+      };
+      await AuthenticationMWs.tryAuthenticate(again, {} as any, (): void => undefined);
+      expect(again.session.sessionId).to.equal(guest.sessionId);
+      await expectAlive(toCookie(guest), sharingKey);
+    });
+
     it('ends the session of a deleted user', async () => {
       const erin = await createUser('erin');
       const session = await login('erin');
