@@ -103,7 +103,10 @@ const getSharingKey = (link: string): string => new URL(link).pathname.split('/'
  * Opens a sharing without password as a guest (not logged in user).
  */
 const openSharingAsGuest = async (page: Page, link: string, url: RegExp): Promise<void> => {
-  await logoutWithUi(page);
+  // drop the shared admin cookie in this browser only: logging out would
+  // revoke that session on the server for every parallel test (#1368)
+  await page.context().clearCookies();
+  await page.goto('/');
   await expect(page.locator('#username')).toBeVisible();
   await expectContent(page, url, async () => {
     await page.goto(link);
@@ -181,7 +184,7 @@ test.describe('Share', () => {
     test('Open password protected sharing', async ({page}) => {
       await openDirectory(page, 'timestamps');
       const link = await createSharing(page, {password: 'secret'});
-      await logoutWithUi(page);
+      await page.context().clearCookies();
       await expectContent(page, contentUrl, () => loginToSharing(page, link, 'secret'));
 
       await expect(page).toHaveURL(/\/gallery\/timestamps/);
@@ -376,7 +379,7 @@ test.describe('Share', () => {
     test('Logout from password protected sharing should go to the sharing login', async ({page}) => {
       await openDirectory(page, 'timestamps');
       const link = await createSharing(page, {password: 'secret'});
-      await logoutWithUi(page);
+      await page.context().clearCookies();
       await loginToSharing(page, link, 'secret');
 
       await logoutWithUi(page);

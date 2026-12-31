@@ -54,7 +54,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
             user: 'A user'
           },
           expires: Date.now() + 10000,
-          stamp: 'stamp'
+          stamp: 'stamp', sessionId: 'test-session'
         },
         sessionOptions: {},
         query: {},
@@ -102,7 +102,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const user: any = {name: 'Guest', role: UserRoles.LimitedGuest, projectionKey: 'k1'};
       const rebuiltContext: any = {user, projectionQuery: {some: 'query'}};
       const req: any = {
-        session: {context: {user, projectionQuery: undefined}, expires: Date.now() + 10000, stamp: 'stamp'},
+        session: {context: {user, projectionQuery: undefined}, expires: Date.now() + 10000, stamp: 'stamp', sessionId: 'test-session'},
         query: {},
         params: {}
       };
@@ -131,7 +131,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const user: any = {name: 'Guest', role: UserRoles.LimitedGuest, projectionKey: 'k-empty'};
       const rebuiltContext: any = {user, projectionQuery: {restored: true}};
       const req: any = {
-        session: {context: {user, projectionQuery: {}}, expires: Date.now() + 10000, stamp: 'stamp'},
+        session: {context: {user, projectionQuery: {}}, expires: Date.now() + 10000, stamp: 'stamp', sessionId: 'test-session'},
         query: {},
         params: {}
       };
@@ -156,7 +156,7 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
 
     const countRebuilds = async (originalContext: any): Promise<number> => {
       Config.Users.authenticationRequired = true;
-      const req: any = {session: {context: originalContext, expires: Date.now() + 10000, stamp: 'stamp'}, query: {}, params: {}};
+      const req: any = {session: {context: originalContext, expires: Date.now() + 10000, stamp: 'stamp', sessionId: 'test-session'}, query: {}, params: {}};
 
       let called = 0;
       const orig = ObjectManagers.getInstance().SessionManager.buildContext;
@@ -278,6 +278,58 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       const session = await expectAlive(loginSession);
       // still valid when served from the cache
       await expectAlive(toCookie(session));
+    });
+
+    it('ends a session after logout, also for a cookie from before it', async () => {
+      await createUser('judy');
+      const session = await login('judy');
+      await expectAlive(toCookie(session));
+      // the logout answers after a request that was sent before it: that
+      // response puts the old cookie back, but it must stay logged out
+      const req: any = {session: toCookie(session), sessionOptions: {}};
+      AuthenticationMWs.logout(req, {} as any, (): void => undefined);
+      expect(req.session.context).to.be.undefined;
+      await expectEnded(toCookie(session));
+      // logging in again starts a new session that works
+      await expectAlive(await login('judy'));
+    });
+
+    it('ends a session cookie from before session ids existed', async () => {
+      await createUser('legacy');
+      const session = await login('legacy');
+      delete session.sessionId;
+      // parallel requests carrying the old cookie must not each mint their
+      // own id: a logout could only revoke the one it was shown, and a
+      // late response with another would log the user back in. The old
+      // cookie ends instead, so the user logs in once after the update.
+      await expectEnded(toCookie(session));
+      await expectEnded(toCookie(session));
+      await expectAlive(await login('legacy'));
+    });
+
+    it('keeps the session id when the same user or sharing starts again', async () => {
+      // a sharing link starts its session on every request, and parallel
+      // requests still carry the cookie from before: revoking the id on
+      // every start would end them
+      const judy = await createUser('judy2');
+      const session = await login('judy2');
+      const relogin: any = {
+        session: toCookie(session), sessionOptions: {}, query: {}, params: {},
+        body: {loginCredential: {username: 'judy2', password: 'pass', rememberMe: false}}
+      };
+      await AuthenticationMWs.login(relogin, null!, (): void => undefined);
+      expect(relogin.session.sessionId).to.equal(session.sessionId);
+      await expectAlive(toCookie(session));
+
+      const sharingKey = await createSharing(judy);
+      const guest = await shareLogin(sharingKey);
+      const again: any = {
+        session: toCookie(guest), sessionOptions: {}, params: {},
+        query: {[QueryParams.gallery.sharingKey_query]: sharingKey}
+      };
+      await AuthenticationMWs.tryAuthenticate(again, {} as any, (): void => undefined);
+      expect(again.session.sessionId).to.equal(guest.sessionId);
+      await expectAlive(toCookie(guest), sharingKey);
     });
 
     it('ends the session of a deleted user', async () => {
