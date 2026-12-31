@@ -280,6 +280,20 @@ describe('Authentication middleware', (sqlHelper: DBTestHelper) => {
       await expectAlive(toCookie(session));
     });
 
+    it('ends a session after logout, also for a cookie from before it', async () => {
+      await createUser('judy');
+      const session = await login('judy');
+      await expectAlive(toCookie(session));
+      // the logout answers after a request that was sent before it: that
+      // response puts the old cookie back, but it must stay logged out
+      const req: any = {session: toCookie(session), sessionOptions: {}};
+      AuthenticationMWs.logout(req, {} as any, (): void => undefined);
+      expect(req.session.context).to.be.undefined;
+      await expectEnded(toCookie(session));
+      // logging in again starts a new session that works
+      await expectAlive(await login('judy'));
+    });
+
     it('ends the session of a deleted user', async () => {
       const erin = await createUser('erin');
       const session = await login('erin');

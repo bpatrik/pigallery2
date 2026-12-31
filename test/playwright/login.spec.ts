@@ -64,7 +64,6 @@ test.describe('Login', () => {
   });
 
   test('Normal user should log in, stay logged in after a reload and log out', async ({page}) => {
-    const pendingApiRequests = trackPendingApiRequests(page);
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
     await loginWithUi(page, NORMAL_USER.name, NORMAL_USER.password);
     expect((await content).status()).toBe(200);
@@ -75,9 +74,6 @@ test.describe('Login', () => {
     await expect(page).toHaveURL(/\/gallery/);
     await expect(page.locator('.photo-link > img').first()).toBeVisible();
 
-    // A response to a request sent before the logout logs the user back in (see the test below).
-    // In a full run the server generates the thumbnails slowly, so they are still loading here: wait for them.
-    await expect.poll(pendingApiRequests, {message: 'pending API requests', timeout: 15000}).toBe(0);
     await logoutWithUi(page);
     await expect(page).toHaveURL(/\/login/);
     await expect(page.locator('#username')).toBeVisible();
@@ -87,9 +83,9 @@ test.describe('Login', () => {
   });
 
   // The session lives in the cookie, and every authenticated response sends it again (with the extended expiry).
-  // So a request that was sent before the logout and answered after it brings the logged-out session back.
+  // A request that was sent before the logout and answered after it puts the cookie back,
+  // but the server revoked that session id on logout, so it stays logged out.
   test('Logout should not be undone by a request that was sent before it', async ({page, playwright, baseURL}) => {
-    test.fail(true, 'Not implemented yet #1368: the cookie-only session can not be revoked on the server');
     const pendingApiRequests = trackPendingApiRequests(page);
     const content = page.waitForResponse(res => isGalleryContent(new URL(res.url())));
     await loginWithUi(page, NORMAL_USER.name, NORMAL_USER.password);

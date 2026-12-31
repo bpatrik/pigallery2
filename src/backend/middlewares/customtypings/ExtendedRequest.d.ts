@@ -19,6 +19,8 @@ declare global {
         context?: SessionContext;
         rememberMe?: boolean;
         expires: number;
+        // random id of this login, see AuthenticationMWs.revokedSessionIds
+        sessionId?: string;
         // see SessionManager.getSessionStamp
         stamp?: string | null;
         oidc?: {

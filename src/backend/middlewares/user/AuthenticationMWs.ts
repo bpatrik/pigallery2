@@ -1,3 +1,4 @@
+import * as crypto from 'node:crypto';
 import {NextFunction, Request, Response} from 'express';
 import {ErrorCodes, ErrorDTO} from '../../../common/entities/Error';
 import {UserRoles,} from '../../../common/entities/UserDTO';
@@ -22,6 +23,45 @@ const LOG_TAG = 'AuthenticationMWs';
 
 export class AuthenticationMWs {
   private static proxyWarningShown = false;
+
+  /**
+   * Ids of sessions that were logged out (or replaced by a new login), kept
+   * until the cookie would have expired anyway. The session itself lives in
+   * the cookie, so without this a response that was sent before the logout
+   * but answered after it would put the session cookie back and undo the
+   * logout. The set is in memory only: the race lasts one request, so
+   * losing it on a restart is harmless.
+   */
+  private static revokedSessionIds = new Map<string, number>();
+
+  private static revokeSession(req: Request): void {
+    const sessionId = req.session.sessionId;
+    if (typeof sessionId !== 'string' || sessionId === '') {
+      return;
+    }
+    // a response sent before the logout extended the expiry of its cookie,
+    // so keep the id at least one full session timeout from now
+    const until = Math.max(req.session.expires || 0, Date.now() + Config.Server.sessionTimeout);
+    AuthenticationMWs.revokedSessionIds.set(sessionId, until);
+    AuthenticationMWs.pruneRevokedSessions();
+  }
+
+  private static isSessionRevoked(sessionId: string | undefined): boolean {
+    if (typeof sessionId !== 'string' || sessionId === '') {
+      return false;
+    }
+    AuthenticationMWs.pruneRevokedSessions();
+    return AuthenticationMWs.revokedSessionIds.has(sessionId);
+  }
+
+  private static pruneRevokedSessions(): void {
+    const now = Date.now();
+    for (const [sessionId, until] of AuthenticationMWs.revokedSessionIds) {
+      if (until <= now) {
+        AuthenticationMWs.revokedSessionIds.delete(sessionId);
+      }
+    }
+  }
 
   public static async tryAuthenticate(
     req: Request,
@@ -390,7 +430,11 @@ export class AuthenticationMWs {
   }
 
   public static logout(req: Request, res: Response, next: NextFunction): void {
+    AuthenticationMWs.revokeSession(req);
     delete req.session.context;
+    delete req.session.stamp;
+    delete req.session.rememberMe;
+    delete req.session.sessionId;
     return next();
   }
 
@@ -402,6 +446,9 @@ export class AuthenticationMWs {
     const sm = ObjectManagers.getInstance().SessionManager;
     const sessionUser = Utils.clone(user);
     delete sessionUser.password;
+    // the cookie of the session this login replaces must not come back
+    AuthenticationMWs.revokeSession(req);
+    req.session.sessionId = crypto.randomUUID();
     req.session.context = await sm.buildContext(sessionUser);
     req.session.stamp = await sm.getSessionStamp(sessionUser);
     req.session.rememberMe = rememberMe;
@@ -418,12 +465,19 @@ export class AuthenticationMWs {
     if (typeof context === 'undefined') {
       return false;
     }
-    if (!context?.user || !(req.session.expires > Date.now()) || !req.session.stamp ||
+    if (AuthenticationMWs.isSessionRevoked(req.session.sessionId) ||
+      !context?.user || !(req.session.expires > Date.now()) || !req.session.stamp ||
       req.session.stamp !== await ObjectManagers.getInstance().SessionManager.getSessionStamp(context.user)) {
       delete req.session.context;
       delete req.session.stamp;
       delete req.session.rememberMe;
+      delete req.session.sessionId;
       return false;
+    }
+    // sessions from before session ids existed get one now, so that a
+    // later logout can revoke them
+    if (typeof req.session.sessionId !== 'string' || req.session.sessionId === '') {
+      req.session.sessionId = crypto.randomUUID();
     }
     // fix context. projectionQuery gets lost in the session between calls
     // Brackets do not survive serialization, so rebuild the context if they are not real Brackets anymore (fail closed)
