@@ -276,6 +276,7 @@
   "Users.oidc.autoCreateUserRole": "enum:LimitedGuest,Guest,User,Admin,Developer",
   "Users.oidc.clientId": "string",
   "Users.oidc.clientSecret": "password",
+  "Users.oidc.useClientSecretPost": "boolean",
   "Users.oidc.displayName": "string",
   "Users.oidc.emailClaim": "string",
   "Users.oidc.enabled": "boolean",

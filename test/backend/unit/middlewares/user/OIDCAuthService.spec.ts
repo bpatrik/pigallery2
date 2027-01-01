@@ -121,6 +121,7 @@ describe('OIDCAuthService', () => {
       issuerUrl: ISS,
       clientId: 'client',
       clientSecret: 'secret',
+      useClientSecretPost: false,
       redirectUri: REDIRECT_URI,
       usernameClaim: 'preferred_username',
       emailClaim: 'email',

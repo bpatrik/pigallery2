@@ -475,6 +475,7 @@ Environmental variables:
             "issuerUrl": "",
             "clientId": "",
             "clientSecret": "",
+            "useClientSecretPost": false,
             "//[redirectUri]": "Full callback URL registered at the provider (e.g.: https://example.com/pgapi/auth/oidc/callback)",
             "redirectUri": "",
             "scopes": [

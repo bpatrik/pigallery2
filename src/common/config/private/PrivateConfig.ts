@@ -294,6 +294,19 @@ export class ServerUserOIDCConfig extends ClientUserOIDCConfig {
   clientSecret: string = '';
 
   @ConfigProperty({
+    type: 'boolean',
+    tags: {
+      name: $localize`Post secret`,
+      priority: ConfigPriority.advanced,
+      uiOptional:true,
+      relevant: (c: ServerUserOIDCConfig) => c.enabled,
+      uiResetNeeded: {server: true}
+    },
+    description: $localize`Send secret using HTTP POST instead of HTTP Basic Auth. Some providers require this (Google).`
+  })
+  useClientSecretPost: boolean = false;
+
+  @ConfigProperty({
     type: 'string',
     tags: {
       name: $localize`Redirect URI`, priority:
