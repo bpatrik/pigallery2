@@ -10,7 +10,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1290</context>
+          <context context-type="linenumber">1303</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
@@ -26,7 +26,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1277</context>
+          <context context-type="linenumber">1290</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/subconfigs/MessagingConfig.ts</context>
@@ -42,7 +42,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1347</context>
+          <context context-type="linenumber">1360</context>
         </context-group>
         <target>Database</target>
       </trans-unit>
@@ -210,7 +210,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">415</context>
+          <context context-type="linenumber">428</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -306,11 +306,27 @@
         </context-group>
         <target>Clientgeheim</target>
       </trans-unit>
+      <trans-unit id="754515345034512815" datatype="html">
+        <source>Post secret</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">299</context>
+        </context-group>
+        <target>Post secret</target>
+      </trans-unit>
+      <trans-unit id="1857332655163607087" datatype="html">
+        <source>Send secret using HTTP POST instead of HTTP Basic Auth. Some providers require this (Google).</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
+          <context context-type="linenumber">305</context>
+        </context-group>
+        <target>Send secret using HTTP POST instead of HTTP Basic Auth. Some providers require this (Google).</target>
+      </trans-unit>
       <trans-unit id="4143780631358607416" datatype="html">
         <source>Redirect URI</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">299</context>
+          <context context-type="linenumber">312</context>
         </context-group>
         <target>Redirect-URI</target>
       </trans-unit>
@@ -318,7 +334,7 @@
         <source>Full callback URL registered at the provider (e.g.: https://example.com/pgapi/auth/oidc/callback)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">306</context>
+          <context context-type="linenumber">319</context>
         </context-group>
         <target>Volledige callback-URL die bij de provider is geregistreerd (bijv.: https://example.com/pgapi/auth/oidc/callback)</target>
       </trans-unit>
@@ -326,7 +342,7 @@
         <source>Scopes</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">314</context>
+          <context context-type="linenumber">327</context>
         </context-group>
         <target>Scopes</target>
       </trans-unit>
@@ -334,7 +350,7 @@
         <source>Username claim</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">324</context>
+          <context context-type="linenumber">337</context>
         </context-group>
         <target>Claim voor gebruikersnaam</target>
       </trans-unit>
@@ -342,7 +358,7 @@
         <source>JWT claim to use for matching user name. Defaults to preferred_username; fallbacks to email if empty.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">328</context>
+          <context context-type="linenumber">341</context>
         </context-group>
         <target>JWT-claim waarmee de gebruikersnaam wordt gekoppeld. Standaard preferred_username; als die leeg is, wordt email gebruikt.</target>
       </trans-unit>
@@ -350,7 +366,7 @@
         <source>Email claim</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">335</context>
+          <context context-type="linenumber">348</context>
         </context-group>
         <target>Claim voor e-mail</target>
       </trans-unit>
@@ -358,7 +374,7 @@
         <source>Allowed email domains</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">346</context>
+          <context context-type="linenumber">359</context>
         </context-group>
         <target>Toegestane e-maildomeinen</target>
       </trans-unit>
@@ -366,7 +382,7 @@
         <source>If set, only identities with emails in these domains will be accepted. If the provider sends no user name, users are matched by the part of their email before the @ (without allowed domains: by their full, verified email).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">351</context>
+          <context context-type="linenumber">364</context>
         </context-group>
         <target>Indien ingesteld, worden alleen identiteiten met een e-mailadres in deze domeinen geaccepteerd. Als de provider geen gebruikersnaam stuurt, worden gebruikers herkend aan het deel van hun e-mailadres vóór de @ (zonder toegestane domeinen: aan hun volledige, geverifieerde e-mailadres).</target>
       </trans-unit>
@@ -374,7 +390,7 @@
         <source>Auto-create users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">358</context>
+          <context context-type="linenumber">371</context>
         </context-group>
         <target>Gebruikers automatisch aanmaken</target>
       </trans-unit>
@@ -382,7 +398,7 @@
         <source>If enabled, unknown users will be created on first login. If disabled, only existing app users can log in.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">362</context>
+          <context context-type="linenumber">375</context>
         </context-group>
         <target>Indien ingeschakeld, worden onbekende gebruikers bij hun eerste aanmelding aangemaakt. Indien uitgeschakeld, kunnen alleen bestaande gebruikers van de app inloggen.</target>
       </trans-unit>
@@ -390,7 +406,7 @@
         <source>Auto-created user role</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">369</context>
+          <context context-type="linenumber">382</context>
         </context-group>
         <target>Rol van automatisch aangemaakte gebruikers</target>
       </trans-unit>
@@ -398,7 +414,7 @@
         <source>Role of the users that are created on their first OIDC login.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">380</context>
+          <context context-type="linenumber">393</context>
         </context-group>
         <target>Rol van de gebruikers die bij hun eerste OIDC-aanmelding worden aangemaakt.</target>
       </trans-unit>
@@ -406,7 +422,7 @@
         <source>Strict security</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">387</context>
+          <context context-type="linenumber">400</context>
         </context-group>
         <target>Strikte beveiliging</target>
       </trans-unit>
@@ -414,7 +430,7 @@
         <source>Enable if not everyone at your OIDC provider is trusted. Existing users get linked to their provider account on first login only by a verified email that is also their user name, and later only that account can log in as them. Only users up to "Max role for linking" can be linked. Unlink users in the user list, e.g. after reinstalling the provider.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">391</context>
+          <context context-type="linenumber">404</context>
         </context-group>
         <target>Inschakelen als niet iedereen bij uw OIDC-provider te vertrouwen is. Bestaande gebruikers worden bij de eerste aanmelding alleen via een geverifieerd e-mailadres dat ook hun gebruikersnaam is aan hun provideraccount gekoppeld; daarna kan alleen dat account zich als hen aanmelden. Alleen gebruikers tot en met de "Maximale rol voor koppelen" kunnen worden gekoppeld. Ontkoppel gebruikers in de gebruikerslijst, bijv. na het herinstalleren van de provider.</target>
       </trans-unit>
@@ -422,7 +438,7 @@
         <source>Max role for linking</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">398</context>
+          <context context-type="linenumber">411</context>
         </context-group>
         <target>Maximale rol voor koppelen</target>
       </trans-unit>
@@ -430,7 +446,7 @@
         <source>Highest role an existing, not yet linked app user can have to get linked on the first OIDC login. To link an admin: set this to Admin, log in with OIDC once, then set it back.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">403</context>
+          <context context-type="linenumber">416</context>
         </context-group>
         <target>Hoogste rol die een bestaande, nog niet gekoppelde gebruiker mag hebben om bij de eerste OIDC-aanmelding gekoppeld te worden. Een beheerder koppelen: stel dit in op Admin, log één keer in met OIDC en zet het daarna terug.</target>
       </trans-unit>
@@ -438,7 +454,7 @@
         <source>Directory</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">425</context>
+          <context context-type="linenumber">438</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -454,7 +470,7 @@
         <source>Directory path relative to the images folder. E.g.: /photos/private. With glob match, * and ? wildcards can be used: /photos/private/* matches the directory and everything below it, /photos/private/?* matches only below it.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">429</context>
+          <context context-type="linenumber">442</context>
         </context-group>
         <target>Mappad relatief aan de afbeeldingenmap. Bijv.: /photos/private. Met glob-overeenkomst kunnen de jokertekens * en ? worden gebruikt: /photos/private/* komt overeen met de map en alles daaronder, /photos/private/?* alleen met wat eronder ligt.</target>
       </trans-unit>
@@ -462,7 +478,7 @@
         <source>Match type</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">436</context>
+          <context context-type="linenumber">449</context>
         </context-group>
         <target>Soort overeenkomst</target>
       </trans-unit>
@@ -470,7 +486,7 @@
         <source>exact_match: only the given directory. like: any directory whose path contains the text. globMatch: the whole path matches the pattern, * matches anything (including /), ? matches one character.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">439</context>
+          <context context-type="linenumber">452</context>
         </context-group>
         <target>exact_match: alleen de opgegeven map. like: elke map waarvan het pad de tekst bevat. globMatch: het hele pad komt overeen met het patroon, * komt overeen met alles (ook /), ? met één teken.</target>
       </trans-unit>
@@ -478,7 +494,7 @@
         <source>Negate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">446</context>
+          <context context-type="linenumber">459</context>
         </context-group>
         <target>Omkeren</target>
       </trans-unit>
@@ -486,7 +502,7 @@
         <source>Matches directories that do NOT match the search.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">449</context>
+          <context context-type="linenumber">462</context>
         </context-group>
         <target>Komt overeen met mappen die NIET overeenkomen met de zoekopdracht.</target>
       </trans-unit>
@@ -494,7 +510,7 @@
         <source>Enforced users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">467</context>
+          <context context-type="linenumber">480</context>
         </context-group>
         <target>Geforceerde gebruikersaccounts</target>
       </trans-unit>
@@ -502,7 +518,7 @@
         <source>Creates these users in the DB during startup if they do not exist. If a user with this name exist, it won't be overwritten, even if the role is different.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">473</context>
+          <context context-type="linenumber">486</context>
         </context-group>
         <target>Maakt deze gebruikersaccounts aan in de database als deze nog niet bestaan. Als een gebruikersaccount met deze naam al bestaat, wordt deze niet overschreven, ook al is de rol niet hetzelfde.</target>
       </trans-unit>
@@ -510,7 +526,7 @@
         <source>Media allow list</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">481</context>
+          <context context-type="linenumber">494</context>
         </context-group>
         <target>Toegestane media</target>
       </trans-unit>
@@ -518,7 +534,7 @@
         <source>Setting a non empty search query here will make the app to only SHOW photos and videos that match the query. You can override this at every user separately.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">486</context>
+          <context context-type="linenumber">499</context>
         </context-group>
         <target>Met een niet-lege zoekopdracht hier TOONT de app alleen foto's en video's die eraan voldoen. Dit kan per gebruiker apart worden overschreven.</target>
       </trans-unit>
@@ -526,7 +542,7 @@
         <source>Media block list</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">496</context>
+          <context context-type="linenumber">509</context>
         </context-group>
         <target>Geblokkeerde media</target>
       </trans-unit>
@@ -534,7 +550,7 @@
         <source>Setting a non empty search query here will make the app to HIDE photos and videos that match the query. You can override this at every user separately.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">501</context>
+          <context context-type="linenumber">514</context>
         </context-group>
         <target>Met een niet-lege zoekopdracht hier VERBERGT de app foto's en video's die eraan voldoen. Dit kan per gebruiker apart worden overschreven.</target>
       </trans-unit>
@@ -542,7 +558,7 @@
         <source>Directory allow list</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">512</context>
+          <context context-type="linenumber">525</context>
         </context-group>
         <target>Toegestane mappen</target>
       </trans-unit>
@@ -550,7 +566,7 @@
         <source>If not empty, the app only SHOWS directories (and the photos and videos in them) that match any of these directory searches. Parent directories of an allowed directory are still navigable, but their content is hidden. You can override this at every user separately.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">516</context>
+          <context context-type="linenumber">529</context>
         </context-group>
         <target>Indien niet leeg, TOONT de app alleen mappen (en de foto's en video's daarin) die overeenkomen met een van deze mapzoekopdrachten. Bovenliggende mappen van een toegestane map blijven bereikbaar, maar hun inhoud is verborgen. Dit kan per gebruiker apart worden overschreven.</target>
       </trans-unit>
@@ -558,7 +574,7 @@
         <source>Directory block list</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">524</context>
+          <context context-type="linenumber">537</context>
         </context-group>
         <target>Geblokkeerde mappen</target>
       </trans-unit>
@@ -566,7 +582,7 @@
         <source>The app HIDES directories (and the photos and videos in them) that match any of these directory searches. Use a glob match (e.g.: /photos/private/*) to block a directory with all of its subdirectories. You can override this at every user separately.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">528</context>
+          <context context-type="linenumber">541</context>
         </context-group>
         <target>De app VERBERGT mappen (en de foto's en video's daarin) die overeenkomen met een van deze mapzoekopdrachten. Gebruik een glob-overeenkomst (bijv.: /photos/private/*) om een map met al zijn submappen te blokkeren. Dit kan per gebruiker apart worden overschreven.</target>
       </trans-unit>
@@ -574,7 +590,7 @@
         <source>Suppress default user warning</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">536</context>
+          <context context-type="linenumber">549</context>
         </context-group>
         <target>Waarschuwing over standaardgebruiker verbergen</target>
       </trans-unit>
@@ -582,7 +598,7 @@
         <source>if true, the app won't show a warning for using the default user.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">539</context>
+          <context context-type="linenumber">552</context>
         </context-group>
         <target>Indien ingeschakeld, toont de app geen waarschuwing voor het gebruik van de standaardgebruiker.</target>
       </trans-unit>
@@ -590,7 +606,7 @@
         <source>OpenID Connect</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">546</context>
+          <context context-type="linenumber">559</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -602,7 +618,7 @@
         <source>Setup SSO with external authentication apps like Authentik or Authelia</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">552</context>
+          <context context-type="linenumber">565</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -614,7 +630,7 @@
         <source>High quality resampling</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">564</context>
+          <context context-type="linenumber">577</context>
         </context-group>
         <target>Hoge kwaliteit resampling</target>
       </trans-unit>
@@ -622,7 +638,7 @@
         <source>if true, 'lanczos3' will used to scale photos, otherwise faster but lower quality 'nearest'.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">567</context>
+          <context context-type="linenumber">580</context>
         </context-group>
         <target>Als waar (true), zal 'lanczos3' worden gebruikt om foto's te schalen, anders snellere maar lagere kwaliteit 'nearest'.</target>
       </trans-unit>
@@ -630,7 +646,7 @@
         <source>Converted photo and thumbnail quality</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">574</context>
+          <context context-type="linenumber">587</context>
         </context-group>
         <target>Omgezette foto en miniatuurfoto kwaliteit</target>
       </trans-unit>
@@ -638,7 +654,7 @@
         <source>Between 0-100.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">577</context>
+          <context context-type="linenumber">590</context>
         </context-group>
         <target>Tussen 0-100.</target>
       </trans-unit>
@@ -646,7 +662,7 @@
         <source>Sharp options</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">585</context>
+          <context context-type="linenumber">598</context>
         </context-group>
         <target>Sharp-opties</target>
       </trans-unit>
@@ -654,7 +670,7 @@
         <source>Add any sharp options here. They will be added to sharp constructor as raw params. See: https://sharp.pixelplumbing.com/api-constructor/.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">589</context>
+          <context context-type="linenumber">602</context>
         </context-group>
         <target>Voeg hier sharp-opties toe. Ze worden ongewijzigd aan de sharp-constructor doorgegeven. Zie: https://sharp.pixelplumbing.com/api-constructor/.</target>
       </trans-unit>
@@ -662,7 +678,7 @@
         <source>Person face margin</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">597</context>
+          <context context-type="linenumber">610</context>
         </context-group>
         <target>Persoon gezicht marge</target>
       </trans-unit>
@@ -670,7 +686,7 @@
         <source>This ratio of the face bounding box will be added to the face as a margin. Higher number add more margin.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">600</context>
+          <context context-type="linenumber">613</context>
         </context-group>
         <target>Deze verhouding van het gezichtskader wordt als marge om het gezicht toegevoegd. Een hoger getal geeft meer marge.</target>
       </trans-unit>
@@ -678,7 +694,7 @@
         <source>Keep Gif animation</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">607</context>
+          <context context-type="linenumber">620</context>
         </context-group>
         <target>GIF-animatie behouden</target>
       </trans-unit>
@@ -686,7 +702,7 @@
         <source>Converts Gif to animated webp.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">610</context>
+          <context context-type="linenumber">623</context>
         </context-group>
         <target>Zet GIF om naar geanimeerde webp.</target>
       </trans-unit>
@@ -694,7 +710,7 @@
         <source>OnTheFly *.gpx compression</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">621</context>
+          <context context-type="linenumber">634</context>
         </context-group>
         <target>'On the fly' *.gpx compressie</target>
       </trans-unit>
@@ -702,7 +718,7 @@
         <source>Enables on the fly *.gpx compression.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">625</context>
+          <context context-type="linenumber">638</context>
         </context-group>
         <target>Zet 'on the fly' *.gpx compressie aan.</target>
       </trans-unit>
@@ -710,7 +726,7 @@
         <source>Min distance</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">632</context>
+          <context context-type="linenumber">645</context>
         </context-group>
         <target>Minimale afstand</target>
       </trans-unit>
@@ -718,7 +734,7 @@
         <source>Filters out entry that are closer than this to each other in meters.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">637</context>
+          <context context-type="linenumber">650</context>
         </context-group>
         <target>Verwijdert punten die dichter dan dit bij elkaar liggen, in meters.</target>
       </trans-unit>
@@ -726,7 +742,7 @@
         <source>Max middle point deviance</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">644</context>
+          <context context-type="linenumber">657</context>
         </context-group>
         <target>Maximale afwijking van middelste punt</target>
       </trans-unit>
@@ -734,7 +750,7 @@
         <source>Filters out entry that would fall on the line if we would just connect the previous and the next points. This setting sets the sensitivity for that (higher number, more points are filtered).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">649</context>
+          <context context-type="linenumber">662</context>
         </context-group>
         <target>Verwijdert punten die op de lijn zouden vallen als het vorige en volgende punt gewoon verbonden worden. Deze instelling bepaalt de gevoeligheid (hoger getal, meer punten verwijderd).</target>
       </trans-unit>
@@ -742,7 +758,7 @@
         <source>Min time delta</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">656</context>
+          <context context-type="linenumber">669</context>
         </context-group>
         <target>Minimaal tijdsverschil</target>
       </trans-unit>
@@ -750,7 +766,7 @@
         <source>Filters out entry that are closer than this in time in milliseconds.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">661</context>
+          <context context-type="linenumber">674</context>
         </context-group>
         <target>Filtert items die dichterbij in tijd zijn dan dit, in milliseconden.</target>
       </trans-unit>
@@ -758,7 +774,7 @@
         <source>GPX compression</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">672</context>
+          <context context-type="linenumber">685</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -774,7 +790,7 @@
         <source>Update timeout</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">693</context>
+          <context context-type="linenumber">706</context>
         </context-group>
         <target>Tijd om te wijzigen</target>
       </trans-unit>
@@ -782,7 +798,7 @@
         <source>After creating a sharing link, it can be updated for this long.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">697</context>
+          <context context-type="linenumber">710</context>
         </context-group>
         <target>Na het aanmaken van een deel-link, kan deze nog zo lang worden aangepast.</target>
       </trans-unit>
@@ -790,7 +806,7 @@
         <source>Index cache timeout</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">708</context>
+          <context context-type="linenumber">721</context>
         </context-group>
         <target>Verlooptijd van de indexcache</target>
       </trans-unit>
@@ -798,7 +814,7 @@
         <source>If there was no indexing in this time, it reindexes. (skipped if indexes are in DB and sensitivity is low).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">712</context>
+          <context context-type="linenumber">725</context>
         </context-group>
         <target>Als er geen indexering was gedurende deze tijd, wordt er geherindexeerd. Wordt overgeslagen als indexen aanwezig zijn in de db en de gevoeligheid laag is.</target>
       </trans-unit>
@@ -806,7 +822,7 @@
         <source>Folder reindexing sensitivity</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">719</context>
+          <context context-type="linenumber">732</context>
         </context-group>
         <target>Map herindexeringsgevoeligheid</target>
       </trans-unit>
@@ -814,7 +830,7 @@
         <source>Set the reindexing sensitivity. High value check the folders for change more often.  Setting to never only indexes if never indexed or explicit running the Indexing Job.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">722</context>
+          <context context-type="linenumber">735</context>
         </context-group>
         <target>Stel de herindexeringsgevoeligheid in. Hogere waarde controleert de folders vaker. Zet op nooit om alleen te indexeren als nooit eerder geindexeerd, of als de taak handmatig wordt gestart.</target>
       </trans-unit>
@@ -822,7 +838,7 @@
         <source>Exclude folders</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">730</context>
+          <context context-type="linenumber">743</context>
         </context-group>
         <target>Mappen uitsluiten</target>
       </trans-unit>
@@ -830,7 +846,7 @@
         <source>Folders to skip. A name (e.g.: temp*) matches folders anywhere, supports * and ? and is case-sensitive. 'a/b' is relative to the images folder, '/a/b' is an absolute path.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">736</context>
+          <context context-type="linenumber">749</context>
         </context-group>
         <target>Over te slaan mappen. Een naam (bijv.: temp*) komt overal overeen met mappen, ondersteunt * en ? en is hoofdlettergevoelig. 'a/b' is relatief aan de afbeeldingenmap, '/a/b' is een absoluut pad.</target>
       </trans-unit>
@@ -838,7 +854,7 @@
         <source>Exclude folders containing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">744</context>
+          <context context-type="linenumber">757</context>
         </context-group>
         <target>Mappen uitsluiten die bevatten</target>
       </trans-unit>
@@ -846,7 +862,7 @@
         <source>.ignore;.pg2ignore</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">748</context>
+          <context context-type="linenumber">761</context>
         </context-group>
         <target>.ignore;.pg2ignore</target>
       </trans-unit>
@@ -854,7 +870,7 @@
         <source>Skip folders that contain a file with any of these names.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">750</context>
+          <context context-type="linenumber">763</context>
         </context-group>
         <target>Slaat mappen over die een bestand met een van deze namen bevatten.</target>
       </trans-unit>
@@ -862,7 +878,7 @@
         <source>Exclude files</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">758</context>
+          <context context-type="linenumber">771</context>
         </context-group>
         <target>Bestanden uitsluiten</target>
       </trans-unit>
@@ -870,7 +886,7 @@
         <source>.*;*.rm</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">762</context>
+          <context context-type="linenumber">775</context>
         </context-group>
         <target>.*;*.rm</target>
       </trans-unit>
@@ -878,7 +894,7 @@
         <source>Photos and videos to skip by file name. Supports * and ?, case-sensitive. E.g.: ._* or *.rm</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">764</context>
+          <context context-type="linenumber">777</context>
         </context-group>
         <target>Foto's en video's die op bestandsnaam worden overgeslagen. Ondersteunt * en ?, hoofdlettergevoelig. Bijv.: ._* of *.rm</target>
       </trans-unit>
@@ -886,7 +902,7 @@
         <source>Max duplicates</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">775</context>
+          <context context-type="linenumber">788</context>
         </context-group>
         <target>Maximaal aantal dubbelen</target>
       </trans-unit>
@@ -894,7 +910,7 @@
         <source>Maximum number of duplicates to list.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">778</context>
+          <context context-type="linenumber">791</context>
         </context-group>
         <target>Maximaal aantal dubbelen in de lijst.</target>
       </trans-unit>
@@ -902,7 +918,7 @@
         <source>Level</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">788</context>
+          <context context-type="linenumber">801</context>
         </context-group>
         <target>Niveau</target>
       </trans-unit>
@@ -910,7 +926,7 @@
         <source>Logging level.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">791</context>
+          <context context-type="linenumber">804</context>
         </context-group>
         <target>Log niveau.</target>
       </trans-unit>
@@ -918,7 +934,7 @@
         <source>Sql Level</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">797</context>
+          <context context-type="linenumber">810</context>
         </context-group>
         <target>Sql niveau</target>
       </trans-unit>
@@ -926,7 +942,7 @@
         <source>Logging level for SQL queries.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">800</context>
+          <context context-type="linenumber">813</context>
         </context-group>
         <target>Log niveau voor SQL queries.</target>
       </trans-unit>
@@ -934,7 +950,7 @@
         <source>Log file</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">806</context>
+          <context context-type="linenumber">819</context>
         </context-group>
         <target>Logbestand</target>
       </trans-unit>
@@ -942,7 +958,7 @@
         <source>If set, the app also writes its log to this file (absolute or relative to the app's folder), e.g. for Fail2Ban. Lines have an ISO timestamp and no colours. Above 10 MB the file is renamed to .1 and a new one is started. Leave it empty to only log to the console.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">816</context>
+          <context context-type="linenumber">829</context>
         </context-group>
         <target>Indien ingesteld schrijft de app zijn log ook naar dit bestand (absoluut of relatief aan de map van de app), bijv. voor Fail2Ban. Regels hebben een ISO-tijdstempel en geen kleuren. Boven 10 MB wordt het bestand hernoemd naar .1 en wordt een nieuw bestand gestart. Laat leeg om alleen naar de console te loggen.</target>
       </trans-unit>
@@ -950,7 +966,7 @@
         <source>Server timing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">822</context>
+          <context context-type="linenumber">835</context>
         </context-group>
         <target>Server timing</target>
       </trans-unit>
@@ -958,7 +974,7 @@
         <source>If enabled, the app adds "Server-Timing" http header to the response.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">825</context>
+          <context context-type="linenumber">838</context>
         </context-group>
         <target>Indien ingeschakeld, voegt de app de http-header "Server-Timing" aan het antwoord toe.</target>
       </trans-unit>
@@ -966,7 +982,7 @@
         <source>Max saved progress</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">948</context>
+          <context context-type="linenumber">961</context>
         </context-group>
         <target>Maximaal opgeslagen voortgang</target>
       </trans-unit>
@@ -974,7 +990,7 @@
         <source>Job history size.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">951</context>
+          <context context-type="linenumber">964</context>
         </context-group>
         <target>Taakgeschiedenis grootte.</target>
       </trans-unit>
@@ -982,7 +998,7 @@
         <source>Processing batch size</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">958</context>
+          <context context-type="linenumber">971</context>
         </context-group>
         <target>Verwerkingsbatch grootte</target>
       </trans-unit>
@@ -990,7 +1006,7 @@
         <source>Jobs load this many photos or videos from the DB for processing at once.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">961</context>
+          <context context-type="linenumber">974</context>
         </context-group>
         <target>Taken laden zoveel foto's of video's tegelijk uit de database om te verwerken.</target>
       </trans-unit>
@@ -998,7 +1014,7 @@
         <source>Scheduled jobs</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">968</context>
+          <context context-type="linenumber">981</context>
         </context-group>
         <target>Ingeplande taken</target>
       </trans-unit>
@@ -1006,7 +1022,7 @@
         <source>Bit rate</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1018</context>
+          <context context-type="linenumber">1031</context>
         </context-group>
         <target>Bitrate</target>
       </trans-unit>
@@ -1014,7 +1030,7 @@
         <source>Target bit rate of the output video will be scaled down to this. This should be less than the upload rate of your home server.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1022</context>
+          <context context-type="linenumber">1035</context>
         </context-group>
         <target>De bitrate van de uitvoervideo wordt tot deze waarde verlaagd. Deze moet lager zijn dan de uploadsnelheid van je thuisserver.</target>
       </trans-unit>
@@ -1022,7 +1038,7 @@
         <source>Resolution</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1029</context>
+          <context context-type="linenumber">1042</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/EnumTranslations.ts</context>
@@ -1038,7 +1054,7 @@
         <source>The height of the output video will be scaled down to this, while keeping the aspect ratio.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1034</context>
+          <context context-type="linenumber">1047</context>
         </context-group>
         <target>Doel hoogte van de video wordt teruggeschaald naar dit, de beeldverhouding blijft gelijk.</target>
       </trans-unit>
@@ -1046,7 +1062,7 @@
         <source>FPS</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1041</context>
+          <context context-type="linenumber">1054</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/extension/action-modal/action-modal.component.ts</context>
@@ -1058,7 +1074,7 @@
         <source>Target frame per second (fps) of the output video will be scaled down to this.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1045</context>
+          <context context-type="linenumber">1058</context>
         </context-group>
         <target>Het aantal beelden per seconde (fps) van de uitvoervideo wordt tot deze waarde verlaagd.</target>
       </trans-unit>
@@ -1066,7 +1082,7 @@
         <source>Format</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1052</context>
+          <context context-type="linenumber">1065</context>
         </context-group>
         <target>Bestandsformaat</target>
       </trans-unit>
@@ -1074,7 +1090,7 @@
         <source>MP4 codec</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1062</context>
+          <context context-type="linenumber">1075</context>
         </context-group>
         <target>MP4-codec</target>
       </trans-unit>
@@ -1082,7 +1098,7 @@
         <source>Webm Codec</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1073</context>
+          <context context-type="linenumber">1086</context>
         </context-group>
         <target>WebM-codec</target>
       </trans-unit>
@@ -1090,7 +1106,7 @@
         <source>CRF</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1084</context>
+          <context context-type="linenumber">1097</context>
         </context-group>
         <target>CRF</target>
       </trans-unit>
@@ -1098,7 +1114,7 @@
         <source>The range of the Constant Rate Factor (CRF) scale is 0–51, where 0 is lossless, 23 is the default, and 51 is worst quality possible.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1087</context>
+          <context context-type="linenumber">1100</context>
         </context-group>
         <target>Het bereik van de Constant Rate Factor (CRF) schaal is 0–51, waar 0 lossless is, 23 de standaardwaarde, en 51 de slechtste kwaliteit mogelijk.</target>
       </trans-unit>
@@ -1106,7 +1122,7 @@
         <source>Preset</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1095</context>
+          <context context-type="linenumber">1108</context>
         </context-group>
         <target>Preset</target>
       </trans-unit>
@@ -1114,7 +1130,7 @@
         <source>A preset is a collection of options that will provide a certain encoding speed to compression ratio. A slower preset will provide better compression (compression is quality per filesize).</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1098</context>
+          <context context-type="linenumber">1111</context>
         </context-group>
         <target>Een preset is een verzameling opties die een bepaalde coderingssnelheid en compressie verhouding geeft. Een langzamere preset geeft betere compressie (compressie is is kwaliteit per bestandsgrootte).</target>
       </trans-unit>
@@ -1122,7 +1138,7 @@
         <source>Custom Output Options</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1106</context>
+          <context context-type="linenumber">1119</context>
         </context-group>
         <target>Custom Output opties</target>
       </trans-unit>
@@ -1130,7 +1146,7 @@
         <source>It will be sent to ffmpeg as it is, as custom output options.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1111</context>
+          <context context-type="linenumber">1124</context>
         </context-group>
         <target>Dit wordt direct naar ffmpeg gestuurd als custom output options.</target>
       </trans-unit>
@@ -1138,7 +1154,7 @@
         <source>Custom Input Options</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1119</context>
+          <context context-type="linenumber">1132</context>
         </context-group>
         <target>Custom Input opties</target>
       </trans-unit>
@@ -1146,7 +1162,7 @@
         <source>It will be sent to ffmpeg as it is, as custom input options.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1125</context>
+          <context context-type="linenumber">1138</context>
         </context-group>
         <target>Dit wordt direct naar ffmpeg gestuurd als custom input options.</target>
       </trans-unit>
@@ -1154,7 +1170,7 @@
         <source>Video transcoding</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1136</context>
+          <context context-type="linenumber">1149</context>
         </context-group>
         <target>Video transcodering</target>
       </trans-unit>
@@ -1162,7 +1178,7 @@
         <source>To ensure smooth video playback, video transcoding is recommended to a lower bit rate than the server's upload rate.   The transcoded videos will be saved to the thumbnail folder.  You can trigger the transcoding manually, but you can also create an automatic encoding job in advanced settings mode.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1140</context>
+          <context context-type="linenumber">1153</context>
         </context-group>
         <target>To ensure smooth video playback, video transcoding is recommended to a lower bit rate than the server's upload rate. The transcoded videos will be saved to the thumbnail folder. You can trigger the transcoding manually, but you can also create an automatic encoding job in advanced settings mode.</target>
       </trans-unit>
@@ -1170,7 +1186,7 @@
         <source>Cover Filter query</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1151</context>
+          <context context-type="linenumber">1164</context>
         </context-group>
         <target>Cover Filter zoekopdracht</target>
       </trans-unit>
@@ -1178,7 +1194,7 @@
         <source>Filters the sub-folders with this search query. If filter results no photo, the app will search again without the filter.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1156</context>
+          <context context-type="linenumber">1169</context>
         </context-group>
         <target>Filtert de sub-mappen met deze zoekopdracht. Als er geen foto's resulteren uit de zoekopdracht met filter, wordt er opnieuw gezocht zonder filter.</target>
       </trans-unit>
@@ -1186,7 +1202,7 @@
         <source>Cover Sorting</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1167</context>
+          <context context-type="linenumber">1180</context>
         </context-group>
         <target>Cover sortering</target>
       </trans-unit>
@@ -1194,7 +1210,7 @@
         <source>If multiple cover is available sorts them by these methods and selects the first one. Using random sorting does not allow to use any other sorting method.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1178</context>
+          <context context-type="linenumber">1191</context>
         </context-group>
         <target>Als er meerdere covers beschikbaar zijn, worden ze met deze methoden gesorteerd en wordt de eerste gekozen. Bij willekeurige sortering kan geen andere sorteermethode worden gebruikt.</target>
       </trans-unit>
@@ -1202,7 +1218,7 @@
         <source>Images folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1193</context>
+          <context context-type="linenumber">1206</context>
         </context-group>
         <target>Afbeeldingen map</target>
       </trans-unit>
@@ -1210,7 +1226,7 @@
         <source>Images are loaded from this folder (read permission required)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1198</context>
+          <context context-type="linenumber">1211</context>
         </context-group>
         <target>Afbeeldingen worden geladen uit deze map (leesrechten benodigd)</target>
       </trans-unit>
@@ -1218,7 +1234,7 @@
         <source>Temp folder</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1205</context>
+          <context context-type="linenumber">1218</context>
         </context-group>
         <target>Temp map</target>
       </trans-unit>
@@ -1226,7 +1242,7 @@
         <source>Thumbnails, converted photos, videos will be stored here (write permission required)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1210</context>
+          <context context-type="linenumber">1223</context>
         </context-group>
         <target>Voorbeeldafbeeldingen, geconverteerde foto's, video's worden hier opgeslagen (schrijfrechten benodigd)</target>
       </trans-unit>
@@ -1234,7 +1250,7 @@
         <source>Video</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1217</context>
+          <context context-type="linenumber">1230</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1250,7 +1266,7 @@
         <source>Video support uses ffmpeg. ffmpeg and ffprobe binaries need to be available in the PATH or the @ffmpeg-installer/ffmpeg and @ffprobe-installer/ffprobe optional node packages need to be installed.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1226</context>
+          <context context-type="linenumber">1239</context>
         </context-group>
         <target>Video ondersteuning gebruikt ffmpeg. ffmpeg en ffprobe programma's zijn nodig in het PATH of de @ffmpeg-installer/ffmpeg en @ffprobe-installer/ffprobe optionele 'node packages' moeten geïnstalleerd zijn.</target>
       </trans-unit>
@@ -1258,7 +1274,7 @@
         <source>Photo</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1232</context>
+          <context context-type="linenumber">1245</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1274,7 +1290,7 @@
         <source>Session Timeout</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1256</context>
+          <context context-type="linenumber">1269</context>
         </context-group>
         <target>Sessie timeout</target>
       </trans-unit>
@@ -1282,7 +1298,7 @@
         <source>Users kept logged in for this long time.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1260</context>
+          <context context-type="linenumber">1273</context>
         </context-group>
         <target>Gebruikers blijven zo lang ingelogd.</target>
       </trans-unit>
@@ -1290,7 +1306,7 @@
         <source>Trust Proxy</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1267</context>
+          <context context-type="linenumber">1280</context>
         </context-group>
         <target>Proxy vertrouwen</target>
       </trans-unit>
@@ -1298,7 +1314,7 @@
         <source>Which reverse proxies to trust for the client IP (X-Forwarded-For header), e.g. to log the real IP of failed logins for fail2ban. Behind a proxy on a private network (Docker, nginx, Nginx Proxy Manager) use "uniquelocal". "true" trusts every client, so anyone can fake their IP. For all valid values see: https://expressjs.com/en/guide/behind-proxies.html</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1271</context>
+          <context context-type="linenumber">1284</context>
         </context-group>
         <target>Welke reverse proxy's vertrouwd worden voor het IP-adres van de client (X-Forwarded-For-header), bijv. om het echte IP-adres van mislukte aanmeldingen te loggen voor fail2ban. Achter een proxy in een privénetwerk (Docker, nginx, Nginx Proxy Manager) gebruikt u "uniquelocal". "true" vertrouwt elke client, zodat iedereen zijn IP-adres kan vervalsen. Alle geldige waarden: https://expressjs.com/en/guide/behind-proxies.html</target>
       </trans-unit>
@@ -1306,7 +1322,7 @@
         <source>Port number. Port 80 is usually what you need.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1282</context>
+          <context context-type="linenumber">1295</context>
         </context-group>
         <target>Poortnummer. Meestal wordt poort 80 gebruikt.</target>
       </trans-unit>
@@ -1314,7 +1330,7 @@
         <source>Server will accept connections from this IPv6 or IPv4 address.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1295</context>
+          <context context-type="linenumber">1308</context>
         </context-group>
         <target>Server zal verbindingen vanaf dit IPv6 of IPv4 adres accepteren.</target>
       </trans-unit>
@@ -1322,7 +1338,7 @@
         <source>Logs</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1302</context>
+          <context context-type="linenumber">1315</context>
         </context-group>
         <target>Logboeken</target>
       </trans-unit>
@@ -1330,7 +1346,7 @@
         <source>Server</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1338</context>
+          <context context-type="linenumber">1351</context>
         </context-group>
         <target>Server</target>
       </trans-unit>
@@ -1338,7 +1354,7 @@
         <source>Users</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1356</context>
+          <context context-type="linenumber">1369</context>
         </context-group>
         <target>Gebruikers</target>
       </trans-unit>
@@ -1346,7 +1362,7 @@
         <source>Indexing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1365</context>
+          <context context-type="linenumber">1378</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/model/backendtext.service.ts</context>
@@ -1358,7 +1374,7 @@
         <source>If you add a new folder to your gallery, the site indexes it automatically.  If you would like to trigger indexing manually, click index button. (Note: search only works among the indexed directories.)</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1370</context>
+          <context context-type="linenumber">1383</context>
         </context-group>
         <target>Als een nieuwe map wordt toegevoegd in de galerij, wordt deze automatisch geïndexeerd. Als handmatig indexeren gewenst is, klik op de index knop. (Opmerking: zoeken werkt alleen in geïndexeerde mappen).</target>
       </trans-unit>
@@ -1366,7 +1382,7 @@
         <source>Media</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1382</context>
+          <context context-type="linenumber">1395</context>
         </context-group>
         <target>Media</target>
       </trans-unit>
@@ -1374,7 +1390,7 @@
         <source>Meta file</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1391</context>
+          <context context-type="linenumber">1404</context>
         </context-group>
         <target>Metabestanden</target>
       </trans-unit>
@@ -1382,7 +1398,7 @@
         <source>Album cover</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1400</context>
+          <context context-type="linenumber">1413</context>
         </context-group>
         <target>Albumcover</target>
       </trans-unit>
@@ -1390,7 +1406,7 @@
         <source>Specify a search query and sorting that the app can use to pick the best photo for an album and folder cover. There is no way to manually pick folder and album cover in the app. You can tag some of your photos with 'cover' and set that as search query or rate them to 5 and set sorting to descending by rating.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1411</context>
+          <context context-type="linenumber">1424</context>
         </context-group>
         <target>Specificeer een zoekopdracht en sortering waarmee de app de beste foto kan kiezen voor een album en folder cover. Er kan niet handmatig worden gekozen voor een bepaalde foto. Er kan een foto worden getagged met 'cover', gebruik daarna een zoekopdracht om deze te selecteren.</target>
       </trans-unit>
@@ -1398,7 +1414,7 @@
         <source>Sharing</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1418</context>
+          <context context-type="linenumber">1431</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/share/share.gallery.component.html</context>
@@ -1418,7 +1434,7 @@
         <source>Duplicates</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1427</context>
+          <context context-type="linenumber">1440</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/duplicates/duplicates.component.ts</context>
@@ -1434,7 +1450,7 @@
         <source>Messaging</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1436</context>
+          <context context-type="linenumber">1449</context>
         </context-group>
         <target>Berichten</target>
       </trans-unit>
@@ -1442,7 +1458,7 @@
         <source>The App can send messages (like photos on the same day a year ago. aka: "Top Pick"). Here you can configure the delivery method.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1440</context>
+          <context context-type="linenumber">1453</context>
         </context-group>
         <target>De app kan berichten versturen (zoals foto's van dezelfde dag vorig jaar). Hier kan de bezorgmethode worden geconfigureerd.</target>
       </trans-unit>
@@ -1450,7 +1466,7 @@
         <source>Extensions</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1448</context>
+          <context context-type="linenumber">1461</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1462,7 +1478,7 @@
         <source>Upload</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1457</context>
+          <context context-type="linenumber">1470</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/public/ClientConfig.ts</context>
@@ -1482,7 +1498,7 @@
         <source>Jobs</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/common/config/private/PrivateConfig.ts</context>
-          <context context-type="linenumber">1466</context>
+          <context context-type="linenumber">1479</context>
         </context-group>
         <target>Taken</target>
       </trans-unit>
@@ -5510,7 +5526,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.ts</context>
-          <context context-type="linenumber">743</context>
+          <context context-type="linenumber">776</context>
         </context-group>
         <target>Breedtegraad</target>
       </trans-unit>
@@ -6602,7 +6618,7 @@
         <source>longitude</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/frontend/app/ui/gallery/map/lightbox/lightbox.map.gallery.component.ts</context>
-          <context context-type="linenumber">743</context>
+          <context context-type="linenumber">776</context>
         </context-group>
         <target>lengtegraad</target>
       </trans-unit>
