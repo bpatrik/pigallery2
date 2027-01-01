@@ -225,11 +225,12 @@ export class OIDCAuthService {
       execute.push(oidc.allowInsecureRequests);
     }
     const secret = Config.Users.oidc.clientSecret;
+    const useClientSecretPost = Config.Users.oidc.useClientSecretPost;
     return oidc.discovery(
       discoveryUrl,
       Config.Users.oidc.clientId,
       undefined,
-      secret ? oidc.ClientSecretBasic(secret) : oidc.None(),
+      secret ? (useClientSecretPost ? oidc.ClientSecretPost(secret) : oidc.ClientSecretBasic(secret)) : oidc.None(),
       {execute}
     );
   }
